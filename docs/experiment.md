@@ -138,7 +138,8 @@ Only hashes are stored. The `apikey` table comes from generated migration
 The standalone and workspace lockfiles include the dependency.
 
 MCP accepts `Authorization: Bearer swipestats_...` or `x-api-key` at `/api/mcp`.
-Keys have the fixed `swipestats:read` permission and 120 requests per minute.
+Keys retain their selected permissions. There is no application-imposed API-key
+request rate limit, including for older keys with stored rate-limit settings.
 Each request checks the live owner and grant. Keys cannot establish browser
 sessions or issue other keys. Session-only oRPC operations manage keys, with
 owner-filtered lists and revocation; public plugin management endpoints are
@@ -155,7 +156,7 @@ performed by this change.
 The HTTP-only `scripts/verify-api-keys.ts` uses disposable fictional accounts
 and checks hashed storage, safe listing, owner isolation, both headers,
 no browser-session escalation, permission enforcement, expiry, disabled keys,
-banned/guest owners, rate limits, revocation and account-deletion cascade.
+banned/guest owners, ignored legacy rate limits, revocation and account-deletion cascade.
 Existing OAuth/ownership checks can run without their browser section using
 `EXPERIMENT_SKIP_BROWSER=1`; browser review uses computer navigation separately.
 

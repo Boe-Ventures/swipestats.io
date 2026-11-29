@@ -39,17 +39,7 @@ async function handle(request: Request) {
   try {
     if (apiKey !== null || token.startsWith(SWIPESTATS_API_KEY_PREFIX)) {
       const verified = await verifyMcpApiKey(token);
-      if (!verified.authInfo) {
-        if (verified.status === 429)
-          return Response.json(
-            { error: "API key rate limit exceeded" },
-            {
-              status: 429,
-              headers: { "Retry-After": "60", "Cache-Control": "no-store" },
-            },
-          );
-        return unauthorized();
-      }
+      if (!verified.authInfo) return unauthorized();
       authInfo = verified.authInfo;
     } else {
       const claims = await verifyAccessToken(token, {
