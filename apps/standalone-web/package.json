@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "velite build && next build",
+    "build": "bun run og:build && velite build && next build",
     "postinstall": "velite build",
     "check": "bun copy:check && bun db:check && velite build && eslint . && tsc --noEmit && bun test",
     "copy:check": "bun src/scripts/check-copy-style.ts",
@@ -69,7 +69,8 @@
     "dev:doctor": "node scripts/local-dev.mjs doctor",
     "dev:server": "next dev --turbopack",
     "test:local-dev": "node --test scripts/local-dev.test.mjs",
-    "dev:server:webpack": "next dev --webpack"
+    "dev:server:webpack": "next dev --webpack",
+    "og:build": "bun scripts/build-homepage-og.tsx"
   },
   "dependencies": {
     "@ai-sdk/anthropic": "4.0.20",

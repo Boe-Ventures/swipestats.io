@@ -5,6 +5,7 @@ import { Inter, Geist_Mono } from "next/font/google";
 import { NuqsAdapter } from "nuqs/adapters/next/app";
 
 import { env } from "@/env";
+import homepageOg from "@/lib/generated/homepage-og.png";
 
 import { cn } from "@/components/ui/lib/utils";
 import { ThemeProvider, themeDetectorScript } from "@/components/ui/theme";
@@ -38,7 +39,7 @@ export const metadata: Metadata = {
     locale: "en_US",
     images: [
       {
-        url: "/SwipeStats-og.png",
+        url: homepageOg.src,
         width: 1200,
         height: 630,
         alt: "SwipeStats - Analyze Your Dating App Data",
@@ -48,7 +49,7 @@ export const metadata: Metadata = {
   twitter: {
     card: "summary_large_image",
     creator: "@swipestats_io",
-    images: ["/SwipeStats-og.png"],
+    images: [homepageOg.src],
   },
 };
 
