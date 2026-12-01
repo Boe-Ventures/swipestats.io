@@ -21,16 +21,10 @@ import { FaqList } from "./_components/FaqList";
 import { InsightsShowcase } from "./InsightsShowcase";
 import NewsletterCTA from "./NewsletterCTA";
 import { ResearchBanner } from "./ResearchBanner";
-import { marketingOgImage } from "@/lib/og-images";
+import homepageOg from "@/lib/generated/homepage-og.png";
 import { SWIPESTATS_ORGANIZATION_JSON_LD } from "@/lib/agent-metadata";
 
-const homeOgImage = marketingOgImage({
-  title: "Your dating data, finally visualized",
-  subtitle:
-    "Every swipe, match, and message, turned into charts and ranked against 12,000+ profiles.",
-  path: "/",
-  screenshot: "/images/og/screenshots/home-dashboard.jpg",
-});
+const homeOgImage = homepageOg.src;
 
 export const metadata: Metadata = {
   title: "Analyze Your Dating App Data",
