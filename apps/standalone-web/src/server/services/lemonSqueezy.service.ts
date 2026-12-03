@@ -72,6 +72,17 @@ const LEMON_SQUEEZY_CONFIG = {
   },
 } as const;
 
+// Billing events must belong to this store and the deployment's payment mode.
+export function isExpectedLemonSqueezyEvent(
+  storeId: number | undefined,
+  testMode: boolean,
+): boolean {
+  return (
+    String(storeId) === LEMON_SQUEEZY_CONFIG.storeId &&
+    testMode === !env.NEXT_PUBLIC_IS_PRODUCTION
+  );
+}
+
 // Product pricing configuration (in cents)
 export const SWIPESTATS_PRODUCTS = {
   PLUS: {

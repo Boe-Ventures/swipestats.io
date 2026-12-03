@@ -6,6 +6,7 @@ import { db } from "@/server/db";
 import { userTable } from "@/server/db/schema";
 import {
   verifyWebhookSignature,
+  isExpectedLemonSqueezyEvent,
   getTierFromVariantId,
   getOrderDetails,
   getDatasetTierFromVariant,
@@ -111,6 +112,10 @@ interface WebhookPayload {
     attributes: {
       // Order attributes (for order_created, order_refunded)
       // See: https://docs.lemonsqueezy.com/api/orders#the-order-object
+      store_id?: number;
+      test_mode?: boolean;
+      refunded?: boolean;
+      refunded_amount?: number;
       status?: string; // Order status: "pending", "paid", "failed", "refunded"
       first_order_item?: {
         variant_id: number;
@@ -299,6 +304,16 @@ export async function POST(request: Request) {
       });
     }
 
+    if (
+      payload.data.attributes.test_mode !== testMode ||
+      !isExpectedLemonSqueezyEvent(payload.data.attributes.store_id, testMode)
+    ) {
+      return NextResponse.json(
+        { error: "Unexpected billing environment" },
+        { status: 400 },
+      );
+    }
+
     // 4. User subscription events require userId.
     if (!userId) {
       console.warn(`[Webhook] No user_id for ${eventName}`, { eventName });
@@ -319,14 +334,37 @@ export async function POST(request: Request) {
         const variantInfo = getTierFromVariantId(variantId);
 
         if (variantInfo?.billingPeriod === "lifetime") {
-          await db
+          if (
+            payload.data.attributes.status !== "paid" ||
+            payload.data.attributes.refunded !== false ||
+            (payload.data.attributes.refunded_amount ?? 0) > 0
+          ) {
+            return NextResponse.json({
+              received: true,
+              action: "skipped",
+              reason: "order_not_paid",
+            });
+          }
+          const [upgraded] = await db
             .update(userTable)
             .set({
               swipestatsTier: variantInfo.tier,
               isLifetime: true,
               subscriptionCurrentPeriodEnd: null,
             })
-            .where(eq(userTable.id, userId));
+            .where(eq(userTable.id, userId))
+            .returning({ id: userTable.id });
+
+          // A converted/deleted guest ID must never be acknowledged as upgraded.
+          if (!upgraded) {
+            console.error("[Webhook] Lifetime account missing", {
+              orderId: payload.data.id,
+            });
+            return NextResponse.json(
+              { error: "Lifetime account missing" },
+              { status: 409 },
+            );
+          }
 
           logWebhookEvent(eventName, userId, {
             action: "upgraded",
@@ -374,7 +412,8 @@ export async function POST(request: Request) {
       }
 
       case "order_refunded": {
-        // Refunded lifetime purchase - downgrade to FREE
+        // Legacy refund policy: no order ledger exists to preserve other purchases.
+        // Duplicate refunds require reconciliation; see docs/ops/lifetime-billing.md.
         const variantId = payload.data.attributes.first_order_item?.variant_id;
         const variantInfo = getTierFromVariantId(variantId);
 

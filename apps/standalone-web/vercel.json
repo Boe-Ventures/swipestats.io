@@ -18,5 +18,10 @@
       "path": "/api/cron/transient-uploads",
       "schedule": "15 * * * *"
     }
-  ]
+  ],
+  "git": {
+    "deploymentEnabled": {
+      "fix/lifetime-activation-20261203": false
+    }
+  }
 }

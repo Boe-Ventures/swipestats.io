@@ -19,6 +19,7 @@ import {
 import { trackServerEvent } from "@/server/services/analytics.service";
 
 import { protectedProcedure } from "../procedure";
+import { DomainError } from "../error";
 
 export const billingRouter = {
   // Get current subscription status
@@ -49,15 +50,31 @@ export const billingRouter = {
       }),
     )
     .handler(async ({ context: ctx, input }) => {
-      // Only pass email if user is not anonymous
-      // Anonymous users have emails like "xxx@anonymous.swipestats.io"
-      const email =
-        ctx.session.user.isAnonymous === true
-          ? undefined
-          : (ctx.session.user.email ?? undefined);
+      // Use the current account, not a session snapshot from guest conversion.
+      const user = await ctx.db.query.userTable.findFirst({
+        where: eq(userTable.id, ctx.session.user.id),
+      });
+      if (user?.isAnonymous !== false) {
+        throw new DomainError({
+          code: "FORBIDDEN",
+          message: "Create an account or sign in before purchasing Plus.",
+        });
+      }
+      if (getEffectiveTier(user) !== "FREE") {
+        throw new DomainError({
+          code: "CONFLICT",
+          message: "You already have paid access. Refresh the page to use it.",
+        });
+      }
+      // Username-only accounts also have placeholder emails after registration.
+      const email = user.email
+        ?.toLowerCase()
+        .endsWith("@anonymous.swipestats.io")
+        ? undefined
+        : (user.email ?? undefined);
 
       const checkout = await createUpgradeCheckout(
-        ctx.session.user.id,
+        user.id,
         email,
         input.tier,
         input.billingPeriod,
