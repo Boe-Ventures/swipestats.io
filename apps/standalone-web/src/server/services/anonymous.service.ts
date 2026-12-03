@@ -1,3 +1,8 @@
+import {
+  lockBillingAccountsInTx,
+  getGuestBillingTransfer,
+  recordGuestBillingTransferInTx,
+} from "./billing-account.service";
 import { transferLoveStoriesInTx } from "./love-stories/service";
 import { eq } from "drizzle-orm";
 import { withTransaction } from "@/server/db";
@@ -46,7 +51,7 @@ export interface TransferResult {
  * - Profile comparison feedback (authorId)
  * - SwipeRank live ownership, AI artifacts and custom cohort definitions
  * - Application preferences/history without replacing destination account identity
- * - Destination billing is preserved; any source billing requires reconciliation
+ * - Guest billing moves to a free destination; conflicting billing requires reconciliation
  * - Deletion of the old anonymous user only after every transfer succeeds
  */
 export async function transferAnonymousUserData(
@@ -71,6 +76,9 @@ export async function transferAnonymousUserData(
     await lockHingeProviderOwnershipTransferInTx(tx);
     await lockTinderProviderOwnershipTransferInTx(tx);
 
+    // Serialize checkout callbacks with the complete identity/entitlement handoff.
+    await lockBillingAccountsInTx(tx);
+
     // Read both accounts under row locks only after provider locks. This keeps
     // billing snapshots current and avoids racing uploads that hold user FKs.
     const users = new Map<string, User>();
@@ -94,18 +102,7 @@ export async function transferAnonymousUserData(
         "Guest conversion requires an existing registered destination.",
       );
     }
-    // Billing webhooks (including lifetime refunds) reference the checkout's
-    // original user ID. No local transfer can safely reconcile that identity.
-    if (
-      source.swipestatsTier !== "FREE" ||
-      source.isLifetime ||
-      source.subscriptionProviderId ||
-      source.subscriptionCurrentPeriodEnd
-    ) {
-      throw new Error(
-        "This guest account has billing history. Contact support to reconcile purchases and subscriptions before conversion; neither account has been changed.",
-      );
-    }
+    const billingFields = getGuestBillingTransfer(source, destination);
 
     // Do not silently choose which owned profile/history to retain. The unique
     // constraints also reject a concurrent collision and roll back everything.
@@ -145,6 +142,7 @@ export async function transferAnonymousUserData(
 
     // Explicit application-field allowlist: identity, security, consent and
     // destination billing fields must never be overwritten by guest defaults.
+    // Only the explicitly reconciled billingFields above can change billing.
     const mergeHistory = (current: unknown, incoming: unknown): unknown[] => {
       if (!Array.isArray(current) || !Array.isArray(incoming)) {
         throw new Error(
@@ -161,6 +159,7 @@ export async function transferAnonymousUserData(
       return [...unique.values()];
     };
     const fieldsToTransfer = {
+      ...billingFields,
       activeOnTinder: destination.activeOnTinder || source.activeOnTinder,
       activeOnHinge: destination.activeOnHinge || source.activeOnHinge,
       activeOnBumble: destination.activeOnBumble || source.activeOnBumble,
@@ -336,8 +335,11 @@ export async function transferAnonymousUserData(
       .set(fieldsToTransfer)
       .where(eq(userTable.id, toUserId));
     console.log(
-      `[Anonymous] Transferred application preferences (${Object.keys(fieldsToTransfer).length} fields); destination billing preserved`,
+      `[Anonymous] Transferred application preferences (${Object.keys(fieldsToTransfer).length} fields); billing reconciled`,
     );
+
+    // Preserve pending and future callbacks before deleting the original ID.
+    await recordGuestBillingTransferInTx(tx, fromUserId, toUserId);
 
     // Better Auth's native anonymous deletion is disabled. Delete here so the
     // resource transfer and old-account cleanup either commit together or roll

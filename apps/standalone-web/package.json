@@ -70,7 +70,8 @@
     "dev:server": "next dev --turbopack",
     "test:local-dev": "node --test scripts/local-dev.test.mjs",
     "dev:server:webpack": "next dev --webpack",
-    "og:build": "bun scripts/build-homepage-og.tsx"
+    "og:build": "bun scripts/build-homepage-og.tsx",
+    "test:billing-postgres": "bun test/fixtures/guest-billing-postgres.ts"
   },
   "dependencies": {
     "@ai-sdk/anthropic": "4.0.20",

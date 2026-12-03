@@ -13,7 +13,6 @@ import { cn } from "@/components/ui";
 import { useDomain } from "@/domain/react";
 import { useMutation } from "@tanstack/react-query";
 import { useState } from "react";
-import { useSearchParams } from "next/navigation";
 import {
   SWIPESTATS_PRICING,
   TIER_FEATURES,
@@ -31,16 +30,13 @@ export function SwipestatsPlusCard({
   className?: string;
   tinderId?: string;
 }) {
-  const { effectiveTier, session, isLoading } = useSubscription();
-  const searchParams = useSearchParams();
-  const needsAccount = !session?.user || session.user.isAnonymous === true;
+  const { effectiveTier } = useSubscription();
   const domain = useDomain();
   const { trackEvent } = useAnalytics();
   const [isProcessing, setIsProcessing] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [selectedPeriod, setSelectedPeriod] = useState<BillingPeriod>(() =>
-    searchParams.get("billingPeriod") === "lifetime" ? "lifetime" : "monthly",
-  );
+  const [selectedPeriod, setSelectedPeriod] =
+    useState<BillingPeriod>("monthly");
 
   const hasPremiumAccess =
     effectiveTier === "PLUS" || effectiveTier === "ELITE";
@@ -67,19 +63,7 @@ export function SwipestatsPlusCard({
     }),
   );
 
-  const goToAccount = (path: "/signup" | "/signin") => {
-    const returnTo = new URL(window.location.href);
-    returnTo.searchParams.set("billingPeriod", selectedPeriod);
-    window.location.assign(
-      `${path}?returnTo=${encodeURIComponent(returnTo.pathname + returnTo.search + returnTo.hash)}`,
-    );
-  };
-
   const handleUpgrade = () => {
-    if (needsAccount) {
-      goToAccount("/signup");
-      return;
-    }
     setError(null);
     setIsProcessing(true);
     trackEvent("upgrade_checkout_clicked", {
@@ -323,7 +307,7 @@ export function SwipestatsPlusCard({
 
             <button
               onClick={handleUpgrade}
-              disabled={isProcessing || isLoading}
+              disabled={isProcessing}
               className="mt-10 flex w-full cursor-pointer items-center justify-center gap-2 rounded-md bg-rose-600 px-3 py-2 text-center text-sm font-semibold text-white shadow-sm hover:bg-rose-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-600 disabled:cursor-not-allowed disabled:opacity-50"
             >
               {isProcessing ? (
@@ -331,29 +315,10 @@ export function SwipestatsPlusCard({
                   <Loader2 className="h-4 w-4 animate-spin" />
                   Processing...
                 </>
-              ) : isLoading ? (
-                "Loading account..."
-              ) : needsAccount ? (
-                "Create account to upgrade"
               ) : (
                 "Get access"
               )}
             </button>
-
-            {needsAccount && !isLoading && (
-              <div className="text-muted-foreground mt-3 text-center text-xs">
-                <p>
-                  Create an account to keep your purchase. Email is optional.
-                </p>
-                <button
-                  type="button"
-                  onClick={() => goToAccount("/signin")}
-                  className="mt-2 cursor-pointer underline underline-offset-4"
-                >
-                  Already have an account? Sign in
-                </button>
-              </div>
-            )}
 
             <p className="dark:text-muted-foreground mt-6 text-xs leading-5 text-gray-600">
               {selectedPeriod === "monthly"

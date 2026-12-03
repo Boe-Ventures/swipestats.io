@@ -54,10 +54,10 @@ export const billingRouter = {
       const user = await ctx.db.query.userTable.findFirst({
         where: eq(userTable.id, ctx.session.user.id),
       });
-      if (user?.isAnonymous !== false) {
+      if (!user) {
         throw new DomainError({
-          code: "FORBIDDEN",
-          message: "Create an account or sign in before purchasing Plus.",
+          code: "UNAUTHORIZED",
+          message: "Your session has expired. Please reload before purchasing.",
         });
       }
       if (getEffectiveTier(user) !== "FREE") {
@@ -67,11 +67,11 @@ export const billingRouter = {
         });
       }
       // Username-only accounts also have placeholder emails after registration.
-      const email = user.email
-        ?.toLowerCase()
-        .endsWith("@anonymous.swipestats.io")
-        ? undefined
-        : (user.email ?? undefined);
+      const email =
+        user.isAnonymous ||
+        user.email?.toLowerCase().endsWith("@anonymous.swipestats.io")
+          ? undefined
+          : (user.email ?? undefined);
 
       const checkout = await createUpgradeCheckout(
         user.id,

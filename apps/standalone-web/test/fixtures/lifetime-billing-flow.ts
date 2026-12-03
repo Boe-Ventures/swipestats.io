@@ -3,6 +3,10 @@ import assert from "node:assert/strict";
 import crypto from "node:crypto";
 import { mock } from "bun:test";
 import { call } from "@orpc/server";
+import { PgDialect } from "drizzle-orm/pg-core";
+import type { SQL } from "drizzle-orm";
+import type { TransactionClient } from "@/server/db";
+import { billingAccountAliasTable } from "@/server/db/schema";
 import type { DomainContext } from "@/server/domains/context";
 
 process.env.SKIP_ENV_VALIDATION = "1";
@@ -18,28 +22,67 @@ let user = {
   isAnonymous: false,
   swipestatsTier: "FREE",
   isLifetime: false,
-  subscriptionCurrentPeriodEnd: null,
+  subscriptionProviderId: null as string | null,
+  subscriptionCurrentPeriodEnd: null as Date | null,
 };
 let missingAccount = false;
 let updates = 0;
+const aliases = new Map<string, string>();
+const dialect = new PgDialect();
+const idIn = (where: SQL) => dialect.sqlToQuery(where).params[0] as string;
 const fakeDb = {
+  execute: async () => undefined,
   query: {
     userTable: { findFirst: async () => (missingAccount ? undefined : user) },
+    billingAccountAliasTable: {
+      findFirst: async ({ where }: { where: SQL }) => {
+        const userId = aliases.get(idIn(where));
+        return userId ? { userId } : undefined;
+      },
+    },
   },
-  update: () => ({
-    set: (values: Partial<typeof user>) => ({
-      where: () => ({
-        returning: async () => {
-          if (missingAccount) return [];
-          user = { ...user, ...values };
-          updates += 1;
-          return [{ id: user.id }];
-        },
+  select: () => ({
+    from: () => ({
+      where: (where: SQL) => ({
+        for: () => ({
+          limit: async () =>
+            missingAccount || idIn(where) !== user.id ? [] : [{ ...user }],
+        }),
       }),
     }),
   }),
+  insert: () => ({
+    values: async (value: { previousUserId: string; userId: string }) => {
+      aliases.set(value.previousUserId, value.userId);
+    },
+  }),
+  update: (table: unknown) => ({
+    set: (values: Partial<typeof user> & { userId?: string }) => ({
+      where: (where: SQL) => {
+        if (table === billingAccountAliasTable) {
+          for (const [originalId, currentId] of aliases) {
+            if (currentId === idIn(where))
+              aliases.set(originalId, values.userId!);
+          }
+          return Promise.resolve([]);
+        }
+        return {
+          returning: async () => {
+            if (missingAccount || idIn(where) !== user.id) return [];
+            user = { ...user, ...values };
+            updates += 1;
+            return [{ id: user.id }];
+          },
+        };
+      },
+    }),
+  }),
 };
-await mock.module("@/server/db", () => ({ db: fakeDb }));
+await mock.module("@/server/db", () => ({
+  db: fakeDb,
+  withTransaction: async (callback: (tx: unknown) => unknown) =>
+    callback(fakeDb),
+}));
 await mock.module("@/server/services/analytics.service", () => ({
   trackServerEvent: () => undefined,
 }));
@@ -87,12 +130,10 @@ const context = {
 } as unknown as DomainContext;
 const input = { tier: "PLUS" as const, billingPeriod: "lifetime" as const };
 
-// No checkout may bind a purchase to a disposable guest ID.
+// Guests may buy immediately; account creation is never a checkout prerequisite.
 user.isAnonymous = true;
-await assert.rejects(call(billingRouter.createCheckout, input, { context }), {
-  code: "FORBIDDEN",
-});
-assert.equal(checkoutCalls.length, 0);
+await call(billingRouter.createCheckout, input, { context });
+assert.equal(checkoutCalls.at(-1)?.[2]?.checkoutData?.email, undefined);
 user.isAnonymous = false;
 await call(billingRouter.createCheckout, input, { context });
 const checkout = checkoutCalls.at(-1)?.[2];
@@ -118,10 +159,11 @@ const attributes = {
 async function deliver(
   changes: Record<string, unknown> = {},
   signatureValid = true,
+  eventName = "order_created",
 ) {
   const body = JSON.stringify({
     meta: {
-      event_name: "order_created",
+      event_name: eventName,
       test_mode: true,
       custom_data: checkout?.checkoutData?.custom,
     },
@@ -136,7 +178,7 @@ async function deliver(
       method: "POST",
       headers: {
         "X-Signature": signatureValid ? signature : "0".repeat(64),
-        "X-Event-Name": "order_created",
+        "X-Event-Name": eventName,
       },
       body,
     }),
@@ -171,6 +213,67 @@ await assert.rejects(call(billingRouter.createCheckout, input, { context }), {
   code: "CONFLICT",
 });
 assert.equal(checkoutCalls.length, before);
+const { getGuestBillingTransfer, recordGuestBillingTransferInTx } =
+  await import("@/server/services/billing-account.service");
+const tx = fakeDb as unknown as TransactionClient;
+const free = {
+  ...user,
+  id: "fixture-registered",
+  isAnonymous: false,
+  swipestatsTier: "FREE" as const,
+  isLifetime: false,
+  subscriptionProviderId: null,
+  subscriptionCurrentPeriodEnd: null,
+};
+const paidGuest = {
+  ...user,
+  isAnonymous: true,
+  swipestatsTier: "PLUS" as const,
+};
+const fields = getGuestBillingTransfer(paidGuest, free);
+await recordGuestBillingTransferInTx(tx, user.id, free.id);
+user = { ...free, ...fields };
+assert.equal((await deliver()).status, 200); // Callback to the old guest ID resolves to its authenticated owner.
+assert.equal(user.isLifetime, true);
+assert.equal(user.swipestatsTier, "PLUS");
+assert.throws(
+  () =>
+    getGuestBillingTransfer(paidGuest, {
+      ...free,
+      swipestatsTier: "ELITE",
+      isLifetime: true,
+    }),
+  /Both accounts have billing history/,
+);
+assert.deepEqual(
+  getGuestBillingTransfer(
+    { ...free, isAnonymous: true },
+    { ...free, swipestatsTier: "ELITE", isLifetime: true },
+  ),
+  {},
+);
+assert.throws(
+  () => getGuestBillingTransfer({ ...paidGuest, isAnonymous: false }, free),
+  /authenticated guest/,
+);
+
+// Conversion may precede fulfillment: the alias is saved even with no paid flag yet.
+user = { ...free };
+assert.equal((await deliver()).status, 200);
+assert.equal(user.swipestatsTier, "PLUS");
+assert.equal(user.isLifetime, true);
+assert.equal(
+  (
+    await deliver(
+      { status: "refunded", refunded: true },
+      true,
+      "order_refunded",
+    )
+  ).status,
+  409,
+);
+assert.equal(user.swipestatsTier, "PLUS");
+assert.equal(user.isLifetime, true);
 console.log(
-  "PASS checkout identity -> signed webhook -> confirmed billing status; rejected unpaid/refunded/wrong-environment/missing-account cases; repeated delivery and duplicate checkout guards",
+  "PASS guest checkout, signed fulfillment, confirmed status, and callbacks on both sides of authenticated account conversion",
 );
