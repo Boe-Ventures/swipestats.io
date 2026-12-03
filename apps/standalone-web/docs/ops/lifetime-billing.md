@@ -96,7 +96,3 @@ Run `bun check` before a PR. Browser QA should check guest signup and existing-u
 sign-in return to the chosen plan; registered username-only checkout prompts for a
 receipt email; delayed activation shows no false success; and confirmed access
 refreshes the session. Unit/integration fixtures do not replace that browser QA.
-
-The review branch has an exact-name `git.deploymentEnabled: false` rule in the web
-Vercel configuration so opening or updating its PR does not deploy a preview.
-Remove that branch-only rule when preview deployment is explicitly authorized.
