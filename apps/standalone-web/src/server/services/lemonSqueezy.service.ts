@@ -1,6 +1,8 @@
+import { campaignConversionTable } from "@/server/db/schema";
+import { scheduleCampaignDelivery } from "./campaign-conversion.service";
+import type { resolveAttribution } from "./attribution-context.service";
 import { db } from "@/server/db";
 import { billingCheckoutTable } from "@/server/db/schema";
-import type { Acquisition } from "@/lib/analytics/acquisition";
 import {
   lemonSqueezySetup,
   createCheckout,
@@ -140,7 +142,11 @@ export async function createUpgradeCheckout(
   tier: SwipestatsTier,
   billingPeriod: BillingPeriod,
   surface: BillingSurface = "unknown",
-  acquisition: Acquisition | null = null,
+  attribution: ReturnType<typeof resolveAttribution> = {
+    acquisition: null,
+    advertising: null,
+    analyticsConsent: null,
+  },
 ): Promise<CheckoutResult> {
   const variantId = LEMON_SQUEEZY_CONFIG.variants[tier][billingPeriod];
   const checkoutAttemptId = createId("chk");
@@ -158,7 +164,7 @@ export async function createUpgradeCheckout(
     userId,
     providerVariantId: variantId,
     testMode: !env.NEXT_PUBLIC_IS_PRODUCTION,
-    acquisition,
+    ...attribution,
   });
 
   const { data, error } = await createCheckout(
@@ -189,6 +195,20 @@ export async function createUpgradeCheckout(
   if (!data?.data?.attributes?.url) {
     throw new Error("Checkout URL not returned from LemonSqueezy");
   }
+
+  await db
+    .insert(campaignConversionTable)
+    .values({
+      id: checkoutAttemptId,
+      userId,
+      eventName: "InitiateCheckout",
+      occurredAt: new Date(),
+      nextAttemptAt: new Date(),
+      testMode: !env.NEXT_PUBLIC_IS_PRODUCTION,
+      ...attribution,
+    })
+    .onConflictDoNothing();
+  scheduleCampaignDelivery(checkoutAttemptId);
 
   return {
     checkoutUrl: data.data.attributes.url,

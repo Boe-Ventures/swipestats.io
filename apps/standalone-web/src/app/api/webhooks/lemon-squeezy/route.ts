@@ -1,3 +1,7 @@
+import {
+  paymentAnalyticsContext,
+  scheduleCampaignDelivery,
+} from "@/server/services/campaign-conversion.service";
 import { recordSubscriptionOrder } from "@/server/services/billing-payment.service";
 import { and, eq } from "drizzle-orm";
 import { NextResponse } from "next/server";
@@ -346,7 +350,12 @@ export async function POST(request: Request) {
               ? "payment_recorded"
               : "payment_exists";
         details = { order_id: payment.orderId };
+        if (eventName === "order_created") scheduleCampaignDelivery(payment.id);
         if (created && payment.userId) {
+          const attribution = await paymentAnalyticsContext(
+            payment.checkoutAttemptId,
+            payment.userId,
+          );
           if (variantInfo.billingPeriod === "lifetime") {
             trackServerEvent(
               payment.userId,
@@ -375,7 +384,12 @@ export async function POST(request: Request) {
               checkoutAttemptId: payment.checkoutAttemptId ?? undefined,
               testMode: payment.testMode,
             },
-            { eventId: payment.id, timestamp: payment.paidAt },
+            {
+              eventId: payment.id,
+              timestamp: payment.paidAt,
+              captureRequestIp: false,
+              ...attribution,
+            },
           );
         }
         break;

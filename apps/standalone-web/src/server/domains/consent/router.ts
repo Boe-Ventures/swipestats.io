@@ -1,9 +1,10 @@
+import { clearAttributionForUser } from "@/server/services/campaign-conversion.service";
 import { z } from "zod";
 import { eq } from "drizzle-orm";
 import { DomainError } from "@/server/domains/error";
 
 import { protectedProcedure } from "@/server/domains/procedure";
-import { billingCheckoutTable, userTable } from "@/server/db/schema";
+import { userTable } from "@/server/db/schema";
 import {
   CONSENT_VERSION,
   normalizeConsent,
@@ -68,11 +69,11 @@ export const consentRouter = {
         .set({ analyticsConsent: record })
         .where(eq(userTable.id, ctx.session.user.id));
 
-      if (!record.preferences.analytics) {
-        await ctx.db
-          .update(billingCheckoutTable)
-          .set({ acquisition: null })
-          .where(eq(billingCheckoutTable.userId, ctx.session.user.id));
+      if (!record.preferences.analytics || !record.preferences.advertising) {
+        await clearAttributionForUser(ctx.session.user.id, {
+          analytics: !record.preferences.analytics,
+          advertising: !record.preferences.advertising,
+        });
       }
 
       // On grant, set the user's traits in analytics - server-side, so this is

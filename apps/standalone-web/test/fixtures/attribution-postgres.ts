@@ -17,6 +17,78 @@ import {
 } from "@/lib/analytics/acquisition.client";
 
 const connection = process.env.ATTRIBUTION_TEST_DATABASE_URL!;
+process.env.ZERNIO_CONVERSIONS_MODE = "test";
+process.env.ZERNIO_PROFILE_ID = "fictional-profile";
+process.env.ZERNIO_META_ACCOUNT_ID = "fictional-meta-account";
+process.env.ZERNIO_META_PIXEL_ID = "fictional-meta-pixel";
+process.env.ZERNIO_META_TEST_CODE = "TEST_FICTIONAL";
+process.env.VERCEL_ENV = "development";
+const tasks: Promise<unknown>[] = [];
+await mock.module("@vercel/functions", () => ({
+  waitUntil: (task: Promise<unknown>) => tasks.push(task),
+  ipAddress: () => undefined,
+}));
+const flushTasks = async () => {
+  await Promise.allSettled(tasks.splice(0));
+};
+const requests: {
+  body: {
+    events: Record<string, unknown>[];
+    destinations: unknown[];
+    testCode?: string;
+    mode?: string;
+  };
+  key: string | null;
+}[] = [];
+let rejectPurchase = true;
+let accountPlatform = "metaads";
+const originalFetch = globalThis.fetch;
+globalThis.fetch = (async (url, init) => {
+  if (url === "https://zernio.com/api/v1/accounts/fictional-meta-account")
+    return Response.json({
+      account: {
+        platform: accountPlatform,
+        profileId: "fictional-profile",
+        isActive: true,
+      },
+    });
+  assert.equal(
+    url,
+    "https://zernio.com/api/v1/events",
+    "No live services in fixtures",
+  );
+  assert.ok(typeof init?.body === "string");
+  const body = JSON.parse(init.body) as (typeof requests)[number]["body"];
+  requests.push({
+    body,
+    key: new Headers(init?.headers).get("Idempotency-Key"),
+  });
+  if (body.mode === "async")
+    return Response.json(
+      {
+        eventsReceived: 1,
+        stored: true,
+        queuedDestinations: 1,
+        destinations: [],
+      },
+      { status: 202 },
+    );
+  const failed = rejectPurchase && body.events[0]?.eventName === "Purchase";
+  return Response.json({
+    eventsReceived: 1,
+    stored: false,
+    testCode: "TEST_FICTIONAL",
+    destinations: [
+      {
+        accountId: "fictional-meta-account",
+        destinationId: "fictional-meta-pixel",
+        platform: "metaads",
+        eventsSent: failed ? 0 : 1,
+        eventsFailed: failed ? 1 : 0,
+      },
+    ],
+  });
+}) as typeof fetch;
 assert.equal(new URL(connection).hostname, "127.0.0.1");
 assert.equal(
   new URL(connection).pathname,
@@ -69,6 +141,18 @@ const { POST } = await import("@/app/api/webhooks/lemon-squeezy/route");
 const { transferAnonymousUserData } =
   await import("@/server/services/anonymous.service");
 const { readAcquisition } = await import("@/lib/analytics/acquisition");
+const { captureAttribution, getAttribution } =
+  await import("@/lib/analytics/attribution.client");
+const { resolveAttribution } =
+  await import("@/server/services/attribution-context.service");
+const { deliverCampaignConversions, recordUploadConversion } =
+  await import("@/server/services/campaign-conversion.service");
+const { GET: runConversions } =
+  await import("@/app/api/cron/campaign-conversions/route");
+Object.defineProperty(globalThis, "document", {
+  value: { cookie: "" },
+  configurable: true,
+});
 const storage = new Map<string, string>();
 Object.defineProperty(globalThis, "window", { value: {}, configurable: true });
 Object.defineProperty(globalThis, "localStorage", {
@@ -160,7 +244,7 @@ try {
   assert.ok(guest && member);
   const context = {
     db,
-    headers: new Headers(),
+    headers: new Headers({ "user-agent": "Fictional Browser" }),
     analyticsConsent: null,
     session: { user: guest, session: { id: "fictional-session" } },
   };
@@ -169,7 +253,7 @@ try {
   captureAcquisition(href, "");
   assert.equal(getAcquisition(), null);
   consent(true);
-  captureAcquisition(href, "");
+  captureAttribution(href, "");
   const touch = getAcquisition()!;
   assert.equal(touch.adId, "789");
   assert.ok(!JSON.stringify(touch).includes("private"));
@@ -186,8 +270,7 @@ try {
     {
       tier: "PLUS",
       billingPeriod: "lifetime",
-      acquisition: touch,
-      acquisitionConsentVersion: CONSENT_VERSION,
+      attribution: getAttribution(),
     },
     { context: context as unknown as DomainContext },
   );
@@ -195,6 +278,63 @@ try {
   const [checkout] = await db.select().from(schema.billingCheckoutTable);
   assert.equal(checkout?.id, custom.checkout_attempt_id);
   assert.deepEqual(checkout?.acquisition, touch);
+  assert.ok(checkout?.advertising?.fbc?.endsWith(".never-retain"));
+  await flushTasks();
+  const adsOnly = {
+    ...getAttribution()!,
+    consent: {
+      ...getAttribution()!.consent!,
+      preferences: { ...ALL_ON, analytics: false },
+    },
+  };
+  assert.equal(
+    resolveAttribution(adsOnly, context.headers, null).acquisition,
+    null,
+  );
+  assert.ok(resolveAttribution(adsOnly, context.headers, null).advertising);
+  assert.equal(
+    resolveAttribution(getAttribution(), new Headers({ "sec-gpc": "1" }), null)
+      .advertising,
+    null,
+  );
+  assert.equal(
+    resolveAttribution(
+      {
+        ...getAttribution(),
+        consent: { ...getAttribution()!.consent!, version: 1 },
+      },
+      context.headers,
+      null,
+    ).advertising,
+    null,
+  );
+  const denied = {
+    preferences: ALL_OFF,
+    version: CONSENT_VERSION,
+    decidedAt: new Date().toISOString(),
+  };
+  assert.equal(
+    resolveAttribution(getAttribution(), context.headers, denied).advertising,
+    null,
+  );
+  const upload = await recordUploadConversion(
+    context as unknown as DomainContext,
+    "fictional-confirmed-upload",
+    getAttribution(),
+  );
+  await recordUploadConversion(
+    context as unknown as DomainContext,
+    "fictional-confirmed-upload",
+    getAttribution(),
+  );
+  assert.ok(upload?.acquisition);
+  await flushTasks();
+
+  assert.equal(
+    requests.filter((r) => r.body.events[0]?.eventName === "UploadCompleted")
+      .length,
+    1,
+  );
 
   // Account conversion before webhook: frozen checkout moves, provider metadata does not.
   await transferAnonymousUserData(guest.id, member.id);
@@ -204,6 +344,100 @@ try {
   ]);
   for (const response of responses)
     assert.equal(response.status, 200, await response.text());
+  await flushTasks();
+  const conversionId = "lemon_squeezy:test:order:test-order";
+  let conversion = await db.query.campaignConversionTable.findFirst({
+    where: eq(schema.campaignConversionTable.id, conversionId),
+  });
+  assert.equal(
+    conversion?.acceptedAt,
+    null,
+    "HTTP 200 with a failed destination is not delivery",
+  );
+  assert.equal(conversion?.lastError, "zernio_destination_not_accepted");
+  assert.equal(conversion?.userId, member.id);
+  rejectPurchase = false;
+  await db
+    .update(schema.campaignConversionTable)
+    .set({ nextAttemptAt: new Date(0) })
+    .where(eq(schema.campaignConversionTable.id, conversionId));
+  await Promise.all([
+    deliverCampaignConversions(conversionId),
+    deliverCampaignConversions(conversionId),
+  ]);
+  conversion = await db.query.campaignConversionTable.findFirst({
+    where: eq(schema.campaignConversionTable.id, conversionId),
+  });
+  assert.ok(conversion?.acceptedAt);
+  const { sendZernioConversion, conversionDeliveryMode } =
+    await import("@/server/clients/zernio-conversions.client");
+  const { env } = await import("@/env");
+  const liveConfig = {
+    ...env,
+    ZERNIO_CONVERSIONS_MODE: "live" as const,
+    NEXT_PUBLIC_IS_PRODUCTION: true,
+  };
+  assert.equal(conversionDeliveryMode(true, liveConfig), false);
+  assert.equal(conversionDeliveryMode(false, env), false);
+  assert.equal(
+    conversionDeliveryMode(false, {
+      ...liveConfig,
+      NEXT_PUBLIC_IS_PRODUCTION: false,
+    }),
+    false,
+  );
+  assert.equal(
+    conversionDeliveryMode(false, {
+      ...liveConfig,
+      ZERNIO_CONVERSIONS_MODE: "off",
+    }),
+    false,
+  );
+  accountPlatform = "googleads";
+  const beforeWrongAccount = requests.length;
+  await assert.rejects(
+    sendZernioConversion(conversion),
+    /zernio_destination_mismatch/,
+  );
+  assert.equal(requests.length, beforeWrongAccount);
+  accountPlatform = "metaads";
+  const liveRow = {
+    ...conversion,
+    id: "fictional-live-check",
+    testMode: false,
+  };
+  await sendZernioConversion(liveRow, liveConfig);
+  assert.equal(requests.at(-1)?.body.mode, "async");
+  assert.equal(requests.at(-1)?.body.testCode, undefined);
+  await assert.rejects(
+    sendZernioConversion({ ...liveRow, testMode: true }, liveConfig),
+    /delivery_disabled/,
+  );
+
+  const purchaseRequests = requests.filter(
+    (r) =>
+      r.body.events[0]?.eventName === "Purchase" &&
+      r.body.events[0]?.eventId === conversionId,
+  );
+  assert.equal(purchaseRequests.length, 2);
+  assert.equal(purchaseRequests[0]?.key, purchaseRequests[1]?.key);
+  assert.deepEqual(
+    purchaseRequests[0]?.body.events,
+    purchaseRequests[1]?.body.events,
+  );
+  assert.equal(purchaseRequests[0]?.body.events[0]?.value, 49);
+  assert.equal(purchaseRequests[0]?.body.events[0]?.currency, "EUR");
+  assert.equal(purchaseRequests[0]?.body.testCode, "TEST_FICTIONAL");
+  assert.deepEqual(purchaseRequests[0]?.body.destinations, [
+    {
+      accountId: "fictional-meta-account",
+      destinationId: "fictional-meta-pixel",
+    },
+  ]);
+  assert.ok(!JSON.stringify(purchaseRequests).includes("matchCount"));
+  assert.ok(!JSON.stringify(purchaseRequests).includes("email"));
+  assert.deepEqual(payEvents()[0]?.meta.acquisition, touch);
+  assert.equal(payEvents()[0]?.meta.captureRequestIp, false);
   assert.equal(payEvents().length, 1);
   assert.equal(payEvents()[0]?.user, member.id);
   assert.equal(payEvents()[0]?.props.amount, 4900);
@@ -325,7 +559,21 @@ try {
     ...context,
     session: { user: member, session: { id: "member-session" } },
   };
+  const beforeDenial = requests.length;
+  const pending = await recordUploadConversion(
+    memberContext as unknown as DomainContext,
+    "pending-revoked-upload",
+    getAttribution(),
+  );
+  // Await its first attempt, then make a fresh pending row without invoking delivery.
+  await flushTasks();
+  assert.ok(pending);
+  await db
+    .update(schema.campaignConversionTable)
+    .set({ acceptedAt: null })
+    .where(eq(schema.campaignConversionTable.id, pending.id));
   consent(false);
+  assert.equal(getAttribution()?.advertising, null);
   assert.equal(getAcquisition(), null);
   await call(billingRouter.clearAcquisition, undefined, {
     context: memberContext as unknown as DomainContext,
@@ -334,9 +582,34 @@ try {
     (await db.query.billingCheckoutTable.findFirst())?.acquisition,
     null,
   );
+  await flushTasks();
+  const afterDenial = requests.length;
+  await deliverCampaignConversions();
+  assert.equal(requests.length, afterDenial);
+  assert.ok(afterDenial >= beforeDenial);
+  assert.equal(
+    (
+      await db.query.campaignConversionTable.findFirst({
+        where: eq(schema.campaignConversionTable.id, pending.id),
+      })
+    )?.advertising,
+    null,
+  );
+  assert.equal(
+    (
+      await runConversions(
+        new Request("http://localhost/api/cron/campaign-conversions"),
+      )
+    ).status,
+    401,
+  );
   await call(
     billingRouter.createCheckout,
-    { tier: "PLUS", billingPeriod: "monthly", acquisition: touch },
+    {
+      tier: "PLUS",
+      billingPeriod: "monthly",
+      attribution: { acquisition: touch },
+    },
     { context: memberContext as unknown as DomainContext },
   );
   assert.equal(
@@ -363,15 +636,22 @@ try {
     "subscription_created",
   );
   assert.equal(payEvents().length, beforeActivation);
+  await flushTasks();
   await db.delete(schema.userTable).where(eq(schema.userTable.id, member.id));
   assert.equal((await db.select().from(schema.billingCheckoutTable)).length, 0);
   for (const row of await db.select().from(schema.billingPaymentTable)) {
     assert.equal(row.userId, null);
     assert.equal(row.checkoutAttemptId, null);
   }
+  assert.equal(
+    (await db.select().from(schema.campaignConversionTable)).length,
+    0,
+  );
   console.log(
-    "Attribution PostgreSQL regression passed: consent, delayed return, checkout, guest transfer, concurrent signed webhooks, actual money, refunds and deletion.",
+    "Attribution PostgreSQL regression passed: Meta consent, explicit destination, failed delivery retry, Amplitude attribution, consent, delayed return, checkout, guest transfer, concurrent signed webhooks, actual money, refunds and deletion.",
   );
 } finally {
+  await flushTasks();
+  globalThis.fetch = originalFetch;
   await sql.end();
 }

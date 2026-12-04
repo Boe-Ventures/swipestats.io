@@ -1,3 +1,4 @@
+import type { AdvertisingContext } from "@/lib/analytics/advertising";
 import type {
   PersonFields as LovePersonFields,
   ProfileFields as LoveProfileFields,
@@ -3549,6 +3550,8 @@ export const billingCheckoutTable = pgTable(
     providerVariantId: t.text().notNull(),
     testMode: t.boolean().notNull(),
     acquisition: t.jsonb().$type<Acquisition>(),
+    advertising: t.jsonb().$type<AdvertisingContext>(),
+    analyticsConsent: t.jsonb().$type<ConsentRecord>(),
     createdAt: t.timestamp({ withTimezone: true }).defaultNow().notNull(),
   }),
   (t) => [index("billing_checkout_user_idx").on(t.userId)],
@@ -3582,5 +3585,36 @@ export const billingPaymentTable = pgTable(
       "billing_payment_amount_check",
       sql`${t.amount} >= 0 AND ${t.refundedAmount} >= 0 AND ${t.refundedAmount} <= ${t.amount}`,
     ),
+  ],
+);
+
+// Server-confirmed funnel facts and a bounded delivery queue to Zernio/Meta.
+export const campaignConversionTable = pgTable(
+  "campaign_conversion",
+  (t) => ({
+    id: t.text().primaryKey(),
+    userId: t
+      .text()
+      .notNull()
+      .references(() => userTable.id, { onDelete: "cascade" }),
+    eventName: t
+      .text()
+      .$type<"UploadCompleted" | "InitiateCheckout" | "Purchase">()
+      .notNull(),
+    occurredAt: t.timestamp({ withTimezone: true }).notNull(),
+    testMode: t.boolean().notNull(),
+    acquisition: t.jsonb().$type<Acquisition>(),
+    advertising: t.jsonb().$type<AdvertisingContext>(),
+    analyticsConsent: t.jsonb().$type<ConsentRecord>(),
+    amount: t.integer(),
+    currency: t.text(),
+    acceptedAt: t.timestamp({ withTimezone: true }),
+    attempts: t.integer().default(0).notNull(),
+    nextAttemptAt: t.timestamp({ withTimezone: true }).defaultNow().notNull(),
+    lastError: t.text(),
+  }),
+  (t) => [
+    index("campaign_conversion_user_idx").on(t.userId),
+    index("campaign_conversion_delivery_idx").on(t.acceptedAt, t.nextAttemptAt),
   ],
 );

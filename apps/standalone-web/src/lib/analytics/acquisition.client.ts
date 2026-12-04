@@ -15,7 +15,11 @@ export function clearAcquisition(): void {
   }
 }
 
-export function captureAcquisition(href: string, referrer: string): void {
+export function captureAcquisition(
+  href: string,
+  referrer: string,
+  capturedAt = Date.now(),
+): void {
   const consent = getStoredConsent();
   if (
     isGpcEnabled() ||
@@ -25,7 +29,7 @@ export function captureAcquisition(href: string, referrer: string): void {
     clearAcquisition();
     return;
   }
-  const touch = acquisitionFromUrl(href, referrer);
+  const touch = acquisitionFromUrl(href, referrer, capturedAt);
   if (touch) {
     try {
       localStorage.setItem(KEY, JSON.stringify(touch));

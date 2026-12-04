@@ -1,3 +1,4 @@
+import { recordUploadConversion } from "@/server/services/campaign-conversion.service";
 import { DomainError } from "@/server/domains/error";
 import { z } from "zod";
 
@@ -223,6 +224,7 @@ export const profileRouter = {
         country: z.string().optional(),
         consentPhotos: z.boolean().optional(),
         consentWork: z.boolean().optional(),
+        attribution: z.unknown().optional(),
       }),
     )
     .handler(async ({ context: ctx, input }) => {
@@ -245,6 +247,7 @@ export const profileRouter = {
           sessionId: ctx.session.session.id,
         });
         if (preparedUpload.committedProfile) {
+          await recordUploadConversion(ctx, input.uploadId, input.attribution);
           await captureUploadLocation(
             ctx.session.user.id,
             detectedLocation,
@@ -316,18 +319,31 @@ export const profileRouter = {
               transientUpload: preparedUpload.binding,
             });
 
-        trackServerEvent(ctx.session.user.id, "tinder_profile_created", {
-          tinderId: result.profile.tinderId,
-          matchCount: result.metrics.matchCount,
-          messageCount: result.metrics.messageCount,
-          photoCount: result.metrics.photoCount,
-          usageDays: result.metrics.usageDays,
-          hasPhotos: result.metrics.hasPhotos,
-          processingTimeMs: result.metrics.processingTimeMs,
-          jsonSizeMB: result.metrics.jsonSizeMB,
-          consentPhotos: input.consentPhotos ?? true,
-          consentWork: input.consentWork ?? true,
-        });
+        const campaign = await recordUploadConversion(
+          ctx,
+          input.uploadId,
+          input.attribution,
+        );
+        trackServerEvent(
+          ctx.session.user.id,
+          "tinder_profile_created",
+          {
+            tinderId: result.profile.tinderId,
+            matchCount: result.metrics.matchCount,
+            messageCount: result.metrics.messageCount,
+            photoCount: result.metrics.photoCount,
+            usageDays: result.metrics.usageDays,
+            hasPhotos: result.metrics.hasPhotos,
+            processingTimeMs: result.metrics.processingTimeMs,
+            jsonSizeMB: result.metrics.jsonSizeMB,
+            consentPhotos: input.consentPhotos ?? true,
+            consentWork: input.consentWork ?? true,
+          },
+          {
+            consent: campaign?.analyticsConsent ?? null,
+            acquisition: campaign?.acquisition,
+          },
+        );
 
         await captureUploadLocation(
           ctx.session.user.id,

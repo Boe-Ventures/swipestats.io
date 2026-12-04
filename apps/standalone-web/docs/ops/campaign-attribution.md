@@ -1,156 +1,214 @@
-# Campaign attribution and initial payments
+# Meta conversion loop and campaign attribution
 
-The first-party acquisition model is the last tagged external landing within
-30 days before checkout. It is not an incrementality claim or a complete
-multi-touch model. Bifrost sends readable UTMs plus provider IDs in `utm_id`,
-`adset_id` and `ad_id`. SwipeStats accepts these exact keys.
+The loop is Bifrost campaign creation, real Meta delivery, SwipeStats funnel
+activity, and server-confirmed conversions back to Meta through Zernio.
+Bifrost does not need to receive conversion events. An agent can reconcile
+Bifrost's authored campaign/creative mappings, Meta/Zernio delivery results,
+and SwipeStats database facts directly. Amplitude is an analytical mirror.
 
-## Data path
+## Implemented path
 
-1. After analytics consent, the browser retains only source, medium, campaign,
-   content, campaign/ad-set/ad IDs and the touch timestamp in localStorage.
-   Full URLs, referrers, click IDs and dating-profile data are not retained here.
-   Direct returns and internal SwipeStats UTMs do not replace that touch.
-2. The upgrade component submits the current consent version with the touch.
-   The server checks shape, age, GPC and any saved denial. Missing consent
-   evidence produces an unattributed checkout, not a blocked purchase.
-3. `billing_checkout` freezes the snapshot under the existing `chk_` attempt
-   ID before contacting LemonSqueezy. Provider custom data contains only this
-   reference, user ID, product line and checkout surface. It does not receive
-   the campaign snapshot. Failed attempts are not payments.
-4. Signed `order_created` notifications for a known subscription variant must
-   be paid and carry the provider total, currency, mode and creation time.
-   `billing_payment` is unique by provider, mode and order ID. For Lifetime,
-   payment insertion and entitlement grant commit in one transaction.
-5. Only the new payment emits `billing_payment_successful`, using provider
-   cents (including tax, after discounts), not a catalogue price. The payment
-   ID becomes Amplitude's insert ID and a deterministic PostHog UUID.
-   Subscription activation is not used as payment evidence.
-6. Refunds update a cumulative refunded amount. Replays cannot reduce it or
-   reactivate the same refunded order. Partial refunds retain Lifetime access;
-   full refunds revoke it unless another recorded Lifetime purchase remains.
+1. Bifrost sends readable UTMs plus stable Meta campaign, ad-set and ad IDs in
+   `utm_id`, `adset_id` and `ad_id`. Resolve these against Bifrost's existing
+   `platform_campaign`/`platform_ad` records within the correct brand/platform.
+2. After analytics consent, the browser retains the last tagged external
+   landing within 30 days. Internal SwipeStats UTMs and direct returns do not
+   replace it. The snapshot contains only source, medium, campaign/content,
+   stable IDs and the original landing time.
+3. Advertising is a separate opt-in. Consent version 2 explains Meta/Zernio
+   conversion sharing; old decisions require renewal. Only then do we retain
+   `fbc` from an actual `fbclid` or existing `_fbc`, and optional existing `_fbp`.
+   We do not load a pixel, mint an `_fbp`, or install Zernio's automatic site tag.
+   GPC blocks both attribution categories in this path.
+4. Canonical Tinder and Hinge create-profile routes record `UploadCompleted`
+   after the server confirms the upload, with one ID per upload attempt.
+   Their committed retry can recover the queue record without duplicating it.
+   Subsequent update/merge endpoints are outside this acquisition funnel.
+   Hinge's create route can also absorb an existing profile; these are completed
+   imports, not unique new-user counts. Export-guide intent is not completion.
+5. `billing_checkout` freezes acquisition, advertising context and analytics
+   consent under the checkout attempt. Once LemonSqueezy returns a checkout
+   URL, record `InitiateCheckout`. Provider custom data carries only the attempt
+   reference and existing user/product/surface metadata.
+6. Signed paid `order_created` notifications create one `billing_payment`,
+   keyed by provider, test/live mode and order ID. Use the provider's actual
+   cents and currency, including discounts and tax. In the same transaction,
+   enqueue a positive-value `Purchase` and grant Lifetime access where relevant.
+   Subscription activation and success-page reloads do not create purchases.
+7. The `campaign_conversion` row stores the consented snapshot and delivery
+   state. An immediate attempt plus a bounded cron retries delivery. Every
+   attempt retains the event ID and event timestamp. Identical request bodies
+   reuse an idempotency key; consent/ownership changes may change that request
+   key while the event ID continues to deduplicate the conversion.
+   Row locks prevent concurrent local sends. The explicit destination override
+   sends only to the configured Meta account/pixel, never all profile destinations.
+   A read verifies the connected account belongs to the configured profile and
+   is active on Meta before sending any conversion data.
+8. For live events, Zernio's async API stores the event and queues destination
+   delivery. `accepted_at` means handed to Zernio, not accepted or attributed by
+   Meta. Query Zernio's event/delivery API to establish those later states.
+   Test events use sync mode and require one accepted event from the exact
+   configured Meta destination. HTTP 200 alone is not success.
+9. Existing server upload and payment analytics events receive the frozen
+   `acquisition` property only with current analytics consent. Amplitude and
+   PostHog retain their existing event names. The payment ID remains Amplitude's
+   insert ID and a deterministic PostHog UUID. Click IDs and advertising context
+   never enter these analytics event properties.
 
-Guest signup transfers the saved checkout and payment ownership, so a provider
-webhook with the original guest user ID resolves the current checkout owner.
-Account deletion removes checkout snapshots and nulls financial-record owner
-references. Rejection/withdrawal clears browser storage and saved checkout
-attribution for the current account, including guest sessions.
+Meta receives the generic event name, stable event ID/time, a fixed public
+source URL, user agent, pseudonymous app identifier and consented Meta click
+identifiers. Purchases also include actual amount/currency. No dating-profile
+IDs, messages, matches, demographics, photos, profile metrics, raw URLs, email
+addresses or phone numbers are sent by this integration. Both advertising and
+analytics may be independently enabled. Missing click identifiers mean no Meta
+send; missing acquisition means unattributed rather than a blocked purchase.
 
-## Reading results
+## Consent, identity and retention
 
-The database payment record is authoritative. Analytics fan-out is best effort,
-not a durable outbox: a crash after commit can omit an analytics event. Do not
-reconstruct financial totals by counting analytics delivery attempts.
-An order first observed through a refund is also recorded without emitting a
-payment event. Partial refunds still grant retained Lifetime access even when
-the original paid-order notification arrives later.
+Request snapshots require the current explicit consent version. GPC and saved
+server denials override them. Anonymous sessions retain local-only consent;
+the allowed snapshot is submitted with the authenticated upload/checkout.
+Guest signup transfers checkout, payment and conversion ownership before guest
+deletion. Provider metadata may still name the old guest, so saved checkout
+ownership is authoritative. Before sending, the worker rechecks current durable
+advertising denial and snapshot validity.
 
-Example initial-order acquisition report, retaining unattributed purchases:
+Withdrawal removes the respective acquisition/advertising context from saved
+checkouts and conversion rows, including pending delivery. Already transmitted
+provider events cannot be unsent by clearing local context. Account deletion
+cascades conversion/context rows and nulls financial-record owner pointers.
+Advertising identifiers expire after 30 days; pending events older than six days
+are not sent with a rewritten timestamp. Financial records remain available
+without those identifiers. The expiry is an eligibility bound, not a background
+purge of all historical sent snapshots; withdrawal/account deletion erase them.
+
+Refunds update cumulative refunded cents without reducing a later refund on
+replay. Partial refunds retain Lifetime access, including when first observed
+before the original paid-order webhook. Full refunds revoke that purchase's
+access unless another recorded unrefunded Lifetime payment remains. Refunds do
+not emit a second Purchase or retract an already delivered Meta Purchase.
+Refund-first orders are recorded without emitting the original payment event.
+
+## Agent reconciliation, no Bifrost relay required
+
+Keep three results distinct: app-confirmed business facts, delivery to the ad
+platform, and the ad platform's attributed conversions. Attribution is not a
+claim of incremental lift. Read initial paid orders from the payment ledger:
 
 ```sql
-SELECT
-  c.acquisition ->> 'campaignId' AS campaign_id,
-  c.acquisition ->> 'adId' AS ad_id,
-  p.currency,
-  count(*) AS paid_orders,
-  sum(p.amount) AS gross_paid_cents,
-  sum(p.refunded_amount) AS refunded_cents,
-  sum(p.amount - p.refunded_amount) AS net_paid_cents
+SELECT c.acquisition ->> 'campaignId' AS meta_campaign_id,
+       c.acquisition ->> 'adId' AS meta_ad_id,
+       p.currency, count(*) AS paid_orders,
+       sum(p.amount) AS gross_paid_cents,
+       sum(p.refunded_amount) AS refunded_cents,
+       sum(p.amount - p.refunded_amount) AS net_paid_cents
 FROM billing_payment p
 LEFT JOIN billing_checkout c ON c.id = p.checkout_attempt_id
 WHERE NOT p.test_mode AND p.amount > 0
 GROUP BY 1, 2, 3;
 ```
 
-Count each order once. Do not add `subscription_activated`, upload events or
-Meta-reported conversions to this count. Group currencies separately. For
-click-cohort reporting, use the saved `capturedAt` date rather than the payment
-date. An upload completion is the existing server `tinder_profile_created`
-event, joined through the account identity; it is not an export-guide click.
+Inspect the funnel and delivery backlog independently:
 
-## Proposed Bifrost loop and Amplitude mirror
+```sql
+SELECT event_name, acquisition ->> 'campaignId' AS meta_campaign_id,
+       count(*) AS confirmed_events,
+       count(*) FILTER (WHERE accepted_at IS NOT NULL) AS handed_to_zernio,
+       count(*) FILTER (WHERE advertising IS NOT NULL AND accepted_at IS NULL)
+         AS pending_delivery
+FROM campaign_conversion
+WHERE NOT test_mode
+GROUP BY 1, 2;
+```
 
-This PR is the checkout/payment foundation, not a complete Bifrost reporting
-loop. It does not expose results to Bifrost, persist campaign attribution at
-upload time, or attach the saved snapshot to Amplitude payment events.
+For one conversion, read `GET /v1/events/{eventId}` with the configured profile
+through Zernio. Inspect each destination's sent/retrying/failed state, then read
+Meta campaign metrics separately. Zernio test-code events are not stored, so
+use the synchronous receipt and Meta Test Events for those. Do not add uploads,
+checkout events, Amplitude events or Meta-attributed conversions to paid orders.
+Compare currencies separately, and use `capturedAt` for delayed click cohorts.
 
-The smallest next slice should use existing records and services:
-
-1. Bifrost owns campaign and creative identity. For Meta, resolve the captured
-   provider IDs through existing `platform_ad`/`platform_campaign` mappings,
-   scoped to the brand and platform. For links outside paid Meta, carry the
-   existing Bifrost campaign and content/ad IDs explicitly. Do not introduce
-   another campaign registry or depend on mutable names for identity.
-2. Each app owns its conversion facts and consented acquisition context. Persist
-   the touch at the relevant server-confirmed funnel steps so attribution is
-   available for uploads without purchases too. Keep one rule, the most recent
-   tagged external landing within 30 days, and report missing attribution.
-3. Bifrost reads a small authenticated, brand-scoped campaign-results summary
-   from each app. Start with a bounded read endpoint over the app's database,
-   not a second event warehouse or a streaming pipeline. Distinguish intent,
-   completed uploads, paid orders and refunds; include currency and coverage.
-4. Mirror consented conversion events with the same stable IDs and frozen
-   attribution properties to Amplitude through the existing analytics service.
-   An exact comparison chart groups these recorded properties directly; a
-   separate Amplitude model can explore different attribution assumptions.
-
-Homi can implement the same small results contract with its chosen activation
-event and, later, payment events. Its current signup/collection context records
-the entry page or referrer, not this campaign-ID chain. That context should
-remain useful product provenance rather than becoming a second attribution
-engine. Homi integration is not implemented by this PR.
+## Amplitude and future Homi use
 
 Amplitude's [Marketing Analytics view](https://amplitude.com/docs/analytics/ootb-marketing-analytics)
 provides channel/campaign traffic, engagement, funnels and connected-network ad
-performance. Its ad-performance CAC/ROAS matching requires consistent UTMs.
-Custom Marketing Analytics views require Growth or Enterprise; the actual
-workspace plan and configured integrations have not been verified.
-[Data Tables attribution](https://amplitude.com/docs/analytics/charts/data-tables/data-tables-attribute-credit)
-supports model and lookback comparisons, including last non-direct touch.
-That differs from this PR's last tagged landing rule and need not agree.
-Participation can credit multiple campaigns for one event, so do not add it
-to confirmed order counts. Keep provider-reported conversions, app-confirmed
-conversions and Amplitude-modeled results separately labelled.
+performance. CAC/ROAS matching requires consistent UTMs. Custom Marketing
+Analytics views require Growth or Enterprise; the current workspace plan and
+integrations have not been verified or changed.
 
-The eventual acceptance check is one tagged campaign visit, a delayed direct
-return, a server-confirmed upload, and a test-mode purchase, followed by a
-webhook replay. Verify the same campaign/creative identity through Bifrost's
-results and the consented Amplitude mirror, with one paid order and unchanged
-money after replay. A denied-consent visit must still complete its purchase
-without acquiring campaign attribution. This complete check remains pending.
+An exact comparison groups the frozen `acquisition` properties on our existing
+conversion events. Separate [Data Tables attribution models](https://amplitude.com/docs/analytics/charts/data-tables/data-tables-attribute-credit)
+can explore other lookbacks and channels. Amplitude's last non-direct touch is
+not identical to our last tagged external landing. Participation may credit
+several channels for one event. Analytics delivery remains best effort and can
+be lost after a database commit; the ledger remains the source for money.
 
-## Boundaries and rollout
+Homi can reuse the consent/context shape and Zernio event contract, with its
+own chosen activation and payment events and its own destination configuration.
+Its existing signup/collection context describes entry pages, not this full
+campaign chain. No Homi implementation or cross-app reporting endpoint is added.
+If an internal consumer later needs events, a small authenticated service
+endpoint can be added then. Neither an Amplitude webhook relay nor a new event
+warehouse is required for this loop.
 
-- This slice covers initial orders. Renewal invoices, trial-to-paid invoice
-  reconciliation and historical backfill are separate work. No renewal revenue
-  is inferred from `subscription_created` or `subscription_updated`.
-- The acquisition record is device-local until checkout. Cross-device returns,
-  deleted storage, denied consent and untagged arrivals can remain unattributed.
-  Names and IDs are client-supplied labels, not authorization or payment proof.
-- No Meta Pixel/CAPI, click-ID capture or advertising export is added. Existing
-  operational analytics consent behavior is unchanged. Do not send the upload
-  event's profile metrics to an ad platform.
-- Apply migration `0026_attribution_payments.sql` through the repository's normal
-  migration workflow before releasing this application change. No shared or
-  production migration is performed by this PR.
-- Provider macro expansion, real checkout configuration, live analytics delivery
-  and production deployment are not proven by the local fixture.
+## Setup and release gate
+
+Delivery defaults to `ZERNIO_CONVERSIONS_MODE=off`. No shared environment values,
+provider configuration, ad delivery or shared database were changed by this PR.
+
+1. Apply migrations `0026_attribution_payments.sql` and `0027_good_daredevil.sql`
+   through the normal migration workflow before releasing this application.
+2. Read the intended SwipeStats Zernio profile, connected Meta account and pixel
+   from provider inventory. Verify brand ownership, account platform, pixel
+   access and campaign optimization target. The Dec 4 read through Bifrost
+   reported that SwipeStats was not connected to its Zernio profile.
+3. Set server-only `ZERNIO_API_KEY`, `ZERNIO_PROFILE_ID`,
+   `ZERNIO_META_ACCOUNT_ID` (Zernio connection ID, not `act_...`), and
+   `ZERNIO_META_PIXEL_ID`. Use a credential scoped to the intended profile where
+   supported. No API key belongs in browser code.
+4. For a preview/local release check, use mode `test` and
+   `ZERNIO_META_TEST_CODE` from that pixel's Test Events. Only test-mode app
+   records can send in this mode. The explicit one-destination override prevents
+   test traffic reaching other networks without a test mode.
+5. Verify `CRON_SECRET` and the existing authenticated cron mechanism. The
+   conversion worker runs every ten minutes, handles at most ten rows per call,
+   and backs off failed requests. Monitor `last_error` and pending ages.
+6. Only after release authorization and successful test-event verification,
+   use mode `live` on production. Live delivery requires the production Vercel
+   environment and live payment/funnel rows. Test records never enter that path.
+
+Zernio's Ads add-on and usable Meta destination are required. No provider
+resource is auto-created. No live macro expansion, browser journey, checkout,
+Meta event acceptance/matching, optimization configuration or live Amplitude
+chart is proven by local tests.
 
 ## Verification
 
-`bun run test:attribution:postgres` creates a disposable loopback PostgreSQL
-instance, applies the real migration chain and runs the application checkout
-and signed webhook routes with fictional provider responses. It checks consent,
-retained campaign IDs across a direct return, guest conversion before payment,
-concurrent webhook replay, actual discounted non-USD money, partial/full refunds,
-malformed payments, initial recurring orders and account deletion.
+`bun run test:attribution:postgres` creates disposable loopback PostgreSQL,
+applies the real migrations, and exercises checkout and signed webhook routes
+with fictional billing and Zernio responses. It checks consent versions, GPC,
+independent advertising consent, direct returns, guest transfer, concurrent
+webhooks, actual discounted EUR money, one explicit destination, failed sends,
+stable retries, Amplitude properties, refund ordering, withdrawal, cron auth and
+account deletion. Upload conversion recording is invoked as a server helper in
+this fixture; a full browser/upload/provider journey remains a release check.
 
-This is an integration test with simulated browser storage, not a real browser
-or a provider checkout. Before a separately authorized release, follow a tagged
-URL in a test browser, consent, return without query parameters, upload fictional
-data, complete a test-mode checkout, replay its webhook and reload the success
-page. Expect one payment with the original IDs, and no advertising delivery.
+Before enabling live delivery: follow a tagged Meta test link, explicitly grant
+advertising/analytics consent, return directly after a delay, upload fictional
+data and complete a test-mode purchase. Confirm one upload, checkout and Purchase
+in Meta Test Events with the same IDs as the database. Replay the signed payment
+webhook and reload the success page; the payment count and value must not grow.
+Repeat with advertising denied and with GPC: the app must still work and no Meta
+request should occur. Compare the consented Amplitude conversion properties.
 
-Provider contracts: [LemonSqueezy orders](https://docs.lemonsqueezy.com/api/orders/the-order-object),
-[PostHog event deduplication](https://posthog.com/docs/data/events), and
+Initial orders only: renewal/trial invoices and historical backfill are not
+implemented. Cross-device acquisition and deleted browser storage may remain
+unattributed. A crash between a completed upload and queue insertion requires
+the committed upload retry to recover the row; it is not a global event outbox.
+
+Provider contracts: [Zernio send events](https://docs.zernio.com/products/conversions-api/send),
+[Zernio request/receipt schema](https://docs.zernio.com/conversions/send-events),
+[Meta website parameters](https://developers.facebook.com/docs/marketing-api/conversions-api/parameters/v25.0/),
+[LemonSqueezy orders](https://docs.lemonsqueezy.com/api/orders/the-order-object),
+[PostHog deduplication](https://posthog.com/docs/data/events), and
 [Amplitude HTTP V2](https://amplitude.com/docs/apis/analytics/http-v2).

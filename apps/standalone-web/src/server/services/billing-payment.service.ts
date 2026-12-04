@@ -3,6 +3,7 @@ import { z } from "zod";
 import { withTransaction } from "@/server/db";
 import {
   billingCheckoutTable,
+  campaignConversionTable,
   billingPaymentTable,
   userTable,
 } from "@/server/db/schema";
@@ -100,6 +101,27 @@ export async function recordSubscriptionOrder(input: {
       })
       .onConflictDoNothing()
       .returning();
+
+    // Paid-order fact and outbound conversion commit together. Provider retries
+    // cannot create a second Purchase or lose the queue record after commit.
+    if (inserted && !input.refund && owner && attrs.total > 0) {
+      await tx
+        .insert(campaignConversionTable)
+        .values({
+          id,
+          userId: owner.id,
+          eventName: "Purchase",
+          occurredAt: inserted.paidAt,
+          nextAttemptAt: new Date(),
+          testMode: input.testMode,
+          amount: inserted.amount,
+          currency: inserted.currency,
+          acquisition: checkout?.acquisition ?? null,
+          advertising: checkout?.advertising ?? null,
+          analyticsConsent: checkout?.analyticsConsent ?? null,
+        })
+        .onConflictDoNothing();
+    }
 
     // The first signed notification can be a partial refund. Retained paid
     // value still grants access. Only the inserting transaction may grant it,
