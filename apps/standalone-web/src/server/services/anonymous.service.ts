@@ -46,7 +46,7 @@ export interface TransferResult {
  * - Profile comparison feedback (authorId)
  * - SwipeRank live ownership, AI artifacts and custom cohort definitions
  * - Application preferences/history without replacing destination account identity
- * - Destination billing is preserved; any source billing requires reconciliation
+ * - Activated guest Lifetime access moves to an account with no billing history
  * - Deletion of the old anonymous user only after every transfer succeeds
  */
 export async function transferAnonymousUserData(
@@ -94,16 +94,15 @@ export async function transferAnonymousUserData(
         "Guest conversion requires an existing registered destination.",
       );
     }
-    // Billing webhooks (including lifetime refunds) reference the checkout's
-    // original user ID. No local transfer can safely reconcile that identity.
-    if (
-      source.swipestatsTier !== "FREE" ||
-      source.isLifetime ||
-      source.subscriptionProviderId ||
-      source.subscriptionCurrentPeriodEnd
-    ) {
+    const hasBilling = (user: User) =>
+      user.swipestatsTier !== "FREE" ||
+      user.isLifetime ||
+      !!user.subscriptionProviderId ||
+      !!user.subscriptionCurrentPeriodEnd;
+    // Recurring subscriptions still need their provider identity reconciled.
+    if (hasBilling(source) && (!source.isLifetime || hasBilling(destination))) {
       throw new Error(
-        "This guest account has billing history. Contact support to reconcile purchases and subscriptions before conversion; neither account has been changed.",
+        "Contact support to combine these purchases or subscriptions; neither account has been changed.",
       );
     }
 
@@ -161,6 +160,9 @@ export async function transferAnonymousUserData(
       return [...unique.values()];
     };
     const fieldsToTransfer = {
+      ...(source.isLifetime
+        ? { swipestatsTier: source.swipestatsTier, isLifetime: true }
+        : {}),
       activeOnTinder: destination.activeOnTinder || source.activeOnTinder,
       activeOnHinge: destination.activeOnHinge || source.activeOnHinge,
       activeOnBumble: destination.activeOnBumble || source.activeOnBumble,
@@ -336,7 +338,7 @@ export async function transferAnonymousUserData(
       .set(fieldsToTransfer)
       .where(eq(userTable.id, toUserId));
     console.log(
-      `[Anonymous] Transferred application preferences (${Object.keys(fieldsToTransfer).length} fields); destination billing preserved`,
+      `[Anonymous] Transferred application preferences (${Object.keys(fieldsToTransfer).length} fields); existing Lifetime access transferred when present`,
     );
 
     // Better Auth's native anonymous deletion is disabled. Delete here so the

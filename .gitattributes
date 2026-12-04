@@ -1,0 +1,2 @@
+# Collapse generated Drizzle snapshots in GitHub diffs; keep SQL and journals visible.
+**/drizzle*/meta/*_snapshot.json linguist-generated=true

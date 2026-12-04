@@ -319,14 +319,22 @@ export async function POST(request: Request) {
         const variantInfo = getTierFromVariantId(variantId);
 
         if (variantInfo?.billingPeriod === "lifetime") {
-          await db
+          const [upgraded] = await db
             .update(userTable)
             .set({
               swipestatsTier: variantInfo.tier,
               isLifetime: true,
               subscriptionCurrentPeriodEnd: null,
             })
-            .where(eq(userTable.id, userId));
+            .where(eq(userTable.id, userId))
+            .returning({ id: userTable.id });
+
+          if (!upgraded) {
+            return NextResponse.json(
+              { error: "Billing account no longer exists. Contact support." },
+              { status: 409 },
+            );
+          }
 
           logWebhookEvent(eventName, userId, {
             action: "upgraded",

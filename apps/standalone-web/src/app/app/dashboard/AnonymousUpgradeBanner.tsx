@@ -2,13 +2,13 @@
 
 import { useState } from "react";
 import { XMarkIcon } from "@heroicons/react/20/solid";
-import { authClient } from "@/server/better-auth/client";
+import { useSubscription } from "@/hooks/useSubscription";
 import { ConversionModal } from "./ConversionModal";
 
 export function AnonymousUpgradeBanner() {
   const [dismissed, setDismissed] = useState(false);
   const [modalOpen, setModalOpen] = useState(false);
-  const { data: session } = authClient.useSession();
+  const { session, isSubscribed } = useSubscription();
 
   // Only show banner if user is anonymous
   if (dismissed || !session?.user?.isAnonymous) return null;
@@ -25,13 +25,16 @@ export function AnonymousUpgradeBanner() {
           >
             <circle r={1} cx={1} cy={1} />
           </svg>
-          Secure your data permanently and access from any device
+          {isSubscribed
+            ? "Choose a username and password to keep access if you lose this browser session."
+            : "Secure your data permanently and access from any device"}
         </p>
         <button
           onClick={() => setModalOpen(true)}
           className="flex-none rounded-md bg-gray-900 px-3 py-1.5 text-[13px] font-semibold text-white shadow-xs hover:bg-gray-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gray-900"
         >
-          Create account <span aria-hidden="true">&rarr;</span>
+          {isSubscribed ? "Save account" : "Create account"}{" "}
+          <span aria-hidden="true">&rarr;</span>
         </button>
         <button
           type="button"

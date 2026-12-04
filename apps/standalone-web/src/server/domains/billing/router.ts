@@ -49,10 +49,12 @@ export const billingRouter = {
       }),
     )
     .handler(async ({ context: ctx, input }) => {
-      // Only pass email if user is not anonymous
-      // Anonymous users have emails like "xxx@anonymous.swipestats.io"
+      // Username-only accounts can still have an internal placeholder email.
       const email =
-        ctx.session.user.isAnonymous === true
+        ctx.session.user.isAnonymous === true ||
+        ctx.session.user.email
+          ?.toLowerCase()
+          .endsWith("@anonymous.swipestats.io")
           ? undefined
           : (ctx.session.user.email ?? undefined);
 

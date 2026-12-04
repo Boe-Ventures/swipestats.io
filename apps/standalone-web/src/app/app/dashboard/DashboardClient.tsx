@@ -28,13 +28,13 @@ export function DashboardClient() {
   // Handle upgrade success redirect from LemonSqueezy
   useEffect(() => {
     if (upgraded === "true") {
-      // Optimistic: Immediately refresh session
-      // Webhook is typically fast (<1s), so session should have updated tier
+      // Refresh access after returning from checkout.
       void refetch();
 
-      // Show success toast
-      toast.success("🎉 Welcome to SwipeStats Plus!", {
-        description: "You now have access to all premium features",
+      // A checkout return does not guarantee activation has finished.
+      toast.info("Thanks for your purchase", {
+        description:
+          "Access may take a moment to activate. If it stays Free, contact support instead of buying again.",
       });
 
       // Clean URL (nuqs handles this gracefully)
