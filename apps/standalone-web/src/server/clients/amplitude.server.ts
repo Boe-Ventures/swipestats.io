@@ -43,6 +43,7 @@ export async function trackAmplitudeServerEvent(
   eventType: string,
   properties?: Record<string, unknown>,
   options?: {
+    eventId?: string;
     timestamp?: Date;
     groups?: Record<string, string | string[]>;
     ip?: string;
@@ -52,6 +53,7 @@ export async function trackAmplitudeServerEvent(
     if (!(await ensureInitialized())) return;
     await amplitude.track({
       event_type: eventType,
+      insert_id: options?.eventId,
       user_id: userId,
       event_properties: properties ? omitNullish(properties) : undefined,
       groups: options?.groups,

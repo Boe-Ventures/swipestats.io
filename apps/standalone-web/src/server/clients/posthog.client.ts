@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { PostHog } from "posthog-node";
 
 import type {
@@ -69,11 +70,13 @@ export async function captureEvent(params: {
   event: string;
   properties?: Record<string, unknown>;
   timestamp?: Date;
+  eventId?: string;
   groups?: Record<string, string | number>;
 }): Promise<void> {
   posthog.capture({
     distinctId: params.distinctId,
     event: params.event,
+    uuid: params.eventId ? conversionUuid(params.eventId) : undefined,
     properties: params.properties ?? {},
     timestamp: params.timestamp,
     groups: params.groups,
@@ -134,6 +137,7 @@ export async function trackPosthogServerEvent<
     await captureEvent({
       distinctId: userId,
       event: event,
+      eventId: meta?.eventId,
       properties: {
         ...omitNullish(properties as Record<string, unknown>),
         // Include $ip for PostHog's automatic GeoIP enrichment
@@ -330,4 +334,13 @@ export async function getFeatureFlagValue(params: {
   await posthog.shutdown(); // Required for serverless
 
   return value;
+}
+
+// PostHog deduplicates by UUID (not an $insert_id property). Use a stable
+// application-specific UUIDv8 for the provider payment identity.
+function conversionUuid(eventId: string): string {
+  const hex = createHash("sha256")
+    .update(`swipestats:${eventId}`)
+    .digest("hex");
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-8${hex.slice(13, 16)}-a${hex.slice(17, 20)}-${hex.slice(20, 32)}`;
 }

@@ -23,7 +23,7 @@ import {
   trackAmplitudeServerEvent,
 } from "@/server/clients/amplitude.server";
 import { OPERATIONAL_SERVER_EVENTS } from "@/lib/analytics/analytics.registry";
-import type { ConsentRecord } from "@/lib/analytics/consent";
+import { CONSENT_VERSION, type ConsentRecord } from "@/lib/analytics/consent";
 import { db } from "@/server/db";
 import { userTable } from "@/server/db/schema";
 import { eq } from "drizzle-orm";
@@ -115,6 +115,7 @@ const serverAnalyticsProviders: ServerAnalyticsProvider[] = [
         event,
         properties as Record<string, unknown>,
         {
+          eventId: meta?.eventId,
           timestamp: meta?.timestamp,
           groups: meta?.groups,
           ip: meta?.ip,
@@ -173,7 +174,9 @@ export function trackServerEvent<T extends ServerAnalyticsEventName>(
           : operational
             ? null
             : await loadConsent(userId);
-      const analyticsAllowed = consent?.preferences.analytics === true;
+      const analyticsAllowed =
+        consent?.version === CONSENT_VERSION &&
+        consent.preferences.analytics === true;
 
       // Behavioral analytics needs consent; operational events run under
       // legitimate interest.
@@ -182,7 +185,10 @@ export function trackServerEvent<T extends ServerAnalyticsEventName>(
       // IP (PostHog GeoIP) is personal data - only forward it with consent,
       // and strip any caller-provided IP when consent is absent.
       const ip = analyticsAllowed
-        ? (meta?.ip ?? ipAddress({ headers: await headers() }))
+        ? (meta?.ip ??
+          (meta?.captureRequestIp === false
+            ? undefined
+            : ipAddress({ headers: await headers() })))
         : undefined;
       const enrichedMeta: AnalyticsMetadata | undefined = meta
         ? { ...meta, ip }
@@ -195,7 +201,12 @@ export function trackServerEvent<T extends ServerAnalyticsEventName>(
           await provider.trackServerEvent(
             userId,
             event,
-            properties,
+            {
+              ...properties,
+              ...(analyticsAllowed && meta?.acquisition
+                ? { acquisition: meta.acquisition }
+                : {}),
+            },
             enrichedMeta,
           );
         }
