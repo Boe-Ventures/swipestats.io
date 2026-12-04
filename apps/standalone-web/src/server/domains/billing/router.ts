@@ -19,7 +19,6 @@ import {
 import { trackServerEvent } from "@/server/services/analytics.service";
 
 import { protectedProcedure } from "../procedure";
-import { DomainError } from "../error";
 
 export const billingRouter = {
   // Get current subscription status
@@ -50,31 +49,17 @@ export const billingRouter = {
       }),
     )
     .handler(async ({ context: ctx, input }) => {
-      // Use the current account, not a session snapshot from guest conversion.
-      const user = await ctx.db.query.userTable.findFirst({
-        where: eq(userTable.id, ctx.session.user.id),
-      });
-      if (!user) {
-        throw new DomainError({
-          code: "UNAUTHORIZED",
-          message: "Your session has expired. Please reload before purchasing.",
-        });
-      }
-      if (getEffectiveTier(user) !== "FREE") {
-        throw new DomainError({
-          code: "CONFLICT",
-          message: "You already have paid access. Refresh the page to use it.",
-        });
-      }
-      // Username-only accounts also have placeholder emails after registration.
+      // Username-only accounts can still have an internal placeholder email.
       const email =
-        user.isAnonymous ||
-        user.email?.toLowerCase().endsWith("@anonymous.swipestats.io")
+        ctx.session.user.isAnonymous === true ||
+        ctx.session.user.email
+          ?.toLowerCase()
+          .endsWith("@anonymous.swipestats.io")
           ? undefined
-          : (user.email ?? undefined);
+          : (ctx.session.user.email ?? undefined);
 
       const checkout = await createUpgradeCheckout(
-        user.id,
+        ctx.session.user.id,
         email,
         input.tier,
         input.billingPeriod,

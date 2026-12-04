@@ -340,21 +340,6 @@ export const userTable = pgTable("user", (t) => ({
     .notNull(),
 }));
 
-// Provider callbacks can outlive a guest account's authenticated conversion.
-// Keep only the old account ID, never its profile data or credentials.
-export const billingAccountAliasTable = pgTable(
-  "billing_account_alias",
-  (t) => ({
-    previousUserId: t.text().primaryKey(),
-    userId: t
-      .text()
-      .notNull()
-      .references(() => userTable.id, { onDelete: "cascade" }),
-    createdAt: t.timestamp().defaultNow().notNull(),
-  }),
-  (table) => [index("billing_account_alias_user_idx").on(table.userId)],
-);
-
 export type User = typeof userTable.$inferSelect;
 export type UserInsert = typeof userTable.$inferInsert;
 

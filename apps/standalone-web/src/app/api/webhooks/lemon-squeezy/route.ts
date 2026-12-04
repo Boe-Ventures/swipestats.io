@@ -2,15 +2,10 @@ import { and, eq } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { waitUntil } from "@vercel/functions";
 
-import { withTransaction } from "@/server/db";
-import {
-  lockBillingAccountsInTx,
-  resolveBillingAccountInTx,
-} from "@/server/services/billing-account.service";
+import { db } from "@/server/db";
 import { userTable } from "@/server/db/schema";
 import {
   verifyWebhookSignature,
-  isExpectedLemonSqueezyEvent,
   getTierFromVariantId,
   getOrderDetails,
   getDatasetTierFromVariant,
@@ -116,10 +111,6 @@ interface WebhookPayload {
     attributes: {
       // Order attributes (for order_created, order_refunded)
       // See: https://docs.lemonsqueezy.com/api/orders#the-order-object
-      store_id?: number;
-      test_mode?: boolean;
-      refunded?: boolean;
-      refunded_amount?: number;
       status?: string; // Order status: "pending", "paid", "failed", "refunded"
       first_order_item?: {
         variant_id: number;
@@ -185,7 +176,7 @@ export async function POST(request: Request) {
     }
 
     const eventName = eventNameFromPayload;
-    const checkoutUserId = payload.meta.custom_data?.user_id;
+    const userId = payload.meta.custom_data?.user_id;
     const checkoutAttemptId = payload.meta.custom_data?.checkout_attempt_id;
     const testMode = payload.meta.test_mode ?? false;
 
@@ -256,8 +247,7 @@ export async function POST(request: Request) {
       });
 
       const analyticsUserId =
-        checkoutUserId ??
-        `dataset_license:${licenseKeyId ?? orderId ?? "unknown"}`;
+        userId ?? `dataset_license:${licenseKeyId ?? orderId ?? "unknown"}`;
 
       trackServerEvent(analyticsUserId, "dataset_purchase_completed", {
         productLine: "dataset",
@@ -309,18 +299,8 @@ export async function POST(request: Request) {
       });
     }
 
-    if (
-      payload.data.attributes.test_mode !== testMode ||
-      !isExpectedLemonSqueezyEvent(payload.data.attributes.store_id, testMode)
-    ) {
-      return NextResponse.json(
-        { error: "Unexpected billing environment" },
-        { status: 400 },
-      );
-    }
-
     // 4. User subscription events require userId.
-    if (!checkoutUserId) {
+    if (!userId) {
       console.warn(`[Webhook] No user_id for ${eventName}`, { eventName });
       return NextResponse.json({
         received: true,
@@ -331,92 +311,152 @@ export async function POST(request: Request) {
       });
     }
 
-    return await withTransaction(async (tx) => {
-      await lockBillingAccountsInTx(tx);
-      const billingAccount = await resolveBillingAccountInTx(
-        tx,
-        checkoutUserId,
-      );
-      if (!billingAccount) {
-        console.error("[Webhook] Billing account missing", {
-          resourceId: payload.data.id,
-        });
-        return NextResponse.json(
-          { error: "Billing account missing" },
-          { status: 409 },
-        );
+    // 5. Handle user subscription events
+    switch (eventName) {
+      case "order_created": {
+        // Lifetime subscription purchase
+        const variantId = payload.data.attributes.first_order_item?.variant_id;
+        const variantInfo = getTierFromVariantId(variantId);
+
+        if (variantInfo?.billingPeriod === "lifetime") {
+          const [upgraded] = await db
+            .update(userTable)
+            .set({
+              swipestatsTier: variantInfo.tier,
+              isLifetime: true,
+              subscriptionCurrentPeriodEnd: null,
+            })
+            .where(eq(userTable.id, userId))
+            .returning({ id: userTable.id });
+
+          if (!upgraded) {
+            return NextResponse.json(
+              { error: "Billing account no longer exists. Contact support." },
+              { status: 409 },
+            );
+          }
+
+          logWebhookEvent(eventName, userId, {
+            action: "upgraded",
+            tierChange: { to: variantInfo.tier },
+            billing: "lifetime",
+            testMode,
+          });
+
+          action = "upgraded";
+          details = { tier: variantInfo.tier, lifetime: true };
+
+          const amount =
+            SWIPESTATS_PRODUCTS[variantInfo.tier][variantInfo.billingPeriod]
+              .price;
+
+          trackServerEvent(userId, "subscription_activated", {
+            tier: variantInfo.tier,
+            source: "direct_purchase",
+            billingPeriod: variantInfo.billingPeriod,
+            checkoutAttemptId,
+          });
+
+          trackServerEvent(userId, "billing_payment_successful", {
+            productLine: "subscription",
+            billingProvider: "lemon_squeezy",
+            orderId: payload.data.id,
+            subscriptionId: null,
+            amount,
+            currency: "usd",
+            tier: variantInfo.tier,
+            billingPeriod: variantInfo.billingPeriod,
+            checkoutAttemptId,
+            testMode,
+          });
+        } else {
+          logWebhookEvent(eventName, userId, {
+            action: "skipped",
+            reason: "non_lifetime_order",
+            testMode,
+          });
+          action = "skipped";
+          details = { reason: "non_lifetime_order" };
+        }
+        break;
       }
-      const userId = billingAccount.id;
-      const activeRecurring =
-        !!billingAccount.subscriptionCurrentPeriodEnd &&
-        billingAccount.subscriptionCurrentPeriodEnd > new Date();
-      // 5. Handle user subscription events
-      switch (eventName) {
-        case "order_created": {
-          // Lifetime subscription purchase
-          const variantId =
-            payload.data.attributes.first_order_item?.variant_id;
-          const variantInfo = getTierFromVariantId(variantId);
 
-          if (variantInfo?.billingPeriod === "lifetime") {
-            if (
-              payload.data.attributes.status !== "paid" ||
-              payload.data.attributes.refunded !== false ||
-              (payload.data.attributes.refunded_amount ?? 0) > 0
-            ) {
-              return NextResponse.json({
-                received: true,
-                action: "skipped",
-                reason: "order_not_paid",
-              });
-            }
-            if (
-              billingAccount.swipestatsTier === "ELITE" &&
-              variantInfo.tier === "PLUS"
-            ) {
-              if (billingAccount.isLifetime) {
-                action = "skipped";
-                details = { reason: "stronger_lifetime_entitlement_preserved" };
-                break;
-              }
-              if (activeRecurring) {
-                return NextResponse.json(
-                  { error: "Conflicting billing requires reconciliation" },
-                  { status: 409 },
-                );
-              }
-            }
-            const [upgraded] = await tx
-              .update(userTable)
-              .set({
-                swipestatsTier: variantInfo.tier,
-                isLifetime: true,
-                subscriptionCurrentPeriodEnd: null,
-              })
-              .where(eq(userTable.id, userId))
-              .returning({ id: userTable.id });
+      case "order_refunded": {
+        // Refunded lifetime purchase - downgrade to FREE
+        const variantId = payload.data.attributes.first_order_item?.variant_id;
+        const variantInfo = getTierFromVariantId(variantId);
 
-            // A converted/deleted guest ID must never be acknowledged as upgraded.
-            if (!upgraded) {
-              console.error("[Webhook] Lifetime account missing", {
-                orderId: payload.data.id,
-              });
-              return NextResponse.json(
-                { error: "Lifetime account missing" },
-                { status: 409 },
-              );
-            }
+        if (variantInfo?.billingPeriod === "lifetime") {
+          await db
+            .update(userTable)
+            .set({
+              swipestatsTier: "FREE",
+              isLifetime: false,
+              subscriptionCurrentPeriodEnd: null,
+            })
+            .where(eq(userTable.id, userId));
 
-            logWebhookEvent(eventName, userId, {
-              action: "upgraded",
-              tierChange: { to: variantInfo.tier },
-              billing: "lifetime",
-              testMode,
-            });
+          logWebhookEvent(eventName, userId, {
+            action: "downgraded",
+            tierChange: { from: variantInfo.tier, to: "FREE" },
+            billing: "lifetime",
+            testMode,
+          });
+          action = "downgraded";
+          details = { tier: "FREE", lifetime: false };
+        } else {
+          logWebhookEvent(eventName, userId, {
+            action: "skipped",
+            reason: "non_lifetime_refund",
+            testMode,
+          });
+          action = "skipped";
+          details = { reason: "non_lifetime_refund" };
+        }
+        break;
+      }
 
-            action = "upgraded";
-            details = { tier: variantInfo.tier, lifetime: true };
+      case "subscription_created":
+      case "subscription_updated":
+      case "subscription_resumed": {
+        const variantId = payload.data.attributes.variant_id;
+        const variantInfo = getTierFromVariantId(variantId);
+        // Use renews_at for active subscriptions (when current period ends)
+        // For cancelled subscriptions, ends_at is set but we handle that separately
+        const periodEnd =
+          payload.data.attributes.renews_at ?? payload.data.attributes.ends_at;
 
+        if (variantInfo) {
+          await db
+            .update(userTable)
+            .set({
+              swipestatsTier: variantInfo.tier,
+              subscriptionProviderId: payload.data.id,
+              subscriptionCurrentPeriodEnd: periodEnd
+                ? new Date(periodEnd)
+                : null,
+              isLifetime: false,
+            })
+            .where(eq(userTable.id, userId));
+
+          logWebhookEvent(eventName, userId, {
+            action:
+              eventName === "subscription_created" ? "activated" : "updated",
+            tierChange: { to: variantInfo.tier },
+            billing: variantInfo.billingPeriod,
+            periodEnd: periodEnd ?? undefined,
+            testMode,
+          });
+
+          action =
+            eventName === "subscription_created" ? "activated" : "updated";
+          details = {
+            tier: variantInfo.tier,
+            billing: variantInfo.billingPeriod,
+            period_end: periodEnd,
+          };
+
+          if (eventName === "subscription_created") {
             const amount =
               SWIPESTATS_PRODUCTS[variantInfo.tier][variantInfo.billingPeriod]
                 .price;
@@ -431,8 +471,8 @@ export async function POST(request: Request) {
             trackServerEvent(userId, "billing_payment_successful", {
               productLine: "subscription",
               billingProvider: "lemon_squeezy",
-              orderId: payload.data.id,
-              subscriptionId: null,
+              orderId: null,
+              subscriptionId: payload.data.id,
               amount,
               currency: "usd",
               tier: variantInfo.tier,
@@ -441,292 +481,130 @@ export async function POST(request: Request) {
               testMode,
             });
           } else {
-            logWebhookEvent(eventName, userId, {
-              action: "skipped",
-              reason: "non_lifetime_order",
-              testMode,
+            trackServerEvent(userId, "billing_subscription_updated", {
+              subscriptionId: payload.data.id,
+              changeType: "plan_changed",
+              newTier: variantInfo.tier,
             });
-            action = "skipped";
-            details = { reason: "non_lifetime_order" };
           }
-          break;
-        }
-
-        case "order_refunded": {
-          // Legacy refund policy: no order ledger exists to preserve other purchases.
-          // Duplicate refunds require reconciliation; see docs/ops/lifetime-billing.md.
-          const variantId =
-            payload.data.attributes.first_order_item?.variant_id;
-          const variantInfo = getTierFromVariantId(variantId);
-
-          if (variantInfo?.billingPeriod === "lifetime") {
-            // An alias proves the account transfer, not which Lifetime order
-            // supports the destination's current access. Never guess on revocation.
-            if (checkoutUserId !== userId) {
-              return NextResponse.json(
-                {
-                  error:
-                    "Transferred Lifetime refund requires order reconciliation",
-                },
-                { status: 409 },
-              );
-            }
-
-            await tx
-              .update(userTable)
-              .set({
-                swipestatsTier: "FREE",
-                isLifetime: false,
-                subscriptionCurrentPeriodEnd: null,
-              })
-              .where(eq(userTable.id, userId));
-
-            logWebhookEvent(eventName, userId, {
-              action: "downgraded",
-              tierChange: { from: variantInfo.tier, to: "FREE" },
-              billing: "lifetime",
-              testMode,
-            });
-            action = "downgraded";
-            details = { tier: "FREE", lifetime: false };
-          } else {
-            logWebhookEvent(eventName, userId, {
-              action: "skipped",
-              reason: "non_lifetime_refund",
-              testMode,
-            });
-            action = "skipped";
-            details = { reason: "non_lifetime_refund" };
-          }
-          break;
-        }
-
-        case "subscription_created":
-        case "subscription_updated":
-        case "subscription_resumed": {
-          const variantId = payload.data.attributes.variant_id;
-          const variantInfo = getTierFromVariantId(variantId);
-          // Use renews_at for active subscriptions (when current period ends)
-          // For cancelled subscriptions, ends_at is set but we handle that separately
-          const periodEnd =
-            payload.data.attributes.renews_at ??
-            payload.data.attributes.ends_at;
-
-          if (variantInfo) {
-            if (
-              !billingAccount.isLifetime &&
-              activeRecurring &&
-              billingAccount.subscriptionProviderId &&
-              billingAccount.subscriptionProviderId !== payload.data.id
-            ) {
-              return NextResponse.json(
-                { error: "Conflicting subscriptions require reconciliation" },
-                { status: 409 },
-              );
-            }
-
-            const [updated] = await tx
-              .update(userTable)
-              .set({
-                swipestatsTier: variantInfo.tier,
-                subscriptionProviderId: payload.data.id,
-                subscriptionCurrentPeriodEnd: periodEnd
-                  ? new Date(periodEnd)
-                  : null,
-                isLifetime: false,
-              })
-              .where(
-                and(eq(userTable.id, userId), eq(userTable.isLifetime, false)),
-              )
-              .returning({ id: userTable.id });
-
-            if (!updated) {
-              action = "skipped";
-              details = { reason: "lifetime_entitlement_preserved" };
-              break;
-            }
-
-            logWebhookEvent(eventName, userId, {
-              action:
-                eventName === "subscription_created" ? "activated" : "updated",
-              tierChange: { to: variantInfo.tier },
-              billing: variantInfo.billingPeriod,
-              periodEnd: periodEnd ?? undefined,
-              testMode,
-            });
-
-            action =
-              eventName === "subscription_created" ? "activated" : "updated";
-            details = {
-              tier: variantInfo.tier,
-              billing: variantInfo.billingPeriod,
-              period_end: periodEnd,
-            };
-
-            if (eventName === "subscription_created") {
-              const amount =
-                SWIPESTATS_PRODUCTS[variantInfo.tier][variantInfo.billingPeriod]
-                  .price;
-
-              trackServerEvent(userId, "subscription_activated", {
-                tier: variantInfo.tier,
-                source: "direct_purchase",
-                billingPeriod: variantInfo.billingPeriod,
-                checkoutAttemptId,
-              });
-
-              trackServerEvent(userId, "billing_payment_successful", {
-                productLine: "subscription",
-                billingProvider: "lemon_squeezy",
-                orderId: null,
-                subscriptionId: payload.data.id,
-                amount,
-                currency: "usd",
-                tier: variantInfo.tier,
-                billingPeriod: variantInfo.billingPeriod,
-                checkoutAttemptId,
-                testMode,
-              });
-            } else {
-              trackServerEvent(userId, "billing_subscription_updated", {
-                subscriptionId: payload.data.id,
-                changeType: "plan_changed",
-                newTier: variantInfo.tier,
-              });
-            }
-          } else {
-            logWebhookEvent(eventName, userId, {
-              action: "skipped",
-              reason: "unknown_variant",
-              testMode,
-            });
-            action = "skipped";
-            details = { reason: "unknown_variant" };
-          }
-          break;
-        }
-
-        case "subscription_cancelled": {
-          if (billingAccount.subscriptionProviderId !== payload.data.id) {
-            action = "skipped";
-            details = { reason: "unrelated_subscription" };
-            break;
-          }
-
-          // Update period end to ends_at so user keeps access until cancellation date
-          // Don't downgrade immediately - getEffectiveTier() will handle access based on period end
-          const endsAt = payload.data.attributes.ends_at;
-          const variantInfo = getTierFromVariantId(
-            payload.data.attributes.variant_id,
-          );
-          const cancelledTier = variantInfo?.tier ?? "PLUS";
-
-          if (endsAt) {
-            await tx
-              .update(userTable)
-              .set({
-                subscriptionCurrentPeriodEnd: new Date(endsAt),
-              })
-              .where(eq(userTable.id, userId));
-
-            logWebhookEvent(eventName, userId, {
-              action: "cancelled",
-              periodEnd: endsAt ?? undefined,
-              testMode,
-            });
-
-            action = "cancelled";
-            details = { access_until: endsAt };
-
-            trackServerEvent(userId, "subscription_cancelled", {
-              tier: cancelledTier,
-              reason: "user_requested",
-              hadActiveSubscription: true,
-            });
-          } else {
-            logWebhookEvent(eventName, userId, {
-              action: "cancelled",
-              reason: "no_ends_at",
-              testMode,
-            });
-            action = "cancelled";
-            details = { access_until: null };
-          }
-          break;
-        }
-
-        case "subscription_expired": {
-          if (billingAccount.subscriptionProviderId !== payload.data.id) {
-            action = "skipped";
-            details = { reason: "unrelated_subscription" };
-            break;
-          }
-
-          const variantInfo = getTierFromVariantId(
-            payload.data.attributes.variant_id,
-          );
-          const expiredTier = variantInfo?.tier ?? "PLUS";
-
-          // A recurring subscription can expire after the account gains lifetime access.
-          const [downgraded] = await tx
-            .update(userTable)
-            .set({
-              swipestatsTier: "FREE",
-              subscriptionCurrentPeriodEnd: null,
-            })
-            .where(
-              and(eq(userTable.id, userId), eq(userTable.isLifetime, false)),
-            )
-            .returning({ id: userTable.id });
-
-          if (!downgraded) {
-            action = "skipped";
-            const reason = "no_recurring_entitlement_to_expire";
-            details = { reason };
-            logWebhookEvent(eventName, userId, {
-              action,
-              reason,
-              testMode,
-            });
-            break;
-          }
-
+        } else {
           logWebhookEvent(eventName, userId, {
-            action: "expired",
-            tierChange: { to: "FREE" },
+            action: "skipped",
+            reason: "unknown_variant",
             testMode,
           });
-          action = "expired";
-          details = { tier: "FREE" };
-
-          trackServerEvent(userId, "subscription_cancelled", {
-            tier: expiredTier,
-            reason: "payment_failed",
-            hadActiveSubscription: true,
-          });
-          break;
+          action = "skipped";
+          details = { reason: "unknown_variant" };
         }
-
-        default: {
-          // Log unhandled events but don't fail
-          logWebhookEvent(eventName, userId, {
-            action: "ignored",
-            reason: "unhandled_event",
-            testMode,
-          });
-          action = "ignored";
-          details = { reason: "unhandled_event" };
-          break;
-        }
+        break;
       }
 
-      return NextResponse.json({
-        received: true,
-        event: eventName,
-        action,
-        ...details,
-        test_mode: testMode,
-      });
+      case "subscription_cancelled": {
+        // Update period end to ends_at so user keeps access until cancellation date
+        // Don't downgrade immediately - getEffectiveTier() will handle access based on period end
+        const endsAt = payload.data.attributes.ends_at;
+        const variantInfo = getTierFromVariantId(
+          payload.data.attributes.variant_id,
+        );
+        const cancelledTier = variantInfo?.tier ?? "PLUS";
+
+        if (endsAt) {
+          await db
+            .update(userTable)
+            .set({
+              subscriptionCurrentPeriodEnd: new Date(endsAt),
+            })
+            .where(eq(userTable.id, userId));
+
+          logWebhookEvent(eventName, userId, {
+            action: "cancelled",
+            periodEnd: endsAt ?? undefined,
+            testMode,
+          });
+
+          action = "cancelled";
+          details = { access_until: endsAt };
+
+          trackServerEvent(userId, "subscription_cancelled", {
+            tier: cancelledTier,
+            reason: "user_requested",
+            hadActiveSubscription: true,
+          });
+        } else {
+          logWebhookEvent(eventName, userId, {
+            action: "cancelled",
+            reason: "no_ends_at",
+            testMode,
+          });
+          action = "cancelled";
+          details = { access_until: null };
+        }
+        break;
+      }
+
+      case "subscription_expired": {
+        const variantInfo = getTierFromVariantId(
+          payload.data.attributes.variant_id,
+        );
+        const expiredTier = variantInfo?.tier ?? "PLUS";
+
+        // A recurring subscription can expire after the account gains lifetime access.
+        const [downgraded] = await db
+          .update(userTable)
+          .set({
+            swipestatsTier: "FREE",
+            subscriptionCurrentPeriodEnd: null,
+          })
+          .where(and(eq(userTable.id, userId), eq(userTable.isLifetime, false)))
+          .returning({ id: userTable.id });
+
+        if (!downgraded) {
+          action = "skipped";
+          const reason = "no_recurring_entitlement_to_expire";
+          details = { reason };
+          logWebhookEvent(eventName, userId, {
+            action,
+            reason,
+            testMode,
+          });
+          break;
+        }
+
+        logWebhookEvent(eventName, userId, {
+          action: "expired",
+          tierChange: { to: "FREE" },
+          testMode,
+        });
+        action = "expired";
+        details = { tier: "FREE" };
+
+        trackServerEvent(userId, "subscription_cancelled", {
+          tier: expiredTier,
+          reason: "payment_failed",
+          hadActiveSubscription: true,
+        });
+        break;
+      }
+
+      default: {
+        // Log unhandled events but don't fail
+        logWebhookEvent(eventName, userId, {
+          action: "ignored",
+          reason: "unhandled_event",
+          testMode,
+        });
+        action = "ignored";
+        details = { reason: "unhandled_event" };
+        break;
+      }
+    }
+
+    return NextResponse.json({
+      received: true,
+      event: eventName,
+      action,
+      ...details,
+      test_mode: testMode,
     });
   } catch (error) {
     console.error("[Webhook] Error processing:", error);

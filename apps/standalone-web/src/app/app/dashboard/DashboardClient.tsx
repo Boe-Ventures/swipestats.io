@@ -3,7 +3,7 @@
 import { useEffect } from "react";
 import { useQueryState } from "nuqs";
 import { authClient } from "@/server/better-auth/client";
-import { useDomain, useDomainClient } from "@/domain/react";
+import { useDomain } from "@/domain/react";
 import { useQuery } from "@tanstack/react-query";
 import { Skeleton } from "@/components/ui/skeleton";
 import { toast } from "@/components/ui/toast";
@@ -16,7 +16,6 @@ export function DashboardClient() {
   const [upgraded, setUpgraded] = useQueryState("upgraded");
   const { refetch } = useSubscription();
   const domain = useDomain();
-  const client = useDomainClient();
   const { data: uploadedProfiles, isLoading: profilesLoading } = useQuery(
     domain.user.getUploadedProfiles.queryOptions({
       input: undefined,
@@ -26,45 +25,22 @@ export function DashboardClient() {
     }),
   );
 
-  // A checkout redirect is not proof that paid access has been activated.
+  // Handle upgrade success redirect from LemonSqueezy
   useEffect(() => {
-    if (upgraded !== "true" || !session?.user?.id) return;
-    let cancelled = false;
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    let attempts = 0;
-    const confirmAccess = async () => {
-      attempts += 1;
-      try {
-        const status = await client.billing.getStatus();
-        if (cancelled) return;
-        if (status.hasActiveSubscription) {
-          await refetch();
-          if (cancelled) return;
-          toast.success("Your paid access is ready", {
-            description: "Your premium features are now available.",
-          });
-          void setUpgraded(null);
-          return;
-        }
-      } catch {
-        if (cancelled) return;
-      }
-      if (attempts < 15) {
-        timer = setTimeout(() => void confirmAccess(), 2000);
-      } else {
-        toast.info("Your purchase is still being confirmed", {
-          description:
-            "Please do not buy again. If access stays Free, contact support with your receipt.",
-        });
-        void setUpgraded(null);
-      }
-    };
-    void confirmAccess();
-    return () => {
-      cancelled = true;
-      clearTimeout(timer);
-    };
-  }, [upgraded, session?.user?.id, client, refetch, setUpgraded]);
+    if (upgraded === "true") {
+      // Refresh access after returning from checkout.
+      void refetch();
+
+      // A checkout return does not guarantee activation has finished.
+      toast.info("Thanks for your purchase", {
+        description:
+          "Access may take a moment to activate. If it stays Free, contact support instead of buying again.",
+      });
+
+      // Clean URL (nuqs handles this gracefully)
+      void setUpgraded(null);
+    }
+  }, [upgraded, refetch, setUpgraded]);
 
   return (
     <div className="space-y-12">
