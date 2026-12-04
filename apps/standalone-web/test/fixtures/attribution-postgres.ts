@@ -8,6 +8,7 @@ import postgres from "postgres";
 import { drizzle } from "drizzle-orm/postgres-js";
 import { eq } from "drizzle-orm";
 import { call } from "@orpc/server";
+import type { TransactionClient } from "@/server/db";
 import type { DomainContext } from "@/server/domains/context";
 import * as schema from "@/server/db/schema";
 import { ALL_ON, ALL_OFF, CONSENT_VERSION } from "@/lib/analytics/consent";
@@ -42,6 +43,8 @@ const requests: {
 }[] = [];
 let rejectPurchase = true;
 let accountPlatform = "metaads";
+let loseResponseFor: string | null = null;
+const responseCache = new Map<string, Response>();
 const originalFetch = globalThis.fetch;
 globalThis.fetch = (async (url, init) => {
   if (url === "https://zernio.com/api/v1/accounts/fictional-meta-account")
@@ -59,10 +62,11 @@ globalThis.fetch = (async (url, init) => {
   );
   assert.ok(typeof init?.body === "string");
   const body = JSON.parse(init.body) as (typeof requests)[number]["body"];
-  requests.push({
-    body,
-    key: new Headers(init?.headers).get("Idempotency-Key"),
-  });
+  const key = new Headers(init?.headers).get("Idempotency-Key");
+  assert.ok(key);
+  requests.push({ body, key });
+  const cached = responseCache.get(key);
+  if (cached) return cached.clone();
   if (body.mode === "async")
     return Response.json(
       {
@@ -74,7 +78,7 @@ globalThis.fetch = (async (url, init) => {
       { status: 202 },
     );
   const failed = rejectPurchase && body.events[0]?.eventName === "Purchase";
-  return Response.json({
+  const response = Response.json({
     eventsReceived: 1,
     stored: false,
     testCode: "TEST_FICTIONAL",
@@ -88,6 +92,12 @@ globalThis.fetch = (async (url, init) => {
       },
     ],
   });
+  responseCache.set(key, response.clone());
+  if (body.events[0]?.eventId === loseResponseFor) {
+    loseResponseFor = null;
+    throw new Error("Simulated connection lost after acceptance");
+  }
+  return response;
 }) as typeof fetch;
 assert.equal(new URL(connection).hostname, "127.0.0.1");
 assert.equal(
@@ -145,8 +155,12 @@ const { captureAttribution, getAttribution } =
   await import("@/lib/analytics/attribution.client");
 const { resolveAttribution } =
   await import("@/server/services/attribution-context.service");
-const { deliverCampaignConversions, recordUploadConversion } =
-  await import("@/server/services/campaign-conversion.service");
+const {
+  deliverCampaignConversions,
+  recordUploadConversion,
+  clearAttributionInTx,
+  uploadConversionId,
+} = await import("@/server/services/campaign-conversion.service");
 const { GET: runConversions } =
   await import("@/app/api/cron/campaign-conversions/route");
 Object.defineProperty(globalThis, "document", {
@@ -420,7 +434,11 @@ try {
       r.body.events[0]?.eventId === conversionId,
   );
   assert.equal(purchaseRequests.length, 2);
-  assert.equal(purchaseRequests[0]?.key, purchaseRequests[1]?.key);
+  assert.notEqual(
+    purchaseRequests[0]?.key,
+    purchaseRequests[1]?.key,
+    "A definite destination failure requires a fresh request key",
+  );
   assert.deepEqual(
     purchaseRequests[0]?.body.events,
     purchaseRequests[1]?.body.events,
@@ -554,6 +572,128 @@ try {
     false,
   );
   assert.equal(payEvents().length, 1);
+
+  // A lost response is ambiguous: reuse the same key and get the cached success.
+  loseResponseFor = uploadConversionId("lost-response-upload");
+  const lost = await recordUploadConversion(
+    {
+      ...context,
+      session: { user: member, session: { id: "member-session" } },
+    } as unknown as DomainContext,
+    "lost-response-upload",
+    getAttribution(),
+  );
+  await flushTasks();
+  assert.ok(lost);
+  await db
+    .update(schema.campaignConversionTable)
+    .set({ nextAttemptAt: new Date(0) })
+    .where(eq(schema.campaignConversionTable.id, lost.id));
+  await deliverCampaignConversions(lost.id);
+  const lostRequests = requests.filter(
+    (r) => r.body.events[0]?.eventId === lost.id,
+  );
+  assert.equal(lostRequests.length, 2);
+  assert.equal(lostRequests[0]?.key, lostRequests[1]?.key);
+  assert.ok(
+    (
+      await db.query.campaignConversionTable.findFirst({
+        where: eq(schema.campaignConversionTable.id, lost.id),
+      })
+    )?.acceptedAt,
+  );
+
+  // Hold the guest owner lock while a payment reads the old checkout, then
+  // complete the actual withdrawal before allowing the payment to proceed.
+  const [raceGuest] = await db
+    .insert(schema.userTable)
+    .values({
+      id: "race-guest",
+      email: "race@anonymous.swipestats.io",
+      name: "Fictional Race",
+      isAnonymous: true,
+    })
+    .returning();
+  assert.ok(raceGuest);
+  const staleAttribution = getAttribution();
+  const raceContext = {
+    ...context,
+    session: { user: raceGuest, session: { id: "race-session" } },
+  } as unknown as DomainContext;
+  await db.insert(schema.billingCheckoutTable).values({
+    id: "race-checkout",
+    userId: raceGuest.id,
+    providerVariantId: "433959",
+    testMode: true,
+    ...resolveAttribution(staleAttribution, context.headers, null),
+  });
+  let racingPayment: Promise<Response> | undefined;
+  await db.transaction(async (tx) => {
+    await tx
+      .select()
+      .from(schema.userTable)
+      .where(eq(schema.userTable.id, raceGuest.id))
+      .for("update");
+    racingPayment = deliver(order("race-order"), "order_created", {
+      user_id: raceGuest.id,
+      checkout_attempt_id: "race-checkout",
+      product_line: "subscription",
+    });
+    let blocked = false;
+    for (let attempt = 0; attempt < 100; attempt++) {
+      const waits =
+        await sql`SELECT 1 FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock' AND query LIKE '%"user"%' AND query LIKE '%for update%'`;
+      if (waits.length) {
+        blocked = true;
+        break;
+      }
+      await Bun.sleep(10);
+    }
+    assert.ok(
+      blocked,
+      "Payment must have read the checkout and be waiting for its owner lock",
+    );
+    await clearAttributionInTx(
+      tx as unknown as TransactionClient,
+      raceGuest.id,
+      { analytics: true, advertising: true },
+    );
+  });
+  assert.ok(racingPayment);
+  assert.equal((await racingPayment).status, 200);
+  await flushTasks();
+  const raced = await db.query.campaignConversionTable.findFirst({
+    where: eq(
+      schema.campaignConversionTable.id,
+      "lemon_squeezy:test:order:race-order",
+    ),
+  });
+  assert.equal(raced?.advertising, null);
+  assert.equal(raced?.acquisition, null);
+  assert.equal(
+    requests.filter((r) => r.body.events[0]?.eventId === raced?.id).length,
+    0,
+  );
+  const staleUpload = await recordUploadConversion(
+    raceContext,
+    "stale-after-withdrawal",
+    staleAttribution,
+  );
+  assert.equal(staleUpload?.advertising, null);
+  await flushTasks();
+  // A genuinely later explicit decision can opt in again.
+  await Bun.sleep(2);
+  consent(true);
+  const regranted = await recordUploadConversion(
+    raceContext,
+    "new-explicit-grant",
+    getAttribution(),
+  );
+  assert.ok(regranted?.advertising);
+  await flushTasks();
+  await db
+    .delete(schema.userTable)
+    .where(eq(schema.userTable.id, raceGuest.id));
 
   const memberContext = {
     ...context,

@@ -1,5 +1,5 @@
 {
-  "id": "6b4be1fd-724e-465e-a183-69b4fff7c577",
+  "id": "e0d2ab5a-fd2c-4122-93e5-035b44e7648b",
   "prevId": "6b694fd8-b1f0-42f7-8b84-d6f32ab26a13",
   "version": "7",
   "dialect": "postgresql",
@@ -1132,6 +1132,13 @@
         },
         "attempts": {
           "name": "attempts",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "request_revision": {
+          "name": "request_revision",
           "type": "integer",
           "primaryKey": false,
           "notNull": true,
@@ -9611,6 +9618,12 @@
         },
         "analytics_consent": {
           "name": "analytics_consent",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "attribution_revocations": {
+          "name": "attribution_revocations",
           "type": "jsonb",
           "primaryKey": false,
           "notNull": false

@@ -1,3 +1,4 @@
+import { applyAttributionRevocations } from "./attribution-context.service";
 import { and, eq, ne, sql } from "drizzle-orm";
 import { z } from "zod";
 import { withTransaction } from "@/server/db";
@@ -77,7 +78,10 @@ export async function recordSubscriptionOrder(input: {
       : (checkout?.userId ?? input.userId);
     const [owner] = userId
       ? await tx
-          .select({ id: userTable.id })
+          .select({
+            id: userTable.id,
+            revoked: userTable.attributionRevocations,
+          })
           .from(userTable)
           .where(eq(userTable.id, userId))
           .for("update")
@@ -116,9 +120,14 @@ export async function recordSubscriptionOrder(input: {
           testMode: input.testMode,
           amount: inserted.amount,
           currency: inserted.currency,
-          acquisition: checkout?.acquisition ?? null,
-          advertising: checkout?.advertising ?? null,
-          analyticsConsent: checkout?.analyticsConsent ?? null,
+          ...applyAttributionRevocations(
+            {
+              acquisition: checkout?.acquisition ?? null,
+              advertising: checkout?.advertising ?? null,
+              analyticsConsent: checkout?.analyticsConsent ?? null,
+            },
+            owner.revoked,
+          ),
         })
         .onConflictDoNothing();
     }

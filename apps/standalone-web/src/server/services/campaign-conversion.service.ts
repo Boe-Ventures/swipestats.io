@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { and, eq, isNull, isNotNull, lte } from "drizzle-orm";
 import { waitUntil } from "@vercel/functions";
 import { env } from "@/env";
-import { db, withTransaction } from "@/server/db";
+import { db, withTransaction, type TransactionClient } from "@/server/db";
 import {
   billingCheckoutTable,
   campaignConversionTable,
@@ -17,6 +17,7 @@ import {
 import {
   resolveAttribution,
   currentAnalyticsConsent,
+  applyAttributionRevocations,
 } from "./attribution-context.service";
 import type { DomainContext } from "@/server/domains/context";
 
@@ -37,41 +38,87 @@ export async function recordUploadConversion(
     ctx.analyticsConsent,
   );
   const id = uploadConversionId(uploadId);
-  const [inserted] = await db
-    .insert(campaignConversionTable)
-    .values({
-      id,
-      userId: ctx.session.user.id,
-      eventName: "UploadCompleted",
-      occurredAt: new Date(),
-      nextAttemptAt: new Date(),
-      testMode: process.env.VERCEL_ENV !== "production",
-      ...context,
-    })
-    .onConflictDoNothing()
-    .returning();
+  const inserted = await recordCampaignConversion({
+    id,
+    userId: ctx.session.user.id,
+    eventName: "UploadCompleted",
+    occurredAt: new Date(),
+    nextAttemptAt: new Date(),
+    testMode: process.env.VERCEL_ENV !== "production",
+    ...context,
+  });
   scheduleCampaignDelivery(id);
   return inserted ?? null;
+}
+
+export async function recordCampaignConversion(
+  input: typeof campaignConversionTable.$inferInsert,
+) {
+  return withTransaction(async (tx) => {
+    const [owner] = await tx
+      .select({ revoked: userTable.attributionRevocations })
+      .from(userTable)
+      .where(eq(userTable.id, input.userId))
+      .for("update");
+    if (!owner) return null;
+    const context = applyAttributionRevocations(
+      {
+        acquisition: input.acquisition ?? null,
+        advertising: input.advertising ?? null,
+        analyticsConsent: input.analyticsConsent ?? null,
+      },
+      owner.revoked,
+    );
+    const [row] = await tx
+      .insert(campaignConversionTable)
+      .values({ ...input, ...context })
+      .onConflictDoNothing()
+      .returning();
+    return row ?? null;
+  });
+}
+
+export async function clearAttributionInTx(
+  tx: TransactionClient,
+  userId: string,
+  categories: { analytics: boolean; advertising: boolean },
+) {
+  if (!categories.analytics && !categories.advertising) return;
+  const [owner] = await tx
+    .select({ revoked: userTable.attributionRevocations })
+    .from(userTable)
+    .where(eq(userTable.id, userId))
+    .for("update");
+  if (!owner) return;
+  const now = new Date().toISOString();
+  await tx
+    .update(userTable)
+    .set({
+      attributionRevocations: {
+        ...owner.revoked,
+        ...(categories.analytics ? { analytics: now } : {}),
+        ...(categories.advertising ? { advertising: now } : {}),
+      },
+    })
+    .where(eq(userTable.id, userId));
+  for (const table of [billingCheckoutTable, campaignConversionTable]) {
+    await tx
+      .update(table)
+      .set({
+        ...(categories.analytics
+          ? { acquisition: null, analyticsConsent: null }
+          : {}),
+        ...(categories.advertising ? { advertising: null } : {}),
+      })
+      .where(eq(table.userId, userId));
+  }
 }
 
 export async function clearAttributionForUser(
   userId: string,
   categories = { analytics: true, advertising: true },
 ) {
-  if (!categories.analytics && !categories.advertising) return;
-  await withTransaction(async (tx) => {
-    for (const table of [billingCheckoutTable, campaignConversionTable]) {
-      await tx
-        .update(table)
-        .set({
-          ...(categories.analytics
-            ? { acquisition: null, analyticsConsent: null }
-            : {}),
-          ...(categories.advertising ? { advertising: null } : {}),
-        })
-        .where(eq(table.userId, userId));
-    }
-  });
+  await withTransaction((tx) => clearAttributionInTx(tx, userId, categories));
 }
 
 export async function paymentAnalyticsContext(
@@ -85,17 +132,22 @@ export async function paymentAnalyticsContext(
     }),
     db.query.userTable.findFirst({
       where: eq(userTable.id, userId),
-      columns: { analyticsConsent: true },
+      columns: { analyticsConsent: true, attributionRevocations: true },
     }),
   ]);
+  const filtered = applyAttributionRevocations(
+    {
+      acquisition: checkout?.acquisition ?? null,
+      analyticsConsent: checkout?.analyticsConsent ?? null,
+      advertising: null,
+    },
+    user?.attributionRevocations ?? null,
+  );
   const consent = currentAnalyticsConsent(
-    checkout?.analyticsConsent ?? null,
+    filtered.analyticsConsent,
     readConsent(user?.analyticsConsent),
   );
-  return {
-    consent,
-    acquisition: consent ? (checkout?.acquisition ?? null) : null,
-  };
+  return { consent, acquisition: consent ? filtered.acquisition : null };
 }
 
 export function scheduleCampaignDelivery(id: string) {
@@ -144,12 +196,17 @@ export async function deliverCampaignConversions(id?: string) {
         return;
       }
       const [owner] = await tx
-        .select({ consent: userTable.analyticsConsent })
+        .select({
+          consent: userTable.analyticsConsent,
+          revoked: userTable.attributionRevocations,
+        })
         .from(userTable)
         .where(eq(userTable.id, row.userId));
       const durable = readConsent(owner?.consent);
+      const filtered = applyAttributionRevocations(row, owner?.revoked ?? null);
       if (
         !owner ||
+        !filtered.advertising ||
         row.advertising.consent.version !== CONSENT_VERSION ||
         !row.advertising.consent.preferences.advertising ||
         durable?.preferences.advertising === false ||
@@ -164,7 +221,7 @@ export async function deliverCampaignConversions(id?: string) {
         return;
       }
       try {
-        await sendZernioConversion(row);
+        await sendZernioConversion({ ...row, ...filtered });
         await tx
           .update(campaignConversionTable)
           .set({ acceptedAt: now, attempts: row.attempts + 1, lastError: null })
@@ -182,6 +239,9 @@ export async function deliverCampaignConversions(id?: string) {
           .set({
             attempts: row.attempts + 1,
             lastError: message,
+            requestRevision:
+              row.requestRevision +
+              (message === "zernio_destination_not_accepted" ? 1 : 0),
             nextAttemptAt: new Date(
               now.getTime() +
                 Math.min(3600000, 60000 * 2 ** Math.min(row.attempts, 6)),

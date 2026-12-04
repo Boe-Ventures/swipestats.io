@@ -127,9 +127,9 @@ export async function sendZernioConversion(
     ...(row.testMode ? { testCode: config.ZERNIO_META_TEST_CODE } : {}),
     events: [zernioEvent(row)],
   });
-  // Identical retries reuse the request key. Ownership/consent cleanup may
-  // change the payload; its event ID still deduplicates the actual conversion.
-  const requestKey = `${row.id}:${createHash("sha256").update(body).digest("hex")}`;
+  // Ambiguous retries reuse the request key; confirmed rejection advances its
+  // revision to bypass a cached failure. The event ID always stays the same.
+  const requestKey = `${row.id}:${row.requestRevision}:${createHash("sha256").update(body).digest("hex")}`;
   const response = await fetch("https://zernio.com/api/v1/events", {
     method: "POST",
     signal: AbortSignal.timeout(10_000),
@@ -164,5 +164,7 @@ export async function sendZernioConversion(
     !target.error
   )
     return;
-  throw new Error("zernio_destination_not_accepted");
+  if (target && (target.eventsFailed || target.eventsDropped || target.error))
+    throw new Error("zernio_destination_not_accepted");
+  throw new Error("zernio_delivery_unconfirmed");
 }

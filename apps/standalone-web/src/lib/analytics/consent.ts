@@ -128,3 +128,8 @@ export const CONSENT_CATEGORY_META: ConsentCategoryMeta[] = [
       "Shares ad click identifiers and basic upload, checkout and purchase events with Meta through Zernio to measure and improve our ads. Your dating data, messages, photos and profile statistics are never included.",
   },
 ];
+
+/** Server-recorded withdrawals, including guest sessions with local-only grants. */
+export type AttributionRevocations = Partial<
+  Record<"analytics" | "advertising", string>
+>;

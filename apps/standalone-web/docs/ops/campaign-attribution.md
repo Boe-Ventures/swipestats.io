@@ -38,7 +38,10 @@ and SwipeStats database facts directly. Amplitude is an analytical mirror.
 7. The `campaign_conversion` row stores the consented snapshot and delivery
    state. An immediate attempt plus a bounded cron retries delivery. Every
    attempt retains the event ID and event timestamp. Identical request bodies
-   reuse an idempotency key; consent/ownership changes may change that request
+   reuse an idempotency key. A definite synchronous destination rejection
+   advances a stored request revision to avoid replaying a cached failure;
+   timeouts and unconfirmed outcomes retain the request key. Consent/ownership
+   changes may also change that request
    key while the event ID continues to deduplicate the conversion.
    Row locks prevent concurrent local sends. The explicit destination override
    sends only to the configured Meta account/pixel, never all profile destinations.
@@ -73,7 +76,11 @@ deletion. Provider metadata may still name the old guest, so saved checkout
 ownership is authoritative. Before sending, the worker rechecks current durable
 advertising denial and snapshot validity.
 
-Withdrawal removes the respective acquisition/advertising context from saved
+Withdrawal records per-category server timestamps, including for guests. Queue
+and checkout writes serialize on the account row and discard decisions older
+than those timestamps, so delayed requests cannot restore withdrawn context.
+Guest transfer preserves these withdrawal markers. A later explicit decision
+can opt in again. Withdrawal removes the respective acquisition/advertising context from saved
 checkouts and conversion rows, including pending delivery. Already transmitted
 provider events cannot be unsent by clearing local context. Account deletion
 cascades conversion/context rows and nulls financial-record owner pointers.
@@ -156,7 +163,7 @@ warehouse is required for this loop.
 Delivery defaults to `ZERNIO_CONVERSIONS_MODE=off`. No shared environment values,
 provider configuration, ad delivery or shared database were changed by this PR.
 
-1. Apply migrations `0026_attribution_payments.sql` and `0027_good_daredevil.sql`
+1. Apply migrations `0026_attribution_payments.sql` and `0027_meta_conversions.sql`
    through the normal migration workflow before releasing this application.
 2. Read the intended SwipeStats Zernio profile, connected Meta account and pixel
    from provider inventory. Verify brand ownership, account platform, pixel

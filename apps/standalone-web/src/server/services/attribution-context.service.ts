@@ -1,11 +1,15 @@
 import { z } from "zod";
-import { readAcquisition } from "@/lib/analytics/acquisition";
+import { readAcquisition, type Acquisition } from "@/lib/analytics/acquisition";
 import {
   consentRecordSchema,
   readAdvertisingTouch,
   type AdvertisingContext,
 } from "@/lib/analytics/advertising";
-import { CONSENT_VERSION, type ConsentRecord } from "@/lib/analytics/consent";
+import {
+  CONSENT_VERSION,
+  type ConsentRecord,
+  type AttributionRevocations,
+} from "@/lib/analytics/consent";
 
 const inputSchema = z.object({
   acquisition: z.unknown().optional(),
@@ -13,11 +17,17 @@ const inputSchema = z.object({
   consent: consentRecordSchema,
 });
 
+type AttributionContext = {
+  acquisition: Acquisition | null;
+  advertising: AdvertisingContext | null;
+  analyticsConsent: ConsentRecord | null;
+};
+
 export function resolveAttribution(
   value: unknown,
   headers: Headers,
   durable: ConsentRecord | null,
-) {
+): AttributionContext {
   const input = inputSchema.safeParse(value);
   const empty = {
     acquisition: null,
@@ -52,4 +62,29 @@ export function currentAnalyticsConsent(
     durable?.preferences.analytics !== false
     ? snapshot
     : null;
+}
+
+export function applyAttributionRevocations(
+  context: ReturnType<typeof resolveAttribution>,
+  revoked: AttributionRevocations | null,
+): ReturnType<typeof resolveAttribution> {
+  const after = (
+    decision: string | undefined,
+    withdrawal: string | undefined,
+  ) =>
+    !withdrawal ||
+    (!!decision && Date.parse(decision) > Date.parse(withdrawal));
+  const analytics = after(
+    context.analyticsConsent?.decidedAt,
+    revoked?.analytics,
+  );
+  const advertising = after(
+    context.advertising?.consent.decidedAt,
+    revoked?.advertising,
+  );
+  return {
+    acquisition: analytics ? context.acquisition : null,
+    analyticsConsent: analytics ? context.analyticsConsent : null,
+    advertising: advertising ? context.advertising : null,
+  };
 }

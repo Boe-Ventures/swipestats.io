@@ -1,7 +1,12 @@
-import { campaignConversionTable } from "@/server/db/schema";
-import { scheduleCampaignDelivery } from "./campaign-conversion.service";
+import {
+  recordCampaignConversion,
+  scheduleCampaignDelivery,
+} from "./campaign-conversion.service";
 import type { resolveAttribution } from "./attribution-context.service";
-import { db } from "@/server/db";
+import { withTransaction } from "@/server/db";
+import { userTable } from "@/server/db/schema";
+import { eq } from "drizzle-orm";
+import { applyAttributionRevocations } from "./attribution-context.service";
 import { billingCheckoutTable } from "@/server/db/schema";
 import {
   lemonSqueezySetup,
@@ -159,12 +164,20 @@ export async function createUpgradeCheckout(
     );
   }
 
-  await db.insert(billingCheckoutTable).values({
-    id: checkoutAttemptId,
-    userId,
-    providerVariantId: variantId,
-    testMode: !env.NEXT_PUBLIC_IS_PRODUCTION,
-    ...attribution,
+  await withTransaction(async (tx) => {
+    const [owner] = await tx
+      .select({ revoked: userTable.attributionRevocations })
+      .from(userTable)
+      .where(eq(userTable.id, userId))
+      .for("update");
+    if (!owner) throw new Error("Billing account no longer exists");
+    await tx.insert(billingCheckoutTable).values({
+      id: checkoutAttemptId,
+      userId,
+      providerVariantId: variantId,
+      testMode: !env.NEXT_PUBLIC_IS_PRODUCTION,
+      ...applyAttributionRevocations(attribution, owner.revoked),
+    });
   });
 
   const { data, error } = await createCheckout(
@@ -196,18 +209,15 @@ export async function createUpgradeCheckout(
     throw new Error("Checkout URL not returned from LemonSqueezy");
   }
 
-  await db
-    .insert(campaignConversionTable)
-    .values({
-      id: checkoutAttemptId,
-      userId,
-      eventName: "InitiateCheckout",
-      occurredAt: new Date(),
-      nextAttemptAt: new Date(),
-      testMode: !env.NEXT_PUBLIC_IS_PRODUCTION,
-      ...attribution,
-    })
-    .onConflictDoNothing();
+  await recordCampaignConversion({
+    id: checkoutAttemptId,
+    userId,
+    eventName: "InitiateCheckout",
+    occurredAt: new Date(),
+    nextAttemptAt: new Date(),
+    testMode: !env.NEXT_PUBLIC_IS_PRODUCTION,
+    ...attribution,
+  });
   scheduleCampaignDelivery(checkoutAttemptId);
 
   return {

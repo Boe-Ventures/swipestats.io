@@ -26,7 +26,10 @@ import type {
   ProfileRoastResult,
 } from "@/lib/ai/roast-schemas";
 import type { Acquisition } from "@/lib/analytics/acquisition";
-import type { ConsentRecord } from "@/lib/analytics/consent";
+import type {
+  ConsentRecord,
+  AttributionRevocations,
+} from "@/lib/analytics/consent";
 import type {
   HingeThreadOrigin,
   HingeThreadState,
@@ -319,6 +322,7 @@ export const userTable = pgTable("user", (t) => ({
   // Granular analytics consent - durable, server-readable mirror of the
   // localStorage decision (synced on login). Null = no decision made yet.
   analyticsConsent: t.jsonb().$type<ConsentRecord>(),
+  attributionRevocations: t.jsonb().$type<AttributionRevocations>(),
   languages: t.jsonb().$type<LanguageCode[]>().default([]).notNull(), // aggregated from match-level analysis
   firstStartedWithDatingApps: t.timestamp(),
   happinessHistory: t.jsonb().default([]).notNull(),
@@ -3610,6 +3614,7 @@ export const campaignConversionTable = pgTable(
     currency: t.text(),
     acceptedAt: t.timestamp({ withTimezone: true }),
     attempts: t.integer().default(0).notNull(),
+    requestRevision: t.integer().default(0).notNull(),
     nextAttemptAt: t.timestamp({ withTimezone: true }).defaultNow().notNull(),
     lastError: t.text(),
   }),

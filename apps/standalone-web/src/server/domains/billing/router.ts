@@ -1,5 +1,8 @@
 import { resolveAttribution } from "@/server/services/attribution-context.service";
-import { clearAttributionForUser } from "@/server/services/campaign-conversion.service";
+import {
+  clearAttributionForUser,
+  paymentAnalyticsContext,
+} from "@/server/services/campaign-conversion.service";
 import { eq } from "drizzle-orm";
 
 import { z } from "zod";
@@ -84,6 +87,10 @@ export const billingRouter = {
         attribution,
       );
 
+      const analytics = await paymentAnalyticsContext(
+        checkout.checkoutAttemptId,
+        ctx.session.user.id,
+      );
       trackServerEvent(
         ctx.session.user.id,
         "billing_checkout_created",
@@ -100,8 +107,7 @@ export const billingRouter = {
           testMode: checkout.testMode,
         },
         {
-          consent: attribution.analyticsConsent,
-          acquisition: attribution.acquisition,
+          ...analytics,
           eventId: checkout.checkoutAttemptId,
         },
       );
