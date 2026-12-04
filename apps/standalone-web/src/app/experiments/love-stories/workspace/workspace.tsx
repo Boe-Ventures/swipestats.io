@@ -14,6 +14,8 @@ import { domain, domainClient, type RouterOutputs } from "@/domain/react";
 import { authClient } from "@/server/better-auth/client";
 import {
   personFields,
+  ageRanges,
+  ageRangeLabels,
   profileFields,
   backgroundGroups,
   backgroundGroupLabel,
@@ -134,6 +136,20 @@ const personFormFields: Field[] = [
     min: 0,
     max: 130,
   },
+  {
+    name: "ageRangeAtFirstMeeting",
+    label: "Their approximate age range when you met",
+    options: [...ageRanges],
+    optionLabels: ageRangeLabels,
+  },
+  {
+    name: "myAgeRangeAtFirstMeeting",
+    label: "Your approximate age range when you met",
+    options: [...ageRanges],
+    optionLabels: ageRangeLabels,
+  },
+  { name: "ageEstimate", label: "Their age notes" },
+  { name: "myAgeEstimate", label: "Your age notes" },
   {
     name: "firstMetYear",
     label: "Year you met",
@@ -665,8 +681,14 @@ function PersonStory({
           {p.ageAtFirstMeeting !== null
             ? `Their age when you met: ${p.ageAtFirstMeeting}${p.ageIsEstimated ? " (estimate)" : ""}. `
             : ""}
+          {p.ageRangeAtFirstMeeting
+            ? `Their approximate age range: ${ageRangeLabels[p.ageRangeAtFirstMeeting]}. `
+            : ""}
           {p.myAgeAtFirstMeeting !== null
             ? `Your age: ${p.myAgeAtFirstMeeting}${p.myAgeIsEstimated ? " (estimate)" : ""}.`
+            : ""}
+          {p.myAgeRangeAtFirstMeeting
+            ? ` Your approximate age range: ${ageRangeLabels[p.myAgeRangeAtFirstMeeting]}.`
             : ""}
         </p>
       </header>

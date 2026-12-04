@@ -83,6 +83,39 @@ export const eyeColors = [
   "amber",
   "other",
 ] as const;
+export const ageRanges = [
+  "18_to_20",
+  "early_20s",
+  "mid_to_late_20s",
+  "early_30s",
+  "mid_to_late_30s",
+  "early_40s",
+  "mid_to_late_40s",
+  "early_50s",
+  "mid_to_late_50s",
+  "early_60s",
+  "mid_to_late_60s",
+] as const;
+export const ageRangeLabels: Record<(typeof ageRanges)[number], string> = {
+  "18_to_20": "18–20",
+  early_20s: "Early 20s",
+  mid_to_late_20s: "Mid-to-late 20s",
+  early_30s: "Early 30s",
+  mid_to_late_30s: "Mid-to-late 30s",
+  early_40s: "Early 40s",
+  mid_to_late_40s: "Mid-to-late 40s",
+  early_50s: "Early 50s",
+  mid_to_late_50s: "Mid-to-late 50s",
+  early_60s: "Early 60s",
+  mid_to_late_60s: "Mid-to-late 60s",
+};
+const ageRange = z
+  .enum(ageRanges)
+  .nullable()
+  .optional()
+  .describe(
+    "Approximate age range at first meeting, supplied by the user. These are qualitative labels, not numeric intervals. Do not infer an exact age or a range from other fields. Null means unrecorded; preserve uncertainty in age notes.",
+  );
 export const heightCategories = [
   "short",
   "average",
@@ -192,7 +225,9 @@ export const personFields = profileFields.extend({
   summary: prose.nullable().optional(),
   labels: strings,
   ageAtFirstMeeting: age,
+  ageRangeAtFirstMeeting: ageRange,
   myAgeAtFirstMeeting: age,
+  myAgeRangeAtFirstMeeting: ageRange,
   ageIsEstimated: z.boolean().nullable().optional(),
   myAgeIsEstimated: z.boolean().nullable().optional(),
   ageEstimate: optionalText,

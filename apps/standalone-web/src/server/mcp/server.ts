@@ -87,7 +87,9 @@ const writeTool = (
 const createHelp =
   " Supply a new UUID requestId for each capture; reuse it only when retrying the identical payload.";
 const editHelp =
-  " Use the latest version from a read. On CONFLICT, reload and reconcile before retrying. Omitted fields stay unchanged; null clears a nullable field.";
+  " Use the latest version from a read or successful write response. On CONFLICT, reload and reconcile before retrying. Omitted fields stay unchanged; null clears a nullable field.";
+const savedRecordHelp =
+  " Returns the full saved record and its current version. Use this response to confirm the save and for the next update; a separate verification read is unnecessary after a successful response.";
 const loveStoryTools = {
   getLoveStorySelfProfile: readTool(
     love.self.get,
@@ -96,21 +98,23 @@ const loveStoryTools = {
   updateLoveStorySelfProfile: writeTool(
     love.self.update,
     "Create or update your own private profile. Read first: use version null only when no profile exists. Record only supplied details. Origin, nationality, residence and encounter location are distinct. Background groups may be multiple; preserve their source and uncertainty. No automatic Tinder/Hinge import." +
-      editHelp,
+      editHelp +
+      savedRecordHelp,
     { destructive: true },
   ),
   listLoveStoryPeople: readTool(
     love.person.list,
-    "Find existing people before creating one. Optionally search names and aliases with query. Returns identifying context and versions, paginated by limit and offset.",
+    "Find existing people before creating one. Optionally search names and aliases with query. Returns full person records, including narrative notes, structured fields, IDs and current versions, in the same shape as getLoveStoryPerson. Use the matching result directly for an update; no additional get is needed. Prefer a small page (limit 10) for conversational capture; paginate with offset as needed. Do not assume similar names identify the same person.",
   ),
   getLoveStoryPerson: readTool(
     love.person.get,
-    "Read one of your Love Stories people and their current version.",
+    "Read one of your Love Stories people and their current version. Use when you only have an ID, need to refresh stale information or are reconciling a conflict; listLoveStoryPeople already returns the same full record.",
   ),
   createLoveStoryPerson: writeTool(
     love.person.create,
     "Capture a person in your private Love Stories. Only record details supplied by the user. Dates use ISO 8601 with an offset; use time context for uncertainty." +
-      createHelp,
+      createHelp +
+      savedRecordHelp,
     {
       idempotent: true,
       inputSchema: datedInput(love.person.create, "firstContactAt"),
@@ -119,7 +123,8 @@ const loveStoryTools = {
   updateLoveStoryPerson: writeTool(
     love.person.update,
     "Update a person's current information or overall reflection. Dates use ISO 8601 with an offset." +
-      editHelp,
+      editHelp +
+      savedRecordHelp,
     {
       inputSchema: datedInput(love.person.update, "firstContactAt", true),
       destructive: true,
@@ -143,7 +148,8 @@ const loveStoryTools = {
   createLoveStoryEncounter: writeTool(
     love.encounter.create,
     "Append an encounter to a person's story. Instagram DMs use kind message, medium messaging, platform Instagram. occurredAt is ISO 8601 with an offset; dates are optional and timeContext captures uncertainty." +
-      createHelp,
+      createHelp +
+      savedRecordHelp,
     {
       idempotent: true,
       inputSchema: datedInput(love.encounter.create, "occurredAt"),
@@ -152,7 +158,8 @@ const loveStoryTools = {
   updateLoveStoryEncounter: writeTool(
     love.encounter.update,
     "Update an encounter, place, map URL or reflection. occurredAt is ISO 8601 with an offset." +
-      editHelp,
+      editHelp +
+      savedRecordHelp,
     {
       inputSchema: datedInput(love.encounter.update, "occurredAt", true),
       destructive: true,
