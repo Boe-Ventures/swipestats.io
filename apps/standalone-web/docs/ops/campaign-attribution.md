@@ -41,6 +41,9 @@ attribution for the current account, including guest sessions.
 The database payment record is authoritative. Analytics fan-out is best effort,
 not a durable outbox: a crash after commit can omit an analytics event. Do not
 reconstruct financial totals by counting analytics delivery attempts.
+An order first observed through a refund is also recorded without emitting a
+payment event. Partial refunds still grant retained Lifetime access even when
+the original paid-order notification arrives later.
 
 Example initial-order acquisition report, retaining unattributed purchases:
 
@@ -64,6 +67,57 @@ Meta-reported conversions to this count. Group currencies separately. For
 click-cohort reporting, use the saved `capturedAt` date rather than the payment
 date. An upload completion is the existing server `tinder_profile_created`
 event, joined through the account identity; it is not an export-guide click.
+
+## Proposed Bifrost loop and Amplitude mirror
+
+This PR is the checkout/payment foundation, not a complete Bifrost reporting
+loop. It does not expose results to Bifrost, persist campaign attribution at
+upload time, or attach the saved snapshot to Amplitude payment events.
+
+The smallest next slice should use existing records and services:
+
+1. Bifrost owns campaign and creative identity. For Meta, resolve the captured
+   provider IDs through existing `platform_ad`/`platform_campaign` mappings,
+   scoped to the brand and platform. For links outside paid Meta, carry the
+   existing Bifrost campaign and content/ad IDs explicitly. Do not introduce
+   another campaign registry or depend on mutable names for identity.
+2. Each app owns its conversion facts and consented acquisition context. Persist
+   the touch at the relevant server-confirmed funnel steps so attribution is
+   available for uploads without purchases too. Keep one rule, the most recent
+   tagged external landing within 30 days, and report missing attribution.
+3. Bifrost reads a small authenticated, brand-scoped campaign-results summary
+   from each app. Start with a bounded read endpoint over the app's database,
+   not a second event warehouse or a streaming pipeline. Distinguish intent,
+   completed uploads, paid orders and refunds; include currency and coverage.
+4. Mirror consented conversion events with the same stable IDs and frozen
+   attribution properties to Amplitude through the existing analytics service.
+   An exact comparison chart groups these recorded properties directly; a
+   separate Amplitude model can explore different attribution assumptions.
+
+Homi can implement the same small results contract with its chosen activation
+event and, later, payment events. Its current signup/collection context records
+the entry page or referrer, not this campaign-ID chain. That context should
+remain useful product provenance rather than becoming a second attribution
+engine. Homi integration is not implemented by this PR.
+
+Amplitude's [Marketing Analytics view](https://amplitude.com/docs/analytics/ootb-marketing-analytics)
+provides channel/campaign traffic, engagement, funnels and connected-network ad
+performance. Its ad-performance CAC/ROAS matching requires consistent UTMs.
+Custom Marketing Analytics views require Growth or Enterprise; the actual
+workspace plan and configured integrations have not been verified.
+[Data Tables attribution](https://amplitude.com/docs/analytics/charts/data-tables/data-tables-attribute-credit)
+supports model and lookback comparisons, including last non-direct touch.
+That differs from this PR's last tagged landing rule and need not agree.
+Participation can credit multiple campaigns for one event, so do not add it
+to confirmed order counts. Keep provider-reported conversions, app-confirmed
+conversions and Amplitude-modeled results separately labelled.
+
+The eventual acceptance check is one tagged campaign visit, a delayed direct
+return, a server-confirmed upload, and a test-mode purchase, followed by a
+webhook replay. Verify the same campaign/creative identity through Bifrost's
+results and the consented Amplitude mirror, with one paid order and unchanged
+money after replay. A denied-consent visit must still complete its purchase
+without acquiring campaign attribution. This complete check remains pending.
 
 ## Boundaries and rollout
 

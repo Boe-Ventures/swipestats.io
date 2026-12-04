@@ -272,6 +272,55 @@ try {
   );
   assert.equal((await db.select().from(schema.billingPaymentTable)).length, 1);
 
+  // A partial refund can arrive first. Retained paid value must still grant
+  // Lifetime access; the later order notification must not erase the refund.
+  const partialFirst = order("partial-first", {
+    status: "partial_refund",
+    refunded_amount: 1000,
+  });
+  assert.equal((await deliver(partialFirst, "order_refunded")).status, 200);
+  assert.equal(
+    (
+      await db.query.userTable.findFirst({
+        where: eq(schema.userTable.id, member.id),
+      })
+    )?.isLifetime,
+    true,
+  );
+  await deliver(order("partial-first"));
+  assert.equal(
+    (
+      await db.query.billingPaymentTable.findFirst({
+        where: eq(schema.billingPaymentTable.orderId, "partial-first"),
+      })
+    )?.refundedAmount,
+    1000,
+  );
+  await deliver(
+    order("partial-first", { status: "refunded", refunded_amount: 4900 }),
+    "order_refunded",
+  );
+  // Fully refunded orders first seen through a refund must never grant access,
+  // even if an older partial refund or the original payment arrives later.
+  await deliver(
+    order("full-first", { status: "refunded", refunded_amount: 4900 }),
+    "order_refunded",
+  );
+  await deliver(
+    order("full-first", { status: "partial_refund", refunded_amount: 1000 }),
+    "order_refunded",
+  );
+  await deliver(order("full-first"));
+  assert.equal(
+    (
+      await db.query.userTable.findFirst({
+        where: eq(schema.userTable.id, member.id),
+      })
+    )?.isLifetime,
+    false,
+  );
+  assert.equal(payEvents().length, 1);
+
   const memberContext = {
     ...context,
     session: { user: member, session: { id: "member-session" } },

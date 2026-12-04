@@ -101,9 +101,28 @@ export async function recordSubscriptionOrder(input: {
       .onConflictDoNothing()
       .returning();
 
+    // The first signed notification can be a partial refund. Retained paid
+    // value still grants access. Only the inserting transaction may grant it,
+    // so late paid or partial-refund notifications cannot undo a full refund.
+    if (
+      inserted &&
+      owner &&
+      input.billingPeriod === "lifetime" &&
+      (!input.refund || inserted.refundedAmount < inserted.amount)
+    ) {
+      await tx
+        .update(userTable)
+        .set({
+          swipestatsTier: input.tier,
+          isLifetime: true,
+          subscriptionCurrentPeriodEnd: null,
+        })
+        .where(eq(userTable.id, owner.id));
+    }
+
     if (input.refund) {
       // Refund totals are cumulative. A late/replayed notification must never
-      // undo a later refund, and a later order_created must not grant access.
+      // undo a later refund, and a later order_created must not restore access.
       const [payment] = await tx
         .update(billingPaymentTable)
         .set({
@@ -154,18 +173,7 @@ export async function recordSubscriptionOrder(input: {
       return { payment, created: false };
     }
 
-    // The unique insert and entitlement update commit together. Parallel
-    // deliveries return the existing payment and never emit another conversion.
-    if (inserted && owner && input.billingPeriod === "lifetime") {
-      await tx
-        .update(userTable)
-        .set({
-          swipestatsTier: input.tier,
-          isLifetime: true,
-          subscriptionCurrentPeriodEnd: null,
-        })
-        .where(eq(userTable.id, owner.id));
-    }
+    // Parallel deliveries return the existing payment without another conversion.
     const [payment] = inserted
       ? [inserted]
       : await tx
