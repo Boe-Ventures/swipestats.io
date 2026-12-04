@@ -115,6 +115,7 @@ const serverAnalyticsProviders: ServerAnalyticsProvider[] = [
         event,
         properties as Record<string, unknown>,
         {
+          eventId: meta?.eventId,
           timestamp: meta?.timestamp,
           groups: meta?.groups,
           ip: meta?.ip,

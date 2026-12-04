@@ -901,6 +901,8 @@ export type ClientEventPropertiesMap =
 // =====================================================
 
 export interface AnalyticsMetadata {
+  /** Stable provider identity for server conversion deduplication. */
+  eventId?: string;
   timestamp?: Date;
   /** Event-level analytics groups (ready for future org/cohort resources). */
   groups?: Record<string, string>;

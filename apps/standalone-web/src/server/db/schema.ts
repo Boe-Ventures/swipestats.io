@@ -24,6 +24,7 @@ import type {
   StatsRoastResult,
   ProfileRoastResult,
 } from "@/lib/ai/roast-schemas";
+import type { Acquisition } from "@/lib/analytics/acquisition";
 import type { ConsentRecord } from "@/lib/analytics/consent";
 import type {
   HingeThreadOrigin,
@@ -3532,5 +3533,54 @@ export const apiKeyTable = pgTable(
     index("apikey_config_id_idx").on(t.configId),
     index("apikey_reference_id_idx").on(t.referenceId),
     uniqueIndex("apikey_key_idx").on(t.key),
+  ],
+);
+
+// The checkout owns the immutable acquisition snapshot. Payments reference it;
+// account deletion removes the snapshot while retaining anonymous financial facts.
+export const billingCheckoutTable = pgTable(
+  "billing_checkout",
+  (t) => ({
+    id: t.text().primaryKey(),
+    userId: t
+      .text()
+      .notNull()
+      .references(() => userTable.id, { onDelete: "cascade" }),
+    providerVariantId: t.text().notNull(),
+    testMode: t.boolean().notNull(),
+    acquisition: t.jsonb().$type<Acquisition>(),
+    createdAt: t.timestamp({ withTimezone: true }).defaultNow().notNull(),
+  }),
+  (t) => [index("billing_checkout_user_idx").on(t.userId)],
+);
+
+export const billingPaymentTable = pgTable(
+  "billing_payment",
+  (t) => ({
+    // Provider + mode + order identity; retries have the same primary key.
+    id: t.text().primaryKey(),
+    orderId: t.text().notNull(),
+    userId: t.text().references(() => userTable.id, { onDelete: "set null" }),
+    checkoutAttemptId: t
+      .text()
+      .references(() => billingCheckoutTable.id, { onDelete: "set null" }),
+    tier: t.text().$type<"PLUS" | "ELITE">().notNull(),
+    billingPeriod: t
+      .text()
+      .$type<"monthly" | "yearly" | "lifetime">()
+      .notNull(),
+    amount: t.integer().notNull(),
+    currency: t.text().notNull(),
+    refundedAmount: t.integer().default(0).notNull(),
+    testMode: t.boolean().notNull(),
+    paidAt: t.timestamp({ withTimezone: true }).notNull(),
+    createdAt: t.timestamp({ withTimezone: true }).defaultNow().notNull(),
+  }),
+  (t) => [
+    index("billing_payment_user_idx").on(t.userId),
+    check(
+      "billing_payment_amount_check",
+      sql`${t.amount} >= 0 AND ${t.refundedAmount} >= 0 AND ${t.refundedAmount} <= ${t.amount}`,
+    ),
   ],
 );

@@ -183,6 +183,13 @@
       "when": 1795785962109,
       "tag": "0025_love_stories_tattoo_coverage",
       "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1796376005588,
+      "tag": "0026_attribution_payments",
+      "breakpoints": true
     }
   ]
 }

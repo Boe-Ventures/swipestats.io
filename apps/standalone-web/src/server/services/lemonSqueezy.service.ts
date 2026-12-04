@@ -1,3 +1,6 @@
+import { db } from "@/server/db";
+import { billingCheckoutTable } from "@/server/db/schema";
+import type { Acquisition } from "@/lib/analytics/acquisition";
 import {
   lemonSqueezySetup,
   createCheckout,
@@ -137,6 +140,7 @@ export async function createUpgradeCheckout(
   tier: SwipestatsTier,
   billingPeriod: BillingPeriod,
   surface: BillingSurface = "unknown",
+  acquisition: Acquisition | null = null,
 ): Promise<CheckoutResult> {
   const variantId = LEMON_SQUEEZY_CONFIG.variants[tier][billingPeriod];
   const checkoutAttemptId = createId("chk");
@@ -148,6 +152,14 @@ export async function createUpgradeCheckout(
       `Variant ID for ${tier} ${billingPeriod} is not configured. Please set the variant ID in lemonSqueezy.service.ts`,
     );
   }
+
+  await db.insert(billingCheckoutTable).values({
+    id: checkoutAttemptId,
+    userId,
+    providerVariantId: variantId,
+    testMode: !env.NEXT_PUBLIC_IS_PRODUCTION,
+    acquisition,
+  });
 
   const { data, error } = await createCheckout(
     LEMON_SQUEEZY_CONFIG.storeId,

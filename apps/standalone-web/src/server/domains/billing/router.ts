@@ -1,8 +1,10 @@
+import { CONSENT_VERSION } from "@/lib/analytics/consent";
 import { eq } from "drizzle-orm";
 
 import { z } from "zod";
 
-import { userTable } from "@/server/db/schema";
+import { readAcquisition } from "@/lib/analytics/acquisition";
+import { billingCheckoutTable, userTable } from "@/server/db/schema";
 import {
   getEffectiveTier,
   getFeatureLimits,
@@ -21,6 +23,14 @@ import { trackServerEvent } from "@/server/services/analytics.service";
 import { protectedProcedure } from "../procedure";
 
 export const billingRouter = {
+  // Also available to guest sessions, whose consent is deliberately local-only.
+  clearAcquisition: protectedProcedure.handler(async ({ context: ctx }) => {
+    await ctx.db
+      .update(billingCheckoutTable)
+      .set({ acquisition: null })
+      .where(eq(billingCheckoutTable.userId, ctx.session.user.id));
+    return { cleared: true };
+  }),
   // Get current subscription status
   getStatus: protectedProcedure.handler(async ({ context: ctx }) => {
     const user = await ctx.db.query.userTable.findFirst({
@@ -46,6 +56,8 @@ export const billingRouter = {
         tier: paidTierSchema,
         billingPeriod: billingPeriodSchema,
         surface: subscriptionCheckoutSurfaceSchema.optional(),
+        acquisition: z.unknown().optional(),
+        acquisitionConsentVersion: z.number().optional(),
       }),
     )
     .handler(async ({ context: ctx, input }) => {
@@ -64,6 +76,11 @@ export const billingRouter = {
         input.tier,
         input.billingPeriod,
         input.surface,
+        ctx.headers.get("sec-gpc") === "1" ||
+          input.acquisitionConsentVersion !== CONSENT_VERSION ||
+          ctx.analyticsConsent?.preferences.analytics === false
+          ? null
+          : readAcquisition(input.acquisition),
       );
 
       trackServerEvent(

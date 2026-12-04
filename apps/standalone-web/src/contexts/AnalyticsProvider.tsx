@@ -1,5 +1,9 @@
 "use client";
 
+import {
+  captureAcquisition,
+  clearAcquisition,
+} from "@/lib/analytics/acquisition.client";
 import type { ReactNode } from "react";
 import {
   createContext,
@@ -124,6 +128,13 @@ export const useAnalytics = () => {
 // =====================================================
 
 export function AnalyticsProvider({ children }: { children: ReactNode }) {
+  const landing = useRef<{ href: string; referrer: string } | null>(null);
+  useEffect(() => {
+    landing.current = {
+      href: window.location.href,
+      referrer: document.referrer,
+    };
+  }, []);
   const session = authClient.useSession();
   const domain = useDomain();
   const lastIdentifiedUserId = useRef<string | null>(null);
@@ -157,6 +168,27 @@ export function AnalyticsProvider({ children }: { children: ReactNode }) {
 
   const decided = preferences !== null;
   const analyticsOn = isAllowed(preferences, "analytics");
+  const { mutate: clearSavedAcquisition } = useMutation(
+    domain.billing.clearAcquisition.mutationOptions(),
+  );
+  const clearedForUser = useRef<string | null>(null);
+  useEffect(() => {
+    if (!decided) return;
+    if (analyticsOn) {
+      clearedForUser.current = null;
+      if (landing.current) {
+        captureAcquisition(landing.current.href, landing.current.referrer);
+        landing.current = null;
+      }
+    } else {
+      clearAcquisition();
+      const userId = session.data?.user.id;
+      if (userId && clearedForUser.current !== userId) {
+        clearedForUser.current = userId;
+        clearSavedAcquisition(undefined);
+      }
+    }
+  }, [analyticsOn, decided, session.data?.user.id, clearSavedAcquisition]);
 
   // ── Resolve initial state: GPC > fresh local > real-user backend ─────
   useEffect(() => {

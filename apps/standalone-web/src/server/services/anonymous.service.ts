@@ -1,3 +1,4 @@
+import { billingCheckoutTable, billingPaymentTable } from "@/server/db/schema";
 import { transferLoveStoriesInTx } from "./love-stories/service";
 import { eq } from "drizzle-orm";
 import { withTransaction } from "@/server/db";
@@ -286,6 +287,13 @@ export async function transferAnonymousUserData(
     console.log(
       `[Anonymous] Transferred ${purchasesUpdated.rowCount ?? 0} purchases`,
     );
+
+    for (const table of [billingCheckoutTable, billingPaymentTable]) {
+      await tx
+        .update(table)
+        .set({ userId: toUserId })
+        .where(eq(table.userId, fromUserId));
+    }
 
     // Transfer posts (createdById)
     const postsUpdated = await tx
