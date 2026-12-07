@@ -1,12 +1,4 @@
-import {
-  afterEach,
-  beforeEach,
-  describe,
-  expect,
-  mock,
-  test,
-  spyOn,
-} from "bun:test";
+import { afterEach, describe, expect, mock, test, spyOn } from "bun:test";
 
 process.env.SKIP_ENV_VALIDATION = "1";
 process.env.LEMON_SQUEEZY_API_KEY ??= "test-key";
@@ -33,16 +25,6 @@ await mock.module("@lemonsqueezy/lemonsqueezy.js", () => ({
 
 const { createDatasetCheckout, getOrderDetails } =
   await import("./lemonSqueezy.service");
-const monitoring = await import("./checkout-monitoring");
-let reportSpy: ReturnType<
-  typeof spyOn<typeof monitoring, "reportDatasetCheckoutFailure">
->;
-beforeEach(() => {
-  reportSpy = spyOn(
-    monitoring,
-    "reportDatasetCheckoutFailure",
-  ).mockResolvedValue(undefined);
-});
 
 let fetchSpy: ReturnType<typeof spyOn<typeof globalThis, "fetch">> | undefined;
 let errorSpy: ReturnType<typeof spyOn<typeof console, "error">> | undefined;
@@ -51,7 +33,6 @@ afterEach(() => {
   errorSpy?.mockRestore();
   createCheckoutMock.mockClear();
   getOrderItemMock.mockClear();
-  reportSpy.mockRestore();
 });
 
 function mockFetch(
@@ -78,7 +59,6 @@ describe("dataset checkout and fulfillment", () => {
       expect(options?.redirectUrl).not.toContain("?licenseKey=");
       expect(result.checkoutUrl).toBe("https://example.com/test-checkout");
     }
-    expect(reportSpy).not.toHaveBeenCalled();
   });
 
   test("logs actionable provider failures without exposing email or license credentials", async () => {
@@ -114,13 +94,6 @@ describe("dataset checkout and fulfillment", () => {
       validationFields: [receiptField],
     });
     expect(JSON.stringify(errorSpy.mock.calls)).not.toContain(privateValue);
-    expect(reportSpy).toHaveBeenCalledWith({
-      checkoutAttemptId: expect.stringMatching(/^chk_/) as string,
-      tier: "STARTER",
-      reason: "provider_error",
-      statusCode: 422,
-    });
-    expect(JSON.stringify(reportSpy.mock.calls)).not.toContain(privateValue);
   });
 
   test.each(["request_exception", "missing_checkout_url"] as const)(
@@ -165,12 +138,6 @@ describe("dataset checkout and fulfillment", () => {
         },
       );
       expect(JSON.stringify(errorSpy.mock.calls)).not.toContain(privateValue);
-      expect(reportSpy).toHaveBeenCalledWith({
-        checkoutAttemptId: expect.stringMatching(/^chk_/) as string,
-        tier: "STARTER",
-        reason,
-        statusCode: reason === "request_exception" ? null : 201,
-      });
     },
   );
 

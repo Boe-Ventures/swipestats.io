@@ -86,7 +86,7 @@ export async function captureEvent(params: {
  * Capture an exception in PostHog
  *
  * Used by instrumentation.ts for server-side error tracking.
- * No-ops when PostHog is not configured. Callers handle delivery failures.
+ * Returns without reporting when PostHog is not configured.
  *
  * @example
  * ```ts
@@ -96,17 +96,19 @@ export async function captureEvent(params: {
 export async function captureException(
   err: Error,
   distinctId?: string,
-  properties?: Record<string, unknown>,
 ): Promise<void> {
   if (!isPostHogConfigured) return;
-  // Preserve the existing error fields without forwarding arbitrary causes
-  // or custom properties containing request bodies or provider credentials.
-  const exception = new Error(err.message);
-  exception.name = err.name;
-  exception.stack = err.stack;
-  posthog.captureException(exception, distinctId, properties);
-  // This SDK builds exception metadata asynchronously; drain that work before
-  // the serverless background task completes.
+
+  posthog.capture({
+    distinctId: distinctId ?? "unknown",
+    event: "$exception",
+    properties: {
+      $exception_message: err.message,
+      $exception_type: err.name,
+      $exception_stack_trace: err.stack,
+    },
+  });
+
   await posthog.shutdown();
 }
 
