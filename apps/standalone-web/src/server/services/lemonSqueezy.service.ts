@@ -7,7 +7,9 @@ import {
   getOrderItem,
 } from "@lemonsqueezy/lemonsqueezy.js";
 import crypto from "crypto";
+import { waitUntil } from "@vercel/functions";
 import { isResearchLicenseValid } from "@/lib/research/access-policy";
+import { reportDatasetCheckoutFailure } from "./checkout-monitoring";
 
 import { env, envSelect } from "@/env";
 import type { BillingProvider, BillingSurface } from "@/lib/validators";
@@ -423,6 +425,14 @@ export async function createDatasetCheckout(
       statusCode,
       validationFields,
     });
+    waitUntil(
+      reportDatasetCheckoutFailure({
+        checkoutAttemptId,
+        tier,
+        reason,
+        statusCode,
+      }),
+    );
     return new Error(
       "Unable to create dataset checkout. Please try again shortly.",
     );
