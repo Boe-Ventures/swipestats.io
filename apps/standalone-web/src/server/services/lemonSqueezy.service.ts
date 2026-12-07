@@ -452,7 +452,8 @@ export async function createDatasetCheckout(
           : {}),
         redirectUrl: `${env.NEXT_PUBLIC_BASE_URL}/research/download#licenseKey=[license_key]`,
         receiptButtonText: "Download your dataset",
-        // Receipt links reject the license-key fragment accepted by redirects.
+        // Do not add a fragment here: Lemon Squeezy rejects receipt-link fragments
+        // and checkout creation fails. The redirect URL above accepts them.
         // Customers can paste the license key from their receipt on this page.
         receiptLinkUrl: `${env.NEXT_PUBLIC_BASE_URL}/research/download`,
         enabledVariants: [Number(variantId)],
