@@ -1,5 +1,7 @@
 "use client";
 
+import { getAttribution } from "@/lib/analytics/attribution.client";
+
 import { useState, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import { upload } from "@vercel/blob/client";
@@ -228,6 +230,7 @@ export function HingeSubmitButton({
       // Step 3: Process profile
       setUploadState("processing");
       const uploadData = {
+        attribution: getAttribution(),
         hingeId: payload.hingeId,
         uploadId,
         blobUrl,

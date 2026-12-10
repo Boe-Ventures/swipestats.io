@@ -1,3 +1,8 @@
+import {
+  paymentAnalyticsContext,
+  scheduleCampaignDelivery,
+} from "@/server/services/campaign-conversion.service";
+import { recordSubscriptionOrder } from "@/server/services/billing-payment.service";
 import { and, eq } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { waitUntil } from "@vercel/functions";
@@ -11,7 +16,6 @@ import {
   getDatasetTierFromVariant,
   DATASET_PRODUCTS,
   validateDatasetLicenseKey,
-  SWIPESTATS_PRODUCTS,
 } from "@/server/services/lemonSqueezy.service";
 import {
   ensureDatasetExportForLicense,
@@ -313,105 +317,80 @@ export async function POST(request: Request) {
 
     // 5. Handle user subscription events
     switch (eventName) {
-      case "order_created": {
-        // Lifetime subscription purchase
-        const variantId = payload.data.attributes.first_order_item?.variant_id;
-        const variantInfo = getTierFromVariantId(variantId);
-
-        if (variantInfo?.billingPeriod === "lifetime") {
-          const [upgraded] = await db
-            .update(userTable)
-            .set({
-              swipestatsTier: variantInfo.tier,
-              isLifetime: true,
-              subscriptionCurrentPeriodEnd: null,
-            })
-            .where(eq(userTable.id, userId))
-            .returning({ id: userTable.id });
-
-          if (!upgraded) {
-            return NextResponse.json(
-              { error: "Billing account no longer exists. Contact support." },
-              { status: 409 },
+      case "order_created":
+      case "order_refunded": {
+        const variantInfo = getTierFromVariantId(
+          payload.data.attributes.first_order_item?.variant_id,
+        );
+        if (!variantInfo) {
+          action = "skipped";
+          details = { reason: "unknown_subscription_variant" };
+          break;
+        }
+        if (
+          eventName === "order_created" &&
+          payload.data.attributes.status !== "paid"
+        ) {
+          action = "skipped";
+          details = { reason: "order_not_paid" };
+          break;
+        }
+        const { payment, created } = await recordSubscriptionOrder({
+          order: payload.data,
+          refund: eventName === "order_refunded",
+          userId,
+          checkoutAttemptId,
+          testMode,
+          ...variantInfo,
+        });
+        action =
+          eventName === "order_refunded"
+            ? "refund_recorded"
+            : created
+              ? "payment_recorded"
+              : "payment_exists";
+        details = { order_id: payment.orderId };
+        if (eventName === "order_created") scheduleCampaignDelivery(payment.id);
+        if (created && payment.userId) {
+          const attribution = await paymentAnalyticsContext(
+            payment.checkoutAttemptId,
+            payment.userId,
+          );
+          if (variantInfo.billingPeriod === "lifetime") {
+            trackServerEvent(
+              payment.userId,
+              "subscription_activated",
+              {
+                tier: variantInfo.tier,
+                source: "direct_purchase",
+                billingPeriod: variantInfo.billingPeriod,
+                checkoutAttemptId: payment.checkoutAttemptId ?? undefined,
+              },
+              { eventId: `${payment.id}:activated` },
             );
           }
-
-          logWebhookEvent(eventName, userId, {
-            action: "upgraded",
-            tierChange: { to: variantInfo.tier },
-            billing: "lifetime",
-            testMode,
-          });
-
-          action = "upgraded";
-          details = { tier: variantInfo.tier, lifetime: true };
-
-          const amount =
-            SWIPESTATS_PRODUCTS[variantInfo.tier][variantInfo.billingPeriod]
-              .price;
-
-          trackServerEvent(userId, "subscription_activated", {
-            tier: variantInfo.tier,
-            source: "direct_purchase",
-            billingPeriod: variantInfo.billingPeriod,
-            checkoutAttemptId,
-          });
-
-          trackServerEvent(userId, "billing_payment_successful", {
-            productLine: "subscription",
-            billingProvider: "lemon_squeezy",
-            orderId: payload.data.id,
-            subscriptionId: null,
-            amount,
-            currency: "usd",
-            tier: variantInfo.tier,
-            billingPeriod: variantInfo.billingPeriod,
-            checkoutAttemptId,
-            testMode,
-          });
-        } else {
-          logWebhookEvent(eventName, userId, {
-            action: "skipped",
-            reason: "non_lifetime_order",
-            testMode,
-          });
-          action = "skipped";
-          details = { reason: "non_lifetime_order" };
-        }
-        break;
-      }
-
-      case "order_refunded": {
-        // Refunded lifetime purchase - downgrade to FREE
-        const variantId = payload.data.attributes.first_order_item?.variant_id;
-        const variantInfo = getTierFromVariantId(variantId);
-
-        if (variantInfo?.billingPeriod === "lifetime") {
-          await db
-            .update(userTable)
-            .set({
-              swipestatsTier: "FREE",
-              isLifetime: false,
-              subscriptionCurrentPeriodEnd: null,
-            })
-            .where(eq(userTable.id, userId));
-
-          logWebhookEvent(eventName, userId, {
-            action: "downgraded",
-            tierChange: { from: variantInfo.tier, to: "FREE" },
-            billing: "lifetime",
-            testMode,
-          });
-          action = "downgraded";
-          details = { tier: "FREE", lifetime: false };
-        } else {
-          logWebhookEvent(eventName, userId, {
-            action: "skipped",
-            reason: "non_lifetime_refund",
-            testMode,
-          });
-          action = "skipped";
-          details = { reason: "non_lifetime_refund" };
+          trackServerEvent(
+            payment.userId,
+            "billing_payment_successful",
+            {
+              productLine: "subscription",
+              billingProvider: "lemon_squeezy",
+              orderId: payment.orderId,
+              subscriptionId: null,
+              amount: payment.amount,
+              currency: payment.currency,
+              tier: payment.tier,
+              billingPeriod: payment.billingPeriod,
+              checkoutAttemptId: payment.checkoutAttemptId ?? undefined,
+              testMode: payment.testMode,
+            },
+            {
+              eventId: payment.id,
+              timestamp: payment.paidAt,
+              captureRequestIp: false,
+              ...attribution,
+            },
+          );
         }
         break;
       }
@@ -457,10 +436,6 @@ export async function POST(request: Request) {
           };
 
           if (eventName === "subscription_created") {
-            const amount =
-              SWIPESTATS_PRODUCTS[variantInfo.tier][variantInfo.billingPeriod]
-                .price;
-
             trackServerEvent(userId, "subscription_activated", {
               tier: variantInfo.tier,
               source: "direct_purchase",
@@ -468,18 +443,8 @@ export async function POST(request: Request) {
               checkoutAttemptId,
             });
 
-            trackServerEvent(userId, "billing_payment_successful", {
-              productLine: "subscription",
-              billingProvider: "lemon_squeezy",
-              orderId: null,
-              subscriptionId: payload.data.id,
-              amount,
-              currency: "usd",
-              tier: variantInfo.tier,
-              billingPeriod: variantInfo.billingPeriod,
-              checkoutAttemptId,
-              testMode,
-            });
+            // Activation is not proof of payment. Initial purchase revenue
+            // comes only from the signed, paid order_created above.
           } else {
             trackServerEvent(userId, "billing_subscription_updated", {
               subscriptionId: payload.data.id,

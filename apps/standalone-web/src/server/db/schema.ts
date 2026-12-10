@@ -1,3 +1,4 @@
+import type { AdvertisingContext } from "@/lib/analytics/advertising";
 import type {
   PersonFields as LovePersonFields,
   ProfileFields as LoveProfileFields,
@@ -24,7 +25,11 @@ import type {
   StatsRoastResult,
   ProfileRoastResult,
 } from "@/lib/ai/roast-schemas";
-import type { ConsentRecord } from "@/lib/analytics/consent";
+import type { Acquisition } from "@/lib/analytics/acquisition";
+import type {
+  ConsentRecord,
+  AttributionRevocations,
+} from "@/lib/analytics/consent";
 import type {
   HingeThreadOrigin,
   HingeThreadState,
@@ -317,6 +322,7 @@ export const userTable = pgTable("user", (t) => ({
   // Granular analytics consent - durable, server-readable mirror of the
   // localStorage decision (synced on login). Null = no decision made yet.
   analyticsConsent: t.jsonb().$type<ConsentRecord>(),
+  attributionRevocations: t.jsonb().$type<AttributionRevocations>(),
   languages: t.jsonb().$type<LanguageCode[]>().default([]).notNull(), // aggregated from match-level analysis
   firstStartedWithDatingApps: t.timestamp(),
   happinessHistory: t.jsonb().default([]).notNull(),
@@ -3532,5 +3538,88 @@ export const apiKeyTable = pgTable(
     index("apikey_config_id_idx").on(t.configId),
     index("apikey_reference_id_idx").on(t.referenceId),
     uniqueIndex("apikey_key_idx").on(t.key),
+  ],
+);
+
+// The checkout owns the immutable acquisition snapshot. Payments reference it;
+// account deletion removes the snapshot while retaining anonymous financial facts.
+export const billingCheckoutTable = pgTable(
+  "billing_checkout",
+  (t) => ({
+    id: t.text().primaryKey(),
+    userId: t
+      .text()
+      .notNull()
+      .references(() => userTable.id, { onDelete: "cascade" }),
+    providerVariantId: t.text().notNull(),
+    testMode: t.boolean().notNull(),
+    acquisition: t.jsonb().$type<Acquisition>(),
+    advertising: t.jsonb().$type<AdvertisingContext>(),
+    analyticsConsent: t.jsonb().$type<ConsentRecord>(),
+    createdAt: t.timestamp({ withTimezone: true }).defaultNow().notNull(),
+  }),
+  (t) => [index("billing_checkout_user_idx").on(t.userId)],
+);
+
+export const billingPaymentTable = pgTable(
+  "billing_payment",
+  (t) => ({
+    // Provider + mode + order identity; retries have the same primary key.
+    id: t.text().primaryKey(),
+    orderId: t.text().notNull(),
+    userId: t.text().references(() => userTable.id, { onDelete: "set null" }),
+    checkoutAttemptId: t
+      .text()
+      .references(() => billingCheckoutTable.id, { onDelete: "set null" }),
+    tier: t.text().$type<"PLUS" | "ELITE">().notNull(),
+    billingPeriod: t
+      .text()
+      .$type<"monthly" | "yearly" | "lifetime">()
+      .notNull(),
+    amount: t.integer().notNull(),
+    currency: t.text().notNull(),
+    refundedAmount: t.integer().default(0).notNull(),
+    testMode: t.boolean().notNull(),
+    paidAt: t.timestamp({ withTimezone: true }).notNull(),
+    createdAt: t.timestamp({ withTimezone: true }).defaultNow().notNull(),
+  }),
+  (t) => [
+    index("billing_payment_user_idx").on(t.userId),
+    check(
+      "billing_payment_amount_check",
+      sql`${t.amount} >= 0 AND ${t.refundedAmount} >= 0 AND ${t.refundedAmount} <= ${t.amount}`,
+    ),
+  ],
+);
+
+// Server-confirmed funnel facts and a bounded delivery queue to Zernio/Meta.
+export const campaignConversionTable = pgTable(
+  "campaign_conversion",
+  (t) => ({
+    id: t.text().primaryKey(),
+    userId: t
+      .text()
+      .notNull()
+      .references(() => userTable.id, { onDelete: "cascade" }),
+    eventName: t
+      .text()
+      .$type<"UploadCompleted" | "InitiateCheckout" | "Purchase">()
+      .notNull(),
+    occurredAt: t.timestamp({ withTimezone: true }).notNull(),
+    testMode: t.boolean().notNull(),
+    acquisition: t.jsonb().$type<Acquisition>(),
+    advertising: t.jsonb().$type<AdvertisingContext>(),
+    analyticsConsent: t.jsonb().$type<ConsentRecord>(),
+    amount: t.integer(),
+    currency: t.text(),
+    acceptedAt: t.timestamp({ withTimezone: true }),
+    attempts: t.integer().default(0).notNull(),
+    requestRevision: t.integer().default(0).notNull(),
+    nextAttemptAt: t.timestamp({ withTimezone: true }).defaultNow().notNull(),
+    lastError: t.text(),
+  }),
+  (t) => [
+    index("campaign_conversion_user_idx").on(t.userId),
+    index("campaign_conversion_delivery_idx").on(t.acceptedAt, t.nextAttemptAt),
   ],
 );

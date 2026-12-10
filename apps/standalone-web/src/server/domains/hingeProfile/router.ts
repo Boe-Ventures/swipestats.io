@@ -1,3 +1,4 @@
+import { recordUploadConversion } from "@/server/services/campaign-conversion.service";
 import {
   uploadLocation,
   captureUploadLocation,
@@ -259,6 +260,7 @@ const hingeProfileProcedures = {
         country: z.string().optional(),
         consentPhotos: z.boolean().optional(),
         consentWork: z.boolean().optional(),
+        attribution: z.unknown().optional(),
         guestReplacementProfileId: z.string().min(1).optional(),
       }),
     )
@@ -282,6 +284,7 @@ const hingeProfileProcedures = {
           sessionId: ctx.session.session.id,
         });
         if (preparedUpload.committedProfile) {
+          await recordUploadConversion(ctx, input.uploadId, input.attribution);
           await captureUploadLocation(
             ctx.session.user.id,
             detectedLocation,
@@ -337,6 +340,11 @@ const hingeProfileProcedures = {
             ? await additiveUpdateHingeProfile(uploadParams)
             : await createHingeProfile(uploadParams);
 
+        const campaign = await recordUploadConversion(
+          ctx,
+          input.uploadId,
+          input.attribution,
+        );
         const metrics = {
           hingeId: result.profile.hingeId,
           matchCount: result.metrics.matchCount,
@@ -364,6 +372,10 @@ const hingeProfileProcedures = {
             ctx.session.user.id,
             "hinge_profile_created",
             metrics,
+            {
+              consent: campaign?.analyticsConsent ?? null,
+              acquisition: campaign?.acquisition,
+            },
           );
         }
 
