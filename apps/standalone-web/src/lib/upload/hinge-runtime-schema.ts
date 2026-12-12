@@ -293,31 +293,18 @@ function createAnonymizedHingeBlobSchema(mode: ObjectMode) {
 }
 
 const sanitizingHingeBlobSchema = createAnonymizedHingeBlobSchema("strip");
-const strictHingeBlobSchema = createAnonymizedHingeBlobSchema("strict");
-
-/**
- * The schema output is the truth, but the hand-written interface still
- * declares nullable provider fields (e.g. `preferences.distance_miles_max`) as
- * `T | undefined` where the parsed blob can hold `null`. Until that interface
- * is derived from this schema, this is the one place the two meet.
- */
-function asAnonymizedHingeJson(
-  parsed: z.output<typeof strictHingeBlobSchema>,
-): AnonymizedHingeDataJSON {
-  // oxlint-disable-next-line typescript/no-unsafe-type-assertion
-  return parsed as AnonymizedHingeDataJSON;
-}
+export const strictHingeBlobSchema = createAnonymizedHingeBlobSchema("strict");
 
 /** Deeply strip everything outside the documented anonymized upload contract. */
 export function sanitizeAnonymizedHingeBlob(
   value: unknown,
 ): AnonymizedHingeDataJSON {
-  return asAnonymizedHingeJson(sanitizingHingeBlobSchema.parse(value));
+  return sanitizingHingeBlobSchema.parse(value);
 }
 
 /** Runtime boundary: uploaded blobs must already satisfy the strict contract. */
 export function parseAnonymizedHingeBlob(
   value: unknown,
 ): AnonymizedHingeDataJSON {
-  return asAnonymizedHingeJson(strictHingeBlobSchema.parse(value));
+  return strictHingeBlobSchema.parse(value);
 }

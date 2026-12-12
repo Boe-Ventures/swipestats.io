@@ -10,7 +10,7 @@ import { parseHingeStringArray } from "@/lib/hinge/json-string-array";
  * Convert Hinge string booleans to actual booleans
  * Hinge uses "Yes"/"No" strings in the export
  */
-function parseBooleanString(value: string | undefined): boolean {
+function parseBooleanString(value: string | null | undefined): boolean {
   // REVIEW(provider assumption): these Hinge lifestyle answers are stored in
   // legacy boolean columns. Only an explicit affirmative value maps to true;
   // categories such as "Sometimes" currently collapse together with "No" and
@@ -18,7 +18,7 @@ function parseBooleanString(value: string | undefined): boolean {
   return value === "Yes" || value === "yes" || value === "true";
 }
 
-function isNonEmptyString(value: string | undefined): value is string {
+function isNonEmptyString(value: string | null | undefined): value is string {
   return typeof value === "string" && value.length > 0;
 }
 

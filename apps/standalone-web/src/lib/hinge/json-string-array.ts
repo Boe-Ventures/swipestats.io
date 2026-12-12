@@ -4,7 +4,7 @@
  * string entries; null when the value is missing, malformed, or not an array.
  */
 export function parseHingeStringArray(
-  value: string | undefined,
+  value: string | null | undefined,
 ): string[] | null {
   if (!value) return null;
   let parsed: unknown;

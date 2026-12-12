@@ -232,8 +232,8 @@ export function HingeProfilePreview({
                   </span>
                 </div>
               )}
-              {user.preferences.age_min !== undefined &&
-                user.preferences.age_max !== undefined && (
+              {user.preferences.age_min != null &&
+                user.preferences.age_max != null && (
                   <div>
                     <span className="dark:text-muted-foreground font-medium text-gray-600">
                       Age:
@@ -248,7 +248,7 @@ export function HingeProfilePreview({
                     </span>
                   </div>
                 )}
-              {user.preferences.distance_miles_max !== undefined && (
+              {user.preferences.distance_miles_max != null && (
                 <div>
                   <span className="dark:text-muted-foreground font-medium text-gray-600">
                     Distance:
@@ -258,8 +258,8 @@ export function HingeProfilePreview({
                   </span>
                 </div>
               )}
-              {user.preferences.height_min !== undefined &&
-                user.preferences.height_max !== undefined &&
+              {user.preferences.height_min != null &&
+                user.preferences.height_max != null &&
                 // Only show if not default range (roughly 3' to 7')
                 (user.preferences.height_min > 92 ||
                   user.preferences.height_max < 214) && (

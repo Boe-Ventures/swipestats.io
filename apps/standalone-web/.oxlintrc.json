@@ -190,7 +190,9 @@
             "prefer": "type-imports",
             "fixStyle": "inline-type-imports"
           }
-        ]
+        ],
+        "typescript/no-unsafe-type-assertion": "error",
+        "typescript/no-non-null-assertion": "error"
       },
       "plugins": ["typescript"],
       "jsPlugins": ["eslint-plugin-drizzle"]
@@ -201,6 +203,24 @@
       "rules": {
         "react/exhaustive-deps": "off"
       }
+    },
+    {
+      "files": [
+        "src/scripts/**",
+        "scripts/**",
+        "**/*.spec.ts",
+        "**/*.spec.tsx",
+        "**/*.test.ts",
+        "**/*.test.tsx",
+        "**/__fixtures__/**",
+        "**/__tests__/**",
+        "test/**"
+      ],
+      "rules": {
+        "typescript/no-unsafe-type-assertion": "off",
+        "typescript/no-non-null-assertion": "off"
+      },
+      "plugins": ["typescript"]
     }
   ]
 }
