@@ -1,0 +1,3 @@
+CREATE TYPE "public"."love_age_range" AS ENUM('18_to_20', 'early_20s', 'mid_to_late_20s', 'early_30s', 'mid_to_late_30s', 'early_40s', 'mid_to_late_40s', 'early_50s', 'mid_to_late_50s', 'early_60s', 'mid_to_late_60s');--> statement-breakpoint
+ALTER TABLE "love_person" ADD COLUMN "age_range_at_first_meeting" "love_age_range";--> statement-breakpoint
+ALTER TABLE "love_person" ADD COLUMN "my_age_range_at_first_meeting" "love_age_range";
