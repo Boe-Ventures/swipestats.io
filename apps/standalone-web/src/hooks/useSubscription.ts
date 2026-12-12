@@ -12,14 +12,16 @@ interface ExtendedUser {
   isLifetime?: boolean;
 }
 
+const FREE_TIER: SwipestatsTier = "FREE";
+
 export function useSubscription() {
   const { data: session, ...sessionQuery } = authClient.useSession();
 
   const subscription = useMemo(() => {
     if (!session?.user) {
       return {
-        tier: "FREE" as SwipestatsTier,
-        effectiveTier: "FREE" as SwipestatsTier,
+        tier: FREE_TIER,
+        effectiveTier: FREE_TIER,
         isSubscribed: false,
         isLifetime: false,
         periodEnd: null,

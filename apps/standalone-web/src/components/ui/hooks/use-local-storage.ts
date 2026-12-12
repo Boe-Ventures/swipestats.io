@@ -103,6 +103,8 @@ export function useLocalStorage<T>({
 
   const setFrom = React.useCallback(
     (next: T | undefined) => {
+      // tsc needs this assertion (`??` keeps `undefined` in a generic T); tsgolint disagrees.
+      // oxlint-disable-next-line typescript/no-unnecessary-type-assertion
       const resolved = next ?? (defaultValue as T);
       setValue((prev) => (Object.is(prev, resolved) ? prev : resolved));
     },
@@ -137,10 +139,10 @@ export function useLocalStorage<T>({
     };
 
     window.addEventListener("storage", onStorage);
-    window.addEventListener(LOCAL_EVENT, onLocal as EventListener);
+    window.addEventListener(LOCAL_EVENT, onLocal);
     return () => {
       window.removeEventListener("storage", onStorage);
-      window.removeEventListener(LOCAL_EVENT, onLocal as EventListener);
+      window.removeEventListener(LOCAL_EVENT, onLocal);
     };
   }, [sync, storageKey, setFrom, read]);
 

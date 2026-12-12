@@ -1,4 +1,3 @@
-/* eslint-disable react/prop-types */
 "use client";
 
 import type { DayButton, DropdownProps } from "react-day-picker";

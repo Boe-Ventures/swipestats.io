@@ -20,12 +20,12 @@
     "react-dom": "catalog:"
   },
   "devDependencies": {
+    "@types/node": "catalog:",
     "@types/react": "catalog:",
     "@types/react-dom": "catalog:",
     "@wxt-dev/module-react": "^1.1.5",
     "typescript": "catalog:",
     "web-ext": "^10.5.0",
-    "wxt": "^0.21.3",
-    "@types/node": "catalog:"
+    "wxt": "^0.21.3"
   }
 }

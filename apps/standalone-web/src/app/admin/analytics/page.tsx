@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import posthog from "posthog-js";
@@ -205,19 +206,19 @@ export default function AdminAnalyticsPage() {
           <p className="dark:text-muted-foreground mt-2 text-gray-600">
             Fire test events, manage granular consent, and inspect identity
             across PostHog, Vercel, and Amplitude. See the{" "}
-            <a
+            <Link
               href="/admin/tracking-plan"
               className="text-blue-600 underline dark:text-blue-400"
             >
               tracking plan
-            </a>{" "}
+            </Link>{" "}
             for the catalog, or the{" "}
-            <a
+            <Link
               href="/cookies"
               className="text-blue-600 underline dark:text-blue-400"
             >
               cookies page
-            </a>{" "}
+            </Link>{" "}
             for the user-facing UI.
           </p>
         </div>

@@ -241,7 +241,7 @@ function initializeMonthlyAggregations(
   const end = new Date(endDate.getFullYear(), endDate.getMonth(), 1);
 
   for (
-    let date = new Date(start);
+    const date = new Date(start);
     date <= end;
     date.setMonth(date.getMonth() + 1)
   ) {

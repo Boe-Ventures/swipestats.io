@@ -1,5 +1,3 @@
-import type React from "react";
-
 interface VideoProps {
   url: string;
   title?: string;

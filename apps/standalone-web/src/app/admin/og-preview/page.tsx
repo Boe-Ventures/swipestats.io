@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useMemo, useState } from "react";
 import { Copy, ExternalLink, RefreshCcw } from "lucide-react";
 
@@ -181,13 +182,13 @@ export default function OgPreviewPage() {
       </div>
 
       <div className="mb-4">
-        <a
+        <Link
           href="/admin/og-map"
           className="inline-flex items-center gap-1 text-sm text-rose-500 hover:underline"
         >
           <ExternalLink className="size-3.5" />
           OG / Meta Audit (all pages)
-        </a>
+        </Link>
       </div>
 
       <Tabs defaultValue="preview">

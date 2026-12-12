@@ -1,5 +1,4 @@
 import type { FaceDetector } from "@tensorflow-models/face-detection";
-import type { Tensor3D } from "@tensorflow/tfjs-core";
 import sharp from "sharp";
 
 const MAX_INPUT_BYTES = 20_000_000;
@@ -72,7 +71,7 @@ async function detectImageFacesWithModel(
 ): Promise<ImageFaceBox[]> {
   const tf = await import("@tensorflow/tfjs-core");
   const detector = await faceDetector(modelType);
-  const input = tf.tensor(rgb, [height, width, 3], "int32") as Tensor3D;
+  const input = tf.tensor3d(rgb, [height, width, 3], "int32");
 
   try {
     const faces = await detector.estimateFaces(input, {

@@ -74,7 +74,7 @@ export function parseAnonymizedTinderData(
     throw new Error(`Tinder data validation failed: ${issues}`);
   }
 
-  const tinderJson = result.data as AnonymizedTinderDataJSON;
+  const tinderJson = result.data;
   if (consent) {
     assertTinderDataMatchesConsent(tinderJson, consent);
   }

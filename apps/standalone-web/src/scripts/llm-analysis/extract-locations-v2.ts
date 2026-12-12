@@ -237,7 +237,7 @@ async function getSubject(
   `;
   return {
     userId,
-    location: locationSchema.parse(users[0]) as LocationValues,
+    location: locationSchema.parse(users[0]),
     profiles: profiles as LocationProfile[],
   };
 }
@@ -571,13 +571,7 @@ export async function main(args = process.argv.slice(2)) {
       }
       if (!Object.values(result.proposal).some(Boolean)) totals.unchanged++;
       else if (options.apply) {
-        if (
-          await applyLocationProposal(
-            query,
-            subject,
-            result.proposal as LocationValues,
-          )
-        )
+        if (await applyLocationProposal(query, subject, result.proposal))
           totals.applied++;
         else totals.stale++;
       } else totals.proposed++;

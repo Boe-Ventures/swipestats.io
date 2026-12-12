@@ -1,3 +1,4 @@
+import Link from "next/link";
 import type { Metadata } from "next";
 
 import { CookiePreferences } from "./CookiePreferences";
@@ -16,12 +17,12 @@ export default function CookiesPage() {
       <p className="dark:text-muted-foreground mt-2 text-gray-600">
         SwipeStats is privacy-first. Nothing non-essential runs until you turn
         it on, and you can change these choices any time. See our{" "}
-        <a
+        <Link
           href="/privacy"
           className="text-primary underline underline-offset-4 hover:no-underline"
         >
           privacy policy
-        </a>{" "}
+        </Link>{" "}
         for details.
       </p>
       <div className="mt-8">

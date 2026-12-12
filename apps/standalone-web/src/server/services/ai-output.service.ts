@@ -1,6 +1,6 @@
 import { eq } from "drizzle-orm";
 
-import { db } from "@/server/db";
+import { type db } from "@/server/db";
 import {
   aiOutputTable,
   type AiOutputInput,

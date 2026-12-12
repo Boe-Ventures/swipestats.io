@@ -265,9 +265,7 @@ function createAnonymizedTinderData(
       : tinderJson.Photos,
   };
 
-  return anonymizedTinderDataSchema.parse(
-    candidate,
-  ) as AnonymizedTinderDataJSON;
+  return anonymizedTinderDataSchema.parse(candidate);
 }
 
 /**

@@ -146,7 +146,7 @@ export function DevAdminPanel(props: DevAdminPanelProps) {
           confirmMessage={`Delete profile ${userProfileId}? This will cascade delete all related data (matches, messages, usage, etc.).`}
           onDelete={(id) => {
             // Type assertion needed for tRPC mutation compatibility
-            deleteProfileMutation.mutate(id as never);
+            deleteProfileMutation.mutate(id);
           }}
           isPending={deleteProfileMutation.isPending}
         />
@@ -161,7 +161,7 @@ export function DevAdminPanel(props: DevAdminPanelProps) {
           confirmMessage={`Delete claimable profile ${targetProfileId.slice(0, 12)}...? This will cascade delete all related data.`}
           onDelete={(id) => {
             // Type assertion needed for tRPC mutation compatibility
-            deleteProfileMutation.mutate(id as never);
+            deleteProfileMutation.mutate(id);
           }}
           isPending={deleteProfileMutation.isPending}
           buttonClassName="mt-2 w-full rounded bg-red-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-red-700 disabled:opacity-50"
@@ -177,7 +177,7 @@ export function DevAdminPanel(props: DevAdminPanelProps) {
           confirmMessage={`Delete target profile ${targetProfileId.slice(0, 12)}...? This belongs to another user. This will cascade delete all related data.`}
           onDelete={(id) => {
             // Type assertion needed for tRPC mutation compatibility
-            deleteProfileMutation.mutate(id as never);
+            deleteProfileMutation.mutate(id);
           }}
           isPending={deleteProfileMutation.isPending}
           buttonClassName="mt-2 w-full rounded bg-orange-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-orange-700 disabled:opacity-50"
