@@ -4,6 +4,7 @@ import { and, eq, sql } from "drizzle-orm";
 
 import { generateStructured } from "@/lib/ai/generate-structured";
 import { db } from "@/server/db";
+import { insertedRow } from "@/server/db/returning";
 import { swipeRankProfileAiReviewTable } from "@/server/db/schema";
 
 import {
@@ -195,7 +196,7 @@ function uniqueSignals<T extends { finding: string; evidence: string }>(
 
 async function getPublishedPlacements(
   profileId: string,
-): Promise<ReviewEntryRow[]> {
+): Promise<[ReviewEntryRow, ...ReviewEntryRow[]]> {
   const result = await db.execute<ReviewEntryRow>(sql`
     WITH latest_snapshots AS (
       SELECT DISTINCT ON (
@@ -250,12 +251,13 @@ async function getPublishedPlacements(
       AND profile.is_synthetic = false
     ORDER BY snapshot.period_start DESC, snapshot.period_kind, entry.id
   `);
-  if (result.rows.length === 0) {
+  const [latest, ...older] = result.rows;
+  if (!latest) {
     throw new Error(
       `SwipeRank profile ${profileId} has no current published placements.`,
     );
   }
-  return result.rows;
+  return [latest, ...older];
 }
 
 async function getMonthlyHistory(profileId: string) {
@@ -450,14 +452,13 @@ async function getMessageEvidence(providerProfileId: string) {
   const summary = summaryResult.rows[0];
   const conversationAliases = new Map<string, string>();
   const sample = sampleResult.rows.map((row) => {
-    if (!conversationAliases.has(row.match_id)) {
-      conversationAliases.set(
-        row.match_id,
-        String.fromCharCode(65 + conversationAliases.size),
-      );
+    let conversation = conversationAliases.get(row.match_id);
+    if (conversation === undefined) {
+      conversation = String.fromCharCode(65 + conversationAliases.size);
+      conversationAliases.set(row.match_id, conversation);
     }
     return {
-      conversation: conversationAliases.get(row.match_id)!,
+      conversation,
       order: number(row.message_order),
       date: date(row.sent_date),
       type: row.message_type,
@@ -538,7 +539,7 @@ async function getReachableImages(providerProfileId: string) {
 
 export async function buildSwipeRankAiReviewEvidence(profileId: string) {
   const placements = await getPublishedPlacements(profileId);
-  const entry = placements[0]!;
+  const [entry] = placements;
   const [monthlyHistory, dailyShape, cohortShape, messageEvidence, images] =
     await Promise.all([
       getMonthlyHistory(entry.profile_id),
@@ -849,7 +850,7 @@ export async function reviewSwipeRankProfile(
       },
     })
     .returning();
-  const review = rows[0]!;
+  const review = insertedRow(rows);
   const hold = await enforceSwipeRankAiReviewHold({
     entry,
     verdict: review.verdict,

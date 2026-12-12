@@ -4,9 +4,11 @@ import { createHash, randomBytes } from "node:crypto";
 import { and, count, eq, gte, isNull, lt } from "drizzle-orm";
 
 import { db, withTransaction } from "@/server/db";
+import { insertedRow } from "@/server/db/returning";
 import {
   appTokenTable,
   type AppToken,
+  type AppTokenMetadata,
   type AppTokenPurpose,
 } from "@/server/db/schema";
 
@@ -22,23 +24,25 @@ export async function createAppToken(input: {
   purpose: AppTokenPurpose;
   subject: string;
   expiresInSeconds: number;
-  metadata?: Record<string, unknown>;
+  metadata?: AppTokenMetadata;
   createdBy?: string | null;
 }) {
   const rawToken = randomBytes(32).toString("hex");
   const expiresAt = new Date(Date.now() + input.expiresInSeconds * 1000);
 
-  const [row] = await db
-    .insert(appTokenTable)
-    .values({
-      purpose: input.purpose,
-      subject: normalizeAppTokenSubject(input.subject),
-      tokenHash: hashToken(rawToken),
-      expiresAt,
-      metadata: input.metadata ?? {},
-      createdBy: input.createdBy ?? null,
-    })
-    .returning();
+  const row = insertedRow(
+    await db
+      .insert(appTokenTable)
+      .values({
+        purpose: input.purpose,
+        subject: normalizeAppTokenSubject(input.subject),
+        tokenHash: hashToken(rawToken),
+        expiresAt,
+        metadata: input.metadata ?? {},
+        createdBy: input.createdBy ?? null,
+      })
+      .returning(),
+  );
 
   return { rawToken, token: row };
 }

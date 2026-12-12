@@ -1,4 +1,3 @@
-import { normalizeGeneratedCopy } from "@/lib/ai/copy-style";
 import { DomainError } from "@/server/domains/error";
 import { z } from "zod";
 import { eq, and } from "drizzle-orm";
@@ -11,9 +10,12 @@ import {
   comparisonColumnTable,
   type AiOutputKind,
   type AiOutputRow,
-  type StatsRoastResult,
   type ProfileRoastResult,
 } from "@/server/db/schema";
+import {
+  readProfileRoast,
+  readStatsRoast,
+} from "@/server/services/ai-output-payload";
 import { aiProcedure, protectedProcedure, publicProcedure } from "../procedure";
 import {
   generateRoast,
@@ -54,19 +56,24 @@ function isOutdated(row: AiOutputRow): boolean {
   return (row.version ?? 1) < AI_OUTPUT_VERSION;
 }
 
-/** Stats roast lives in ai_output keyed by (kind, subjectId, scope=""). */
+/** Stats roast lives in ai_output keyed by (kind, subjectId, scope=""). Null
+ * when the input names neither profile. */
 function statsTarget(input: {
   tinderProfileId?: string;
   hingeProfileId?: string;
-}): { kind: AiOutputKind; subjectId: string } {
-  return input.tinderProfileId
-    ? { kind: "tinder_roast", subjectId: input.tinderProfileId }
-    : { kind: "hinge_roast", subjectId: input.hingeProfileId! };
+}): { kind: AiOutputKind; subjectId: string } | null {
+  if (input.tinderProfileId) {
+    return { kind: "tinder_roast", subjectId: input.tinderProfileId };
+  }
+  if (input.hingeProfileId) {
+    return { kind: "hinge_roast", subjectId: input.hingeProfileId };
+  }
+  return null;
 }
 
 /** Map a stats ai_output row to the flat shape the insights UI consumes. */
 function mapStatsRoast(row: AiOutputRow) {
-  const output = normalizeGeneratedCopy(row.output as StatsRoastResult);
+  const output = readStatsRoast(row.output);
   return {
     id: row.id,
     shareKey: row.shareKey,
@@ -155,22 +162,24 @@ export const roastRouter = {
       }),
     )
     .handler(async ({ context: ctx, input }) => {
-      const { tinderProfileId, hingeProfileId, tone, regenerate } = input;
+      const { tone, regenerate } = input;
       const userId = ctx.session.user.id;
 
-      if (!tinderProfileId && !hingeProfileId) {
+      const target = statsTarget(input);
+      if (!target) {
         throw new DomainError({
           code: "BAD_REQUEST",
           message: "Must provide tinderProfileId or hingeProfileId",
         });
       }
+      const { kind, subjectId } = target;
 
       // Verify ownership and gather gender/provider in one pass.
       let gender: string | undefined;
       let providerKey = "TINDER";
-      if (tinderProfileId) {
+      if (kind === "tinder_roast") {
         const tp = await ctx.db.query.tinderProfileTable.findFirst({
-          where: eq(tinderProfileTable.tinderId, tinderProfileId),
+          where: eq(tinderProfileTable.tinderId, subjectId),
         });
         if (tp?.userId !== userId) {
           throw new DomainError({ code: "FORBIDDEN" });
@@ -179,7 +188,7 @@ export const roastRouter = {
         providerKey = "TINDER";
       } else {
         const hp = await ctx.db.query.hingeProfileTable.findFirst({
-          where: eq(hingeProfileTable.hingeId, hingeProfileId!),
+          where: eq(hingeProfileTable.hingeId, subjectId),
         });
         if (hp?.userId !== userId) {
           throw new DomainError({ code: "FORBIDDEN" });
@@ -187,8 +196,6 @@ export const roastRouter = {
         gender = hp.gender;
         providerKey = "HINGE";
       }
-
-      const { kind, subjectId } = statsTarget(input);
 
       // Reuse the cached roast unless the caller wants a fresh one or switched
       // tone. The share key / public flag are preserved across regenerations.
@@ -206,9 +213,10 @@ export const roastRouter = {
 
       // Fetch ProfileMeta
       const profileMeta = await ctx.db.query.profileMetaTable.findFirst({
-        where: tinderProfileId
-          ? eq(profileMetaTable.tinderProfileId, tinderProfileId)
-          : eq(profileMetaTable.hingeProfileId, hingeProfileId!),
+        where:
+          kind === "tinder_roast"
+            ? eq(profileMetaTable.tinderProfileId, subjectId)
+            : eq(profileMetaTable.hingeProfileId, subjectId),
       });
       if (!profileMeta) {
         throw new DomainError({
@@ -271,14 +279,11 @@ export const roastRouter = {
       }),
     )
     .handler(async ({ context: ctx, input }) => {
-      const { tinderProfileId, hingeProfileId } = input;
       const userId = ctx.session.user.id;
 
-      if (!tinderProfileId && !hingeProfileId) {
-        return null;
-      }
-
-      const { kind, subjectId } = statsTarget(input);
+      const target = statsTarget(input);
+      if (!target) return null;
+      const { kind, subjectId } = target;
       const row = await ctx.db.query.aiOutputTable.findFirst({
         where: and(
           eq(aiOutputTable.kind, kind),
@@ -311,7 +316,7 @@ export const roastRouter = {
         });
       }
 
-      const output = normalizeGeneratedCopy(row.output as StatsRoastResult);
+      const output = readStatsRoast(row.output);
       // Return only first 3 lines publicly (the hook)
       return {
         id: row.id,
@@ -436,7 +441,7 @@ export const roastRouter = {
         });
       }
 
-      const result = normalizeGeneratedCopy(row.output as ProfileRoastResult);
+      const result = readProfileRoast(row.output);
 
       // profile_roast rows always carry columnId (exclusive-arc CHECK), but it's
       // typed nullable - guard so the orphan branch below handles a missing one.
@@ -669,7 +674,7 @@ export const roastRouter = {
           message: "Roast this profile before correcting a photo.",
         });
       }
-      const result = normalizeGeneratedCopy(row.output as ProfileRoastResult);
+      const result = readProfileRoast(row.output);
 
       const photoContent = column.content.find(
         (c) => c.id === input.contentId && c.type === "photo",
@@ -695,10 +700,7 @@ export const roastRouter = {
         });
       }
 
-      const tone: RoastTone =
-        row.tone && (ROAST_TONES as readonly string[]).includes(row.tone)
-          ? (row.tone as RoastTone)
-          : "mild";
+      const tone: RoastTone = row.tone ?? "mild";
 
       const verdict = await roastSinglePhoto({
         providerKey: column.dataProvider,
@@ -771,7 +773,7 @@ export const roastRouter = {
       });
       if (!row) return null;
 
-      const result = normalizeGeneratedCopy(row.output as ProfileRoastResult);
+      const result = readProfileRoast(row.output);
       const effectiveBio = column.bio ?? column.comparison.defaultBio ?? null;
 
       return {
@@ -824,9 +826,7 @@ export const roastRouter = {
           message: "Roast this profile before applying changes.",
         });
       }
-      const roastResult = normalizeGeneratedCopy(
-        roastRow.output as ProfileRoastResult,
-      );
+      const roastResult = readProfileRoast(roastRow.output);
 
       // keep/maybe/cut keyed by the ORDER of the source photo it was given for  -
       // order survives duplication, so the same map drives both modes. Stale-safe:

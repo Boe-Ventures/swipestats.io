@@ -204,7 +204,7 @@ export function createHingeMessagesAndMatches(
       }
 
       // 2. Process MATCH (only if mutual match occurred)
-      if (matchEntry) {
+      if (matchEntry && matchId !== null) {
         const normalizedMessages = normalizeHingeMessages(thread, i);
         const conversationMetrics = deriveHingeMatchConversationMetrics(
           normalizedMessages.map((message) => ({
@@ -224,7 +224,7 @@ export function createHingeMessagesAndMatches(
         const matchedLikeReaction = matchedLike?.like?.[0];
 
         matchesInput.push({
-          id: matchId!,
+          id: matchId,
           order: i,
           ...conversationMetrics,
           primaryLanguage: null,
@@ -272,7 +272,7 @@ export function createHingeMessagesAndMatches(
           timestampRaw: matchEntry.timestamp,
           comment: null,
           hasComment: false,
-          matchId: matchId!,
+          matchId: matchId,
           hingeProfileId,
         });
 
@@ -299,7 +299,7 @@ export function createHingeMessagesAndMatches(
             contentRaw: message.content,
             type: message.type,
             gifUrl: message.gifUrl,
-            matchId: matchId!,
+            matchId: matchId,
             tinderProfileId: null,
             hingeProfileId,
             order: message.sourceOrder,
@@ -322,7 +322,7 @@ export function createHingeMessagesAndMatches(
             timestampRaw: message.sentDateRaw,
             comment: null,
             hasComment: false,
-            matchId: matchId!,
+            matchId: matchId,
             hingeProfileId,
           });
         });

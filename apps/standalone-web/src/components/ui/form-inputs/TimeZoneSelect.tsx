@@ -33,12 +33,12 @@ function generateTimezoneOptions(): ComboboxOption[] {
 
           // Create a more readable label
           const cityName = tz.split("/").pop()?.replace(/_/g, " ") || tz;
-          const region = tz.split("/")[0];
+          const region = tz.split("/")[0] ?? tz;
 
           return {
             value: tz,
             label: `${offset} ${cityName}${region !== cityName ? ` (${region})` : ""}`,
-            keywords: [cityName, region!, tz], // Allow searching by city, region, and timezone code
+            keywords: [cityName, region, tz], // Allow searching by city, region, and timezone code
           };
         } catch {
           // Fallback for unsupported timezones

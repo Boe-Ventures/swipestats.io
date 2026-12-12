@@ -2,6 +2,7 @@ import { z } from "zod";
 
 import { AI_MODELS } from "@/lib/ai/models";
 import { generateStructured } from "@/lib/ai/generate-structured";
+import type { SuggestMode } from "@/lib/prompt-suggest-modes";
 import { getProviderMeta } from "./providers";
 
 /**
@@ -20,8 +21,7 @@ import { getProviderMeta } from "./providers";
 
 export const PROMPT_SUGGEST_MODEL = AI_MODELS.haiku;
 
-export const SUGGEST_MODES = ["full", "promptsOnly"] as const;
-export type SuggestMode = (typeof SUGGEST_MODES)[number];
+export { SUGGEST_MODES, type SuggestMode } from "@/lib/prompt-suggest-modes";
 
 export interface ExistingPrompt {
   prompt: string;

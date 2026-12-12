@@ -85,7 +85,8 @@ export function TinderInsightsFunnelSVG({
       svgRef.current
         .querySelectorAll<SVGTextElement>("[data-bubble-text]")
         .forEach((text) => {
-          widths[text.dataset.bubbleText!] = text.getComputedTextLength();
+          const id = text.dataset.bubbleText;
+          if (id !== undefined) widths[id] = text.getComputedTextLength();
         });
       setTextWidths((previous) =>
         Object.keys(widths).length === Object.keys(previous).length &&

@@ -21,26 +21,15 @@ export function ProfileCards() {
 
   // Combine profile with usage for meta calculation
   const profileWithUsage = { ...profile, usage };
-  const profiles = [profileWithUsage, ...comparisonProfiles];
+  const profiles: TinderProfileWithUsage[] = [
+    profileWithUsage,
+    ...comparisonProfiles,
+  ];
 
-  // Helper to get match rate from profile
-  const getMatchRate = (profile: unknown): string | null => {
-    try {
-      // Check if profile has the required data structure
-      if (
-        !profile ||
-        typeof profile !== "object" ||
-        !("usage" in profile) ||
-        !("profileMeta" in profile)
-      ) {
-        return null;
-      }
-      const profileMeta = getGlobalMeta(profile as TinderProfileWithUsage);
-      if (!profileMeta) return null;
-      return (profileMeta.matchRate * 100).toFixed(2);
-    } catch {
-      return null;
-    }
+  const getMatchRate = (profile: TinderProfileWithUsage): string | null => {
+    const profileMeta = getGlobalMeta(profile);
+    if (!profileMeta) return null;
+    return (profileMeta.matchRate * 100).toFixed(2);
   };
 
   if (profiles.length === 0 && pendingProfileIds.length === 0) {

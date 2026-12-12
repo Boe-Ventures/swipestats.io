@@ -25,10 +25,11 @@ let initializationPromise: Promise<void> | null = null;
 
 /** Lazily init the singleton; returns false (no-op) when unconfigured. */
 async function ensureInitialized(): Promise<boolean> {
-  if (!amplitudeServerEnabled) return false;
+  const apiKey = env.NEXT_PUBLIC_AMPLITUDE_API_KEY;
+  if (!apiKey) return false;
   if (!initializationPromise) {
     initializationPromise = amplitude
-      .init(env.NEXT_PUBLIC_AMPLITUDE_API_KEY!, {
+      .init(apiKey, {
         serverZone: "EU",
         flushQueueSize: 1, // send promptly - serverless has no background window
       })
@@ -69,10 +70,11 @@ export async function aliasAmplitudeServerUser(
   anonymousUserId: string,
   newUserId: string,
 ): Promise<void> {
-  if (!amplitudeServerEnabled) return;
+  const apiKey = env.NEXT_PUBLIC_AMPLITUDE_API_KEY;
+  if (!apiKey) return;
   try {
     const url = new URL("https://api.eu.amplitude.com/usermap");
-    url.searchParams.set("api_key", env.NEXT_PUBLIC_AMPLITUDE_API_KEY!);
+    url.searchParams.set("api_key", apiKey);
     url.searchParams.set(
       "mapping",
       JSON.stringify([{ user_id: anonymousUserId, global_user_id: newUserId }]),
@@ -95,8 +97,15 @@ export async function identifyAmplitudeServerUser(
   try {
     if (!(await ensureInitialized())) return;
     const identify = new amplitude.Identify();
-    for (const [key, value] of Object.entries(omitNullish(traits))) {
-      identify.set(key, value as string | number | boolean);
+    for (const [key, value] of Object.entries(traits)) {
+      // Traits are curated primitives; anything else is not a user property.
+      if (
+        typeof value === "string" ||
+        typeof value === "number" ||
+        typeof value === "boolean"
+      ) {
+        identify.set(key, value);
+      }
     }
     await amplitude.identify(identify, { user_id: userId }).promise;
     await amplitude.flush().promise;

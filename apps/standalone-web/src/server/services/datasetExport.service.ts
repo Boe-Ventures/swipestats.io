@@ -21,6 +21,7 @@ import {
   DATASET_PRODUCTS,
   type DatasetTier,
 } from "@/server/services/lemonSqueezy.service";
+import { toError } from "@/lib/utils/guards";
 import { trackServerEvent } from "@/server/services/analytics.service";
 
 export async function ensureDatasetExportForLicense(input: {
@@ -164,7 +165,7 @@ export async function generateDatasetForExport(
       addRandomSuffix: false,
       multipart: true,
     }).catch((error) => {
-      uploadBody.destroy(error as Error);
+      uploadBody.destroy(toError(error));
       throw error;
     });
     const streamPromise = pipeline(
@@ -197,7 +198,7 @@ export async function generateDatasetForExport(
 
     trackServerEvent(`dataset_export:${exportId}`, "dataset_export_ready", {
       exportId,
-      tier: exportRecord.tier as DatasetTier,
+      tier: exportRecord.tier,
       profileCount: profiles.length,
       recency: exportRecord.recency,
       blobSize: rawSize,
@@ -225,7 +226,7 @@ export async function generateDatasetForExport(
     if (exportRecord) {
       trackServerEvent(`dataset_export:${exportId}`, "dataset_export_failed", {
         exportId,
-        tier: exportRecord.tier as DatasetTier,
+        tier: exportRecord.tier,
         profileCount: exportRecord.profileCount,
         recency: exportRecord.recency,
         errorMessage,

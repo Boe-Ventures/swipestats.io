@@ -1,4 +1,3 @@
-import { normalizeGeneratedCopy } from "@/lib/ai/copy-style";
 import { eq } from "drizzle-orm";
 
 import { db } from "@/server/db";
@@ -7,6 +6,7 @@ import {
   comparisonColumnTable,
   type ProfileRoastResult,
 } from "@/server/db/schema";
+import { profileRoastOrNull } from "@/server/services/ai-output-payload";
 
 export type ShareProfileRoast = {
   result: ProfileRoastResult;
@@ -33,7 +33,8 @@ export async function getPublicProfileRoastForShare(
   });
   if (!row?.isPublic || row.kind !== "profile_roast") return null;
 
-  const result = normalizeGeneratedCopy(row.output as ProfileRoastResult);
+  const result = profileRoastOrNull(row.output);
+  if (!result) return null;
 
   // columnId is the profile_roast subject; with FK cascade a deleted column
   // takes its roast with it, but guard the nullable type just in case.

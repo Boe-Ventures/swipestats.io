@@ -1,5 +1,4 @@
 import Link from "next/link";
-import type { UseMutationResult } from "@tanstack/react-query";
 import { DevDeleteButton } from "./DevDeleteButton";
 
 // Simplified types to avoid complex tRPC type gymnastics
@@ -22,32 +21,20 @@ interface UploadContext {
   } | null;
 }
 
-// Discriminated union for props
-type DevAdminPanelProps =
-  | {
-      provider: "tinder";
-      uploadContext: UploadContext;
-      deleteProfileMutation: UseMutationResult<
-        unknown,
-        unknown,
-        unknown,
-        unknown
-      >;
-    }
-  | {
-      provider: "hinge";
-      uploadContext: UploadContext;
-      deleteProfileMutation: UseMutationResult<
-        unknown,
-        unknown,
-        unknown,
-        unknown
-      >;
-    };
+interface DevAdminPanelProps {
+  provider: "tinder" | "hinge";
+  uploadContext: UploadContext;
+  /** Deletes the profile with this tinderId or hingeId (per `provider`). */
+  onDeleteProfile: (profileId: string) => void;
+  isDeletingProfile: boolean;
+}
 
-export function DevAdminPanel(props: DevAdminPanelProps) {
-  const { provider, uploadContext, deleteProfileMutation } = props;
-
+export function DevAdminPanel({
+  provider,
+  uploadContext,
+  onDeleteProfile,
+  isDeletingProfile,
+}: DevAdminPanelProps) {
   // Extract provider-specific values using type narrowing
   const profileIdField = provider === "tinder" ? "tinderId" : "hingeId";
   const userProfileId = uploadContext.userProfile?.[profileIdField];
@@ -141,14 +128,10 @@ export function DevAdminPanel(props: DevAdminPanelProps) {
       {userProfileId && (
         <DevDeleteButton
           profileId={userProfileId}
-          profileIdFieldName={profileIdField}
           buttonText="Delete Your Profile"
           confirmMessage={`Delete profile ${userProfileId}? This will cascade delete all related data (matches, messages, usage, etc.).`}
-          onDelete={(id) => {
-            // Type assertion needed for tRPC mutation compatibility
-            deleteProfileMutation.mutate(id);
-          }}
-          isPending={deleteProfileMutation.isPending}
+          onDelete={onDeleteProfile}
+          isPending={isDeletingProfile}
         />
       )}
 
@@ -156,14 +139,10 @@ export function DevAdminPanel(props: DevAdminPanelProps) {
       {targetProfileId && isScenario("can_claim") && (
         <DevDeleteButton
           profileId={targetProfileId}
-          profileIdFieldName={profileIdField}
           buttonText="Delete Claimable Profile"
           confirmMessage={`Delete claimable profile ${targetProfileId.slice(0, 12)}...? This will cascade delete all related data.`}
-          onDelete={(id) => {
-            // Type assertion needed for tRPC mutation compatibility
-            deleteProfileMutation.mutate(id);
-          }}
-          isPending={deleteProfileMutation.isPending}
+          onDelete={onDeleteProfile}
+          isPending={isDeletingProfile}
           buttonClassName="mt-2 w-full rounded bg-red-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-red-700 disabled:opacity-50"
         />
       )}
@@ -172,14 +151,10 @@ export function DevAdminPanel(props: DevAdminPanelProps) {
       {targetProfileId && isScenario("owned_by_other") && (
         <DevDeleteButton
           profileId={targetProfileId}
-          profileIdFieldName={profileIdField}
           buttonText="Delete Target Profile (Other User)"
           confirmMessage={`Delete target profile ${targetProfileId.slice(0, 12)}...? This belongs to another user. This will cascade delete all related data.`}
-          onDelete={(id) => {
-            // Type assertion needed for tRPC mutation compatibility
-            deleteProfileMutation.mutate(id);
-          }}
-          isPending={deleteProfileMutation.isPending}
+          onDelete={onDeleteProfile}
+          isPending={isDeletingProfile}
           buttonClassName="mt-2 w-full rounded bg-orange-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-orange-700 disabled:opacity-50"
         />
       )}

@@ -183,13 +183,18 @@ export function HingeSubmitButton({
 
       // Step 2: Upload to blob (skip only for an exact payload retry).
       const preparedUpload = prepareHingeTransientUpload(payload, consent);
-      let blobUrl = canReuseHingeTransientUpload(
-        uploadedBlob?.payloadKey,
-        preparedUpload.payloadKey,
-      )
-        ? uploadedBlob!.url
-        : null;
-      const uploadId = blobUrl ? uploadedBlob!.uploadId : crypto.randomUUID();
+      const reusableBlob =
+        uploadedBlob &&
+        canReuseHingeTransientUpload(
+          uploadedBlob.payloadKey,
+          preparedUpload.payloadKey,
+        )
+          ? uploadedBlob
+          : null;
+      let blobUrl = reusableBlob?.url ?? null;
+      const uploadId = reusableBlob?.url
+        ? reusableBlob.uploadId
+        : crypto.randomUUID();
       if (!blobUrl) {
         setUploadState("uploading");
         console.log("📤 Uploading to blob storage...");

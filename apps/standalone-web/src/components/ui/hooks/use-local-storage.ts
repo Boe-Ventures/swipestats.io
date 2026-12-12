@@ -4,10 +4,12 @@
 // - cross-tab ('storage') + same-tab (CustomEvent) sync
 // - optional namespacing (defaults to "")
 // - simple JSON storage (no migrations/versions)
+// - zod schema validates what is read back (storage is untrusted input)
 
 "use client";
 
 import * as React from "react";
+import type { z } from "zod";
 
 export type UseStorageOptions<T> = {
   /** Key without namespace; final key is `${namespace}${key}` */
@@ -18,18 +20,32 @@ export type UseStorageOptions<T> = {
   sync?: boolean;
   /** Optional namespace prefix; default "" */
   namespace?: string;
+  /**
+   * Validates stored JSON; a value that fails is treated as missing. Pass a
+   * module-level constant: it is an effect dependency.
+   */
+  schema: z.ZodType<T>;
 };
 
-type UseStorageReturn<T> = [
-  T, // value
-  (next: T | ((prev: T) => T)) => void, // set
+/** A new value, or an updater from the previous one (stored values are JSON, never functions). */
+type SetStateArg<Prev, T> = T | ((prev: Prev) => T);
+
+type UseStorageReturn<Value, T> = [
+  Value, // value
+  (next: SetStateArg<Value, T>) => void, // set
   () => void, // remove
 ];
+
+declare global {
+  interface WindowEventMap {
+    "ls-sync": CustomEvent<{ key: string }>;
+  }
+}
 
 // ---------- internals ----------
 
 const DEFAULT_NAMESPACE = "";
-const LOCAL_EVENT = "ls-sync"; // same-tab sync event name
+const LOCAL_EVENT = "ls-sync"; // same-tab sync event name (typed in WindowEventMap)
 
 function isStorageAvailable(): boolean {
   try {
@@ -71,41 +87,53 @@ function removeItem(key: string) {
   }
 }
 
-function parseJSON<T>(raw: string | null): T | undefined {
+function parseStored<T>(
+  raw: string | null,
+  schema: z.ZodType<T>,
+): T | undefined {
   if (raw == null) return undefined;
+  let json: unknown;
   try {
-    return JSON.parse(raw) as T;
+    json = JSON.parse(raw);
   } catch {
     return undefined;
   }
+  const result = schema.safeParse(json);
+  return result.success ? result.data : undefined;
+}
+
+function isUpdater<Prev, T>(
+  next: SetStateArg<Prev, T>,
+): next is (prev: Prev) => T {
+  return typeof next === "function";
 }
 
 // ---------- hook ----------
 
 export function useLocalStorage<T>(
   opts: UseStorageOptions<T> & { defaultValue: T },
-): [T, (next: T | ((p: T) => T)) => void, () => void];
+): UseStorageReturn<T, T>;
 export function useLocalStorage<T>(
   opts: UseStorageOptions<T>,
-): [T | undefined, (next: T | ((p: T) => T)) => void, () => void];
+): UseStorageReturn<T | undefined, T>;
 export function useLocalStorage<T>({
   key,
   defaultValue,
   sync = true,
   namespace,
-}: UseStorageOptions<T>): UseStorageReturn<T> {
+  schema,
+}: UseStorageOptions<T>): UseStorageReturn<T | undefined, T> {
   const storageKey = React.useMemo(
     () => buildKey(key, namespace),
     [key, namespace],
   );
   const storageAvailable = React.useMemo(() => isStorageAvailable(), []);
-  const [value, setValue] = React.useState<T>(defaultValue as T);
+  // Only `undefined` without a defaultValue; the overloads expose `T` otherwise.
+  const [value, setValue] = React.useState<T | undefined>(defaultValue);
 
   const setFrom = React.useCallback(
     (next: T | undefined) => {
-      // tsc needs this assertion (`??` keeps `undefined` in a generic T); tsgolint disagrees.
-      // oxlint-disable-next-line typescript/no-unnecessary-type-assertion
-      const resolved = next ?? (defaultValue as T);
+      const resolved = next ?? defaultValue;
       setValue((prev) => (Object.is(prev, resolved) ? prev : resolved));
     },
     [defaultValue],
@@ -113,9 +141,9 @@ export function useLocalStorage<T>({
 
   const read = React.useCallback((): T | undefined => {
     if (!storageAvailable) return defaultValue;
-    const parsed = parseJSON<T>(getItem(storageKey));
+    const parsed = parseStored(getItem(storageKey), schema);
     return parsed === undefined ? defaultValue : parsed;
-  }, [storageAvailable, storageKey, defaultValue]);
+  }, [storageAvailable, storageKey, defaultValue, schema]);
 
   // Read after mount (SSR-safe) and whenever key/namespace changes
   React.useEffect(() => {
@@ -129,12 +157,11 @@ export function useLocalStorage<T>({
     const onStorage = (e: StorageEvent) => {
       if (e.storageArea !== window.localStorage) return;
       if (e.key !== storageKey) return;
-      setFrom(parseJSON<T>(e.newValue));
+      setFrom(parseStored(e.newValue, schema));
     };
 
-    const onLocal = (e: Event) => {
-      const ce = e as CustomEvent<{ key: string }>;
-      if (ce.detail.key !== storageKey) return;
+    const onLocal = (e: WindowEventMap[typeof LOCAL_EVENT]) => {
+      if (e.detail.key !== storageKey) return;
       setFrom(read());
     };
 
@@ -144,13 +171,12 @@ export function useLocalStorage<T>({
       window.removeEventListener("storage", onStorage);
       window.removeEventListener(LOCAL_EVENT, onLocal);
     };
-  }, [sync, storageKey, setFrom, read]);
+  }, [sync, storageKey, setFrom, read, schema]);
 
   const write = React.useCallback(
-    (next: T | ((prev: T) => T)) => {
+    (next: SetStateArg<T | undefined, T>) => {
       setValue((current) => {
-        const resolved =
-          typeof next === "function" ? (next as (p: T) => T)(current) : next;
+        const resolved = isUpdater(next) ? next(current) : next;
 
         if (storageAvailable) {
           setItem(storageKey, JSON.stringify(resolved));
@@ -186,14 +212,14 @@ export function useLocalStorage<T>({
 // ---------- utilities ----------
 
 /** Read a value outside of React (e.g., event handler). Returns default if unavailable/missing. */
-export function readLocalStorage<T = unknown>(
+export function readLocalStorage<T>(
   key: string,
-  opts?: { defaultValue?: T; namespace?: string },
+  opts: { defaultValue?: T; namespace?: string; schema: z.ZodType<T> },
 ): T | undefined {
-  if (!isStorageAvailable()) return opts?.defaultValue;
-  const storageKey = buildKey(key, opts?.namespace);
-  const parsed = parseJSON<T>(getItem(storageKey));
-  return parsed === undefined ? opts?.defaultValue : parsed;
+  if (!isStorageAvailable()) return opts.defaultValue;
+  const storageKey = buildKey(key, opts.namespace);
+  const parsed = parseStored(getItem(storageKey), opts.schema);
+  return parsed === undefined ? opts.defaultValue : parsed;
 }
 
 /** Build a namespaced key if you need it elsewhere */

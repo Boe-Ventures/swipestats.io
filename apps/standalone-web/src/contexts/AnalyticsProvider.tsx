@@ -280,7 +280,7 @@ export function AnalyticsProvider({ children }: { children: ReactNode }) {
               eventName,
               meta?.groups
                 ? {
-                    ...(properties as Record<string, unknown>),
+                    ...properties,
                     $groups: meta.groups,
                   }
                 : properties,

@@ -1360,27 +1360,31 @@ export function reconcileTinderMatches(
 
     if (additionalMessages.length === 0) continue;
 
-    const additionalMessageIds = new Set(
-      additionalMessages.map((message) => message.id),
-    );
+    // Tag each message with its origin so the loop below knows which rows to
+    // insert and which existing rows to re-sequence.
     const sequencedMessages = [
-      ...existingMatch.messages,
-      ...additionalMessages,
+      ...existingMatch.messages.map((message) => ({
+        isNew: false as const,
+        message,
+      })),
+      ...additionalMessages.map((message) => ({
+        isNew: true as const,
+        message,
+      })),
     ].sort(
       (left, right) =>
-        left.sentDate.getTime() - right.sentDate.getTime() ||
-        left.id.localeCompare(right.id),
+        left.message.sentDate.getTime() - right.message.sentDate.getTime() ||
+        left.message.id.localeCompare(right.message.id),
     );
 
-    for (const [order, message] of sequencedMessages.entries()) {
-      const previous = sequencedMessages[order - 1];
+    for (const [order, entry] of sequencedMessages.entries()) {
+      const previous = sequencedMessages[order - 1]?.message;
+      const { sentDate } = entry.message;
       const timeSinceLastMessage = previous
-        ? Math.floor(
-            (message.sentDate.getTime() - previous.sentDate.getTime()) / 1000,
-          )
+        ? Math.floor((sentDate.getTime() - previous.sentDate.getTime()) / 1000)
         : 0;
       const timeSinceLastMessageRelative = previous
-        ? formatDistance(previous.sentDate, message.sentDate)
+        ? formatDistance(previous.sentDate, sentDate)
         : null;
       const metrics = {
         order,
@@ -1388,11 +1392,10 @@ export function reconcileTinderMatches(
         timeSinceLastMessageRelative,
       };
 
-      if (additionalMessageIds.has(message.id)) {
-        const inserted = message as MessageInsert;
-        messagesToInsert.push({ ...inserted, ...metrics });
+      if (entry.isNew) {
+        messagesToInsert.push({ ...entry.message, ...metrics });
       } else {
-        const existing = message as ExistingTinderMessage;
+        const existing = entry.message;
         if (
           existing.order !== order ||
           existing.timeSinceLastMessage !== timeSinceLastMessage ||

@@ -7,6 +7,8 @@
 
 import type { Instrumentation } from "next";
 
+import { isRecord, toError } from "@/lib/utils/guards";
+
 export function register() {
   // No-op for initialization
 }
@@ -37,10 +39,13 @@ export const onRequestError: Instrumentation.onRequestError = async (
         if (postHogCookieMatch?.[1]) {
           try {
             const decodedCookie = decodeURIComponent(postHogCookieMatch[1]);
-            const postHogData = JSON.parse(decodedCookie) as {
-              distinct_id: string;
-            };
-            distinctId = postHogData.distinct_id;
+            const postHogData: unknown = JSON.parse(decodedCookie);
+            if (
+              isRecord(postHogData) &&
+              typeof postHogData.distinct_id === "string"
+            ) {
+              distinctId = postHogData.distinct_id;
+            }
           } catch (e) {
             console.error("[PostHog] Error parsing cookie:", e);
           }
@@ -48,10 +53,7 @@ export const onRequestError: Instrumentation.onRequestError = async (
       }
 
       // Capture the exception
-      await captureException(
-        err instanceof Error ? err : new Error(String(err)),
-        distinctId,
-      );
+      await captureException(toError(err), distinctId);
     } catch (captureError) {
       console.error("[PostHog] Error capturing exception:", captureError);
     }

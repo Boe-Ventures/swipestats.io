@@ -1,5 +1,6 @@
 import type { HingeCsvSummary, HingeCsvKind } from "./csv-activity";
 import { HINGE_CSV_KINDS } from "./csv-activity";
+import { recordFromKeys } from "@/lib/utils/guards";
 
 export interface HingeChartEvent {
   id: string;
@@ -46,11 +47,7 @@ export function buildHingeCsvTimeline(
     if (at < min || at >= max) continue;
     const month = day.date.slice(0, 7);
     const counts =
-      byMonth.get(month) ??
-      (Object.fromEntries(HINGE_CSV_KINDS.map((kind) => [kind, 0])) as Record<
-        HingeCsvKind,
-        number
-      >);
+      byMonth.get(month) ?? recordFromKeys(HINGE_CSV_KINDS, () => 0);
     for (const kind of HINGE_CSV_KINDS) counts[kind] += day[kind];
     byMonth.set(month, counts);
   }
@@ -58,11 +55,7 @@ export function buildHingeCsvTimeline(
   for (let at = monthStart(min); at < max; at = nextMonth(at)) {
     const month = new Date(at).toISOString().slice(0, 7);
     const counts =
-      byMonth.get(month) ??
-      (Object.fromEntries(HINGE_CSV_KINDS.map((kind) => [kind, 0])) as Record<
-        HingeCsvKind,
-        number
-      >);
+      byMonth.get(month) ?? recordFromKeys(HINGE_CSV_KINDS, () => 0);
     monthly.push({
       month,
       timestamp: (Math.max(min, at) + Math.min(max, nextMonth(at))) / 2,
@@ -98,8 +91,9 @@ export function buildHingeCsvTimeline(
         event.end !== null &&
         candidate.end >= event.start,
     );
-    if (previous && event.end !== null)
-      previous.end = Math.max(previous.end!, event.end);
+    // A match always has a non-null end (checked in the predicate above).
+    if (previous?.end != null && event.end !== null)
+      previous.end = Math.max(previous.end, event.end);
     else combined.push({ ...event });
   }
   return {

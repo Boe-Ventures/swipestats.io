@@ -2,6 +2,7 @@
 
 import { useCallback, useMemo } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { z } from "zod";
 
 import { authClient } from "@/server/better-auth/client";
 import { useDomain } from "@/domain/react";
@@ -13,9 +14,11 @@ import { isAnonymousEmail } from "@/lib/utils/auth";
 // TYPES
 // =====================================================
 
-type LocalNewsletterData = {
-  email?: string; // Email for pre-filling forms
-};
+// Stored in localStorage, so it is parsed on read. Only the email is kept
+// (for pre-filling forms); unknown keys from older shapes are dropped.
+const LocalNewsletterDataSchema = z.object({
+  email: z.string().optional(),
+});
 
 type UserState = "logged-out" | "anonymous" | "real";
 
@@ -76,11 +79,9 @@ export function useNewsletter(
   const domain = useDomain();
 
   // localStorage for anonymous/logged-out users (email pre-filling only)
-  const [localData, setLocalData] = useLocalStorage<
-    LocalNewsletterData | undefined
-  >({
+  const [localData, setLocalData] = useLocalStorage({
     key: STORAGE_KEY,
-    defaultValue: undefined,
+    schema: LocalNewsletterDataSchema,
   });
 
   const shouldFetchFromAPI = autoFetch && isRealUser;

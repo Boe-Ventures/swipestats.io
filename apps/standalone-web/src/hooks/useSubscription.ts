@@ -3,25 +3,23 @@ import { useMemo } from "react";
 import { authClient } from "@/server/better-auth/client";
 import type { SwipestatsTier } from "@/server/db/schema";
 
-// Extended user type with custom SwipeStats fields
-// These are defined in the auth config as additionalFields
-interface ExtendedUser {
-  swipestatsTier?: string;
-  subscriptionProviderId?: string;
-  subscriptionCurrentPeriodEnd?: Date | string | null;
-  isLifetime?: boolean;
-}
-
-const FREE_TIER: SwipestatsTier = "FREE";
+type SubscriptionState = {
+  tier: SwipestatsTier;
+  effectiveTier: SwipestatsTier;
+  isSubscribed: boolean;
+  isLifetime: boolean;
+  periodEnd: Date | null;
+  isActive: boolean;
+};
 
 export function useSubscription() {
   const { data: session, ...sessionQuery } = authClient.useSession();
 
-  const subscription = useMemo(() => {
+  const subscription = useMemo((): SubscriptionState => {
     if (!session?.user) {
       return {
-        tier: FREE_TIER,
-        effectiveTier: FREE_TIER,
+        tier: "FREE",
+        effectiveTier: "FREE",
         isSubscribed: false,
         isLifetime: false,
         periodEnd: null,
@@ -29,8 +27,7 @@ export function useSubscription() {
       };
     }
 
-    // Cast user to include extended fields from auth config
-    const user = session.user as typeof session.user & ExtendedUser;
+    const { user } = session;
 
     // Determine if subscription is active
     const isLifetime = user.isLifetime ?? false;
@@ -40,7 +37,7 @@ export function useSubscription() {
     const isActive = isLifetime || (periodEnd ? periodEnd > new Date() : false);
 
     // Compute effective tier (considering expiry)
-    const storedTier = (user.swipestatsTier as SwipestatsTier) || "FREE";
+    const storedTier = user.swipestatsTier ?? "FREE";
     const effectiveTier: SwipestatsTier = isActive ? storedTier : "FREE";
 
     return {

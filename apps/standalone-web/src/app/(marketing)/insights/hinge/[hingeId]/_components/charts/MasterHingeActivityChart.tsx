@@ -23,6 +23,7 @@ import {
 } from "lucide-react";
 import { cn } from "@/components/ui";
 import type { ChartConfig } from "@/components/ui/chart";
+import { entriesOf } from "@/lib/utils/guards";
 import {
   Card,
   CardContent,
@@ -693,9 +694,9 @@ export function MasterHingeActivityChart() {
 
           {/* Metric Toggle Pills */}
           <div className="flex flex-wrap gap-2">
-            {Object.entries(chartConfig).map(([key, config]) => {
+            {entriesOf(chartConfig).map(([key, config]) => {
               const isVisible = visibleMetrics.has(key);
-              const total = periodTotals[key as keyof typeof periodTotals];
+              const total = periodTotals[key];
               return (
                 <button
                   key={key}
@@ -707,9 +708,7 @@ export function MasterHingeActivityChart() {
                       ? "dark:text-foreground bg-[var(--metric-color)] text-white shadow-md dark:bg-[color-mix(in_srgb,var(--metric-color)_16%,var(--card))] dark:ring-1 dark:ring-[var(--metric-color)]"
                       : "bg-muted text-muted-foreground hover:bg-muted/80",
                   )}
-                  style={
-                    { "--metric-color": config.color } as React.CSSProperties
-                  }
+                  style={{ "--metric-color": config.color }}
                 >
                   <div
                     className={cn(

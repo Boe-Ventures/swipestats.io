@@ -15,19 +15,12 @@ import {
 import { Button } from "@/components/ui/button";
 import { EDUCATION_LABELS } from "@/lib/format";
 
-import type { RouterOutputs } from "@/domain/react";
 import type { EducationLevel } from "@/server/db/schema";
 import type { ProviderConfig } from "./provider-config";
-
-// Shared by the authed edit page and the public share page. The public column
-// has no `roastStatus`, and this view doesn't need it, so omit it from the prop.
-type ComparisonColumn = Omit<
-  RouterOutputs["profileCompare"]["get"]["columns"][number],
-  "roastStatus"
->;
+import type { ViewColumn } from "./view-column";
 
 interface StackViewProps {
-  column: ComparisonColumn;
+  column: ViewColumn;
   providerConfig: ProviderConfig;
   defaultBio?: string;
   onAddContent?: () => void;
@@ -215,7 +208,7 @@ export function StackView({
                     <MessageCircle className="h-4 w-4" />
                     {feedbackCounts?.[currentPhoto.id] ? (
                       <div className="absolute -top-1 -right-1 flex h-4 w-4 items-center justify-center rounded-full bg-blue-600 text-[9px] font-bold text-white">
-                        {feedbackCounts[currentPhoto.id]! > 9
+                        {(feedbackCounts[currentPhoto.id] ?? 0) > 9
                           ? "9+"
                           : feedbackCounts[currentPhoto.id]}
                       </div>

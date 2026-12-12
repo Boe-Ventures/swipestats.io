@@ -196,6 +196,9 @@ function CalendarDropdown({
       }))}
       value={String(value)}
       onValueChange={(nextValue) => {
+        // react-day-picker's dropdown handler only reads `target.value` but is
+        // typed for a native <select> change event; this select is custom.
+        // oxlint-disable-next-line typescript/no-unsafe-type-assertion
         onChange?.({
           target: { value: nextValue },
           currentTarget: { value: nextValue },

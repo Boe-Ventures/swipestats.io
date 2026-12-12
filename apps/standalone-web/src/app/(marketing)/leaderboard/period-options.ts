@@ -28,7 +28,7 @@ function dateString(value: Date) {
 export function generatedPeriodOptions(
   kind: SwipeRankPeriodKind,
   today = new Date(),
-): LeaderboardPeriodOption[] {
+): [LeaderboardPeriodOption] {
   const currentMonth = new Date(
     Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), 1),
   );

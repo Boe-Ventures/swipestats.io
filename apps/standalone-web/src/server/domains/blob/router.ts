@@ -111,10 +111,7 @@ export const blobRouter = {
 
       console.log(`✅ Attachment record upserted: ${attachment.id}`);
 
-      return {
-        ...attachment,
-        metadata: attachment.metadata as Record<string, unknown>,
-      };
+      return { ...attachment, metadata: attachment.metadata ?? {} };
     }),
 
   // Get attachments for a resource

@@ -11,6 +11,7 @@ import {
   getContactTopicSubscriptions,
   unsubscribeFromTopics,
 } from "@/server/clients/resend.client";
+import type { TopicKey } from "@/server/clients/resend.constants";
 import {
   topicKeySchema,
   emailSchema,
@@ -52,6 +53,13 @@ export async function createNewsletterUnsubscribeUrl(input: {
 
   return buildUnsubscribeUrl(rawToken);
 }
+
+/** `email` is only present when the signed-in user's contact was found. */
+type MyTopics = {
+  isSubscribed: boolean;
+  email?: string;
+  topics: TopicKey[];
+};
 
 export const newsletterRouter = {
   subscribe: publicProcedure
@@ -235,8 +243,8 @@ export const newsletterRouter = {
         });
       }
 
-      const metadata = token.metadata as Record<string, unknown>;
-      const topic = topicKeySchema.safeParse(metadata.topic);
+      // Re-validate: a stored topic can outlive its removal from the list.
+      const topic = topicKeySchema.safeParse(token.metadata.topic);
       const topics = topic.success ? [topic.data] : [];
 
       const result =
@@ -269,7 +277,7 @@ export const newsletterRouter = {
         })
         .optional(),
     )
-    .handler(async ({ context: ctx, input }) => {
+    .handler(async ({ context: ctx, input }): Promise<MyTopics> => {
       const sessionEmail = ctx.session?.user?.email;
 
       if (!sessionEmail) {
@@ -306,7 +314,7 @@ export const newsletterRouter = {
         return {
           isSubscribed: true,
           email,
-          topics: result.topics || [],
+          topics: result.topics ?? [],
         };
       } catch (error) {
         console.error("Failed to get user topics:", error);

@@ -3,6 +3,7 @@ import type {
   BillingSurface,
   DatasetTier,
 } from "@/lib/validators";
+import type { DatasetTier as StoredDatasetTier } from "@/server/db/schema";
 
 import type { ConsentRecord } from "./consent";
 
@@ -53,6 +54,11 @@ export type AnonymousSource = (typeof ANONYMOUS_SOURCES)[number];
 type PaidBillingPeriod = "monthly" | "yearly" | "lifetime";
 type PaidProductLine = "subscription";
 type DatasetProductLine = "dataset";
+/**
+ * Exports carry the stored tier, which includes the legacy ACADEMIC tier;
+ * checkout and purchase events only ever see purchasable tiers.
+ */
+type DatasetExportTier = StoredDatasetTier;
 export type ServerAnalyticsEventName =
   // ─────────────────────────────────────────────────
   // User authentication events
@@ -514,7 +520,7 @@ export type ServerEventPropertiesDefinition = {
     checkoutAttemptId?: string;
     orderId: string | null;
     licenseKeyId?: string;
-    tier: DatasetTier;
+    tier: DatasetExportTier;
     profileCount: number;
     recency: "MIXED" | "RECENT";
     source: "webhook" | "download_page" | "retry";
@@ -524,7 +530,7 @@ export type ServerEventPropertiesDefinition = {
 
   dataset_export_ready: {
     exportId: string;
-    tier: DatasetTier;
+    tier: DatasetExportTier;
     profileCount: number;
     recency: "MIXED" | "RECENT";
     blobSize: number;
@@ -534,7 +540,7 @@ export type ServerEventPropertiesDefinition = {
 
   dataset_export_failed: {
     exportId: string;
-    tier: DatasetTier;
+    tier: DatasetExportTier;
     profileCount: number;
     recency: "MIXED" | "RECENT";
     errorMessage: string;
@@ -543,7 +549,7 @@ export type ServerEventPropertiesDefinition = {
   dataset_downloaded: {
     exportId: string;
     orderId: string | null;
-    tier: DatasetTier;
+    tier: DatasetExportTier;
     profileCount: number;
     downloadCount: number;
     downloadsRemaining: number;
@@ -911,7 +917,8 @@ export interface AnalyticsMetadata {
   consent?: ConsentRecord | null;
 }
 
-export interface UserTraits {
+/** The curated traits sent on identify; nothing else reaches analytics. */
+export type UserTraits = {
   email?: string;
   name?: string;
   username?: string;
@@ -919,8 +926,7 @@ export interface UserTraits {
   swipestatsTier?: string;
   city?: string;
   country?: string;
-  [key: string]: unknown;
-}
+};
 
 // =====================================================
 // COMPILE-TIME VALIDATION

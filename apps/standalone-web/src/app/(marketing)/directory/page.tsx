@@ -30,26 +30,20 @@ function DirectoryContent() {
     if (!data?.profiles) return null;
 
     const items: React.ReactNode[] = [];
-    const ctaPositions = [4, 12, 20];
-    const ctaTypes: Array<"upload" | "newsletter" | "premium"> = [
-      "upload",
-      "newsletter",
-      "premium",
-    ];
+    const ctaByPosition = new Map<number, "upload" | "newsletter" | "premium">([
+      [4, "upload"],
+      [12, "newsletter"],
+      [20, "premium"],
+    ]);
 
     data.profiles.forEach((profile, index) => {
       const position = index + 1;
       items.push(<ProfileCard key={profile.id} profile={profile} />);
 
       // Inject CTA card after specified positions
-      if (ctaPositions.includes(position)) {
-        const ctaIndex = ctaPositions.indexOf(position);
-        items.push(
-          <DirectoryCTACard
-            key={`cta-${position}`}
-            type={ctaTypes[ctaIndex % ctaTypes.length]!}
-          />,
-        );
+      const ctaType = ctaByPosition.get(position);
+      if (ctaType) {
+        items.push(<DirectoryCTACard key={`cta-${position}`} type={ctaType} />);
       }
     });
 

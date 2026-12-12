@@ -97,13 +97,13 @@ export function ComparisonTooltipContent({
             <span className="text-muted-foreground/70">
               vs. {previous.toLocaleString()}
             </span>
-            {changeFormatted && (
+            {change !== null && (
               <span
                 className={cn(
                   "font-medium",
-                  change! > 0
+                  change > 0
                     ? "text-green-600 dark:text-green-400"
-                    : change! < 0
+                    : change < 0
                       ? "text-red-600 dark:text-red-400"
                       : "text-muted-foreground",
                 )}

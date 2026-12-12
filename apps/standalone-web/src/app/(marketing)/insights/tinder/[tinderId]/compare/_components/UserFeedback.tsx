@@ -29,12 +29,15 @@ const FormSchema = z.object({
     .array(),
 });
 
+const FeedbackSubmittedSchema = z.boolean();
+
 export function UserFeedback({ tinderId }: { tinderId: string }) {
   // TODO: Re-enable tRPC mutation when misc.submitFeedback router is available
   // const domain = useDomain();
   const [feedbackSubmittedLocal, setFeedbackSubmittedLocal] = useLocalStorage({
     key: "feedbackSubmitted",
     defaultValue: false,
+    schema: FeedbackSubmittedSchema,
   });
 
   const [feedbackSubmitted, setFeedbackSubmitted] = useState(false);

@@ -41,9 +41,8 @@ function isCalendarDate(year: number, month: number, day: number): boolean {
     30,
     31,
   ];
-  return (
-    month >= 1 && month <= 12 && day >= 1 && day <= daysByMonth[month - 1]!
-  );
+  const daysInMonth = daysByMonth[month - 1];
+  return daysInMonth !== undefined && day >= 1 && day <= daysInMonth;
 }
 
 function isClockTime(hour: number, minute: number, second: number): boolean {
@@ -159,7 +158,7 @@ export function parseProviderTimestamp(
 
     const [, dayRaw, monthRaw, yearRaw, hourRaw, minuteRaw, secondRaw] =
       rfcMatch;
-    const month = RFC_MONTHS[monthRaw!];
+    const month = monthRaw === undefined ? undefined : RFC_MONTHS[monthRaw];
     if (
       month === undefined ||
       !isCalendarDate(Number(yearRaw), month, Number(dayRaw)) ||

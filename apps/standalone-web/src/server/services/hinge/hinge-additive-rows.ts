@@ -92,13 +92,10 @@ function getMessageKey(
 export function getHingeMatchTimestampIdentity(
   match: Pick<MatchInsert, "match" | "matchedAt">,
 ): string | null {
-  if (
-    typeof match.match === "object" &&
-    match.match !== null &&
-    "timestamp" in match.match &&
-    typeof (match.match as { timestamp?: unknown }).timestamp === "string"
-  ) {
-    return `raw:${(match.match as { timestamp: string }).timestamp}`;
+  // Legacy rows may predate the `{ timestamp }` shape, so check at runtime.
+  const rawTimestamp: unknown = match.match?.timestamp;
+  if (typeof rawTimestamp === "string") {
+    return `raw:${rawTimestamp}`;
   }
   return match.matchedAt ? `ms:${match.matchedAt.getTime()}` : null;
 }
@@ -310,12 +307,12 @@ export function prepareHingeAdditiveRows(
     matchesToInsert.push(match);
   }
 
-  const remapMatchId = (matchId: string | null | undefined) =>
-    matchId ? (generatedToDbMatchId.get(matchId) ?? matchId) : matchId;
+  const remapMatchId = (matchId: string) =>
+    generatedToDbMatchId.get(matchId) ?? matchId;
 
   const remappedMessagesInput = newMessages.map((message) => ({
     ...message,
-    matchId: remapMatchId(message.matchId)!,
+    matchId: remapMatchId(message.matchId),
   }));
   const existingMessageIdQueues = groupMessageIdsByKey(existingMessages);
   const messagesToInsert: MessageInsert[] = [];
@@ -349,21 +346,18 @@ export function prepareHingeAdditiveRows(
   const insertedMessageIds = new Set(
     messagesToInsert.map((message) => message.id),
   );
-  const messagesById = new Map<string, ExistingMessageRow | MessageInsert>();
   const finalMessagesByMatch = new Map<
     string,
     Array<ExistingMessageRow | MessageInsert>
   >();
   for (const message of existingMessages) {
     if (!affectedExistingMatchIds.has(message.matchId)) continue;
-    messagesById.set(message.id, message);
     const messages = finalMessagesByMatch.get(message.matchId) ?? [];
     messages.push(message);
     finalMessagesByMatch.set(message.matchId, messages);
   }
   for (const message of messagesToInsert) {
     if (!affectedExistingMatchIds.has(message.matchId)) continue;
-    messagesById.set(message.id, message);
     const messages = finalMessagesByMatch.get(message.matchId) ?? [];
     messages.push(message);
     finalMessagesByMatch.set(message.matchId, messages);
@@ -403,21 +397,22 @@ export function prepareHingeAdditiveRows(
         continue;
       }
 
-      const existing = messagesById.get(message.id) as ExistingMessageRow;
+      // Neither inserted nor backfilled: an untouched existing row.
       if (
-        existing.order !== metrics.order ||
-        existing.timeSinceLastMessage !== metrics.timeSinceLastMessage ||
-        existing.timeSinceLastMessageRelative !==
+        message.order !== metrics.order ||
+        message.timeSinceLastMessage !== metrics.timeSinceLastMessage ||
+        message.timeSinceLastMessageRelative !==
           metrics.timeSinceLastMessageRelative
       ) {
-        messageSequenceUpdates.push({ id: existing.id, metrics });
+        messageSequenceUpdates.push({ id: message.id, metrics });
       }
     }
   }
 
   const remappedInteractionsInput = newInteractions.map((interaction) => ({
     ...interaction,
-    matchId: remapMatchId(interaction.matchId) ?? null,
+    matchId:
+      interaction.matchId == null ? null : remapMatchId(interaction.matchId),
   }));
   const existingInteractionQueues =
     groupInteractionsByKey(existingInteractions);

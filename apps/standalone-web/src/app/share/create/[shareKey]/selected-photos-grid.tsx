@@ -123,8 +123,8 @@ export function SelectedPhotosGrid({
   const handleDragEnd = (event: DragEndEvent) => {
     const { active, over } = event;
     if (over && active.id !== over.id) {
-      const oldIndex = selectedPhotos.indexOf(active.id as string);
-      const newIndex = selectedPhotos.indexOf(over.id as string);
+      const oldIndex = selectedPhotos.findIndex((id) => id === active.id);
+      const newIndex = selectedPhotos.findIndex((id) => id === over.id);
       onReorder(arrayMove(selectedPhotos, oldIndex, newIndex));
     }
   };

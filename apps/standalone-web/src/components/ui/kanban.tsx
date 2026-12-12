@@ -164,21 +164,21 @@ const ITEM_NAME = "KanbanItem";
 const ITEM_HANDLE_NAME = "KanbanItemHandle";
 const OVERLAY_NAME = "KanbanOverlay";
 
-interface KanbanContextValue<T> {
+// Parts below the root only need item ids, so the context carries those and
+// stays independent of the item type `T`.
+interface KanbanContextValue {
   id: string;
-  items: Record<UniqueIdentifier, T[]>;
+  /** Item ids per column, in column order. */
+  itemIds: Record<UniqueIdentifier, UniqueIdentifier[]>;
   modifiers: DndContextProps["modifiers"];
   strategy: SortableContextProps["strategy"];
   orientation: "horizontal" | "vertical";
   activeId: UniqueIdentifier | null;
   setActiveId: (id: UniqueIdentifier | null) => void;
-  getItemValue: (item: T) => UniqueIdentifier;
   flatCursor: boolean;
 }
 
-const KanbanContext = React.createContext<KanbanContextValue<unknown> | null>(
-  null,
-);
+const KanbanContext = React.createContext<KanbanContextValue | null>(null);
 KanbanContext.displayName = ROOT_NAME;
 
 function useKanbanContext(consumerName: string) {
@@ -237,12 +237,9 @@ function KanbanRoot<T>(props: KanbanRootProps<T>) {
 
   const getItemValue = React.useCallback(
     (item: T): UniqueIdentifier => {
-      if (typeof item === "object" && !getItemValueProp) {
-        throw new Error("getItemValue is required when using array of objects");
-      }
-      return getItemValueProp
-        ? getItemValueProp(item)
-        : (item as UniqueIdentifier);
+      if (getItemValueProp) return getItemValueProp(item);
+      if (typeof item === "string" || typeof item === "number") return item;
+      throw new Error("getItemValue is required when using array of objects");
     },
     [getItemValueProp],
   );
@@ -397,8 +394,8 @@ function KanbanRoot<T>(props: KanbanRootProps<T>) {
       }
 
       if (active.id in value && over.id in value) {
-        const activeIndex = Object.keys(value).indexOf(active.id as string);
-        const overIndex = Object.keys(value).indexOf(over.id as string);
+        const activeIndex = Object.keys(value).indexOf(String(active.id));
+        const overIndex = Object.keys(value).indexOf(String(over.id));
 
         if (activeIndex !== overIndex) {
           const orderedColumns = Object.keys(value);
@@ -488,7 +485,7 @@ function KanbanRoot<T>(props: KanbanRootProps<T>) {
         const isColumn = active.id in value;
         const itemType = isColumn ? "column" : "item";
         const position = isColumn
-          ? Object.keys(value).indexOf(active.id as string) + 1
+          ? Object.keys(value).indexOf(String(active.id)) + 1
           : (() => {
               const column = getColumn(active.id);
               if (!column || !value[column]) return 1;
@@ -513,7 +510,7 @@ function KanbanRoot<T>(props: KanbanRootProps<T>) {
         const isColumn = active.id in value;
         const itemType = isColumn ? "column" : "item";
         const position = isColumn
-          ? Object.keys(value).indexOf(over.id as string) + 1
+          ? Object.keys(value).indexOf(String(over.id)) + 1
           : (() => {
               const column = getColumn(over.id);
               if (!column || !value[column]) return 1;
@@ -549,7 +546,7 @@ function KanbanRoot<T>(props: KanbanRootProps<T>) {
         const isColumn = active.id in value;
         const itemType = isColumn ? "column" : "item";
         const position = isColumn
-          ? Object.keys(value).indexOf(over.id as string) + 1
+          ? Object.keys(value).indexOf(String(over.id)) + 1
           : (() => {
               const column = getColumn(over.id);
               if (!column || !value[column]) return 1;
@@ -588,32 +585,30 @@ function KanbanRoot<T>(props: KanbanRootProps<T>) {
     [value, getColumn, getItemValue],
   );
 
-  const contextValue = React.useMemo<KanbanContextValue<T>>(
+  const itemIds = React.useMemo(() => {
+    const ids: Record<UniqueIdentifier, UniqueIdentifier[]> = {};
+    for (const [columnId, items] of Object.entries(value)) {
+      ids[columnId] = items.map((item) => getItemValue(item));
+    }
+    return ids;
+  }, [value, getItemValue]);
+
+  const contextValue = React.useMemo<KanbanContextValue>(
     () => ({
       id,
-      items: value,
+      itemIds,
       modifiers,
       strategy,
       orientation,
       activeId,
       setActiveId,
-      getItemValue,
       flatCursor,
     }),
-    [
-      id,
-      value,
-      activeId,
-      modifiers,
-      strategy,
-      orientation,
-      getItemValue,
-      flatCursor,
-    ],
+    [id, itemIds, activeId, modifiers, strategy, orientation, flatCursor],
   );
 
   return (
-    <KanbanContext.Provider value={contextValue as KanbanContextValue<unknown>}>
+    <KanbanContext.Provider value={contextValue}>
       <DndContext
         collisionDetection={collisionDetection}
         modifiers={modifiers}
@@ -659,8 +654,8 @@ const KanbanBoard = React.forwardRef<HTMLDivElement, KanbanBoardProps>(
     const context = useKanbanContext(BOARD_NAME);
 
     const columns = React.useMemo(() => {
-      return Object.keys(context.items);
-    }, [context.items]);
+      return Object.keys(context.itemIds);
+    }, [context.itemIds]);
 
     return (
       <KanbanBoardContext.Provider value={true}>
@@ -786,10 +781,7 @@ const KanbanColumn = React.forwardRef<HTMLDivElement, KanbanColumnProps>(
       };
     }, [transform, transition, style]);
 
-    const items = React.useMemo(() => {
-      const items = context.items[value] ?? [];
-      return items.map((item) => context.getItemValue(item));
-    }, [context.items, value, context.getItemValue]);
+    const items = context.itemIds[value] ?? [];
 
     const columnContext = React.useMemo<KanbanColumnContextValue>(
       () => ({
@@ -1115,7 +1107,7 @@ function KanbanOverlay(props: KanbanOverlayProps) {
   if (!container) return null;
 
   const variant =
-    context.activeId && context.activeId in context.items ? "column" : "item";
+    context.activeId && context.activeId in context.itemIds ? "column" : "item";
 
   return ReactDOM.createPortal(
     <DragOverlay

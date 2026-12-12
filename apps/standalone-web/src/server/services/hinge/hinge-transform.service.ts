@@ -4,20 +4,7 @@ import { mapHingeGender } from "@/lib/utils/gender";
 import { deriveApproximateHingeBirthDate } from "@/lib/hinge/age";
 import { parseHingeTimestampToDate } from "@/lib/hinge/timestamp";
 import { canonicalCountryCode } from "@/lib/swipe-rank/country";
-
-/**
- * Safely parse JSON-encoded string arrays from Hinge export
- * Example: "[\"Asian\",\"Indian\"]" -> ["Asian", "Indian"]
- */
-function parseJsonArray(value: string | undefined): string[] | null {
-  if (!value) return null;
-  try {
-    const parsed = JSON.parse(value) as unknown;
-    return Array.isArray(parsed) ? (parsed as string[]) : null;
-  } catch {
-    return null;
-  }
-}
+import { parseHingeStringArray } from "@/lib/hinge/json-string-array";
 
 /**
  * Convert Hinge string booleans to actual booleans
@@ -74,13 +61,17 @@ export function transformHingeJsonToProfile(
   const ageAtUpload = profile.age;
 
   // Parse JSON-encoded arrays
-  const ethnicities = parseJsonArray(profile.ethnicities);
-  const religions = parseJsonArray(profile.religions);
-  const workplaces = parseJsonArray(profile.workplaces);
-  const schools = parseJsonArray(profile.schools);
-  const hometowns = parseJsonArray(profile.hometowns);
-  const ethnicityPreference = parseJsonArray(preferences.ethnicity_preference);
-  const religionPreference = parseJsonArray(preferences.religion_preference);
+  const ethnicities = parseHingeStringArray(profile.ethnicities);
+  const religions = parseHingeStringArray(profile.religions);
+  const workplaces = parseHingeStringArray(profile.workplaces);
+  const schools = parseHingeStringArray(profile.schools);
+  const hometowns = parseHingeStringArray(profile.hometowns);
+  const ethnicityPreference = parseHingeStringArray(
+    preferences.ethnicity_preference,
+  );
+  const religionPreference = parseHingeStringArray(
+    preferences.religion_preference,
+  );
 
   // Aggregate device information
   const devices = user.devices ?? [];

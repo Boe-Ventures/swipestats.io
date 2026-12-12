@@ -89,7 +89,7 @@ export async function loadVerifiedAnonymizedTinderData(
   _options: { consume?: boolean } = {},
 ): Promise<AnonymizedTinderDataJSON> {
   const { fetchBlobJson } = await import("../blob.service");
-  const blobJson = await fetchBlobJson<unknown>(blobUrl);
+  const blobJson = await fetchBlobJson(blobUrl);
   const tinderJson = parseAnonymizedTinderData(blobJson, consent);
   await assertTinderProfileIdMatchesExport(tinderId, tinderJson);
   // Transport deletion is deliberately owned by transient-upload.service and

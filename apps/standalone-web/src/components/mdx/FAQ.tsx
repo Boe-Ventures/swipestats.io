@@ -8,6 +8,8 @@ import {
   AccordionTrigger,
 } from "@/components/ui/accordion";
 
+type ElementWithChildren = { children?: React.ReactNode };
+
 interface FAQItem {
   question: string;
   answerElements: React.ReactNode[];
@@ -19,11 +21,21 @@ function getTextContent(node: React.ReactNode): string {
   if (typeof node === "number") return String(node);
   if (!node) return "";
   if (Array.isArray(node)) return node.map(getTextContent).join("");
-  if (React.isValidElement(node)) {
-    const props = node.props as { children?: React.ReactNode };
-    return getTextContent(props.children);
+  if (React.isValidElement<ElementWithChildren>(node)) {
+    return getTextContent(node.props.children);
   }
   return "";
+}
+
+/** An MDX h3, either the intrinsic tag or a component named "h3". */
+function isH3(element: React.ReactElement): boolean {
+  const { type } = element;
+  return (
+    type === "h3" ||
+    (typeof type === "function" &&
+      "displayName" in type &&
+      type.displayName === "h3")
+  );
 }
 
 /** Group children by h3 boundaries into question/answer pairs */
@@ -33,21 +45,14 @@ function parseFAQItems(children: React.ReactNode): FAQItem[] {
   let currentAnswerElements: React.ReactNode[] = [];
 
   React.Children.forEach(children, (child) => {
-    const isH3 =
-      React.isValidElement(child) &&
-      (child.type === "h3" ||
-        (typeof child.type === "function" &&
-          (child.type as { displayName?: string }).displayName === "h3"));
-
-    if (isH3) {
+    if (React.isValidElement<ElementWithChildren>(child) && isH3(child)) {
       if (currentQuestion) {
         items.push({
           question: currentQuestion,
           answerElements: [...currentAnswerElements],
         });
       }
-      const props = child.props as { children?: React.ReactNode };
-      currentQuestion = getTextContent(props.children);
+      currentQuestion = getTextContent(child.props.children);
       currentAnswerElements = [];
     } else if (currentQuestion) {
       currentAnswerElements.push(child);

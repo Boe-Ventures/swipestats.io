@@ -150,6 +150,7 @@ export default function AdminAnalyticsPage() {
       onSuccess: () => void dbConsentQuery.refetch(),
     }),
   );
+  const dbConsent = dbConsentQuery.data;
 
   const fireClientEvent = () => {
     const nonce = crypto.randomUUID();
@@ -455,22 +456,18 @@ export default function AdminAnalyticsPage() {
           )}
           {dbConsentQuery.isFetched && (
             <div className="dark:divide-border divide-y divide-gray-100 pt-1">
-              {dbConsentQuery.data ? (
+              {dbConsent ? (
                 <>
                   {CONSENT_CATEGORY_META.map((cat) => (
                     <Row
                       key={cat.key}
                       label={`db · ${cat.key}`}
-                      value={
-                        dbConsentQuery.data!.preferences[cat.key] ? "✅" : "🚫"
-                      }
+                      value={dbConsent.preferences[cat.key] ? "✅" : "🚫"}
                     />
                   ))}
                   <Row
                     label="db decidedAt"
-                    value={new Date(
-                      dbConsentQuery.data.decidedAt,
-                    ).toLocaleString()}
+                    value={new Date(dbConsent.decidedAt).toLocaleString()}
                   />
                 </>
               ) : (

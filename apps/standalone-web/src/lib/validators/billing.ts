@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+import type { DatasetTier as StoredDatasetTier } from "@/server/db/schema";
+
 /**
  * Billing validators
  *
@@ -38,12 +40,18 @@ export const BILLING_SURFACES = [
   "unknown",
 ] as const;
 
+/**
+ * Purchasable dataset tiers: the stored `DatasetTier` enum minus the legacy
+ * ACADEMIC tier. A literal so client code can import it without the DB
+ * schema; `satisfies` pins every entry to the enum. This is the source for
+ * `DATASET_PRODUCTS` in `lemonSqueezy.service`.
+ */
 export const DATASET_TIERS = [
   "STARTER",
   "STANDARD",
   "FRESH",
   "PREMIUM",
-] as const;
+] as const satisfies readonly StoredDatasetTier[];
 
 export const BILLING_PROVIDERS = ["lemon_squeezy"] as const;
 
@@ -75,5 +83,11 @@ export type DatasetCheckoutSurface = z.infer<
   typeof datasetCheckoutSurfaceSchema
 >;
 export type DatasetTier = (typeof DATASET_TIERS)[number];
+
+/** Every tier an export row can hold: the sold tiers plus legacy ACADEMIC. */
+export const STORED_DATASET_TIERS = [
+  ...DATASET_TIERS,
+  "ACADEMIC",
+] as const satisfies readonly StoredDatasetTier[];
 export type BillingProvider = (typeof BILLING_PROVIDERS)[number];
 export type CreateCheckout = z.infer<typeof createCheckoutSchema>;

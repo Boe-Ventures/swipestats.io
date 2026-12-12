@@ -11,6 +11,7 @@ import {
   isCatalogLocationFilterKey,
   type CatalogLocationFilterKey,
 } from "@/lib/catalog";
+import { insertedRow } from "@/server/db/returning";
 import {
   catalogEntryClaimTable,
   catalogEntryTable,
@@ -207,28 +208,30 @@ export const catalogRouter = {
         }
       }
 
-      const [request] = await ctx.db
-        .insert(catalogRequestTable)
-        .values({
-          requesterUserId: ctx.session?.user.id,
-          anonymousSessionId: ctx.session?.session.id,
-          contactEmail: input.email.toLowerCase(),
-          targetEntryId: input.targetEntryId,
-          category: input.category,
-          visibility: "PRIVATE",
-          data: {
-            brief: input.brief,
-            locationKey:
-              locationMode === "global" ? undefined : input.locationKey,
-            remote: locationMode === "service_area" && input.remote,
-            timeline: input.timeline,
-            budget: input.budget,
-            broadcastConsent: input.broadcastConsent,
-          },
-        })
-        .returning({ id: catalogRequestTable.id });
+      const request = insertedRow(
+        await ctx.db
+          .insert(catalogRequestTable)
+          .values({
+            requesterUserId: ctx.session?.user.id,
+            anonymousSessionId: ctx.session?.session.id,
+            contactEmail: input.email.toLowerCase(),
+            targetEntryId: input.targetEntryId,
+            category: input.category,
+            visibility: "PRIVATE",
+            data: {
+              brief: input.brief,
+              locationKey:
+                locationMode === "global" ? undefined : input.locationKey,
+              remote: locationMode === "service_area" && input.remote,
+              timeline: input.timeline,
+              budget: input.budget,
+              broadcastConsent: input.broadcastConsent,
+            },
+          })
+          .returning({ id: catalogRequestTable.id }),
+      );
 
-      return { id: request!.id };
+      return { id: request.id };
     }),
 
   submitListing: publicProcedure
@@ -245,24 +248,26 @@ export const catalogRouter = {
     )
     .handler(async ({ context: ctx, input }) => {
       const locationMode = CATALOG_CATEGORIES[input.category].locationMode;
-      const [submission] = await ctx.db
-        .insert(catalogSubmissionTable)
-        .values({
-          submitterUserId: ctx.session?.user.id,
-          contactEmail: input.email.toLowerCase(),
-          name: input.name,
-          category: input.category,
-          data: {
-            website: input.website,
-            description: input.description,
-            locationKey:
-              locationMode === "global" ? undefined : input.locationKey,
-            remote: locationMode === "service_area" && input.remote,
-          },
-        })
-        .returning({ id: catalogSubmissionTable.id });
+      const submission = insertedRow(
+        await ctx.db
+          .insert(catalogSubmissionTable)
+          .values({
+            submitterUserId: ctx.session?.user.id,
+            contactEmail: input.email.toLowerCase(),
+            name: input.name,
+            category: input.category,
+            data: {
+              website: input.website,
+              description: input.description,
+              locationKey:
+                locationMode === "global" ? undefined : input.locationKey,
+              remote: locationMode === "service_area" && input.remote,
+            },
+          })
+          .returning({ id: catalogSubmissionTable.id }),
+      );
 
-      return { id: submission!.id };
+      return { id: submission.id };
     }),
 
   claim: publicProcedure
@@ -294,20 +299,22 @@ export const catalogRouter = {
         });
       }
 
-      const [claim] = await ctx.db
-        .insert(catalogEntryClaimTable)
-        .values({
-          entryId: input.entryId,
-          claimantUserId: ctx.session?.user.id,
-          claimantEmail: input.email.toLowerCase(),
-          evidence: {
-            relationship: input.relationship,
-            note: input.note,
-            officialUrl: input.officialUrl,
-          },
-        })
-        .returning({ id: catalogEntryClaimTable.id });
+      const claim = insertedRow(
+        await ctx.db
+          .insert(catalogEntryClaimTable)
+          .values({
+            entryId: input.entryId,
+            claimantUserId: ctx.session?.user.id,
+            claimantEmail: input.email.toLowerCase(),
+            evidence: {
+              relationship: input.relationship,
+              note: input.note,
+              officialUrl: input.officialUrl,
+            },
+          })
+          .returning({ id: catalogEntryClaimTable.id }),
+      );
 
-      return { id: claim!.id };
+      return { id: claim.id };
     }),
 };

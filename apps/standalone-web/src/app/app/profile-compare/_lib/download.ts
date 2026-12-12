@@ -1,3 +1,7 @@
+import { z } from "zod";
+
+const errorBodySchema = z.object({ error: z.string().min(1) });
+
 /** Pull the filename out of a `Content-Disposition` header, if present. */
 function filenameFromContentDisposition(header: string | null): string | null {
   if (!header) return null;
@@ -19,8 +23,8 @@ export async function downloadFromUrl(
   if (!res.ok) {
     let message = "Download failed";
     try {
-      const body = (await res.json()) as { error?: string };
-      if (body?.error) message = body.error;
+      const body = errorBodySchema.safeParse(await res.json());
+      if (body.success) message = body.data.error;
     } catch {
       // Non-JSON error body - keep the generic message.
     }
