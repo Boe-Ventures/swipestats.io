@@ -73,16 +73,26 @@ export async function publishClosedTinderSwipeRankSeasonsWithDependencies(
       return {
         alreadyPublished: true,
         periods,
-        published: existing.map(({ period, snapshot }) => ({
-          period,
-          snapshotId: snapshot!.id,
-          buildId: snapshot!.buildId,
-          publishedAt: snapshot!.publishedAt,
-        })),
+        published: existing.flatMap(({ period, snapshot }) =>
+          snapshot
+            ? [
+                {
+                  period,
+                  snapshotId: snapshot.id,
+                  buildId: snapshot.buildId,
+                  publishedAt: snapshot.publishedAt,
+                },
+              ]
+            : [],
+        ),
       };
     }
 
-    const closedBefore = periods[0]!.end;
+    // The monthly season always leads; quarter and year close on the same day.
+    const [leadingPeriod] = periods;
+    if (!leadingPeriod)
+      throw new Error("No closed SwipeRank season to publish.");
+    const closedBefore = leadingPeriod.end;
     const build = await dependencies.recompute({
       metricVersion: SWIPE_RANK_METRIC_VERSION,
       closedBefore,

@@ -15,23 +15,36 @@ import {
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Label } from "@/components/ui/label";
 import { isGenderDataUnknown } from "@/lib/utils/gender";
+import type { TinderJsonGender } from "@/server/db/constants";
 
 // Simplified gender options for the UI (merges "Other" and "More")
-const GENDER_OPTIONS = ["M", "F", "Other"] as const;
+const GENDER_OPTIONS = [
+  "M",
+  "F",
+  "Other",
+] as const satisfies readonly TinderJsonGender[];
+type FormGender = (typeof GENDER_OPTIONS)[number];
 
 const genderFormSchema = z.object({
-  gender: z.enum(["M", "F", "Other"]),
-  genderFilter: z.enum(["M", "F", "Other"]),
-  interestedIn: z.enum(["M", "F", "Other"]),
+  gender: z.enum(GENDER_OPTIONS),
+  genderFilter: z.enum(GENDER_OPTIONS),
+  interestedIn: z.enum(GENDER_OPTIONS),
 });
 
 type GenderFormValues = z.infer<typeof genderFormSchema>;
+
+/** What the form submits: "Other" as a preference means "More" (everyone). */
+export type GenderFormResult = {
+  gender: FormGender;
+  genderFilter: Exclude<FormGender, "Other"> | "More";
+  interestedIn: Exclude<FormGender, "Other"> | "More";
+};
 
 interface GenderFormProps {
   currentGender?: string;
   currentInterestedIn?: string;
   currentFilter?: string;
-  onSubmit: (data: GenderFormValues) => void;
+  onSubmit: (data: GenderFormResult) => void;
   onCancel?: () => void;
 }
 
@@ -43,7 +56,7 @@ export function GenderForm({
   onCancel,
 }: GenderFormProps) {
   // Map "More" to "Other" for the simplified 3-option UI
-  const mapToFormValue = (value: string | undefined): "M" | "F" | "Other" => {
+  const mapToFormValue = (value: string | undefined): FormGender => {
     if (value === "M") return "M";
     if (value === "F") return "F";
     if (value === "Other" || value === "More") return "Other";
@@ -69,12 +82,14 @@ export function GenderForm({
     // Map "Other" to appropriate values:
     // - For gender: keep as "Other"
     // - For interested_in/genderFilter: map to "More" (means "everyone")
-    const mappedData = {
+    // interestedIn mirrors genderFilter: the form only asks one question.
+    const soughtGender =
+      data.genderFilter === "Other" ? "More" : data.genderFilter;
+    onSubmit({
       gender: data.gender,
-      genderFilter: data.genderFilter === "Other" ? "More" : data.genderFilter,
-      interestedIn: data.genderFilter === "Other" ? "More" : data.genderFilter,
-    };
-    onSubmit(mappedData as GenderFormValues);
+      genderFilter: soughtGender,
+      interestedIn: soughtGender,
+    });
   };
 
   return (
@@ -188,10 +203,7 @@ export function GenderForm({
   );
 }
 
-function getGenderLabel(
-  gender: "M" | "F" | "Other",
-  pluralize: boolean,
-): string {
+function getGenderLabel(gender: FormGender, pluralize: boolean): string {
   switch (gender) {
     case "M":
       return pluralize ? "Men" : "Man";

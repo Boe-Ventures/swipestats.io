@@ -200,10 +200,7 @@ export function ConversionModal({
         </div>
 
         {/* Tabs for Create Account / Sign In */}
-        <Tabs
-          value={activeTab}
-          onValueChange={(v) => setActiveTab(v as "create" | "signin")}
-        >
+        <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v)}>
           <TabsList className="grid w-full grid-cols-2">
             <TabsTrigger value="create">Create Account</TabsTrigger>
             <TabsTrigger value="signin">Sign In</TabsTrigger>

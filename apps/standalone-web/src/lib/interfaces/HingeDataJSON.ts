@@ -1,4 +1,5 @@
-import type { HingeCsvActivity } from "@/lib/hinge/csv-activity";
+import type { z } from "zod";
+import type { strictHingeBlobSchema } from "@/lib/upload/hinge-runtime-schema";
 /**
  * HINGE GDPR DATA MODEL
  *
@@ -234,7 +235,7 @@ export interface PromptEntry {
   id: number;
 
   /** The question or prompt shown to the user. Sometimes missing in Hinge exports. */
-  prompt?: string;
+  prompt?: string | null;
 
   /**
    * The format of the response.
@@ -244,10 +245,10 @@ export interface PromptEntry {
   type: "text" | "prompt_poll" | "image" | "audio" | "video" | string;
 
   /** The user-supplied answer for text-type prompts */
-  text?: string;
+  text?: string | null;
 
   /** Multiple choice options for poll-type prompts */
-  options?: string[];
+  options?: string[] | null;
 
   /** Last time the user edited this entry (ISO-8601 string) */
   user_updated: string;
@@ -267,7 +268,7 @@ export interface ChatMessage {
 /** An individual "like" reaction (may include an optional comment) */
 export interface LikeReaction {
   timestamp: string;
-  comment?: string;
+  comment?: string | null;
 }
 
 /** A top-level "like" event that can contain one or more reactions */
@@ -291,7 +292,7 @@ export interface BlockEntry {
 export interface WeMetEntry {
   timestamp: string;
   did_meet_subject: string; // usually "Yes" | "No" but keep open-ended
-  was_my_type?: string;
+  was_my_type?: string | null;
 }
 
 /** Voice note message */
@@ -322,7 +323,7 @@ export interface HingeMedia {
   url: string;
   type: string; // e.g., "photo", "video"
   prompt?: string | null; // Caption or prompt text
-  from_social_media?: boolean;
+  from_social_media?: boolean | null;
 }
 
 export interface HingeSelfieVerificationExport {
@@ -389,41 +390,11 @@ interface HingeDataJSONBase {
   Subscriptions?: unknown[];
 }
 
-export interface AnonymizedHingeDataJSON extends Omit<
-  HingeDataJSONBase,
-  "User" | "Subscriptions"
-> {
-  User: AnonymizedHingeUser;
-  CsvActivity?: HingeCsvActivity;
-}
+/** The anonymized upload contract, exactly as the strict runtime schema parses it. */
+export type AnonymizedHingeDataJSON = z.output<typeof strictHingeBlobSchema>;
 
 export interface FullHingeDataJSON extends HingeDataJSONBase {
   User: UserData;
-}
-
-// Create anonymized user interface based on the actual UserData structure
-export interface AnonymizedHingeUser {
-  preferences: Partial<Preferences>;
-  identity: {
-    phone_country_code?: string;
-    phone_country_calling_code?: string;
-    has_email?: boolean;
-    has_phone?: boolean;
-    has_phone_carrier?: boolean;
-    instagram_authorized?: boolean;
-  };
-  account: Pick<Account, "signup_time" | "last_seen">;
-  installs: { install_time?: string }[];
-  devices?: Pick<
-    Device,
-    "device_platform" | "device_os_versions" | "app_version"
-  >[];
-  location?: { country?: string };
-  profile: Partial<Omit<Profile, "first_name" | "last_name" | "age">> & {
-    age: number;
-    has_first_name?: boolean;
-    has_last_name?: boolean;
-  };
 }
 
 // Helper interface for validation - extract key fields we need

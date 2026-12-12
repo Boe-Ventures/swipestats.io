@@ -1,6 +1,7 @@
+import type { RoastTone } from "@/server/services/roast-tone";
 import { eq } from "drizzle-orm";
 
-import { db } from "@/server/db";
+import { type db } from "@/server/db";
 import {
   aiOutputTable,
   type AiOutputInput,
@@ -64,7 +65,7 @@ export async function upsertAiOutput(args: {
   subjectId: string;
   /** "" = the whole subject (the default); a period like "2024" for recaps. */
   scope?: string;
-  tone: string;
+  tone: RoastTone;
   model: string;
   input: AiOutputInput;
   output: AiOutputPayload;
@@ -116,5 +117,6 @@ export async function upsertAiOutput(args: {
     })
     .returning();
 
-  return row!;
+  if (!row) throw new Error("ai_output upsert returned no row");
+  return row;
 }

@@ -6,6 +6,15 @@ import {
 } from "@/server/services/hinge/hinge.service";
 import { fetchVerifiedHingeProfileBlob } from "@/server/services/hinge/hinge-blob.service";
 import { isAdminRequestAuthorized } from "@/lib/admin-request-auth";
+import { z } from "zod";
+
+const regenerateBodySchema = z.object({
+  hingeId: z.string().optional(),
+  userId: z.string().optional(),
+  blobUrl: z.string().optional(),
+  timezone: z.string().optional(),
+  country: z.string().optional(),
+});
 
 /**
  * Admin endpoint to regenerate a Hinge profile from blob by atomically replacing
@@ -21,15 +30,13 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const body = (await request.json()) as {
-    hingeId?: string;
-    userId?: string;
-    blobUrl?: string;
-    timezone?: string;
-    country?: string;
-  };
-
-  const { hingeId, userId, blobUrl, timezone, country } = body;
+  const parsed = regenerateBodySchema.safeParse(
+    await request.json().catch(() => null),
+  );
+  if (!parsed.success) {
+    return NextResponse.json({ error: "Invalid body" }, { status: 400 });
+  }
+  const { hingeId, userId, blobUrl, timezone, country } = parsed.data;
 
   if (!hingeId || !userId || !blobUrl) {
     return NextResponse.json(

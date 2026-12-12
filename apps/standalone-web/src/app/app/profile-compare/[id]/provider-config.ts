@@ -4,7 +4,8 @@ import type { ComponentType } from "react";
 import type { DataProvider } from "@/server/db/schema";
 import { RayaIcon, TinderIcon } from "./brand-icons";
 
-export type DisplayMode = "stack" | "flow" | "platform";
+export const DISPLAY_MODES = ["stack", "flow", "platform"] as const;
+export type DisplayMode = (typeof DISPLAY_MODES)[number];
 
 /** Accepts both lucide icons and our inline brand-icon SVG components. */
 export type ProviderIcon = ComponentType<{ className?: string }>;
@@ -125,15 +126,11 @@ export const PROVIDER_CONFIGS: Record<DataProvider, ProviderConfig> = {
 export function getProviderConfig(
   provider: DataProvider | "FRIEND",
 ): ProviderConfig {
-  // If it's a standard provider, return its config
-  if (provider in PROVIDER_CONFIGS) {
-    return PROVIDER_CONFIGS[provider as DataProvider];
-  }
+  if (provider !== "FRIEND") return PROVIDER_CONFIGS[provider];
 
-  // For FRIEND or custom providers, return a default config
-  // The title field will be used for display
+  // FRIEND columns get a default config; their title is used for display.
   return {
-    name: provider === "FRIEND" ? "Friend" : provider,
+    name: "Friend",
     brandColor: "#6366F1", // Indigo
     secondaryColor: "#4F46E5",
     accentColor: "#818CF8",

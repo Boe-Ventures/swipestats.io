@@ -19,10 +19,7 @@ export type ChartDataKey =
 
 export type ChartDataPoint = {
   xDataKey: string;
-  // eslint-disable-next-line @typescript-eslint/consistent-indexed-object-style
-} & {
-  [tinderId: string]: number;
-};
+} & Record<string, number>;
 
 type FileEvent =
   | "File reading Initialized"

@@ -14,6 +14,8 @@
 //   - advertising : third-party / cross-site / data-sharing pixels (none today)
 // =====================================================
 
+import { z } from "zod";
+
 export const CONSENT_CATEGORIES = [
   "essential",
   "functional",
@@ -54,19 +56,39 @@ export const ALL_ON: ConsentPreferences = {
 };
 
 /**
+ * Stored preferences, leniently: a missing or null category reads as off and
+ * `essential` is always forced on (see `normalizeConsent`).
+ */
+export const consentPreferencesSchema = z
+  .object({
+    essential: z.boolean().nullish(),
+    functional: z.boolean().nullish(),
+    analytics: z.boolean().nullish(),
+    advertising: z.boolean().nullish(),
+  })
+  .transform((preferences) => normalizeConsent(preferences));
+
+/** A stored `ConsentRecord` (DB column or a server response). */
+export const consentRecordSchema = z.object({
+  preferences: consentPreferencesSchema,
+  version: z.number(),
+  decidedAt: z.string(),
+}) satisfies z.ZodType<ConsentRecord>;
+
+/**
  * Read a consent value off a loosely-typed source (e.g. `session.user`).
  *
- * Better Auth's `json` additionalFields infer a broken TS type (#5900) even
- * though the runtime value is the stored `ConsentRecord`. This isolates that
- * single cast so no caller has to repeat it.
+ * Better Auth's `json` additionalFields infer a broken TS type (#5900), so the
+ * value is parsed here; anything that is not a consent record reads as null.
  */
 export function readConsent(value: unknown): ConsentRecord | null {
-  return (value as ConsentRecord | null | undefined) ?? null;
+  const parsed = consentRecordSchema.safeParse(value);
+  return parsed.success ? parsed.data : null;
 }
 
 /** Force `essential` true and default any missing category to false. */
 export function normalizeConsent(
-  partial?: Partial<ConsentPreferences> | null,
+  partial?: Partial<Record<ConsentCategory, boolean | null>> | null,
 ): ConsentPreferences {
   return {
     essential: true,

@@ -73,9 +73,11 @@ type AdminFilters = NonNullable<
   RouterInputs["swipeRank"]["adminAvailablePeriods"]["filters"]
 >;
 
+type GenderFilter = NonNullable<AdminFilters["gender"]> | "ALL";
+
 type DraftFilters = {
-  gender: string;
-  interestedIn: string;
+  gender: GenderFilter;
+  interestedIn: GenderFilter;
   ageMin: string;
   ageMax: string;
   country: string;
@@ -110,14 +112,8 @@ function percentileBand(rank: number, fieldSize: number): number {
 
 function normalizedFilters(draft: DraftFilters): AdminFilters {
   return {
-    gender:
-      draft.gender === "ALL"
-        ? undefined
-        : (draft.gender as AdminFilters["gender"]),
-    interestedIn:
-      draft.interestedIn === "ALL"
-        ? undefined
-        : (draft.interestedIn as AdminFilters["interestedIn"]),
+    gender: draft.gender === "ALL" ? undefined : draft.gender,
+    interestedIn: draft.interestedIn === "ALL" ? undefined : draft.interestedIn,
     ageMin: draft.ageMin ? Number(draft.ageMin) : undefined,
     ageMax: draft.ageMax ? Number(draft.ageMax) : undefined,
     country: draft.country.trim() || undefined,
@@ -151,7 +147,8 @@ export default function AdminSwipeRankPage() {
   const periods = periodsQuery.data?.periods ?? [];
 
   useEffect(() => {
-    if (periods.length === 0) {
+    const [firstPeriod] = periods;
+    if (!firstPeriod) {
       setSelectedPeriodKey("");
       return;
     }
@@ -167,7 +164,7 @@ export default function AdminSwipeRankPage() {
             item.eligibleCount > 0,
         ) ??
         periods.find((item) => item.eligibleCount > 0) ??
-        periods[0]!;
+        firstPeriod;
       setSelectedPeriodKey(swipeRankPeriodKey(preferredPeriod.period));
       setPage(1);
     }
@@ -654,14 +651,11 @@ export default function AdminSwipeRankPage() {
                       entry.rank,
                       leaderboard.fieldSize,
                     );
-                    const previousBand =
-                      index === 0
-                        ? null
-                        : percentileBand(
-                            leaderboard.entries[index - 1]!.rank,
-                            leaderboard.fieldSize,
-                          );
-                    const showBand = index === 0 || band !== previousBand;
+                    const previous = leaderboard.entries[index - 1];
+                    const previousBand = previous
+                      ? percentileBand(previous.rank, leaderboard.fieldSize)
+                      : null;
+                    const showBand = band !== previousBand;
                     return (
                       <Fragment key={entry.profileId}>
                         {showBand && (
@@ -1060,8 +1054,8 @@ function FilterSelect({
   onChange,
 }: {
   label: string;
-  value: string;
-  onChange: (value: string) => void;
+  value: GenderFilter;
+  onChange: (value: GenderFilter) => void;
 }) {
   const controlId = `swipe-rank-${label.toLowerCase().replaceAll(" ", "-")}`;
   return (

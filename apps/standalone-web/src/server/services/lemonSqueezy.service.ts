@@ -7,11 +7,14 @@ import {
   getOrderItem,
 } from "@lemonsqueezy/lemonsqueezy.js";
 import crypto from "crypto";
+import { z } from "zod";
 import { isResearchLicenseValid } from "@/lib/research/access-policy";
 
 import { env, envSelect } from "@/env";
 import type { BillingProvider, BillingSurface } from "@/lib/validators";
 import { createId } from "@/server/db/utils";
+import type { DatasetTier as StoredDatasetTier } from "@/server/db/schema";
+import { isOneOf, keysOf } from "@/lib/utils/guards";
 
 // Initialize SDK on module load
 lemonSqueezySetup({ apiKey: env.LEMON_SQUEEZY_API_KEY });
@@ -97,6 +100,44 @@ export const DATASET_PRODUCTS = {
 export type SwipestatsTier = "PLUS" | "ELITE";
 export type BillingPeriod = "monthly" | "yearly" | "lifetime";
 export type DatasetTier = keyof typeof DATASET_PRODUCTS;
+
+/**
+ * Stored export tiers that are sold as a product. The `DatasetTier` enum also
+ * holds the legacy `ACADEMIC` tier, which has no product or price.
+ */
+export function isPurchasableDatasetTier(
+  tier: StoredDatasetTier,
+): tier is DatasetTier {
+  return isOneOf(keysOf(DATASET_PRODUCTS), tier);
+}
+
+// Hand-fetched JSON:API payloads (the SDK has no typed call for these); only
+// the fields read below are validated.
+const licenseKeyResponseSchema = z.object({
+  data: z
+    .object({
+      attributes: z.object({ order_id: z.number().optional() }).optional(),
+    })
+    .optional(),
+});
+
+const orderResponseSchema = z.object({
+  data: z
+    .object({
+      attributes: z
+        .object({
+          first_order_item: z
+            .object({
+              id: z.number().optional(),
+              variant_id: z.number().optional(),
+            })
+            .optional(),
+          user_email: z.string().optional(),
+        })
+        .optional(),
+    })
+    .optional(),
+});
 
 export interface CheckoutResult {
   checkoutUrl: string;
@@ -302,10 +343,8 @@ export async function getOrderFromLicenseKey(licenseKey: string): Promise<{
 
   if (!response.ok) return null;
 
-  const licenseData = (await response.json()) as {
-    data?: { attributes?: { order_id?: number } };
-  };
-  const orderId = licenseData.data?.attributes?.order_id;
+  const licenseData = licenseKeyResponseSchema.safeParse(await response.json());
+  const orderId = licenseData.data?.data?.attributes?.order_id;
 
   if (!orderId) return null;
 
@@ -330,21 +369,15 @@ export async function getOrderDetails(orderId: string): Promise<{
 
   if (!orderResponse.ok) return null;
 
-  const orderData = (await orderResponse.json()) as {
-    data?: {
-      attributes?: {
-        first_order_item?: { id?: number; variant_id?: number };
-        user_email?: string;
-      };
-    };
-  };
+  const parsedOrder = orderResponseSchema.safeParse(await orderResponse.json());
+  const attributes = parsedOrder.data?.data?.attributes;
 
-  const variantId = orderData.data?.attributes?.first_order_item?.variant_id;
-  const customerEmail = orderData.data?.attributes?.user_email;
+  const variantId = attributes?.first_order_item?.variant_id;
+  const customerEmail = attributes?.user_email;
 
   if (!variantId || !customerEmail) return null;
 
-  const itemId = orderData.data?.attributes?.first_order_item?.id;
+  const itemId = attributes?.first_order_item?.id;
   if (!itemId) return null;
   const { data: item, error: itemError } = await getOrderItem(itemId);
   if (itemError || !item?.data) return null;
@@ -366,7 +399,7 @@ export function getDatasetTierFromVariant(
   if (!variantId) return null;
   const variantIdStr = String(variantId);
 
-  for (const tier of ["STARTER", "STANDARD", "FRESH", "PREMIUM"] as const) {
+  for (const tier of keysOf(LEMON_SQUEEZY_CONFIG.datasetVariants)) {
     if (LEMON_SQUEEZY_CONFIG.datasetVariants[tier] === variantIdStr) {
       return tier;
     }

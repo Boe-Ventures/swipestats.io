@@ -50,7 +50,7 @@ export default function ErrorTestPage() {
     try {
       await fetch("https://this-will-definitely-fail-12345.com");
     } catch (err) {
-      posthog.captureException(err as Error, {
+      posthog.captureException(err, {
         source: "network_test",
       });
       alert("Network error captured! Check PostHog.");

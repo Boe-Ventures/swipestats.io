@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
+import { z } from "zod";
 
 import { useLocalStorage } from "@/components/ui/hooks/use-local-storage";
 import {
@@ -14,6 +15,7 @@ import Header from "./Header";
 import { SponsorBar } from "./SponsorBar";
 
 const STORAGE_NAMESPACE = "swipestats:";
+const DismissedSchema = z.boolean();
 
 export function MarketingHeader() {
   const pathname = usePathname();
@@ -22,11 +24,13 @@ export function MarketingHeader() {
     key: `sponsor:${ACTIVE_SPONSOR_CAMPAIGN.id}:dismissed`,
     namespace: STORAGE_NAMESPACE,
     defaultValue: false,
+    schema: DismissedSchema,
   });
   const [catalogDismissed, setCatalogDismissed] = useLocalStorage({
     key: "catalog:list-with-us-v1:dismissed",
     namespace: STORAGE_NAMESPACE,
     defaultValue: false,
+    schema: DismissedSchema,
   });
 
   useEffect(() => {

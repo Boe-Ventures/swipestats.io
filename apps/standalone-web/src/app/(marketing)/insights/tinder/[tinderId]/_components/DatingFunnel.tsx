@@ -177,6 +177,7 @@ export function DatingFunnel() {
   const matchRate = globalMeta.matchRate * 100;
 
   const displayStages = showExtendedFunnel ? extendedStages : stages;
+  const topStageValue = displayStages[0]?.value ?? 0;
 
   return (
     <>
@@ -202,8 +203,7 @@ export function DatingFunnel() {
           <div className="space-y-6">
             {displayStages.map((item, _index) => {
               const Icon = item.icon;
-              const widthPercent =
-                (item.value / displayStages[0]!.value) * 100 || 0;
+              const widthPercent = (item.value / topStageValue) * 100 || 0;
 
               return (
                 <div key={item.stage} className="space-y-2">

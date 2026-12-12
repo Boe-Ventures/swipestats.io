@@ -180,9 +180,10 @@ export type ProfileFields = z.infer<typeof profileFields>;
 export function backgroundGroupLabel(
   groups: readonly string[] | null | undefined,
 ) {
-  if (!groups?.length) return "Not specified";
-  if (groups.length > 1) return "Multiple backgrounds";
-  return groups[0]!.replaceAll("_", " ");
+  const [first, ...rest] = groups ?? [];
+  if (first === undefined) return "Not specified";
+  if (rest.length > 0) return "Multiple backgrounds";
+  return first.replaceAll("_", " ");
 }
 
 export const personFields = profileFields.extend({

@@ -28,9 +28,10 @@ import {
   CATALOG_CATEGORY_KEYS,
   CATALOG_PLACE_OPTIONS,
   type CatalogCategoryKey,
-  type CatalogLocationFilterKey,
   type CatalogPlaceKind,
+  isCatalogLocationFilterKey,
 } from "@/lib/catalog";
+import { oneOf } from "@/lib/utils/guards";
 import { useDomain } from "@/domain/react";
 
 function Field({
@@ -131,8 +132,9 @@ export function CatalogRequestDialog({
       email: formValue(data, "email"),
       brief: formValue(data, "brief"),
       locationKey:
-        categoryConfig.locationMode !== "global" && locationKey
-          ? (locationKey as CatalogLocationFilterKey)
+        categoryConfig.locationMode !== "global" &&
+        isCatalogLocationFilterKey(locationKey)
+          ? locationKey
           : undefined,
       remote:
         categoryConfig.locationMode === "service_area" &&
@@ -305,15 +307,18 @@ export function CatalogSubmissionDialog({ trigger }: { trigger?: ReactNode }) {
     event.preventDefault();
     const data = new FormData(event.currentTarget);
     const locationKey = formValue(data, "locationKey");
+    // The category <select> is required and controlled by selectedCategory.
+    if (!selectedCategory) return;
     mutation.mutate({
       name: formValue(data, "name"),
-      category: formValue(data, "category") as CatalogCategoryKey,
+      category: selectedCategory,
       email: formValue(data, "email"),
       website: formValue(data, "website") || undefined,
       description: formValue(data, "description"),
       locationKey:
-        selectedCategoryConfig?.locationMode !== "global" && locationKey
-          ? (locationKey as CatalogLocationFilterKey)
+        selectedCategoryConfig?.locationMode !== "global" &&
+        isCatalogLocationFilterKey(locationKey)
+          ? locationKey
           : undefined,
       remote:
         selectedCategoryConfig?.locationMode === "service_area" &&
@@ -395,7 +400,7 @@ export function CatalogSubmissionDialog({ trigger }: { trigger?: ReactNode }) {
                   value={selectedCategory}
                   onChange={(event) =>
                     setSelectedCategory(
-                      event.target.value as CatalogCategoryKey | "",
+                      oneOf(CATALOG_CATEGORY_KEYS, event.target.value, ""),
                     )
                   }
                   className="dark:border-border dark:bg-card h-9 rounded-md border border-gray-200 bg-white px-3 text-sm outline-none focus:border-rose-400 focus:ring-2 focus:ring-rose-100 dark:focus:ring-rose-800"

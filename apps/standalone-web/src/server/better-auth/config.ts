@@ -16,6 +16,8 @@ import { createAuthMiddleware } from "better-auth/api";
 import { render } from "@react-email/components";
 
 import { env } from "@/env";
+import { oneOf } from "@/lib/utils/guards";
+import { type FieldsMatch, userAdditionalFields } from "./user-fields";
 import { db } from "@/server/db";
 import * as schema from "@/server/db/schema";
 import {
@@ -151,49 +153,7 @@ export const auth = betterAuth({
       // and would leave SwipeRank facts detached from their deleted owner.
       enabled: false,
     },
-    additionalFields: {
-      // Subscription fields (from userTable schema)
-      swipestatsTier: {
-        type: "string",
-        required: false,
-        defaultValue: "FREE",
-      },
-      subscriptionProviderId: {
-        type: "string",
-        required: false,
-        input: false, // Don't allow direct API input
-      },
-      subscriptionCurrentPeriodEnd: {
-        type: "date",
-        required: false,
-        input: false,
-      },
-      isLifetime: {
-        type: "boolean",
-        required: false,
-        defaultValue: false,
-        input: false,
-      },
-      // Location fields
-      city: {
-        type: "string",
-        required: false,
-      },
-      country: {
-        type: "string",
-        required: false,
-      },
-      // Granular analytics consent (jsonb mirror of the cookie choice) - rides
-      // the per-request session so procedures read it without an extra query.
-      // input:false - only consentRouter writes it. (Read via readConsent(),
-      // which isolates the better-auth json-inference cast - #5900.)
-      analyticsConsent: {
-        type: "json",
-        required: false,
-        input: false,
-      },
-      // add more?
-    },
+    additionalFields: userAdditionalFields,
   },
   // ─────────────────────────────────────────────────
   // Endpoint Hooks - Access to request context
@@ -211,11 +171,11 @@ export const auth = betterAuth({
         // This lets us track where anonymous users are coming from for analytics.
         // Validated against the shared allowlist; anything else → "direct".
         const sourceHeader = ctx.headers?.get("x-anonymous-source");
-        const source: AnonymousSource =
-          sourceHeader &&
-          (ANONYMOUS_SOURCES as readonly string[]).includes(sourceHeader)
-            ? (sourceHeader as AnonymousSource)
-            : "direct";
+        const source: AnonymousSource = oneOf(
+          ANONYMOUS_SOURCES,
+          sourceHeader,
+          "direct",
+        );
 
         // Track anonymous user creation with specific source
         if (newSession.user.isAnonymous) {
@@ -296,18 +256,16 @@ export const auth = betterAuth({
         after: async (account) => {
           try {
             console.log("[Auth] Account created:", account.userId);
-            trackServerEvent(
-              account.userId,
-              "user_account_created",
-              account.password
-                ? {
-                    method: "email",
-                  }
-                : {
-                    method: "oauth",
-                    provider: account.providerId as "google",
-                  },
-            );
+            if (account.password) {
+              trackServerEvent(account.userId, "user_account_created", {
+                method: "email",
+              });
+            } else if (account.providerId === "google") {
+              trackServerEvent(account.userId, "user_account_created", {
+                method: "oauth",
+                provider: "google",
+              });
+            }
           } catch (error) {
             console.error("[Auth] Error in account.create.after hook:", error);
           }
@@ -454,3 +412,16 @@ export const auth = betterAuth({
 });
 
 export type Session = typeof auth.$Infer.Session;
+
+// Compile-time guard: Better Auth's session user must agree with the Drizzle
+// user columns declared in user-fields.ts. A mismatch fails here.
+type SessionUserFields = FieldsMatch<typeof auth.$Infer.Session.user>;
+const userFieldsMatchSchema: SessionUserFields = {
+  swipestatsTier: true,
+  subscriptionProviderId: true,
+  subscriptionCurrentPeriodEnd: true,
+  isLifetime: true,
+  city: true,
+  country: true,
+};
+void userFieldsMatchSchema;

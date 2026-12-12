@@ -31,7 +31,7 @@ export function RelatedPosts({
   basePath = "/blog",
 }: RelatedPostsProps) {
   const shufflePosts = (array: readonly Post[]): Post[] => {
-    const today = new Date().toISOString().split("T")[0]!;
+    const today = new Date().toISOString().slice(0, 10);
     const seedString = today + array.map((p) => p.slug).join("");
     const seed = hashString(seedString);
     const random = seededRandom(seed);
@@ -39,7 +39,12 @@ export function RelatedPosts({
     const shuffled = [...array];
     for (let i = shuffled.length - 1; i > 0; i--) {
       const j = Math.floor(random() * (i + 1));
-      [shuffled[i], shuffled[j]] = [shuffled[j]!, shuffled[i]!];
+      const a = shuffled[i];
+      const b = shuffled[j];
+      if (a && b) {
+        shuffled[i] = b;
+        shuffled[j] = a;
+      }
     }
     return shuffled;
   };

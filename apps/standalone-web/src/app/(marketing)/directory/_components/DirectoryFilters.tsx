@@ -20,6 +20,38 @@ import {
 import { useMediaQuery } from "@/components/ui/hooks/use-media-query";
 import { PremiumFeatureWrapper } from "@/components/premium/PremiumFeatureWrapper";
 import type { DirectoryFilterOptions } from "@/lib/types/directory";
+import { oneOf } from "@/lib/utils/guards";
+
+const PLATFORMS = ["tinder", "hinge"] as const;
+type Platform = (typeof PLATFORMS)[number];
+const PLATFORM_LABELS: Record<Platform, string> = {
+  tinder: "Tinder",
+  hinge: "Hinge",
+};
+const platformOptions = PLATFORMS.map((value) => ({
+  value,
+  label: PLATFORM_LABELS[value],
+}));
+
+const GENDERS = ["MALE", "FEMALE", "OTHER", "MORE"] as const;
+const DEFAULT_GENDER_OPTIONS = [
+  { value: "MALE", label: "Male" },
+  { value: "FEMALE", label: "Female" },
+  { value: "OTHER", label: "Other" },
+  { value: "MORE", label: "More" },
+];
+
+const SORT_BY = ["newest", "most_matches", "highest_match_rate"] as const;
+type SortBy = (typeof SORT_BY)[number];
+const SORT_LABELS: Record<SortBy, string> = {
+  newest: "Newest",
+  most_matches: "Most Matches",
+  highest_match_rate: "Highest Match Rate",
+};
+const sortOptions = SORT_BY.map((value) => ({
+  value,
+  label: SORT_LABELS[value],
+}));
 
 interface DirectoryFiltersProps {
   filterOptions?: DirectoryFilterOptions;
@@ -45,18 +77,14 @@ export function DirectoryFilters({
     },
     setFilters,
   ] = useQueryStates({
-    platform: parseAsStringEnum(["tinder", "hinge"]),
-    gender: parseAsStringEnum(["MALE", "FEMALE", "OTHER", "MORE"]),
+    platform: parseAsStringEnum([...PLATFORMS]),
+    gender: parseAsStringEnum([...GENDERS]),
     ageMin: parseAsInteger,
     ageMax: parseAsInteger,
     matchRateMin: parseAsString,
     matchRateMax: parseAsString,
     country: parseAsString,
-    sortBy: parseAsStringEnum([
-      "newest",
-      "most_matches",
-      "highest_match_rate",
-    ]).withDefault("newest"),
+    sortBy: parseAsStringEnum([...SORT_BY]).withDefault("newest"),
   });
 
   const hasActiveFilters =
@@ -82,20 +110,11 @@ export function DirectoryFilters({
     });
   };
 
-  const platformOptions = [
-    { value: "tinder", label: "Tinder" },
-    { value: "hinge", label: "Hinge" },
-  ];
-
-  const genderOptions = filterOptions?.genders.map((g) => ({
-    value: g.value,
-    label: `${g.label} (${g.count})`,
-  })) ?? [
-    { value: "MALE", label: "Male" },
-    { value: "FEMALE", label: "Female" },
-    { value: "OTHER", label: "Other" },
-    { value: "MORE", label: "More" },
-  ];
+  const genderOptions =
+    filterOptions?.genders.map((g) => ({
+      value: g.value,
+      label: `${g.label} (${g.count})`,
+    })) ?? DEFAULT_GENDER_OPTIONS;
 
   const matchRateOptions = [
     { value: "0.2", label: "High (>20%)" },
@@ -108,12 +127,6 @@ export function DirectoryFilters({
       value: c.value,
       label: `${c.label} (${c.count})`,
     })) ?? [];
-
-  const sortOptions = [
-    { value: "newest", label: "Newest" },
-    { value: "most_matches", label: "Most Matches" },
-    { value: "highest_match_rate", label: "Highest Match Rate" },
-  ];
 
   const handleMatchRateChange = (type: "min" | "max", value: string) => {
     if (type === "min") {
@@ -157,7 +170,7 @@ export function DirectoryFilters({
               size="sm"
               onClick={() =>
                 setFilters({
-                  platform: opt.value as "tinder" | "hinge",
+                  platform: opt.value,
                 })
               }
               className={
@@ -181,10 +194,7 @@ export function DirectoryFilters({
           value={gender ?? "all"}
           onValueChange={(value) =>
             setFilters({
-              gender:
-                value === "all"
-                  ? null
-                  : (value as "MALE" | "FEMALE" | "OTHER" | "MORE"),
+              gender: oneOf(GENDERS, value, null),
             })
           }
           placeholder="All Genders"
@@ -283,7 +293,7 @@ export function DirectoryFilters({
           value={sortBy ?? "newest"}
           onValueChange={(value) =>
             setFilters({
-              sortBy: value as "newest" | "most_matches" | "highest_match_rate",
+              sortBy: value,
             })
           }
           options={sortOptions}
@@ -381,7 +391,7 @@ export function DirectoryFilters({
                     size="sm"
                     onClick={() =>
                       setFilters({
-                        platform: opt.value as "tinder" | "hinge",
+                        platform: opt.value,
                       })
                     }
                     className={
@@ -405,10 +415,7 @@ export function DirectoryFilters({
                 value={gender ?? "all"}
                 onValueChange={(value) =>
                   setFilters({
-                    gender:
-                      value === "all"
-                        ? null
-                        : (value as "MALE" | "FEMALE" | "OTHER" | "MORE"),
+                    gender: oneOf(GENDERS, value, null),
                   })
                 }
                 placeholder="All"
@@ -508,10 +515,7 @@ export function DirectoryFilters({
                 value={sortBy ?? "newest"}
                 onValueChange={(value) =>
                   setFilters({
-                    sortBy: value as
-                      | "newest"
-                      | "most_matches"
-                      | "highest_match_rate",
+                    sortBy: value,
                   })
                 }
                 options={sortOptions}
@@ -557,7 +561,7 @@ export function DirectoryFilters({
                   size="sm"
                   onClick={() =>
                     setFilters({
-                      platform: opt.value as "tinder" | "hinge",
+                      platform: opt.value,
                     })
                   }
                   className={
@@ -581,10 +585,7 @@ export function DirectoryFilters({
               value={gender ?? "all"}
               onValueChange={(value) =>
                 setFilters({
-                  gender:
-                    value === "all"
-                      ? null
-                      : (value as "MALE" | "FEMALE" | "OTHER" | "MORE"),
+                  gender: oneOf(GENDERS, value, null),
                 })
               }
               placeholder="All"
@@ -684,10 +685,7 @@ export function DirectoryFilters({
               value={sortBy ?? "newest"}
               onValueChange={(value) =>
                 setFilters({
-                  sortBy: value as
-                    | "newest"
-                    | "most_matches"
-                    | "highest_match_rate",
+                  sortBy: value,
                 })
               }
               options={sortOptions}

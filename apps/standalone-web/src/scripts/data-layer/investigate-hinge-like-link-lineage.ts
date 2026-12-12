@@ -268,7 +268,7 @@ async function loadLineageSource(row: {
   blobUrl: string | null;
 }): Promise<unknown> {
   if (row.file !== null) return row.file;
-  if (row.blobUrl) return BlobService.fetchJson<unknown>(row.blobUrl);
+  if (row.blobUrl) return BlobService.fetchJson(row.blobUrl);
   throw new Error("Hinge lineage row has no retained payload.");
 }
 

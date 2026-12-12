@@ -163,15 +163,15 @@ export async function generateRoast(input: RoastInput): Promise<RoastOutput> {
   const totalSwipes =
     profileMeta.swipeLikesTotal + profileMeta.swipePassesTotal;
 
-  const benchmarkBlock =
-    benchmarks.length > 0
-      ? `\nHOW THEY RANK vs other ${benchmarks[0]!.cohortLabel} (this is the truth - respect it):
+  const [firstBenchmark] = benchmarks;
+  const benchmarkBlock = firstBenchmark
+    ? `\nHOW THEY RANK vs other ${firstBenchmark.cohortLabel} (this is the truth - respect it):
 ${benchmarks
   .map((b) => `- ${b.label}: ${b.valueLabel} - ${b.bucket} of their cohort`)
   .join("\n")}
 
 CRITICAL: do NOT roast strong numbers as if they were bad. A top-10%/top-25% stat is genuinely impressive - acknowledge it. The funniest, sharpest roast targets the CONTRADICTIONS (e.g. elite match yield but few matches messaged; tons of matches but barely messages), not the good stats themselves.`
-      : `\n(No cohort benchmark available - judge the numbers on their own merits and avoid assuming a number is "bad" without context.)`;
+    : `\n(No cohort benchmark available - judge the numbers on their own merits and avoid assuming a number is "bad" without context.)`;
 
   const prompt = `You are ${TONE_PERSONA[tone]}
 

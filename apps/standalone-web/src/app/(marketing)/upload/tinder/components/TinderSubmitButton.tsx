@@ -149,11 +149,14 @@ export function TinderSubmitButton({
       const serializedPayload = JSON.stringify(
         filteredPayload.anonymizedTinderJson,
       );
-      let blobUrl =
+      const reusableBlob =
         uploadedBlob?.serializedPayload === serializedPayload
-          ? uploadedBlob.url
+          ? uploadedBlob
           : null;
-      const uploadId = blobUrl ? uploadedBlob!.uploadId : crypto.randomUUID();
+      let blobUrl = reusableBlob?.url ?? null;
+      const uploadId = reusableBlob?.url
+        ? reusableBlob.uploadId
+        : crypto.randomUUID();
       if (!blobUrl) {
         setUploadState("uploading");
         console.log("📤 Uploading to blob storage...");

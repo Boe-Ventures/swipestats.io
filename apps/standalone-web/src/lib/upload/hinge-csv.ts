@@ -1,6 +1,7 @@
 import type {
   HingeCsvTable,
   HingeCsvActivity,
+  HingeCsvActivityTable,
   HingeCsvKind,
 } from "@/lib/hinge/csv-activity";
 import {
@@ -55,7 +56,7 @@ export function parseHingeCsv(
     row = [];
   };
   for (let i = 0; i < source.length; i++) {
-    const char = source[i]!;
+    const char = source.charAt(i);
     if (quoted) {
       if (char === '"') {
         if (source[i + 1] === '"') {
@@ -90,7 +91,10 @@ export function parseHingeCsv(
   return records.map((values) => {
     if (values.length !== headers.length)
       throw new Error("CSV row has an unexpected column count.");
-    return Object.fromEntries(headers.map((header, i) => [header, values[i]!]));
+    // Same length as `headers` (checked above), so every index is present.
+    return Object.fromEntries(
+      headers.map((header, i) => [header, values[i] ?? ""]),
+    );
   });
 }
 
@@ -133,23 +137,54 @@ function boolean(value: string | undefined) {
   if (value === "false") return false;
   throw new Error("Invalid profile boolean.");
 }
-function list(value: string | undefined) {
+function parseList(value: string | undefined): string[] | undefined {
   if (!value) return undefined;
   try {
     const parsed: unknown = JSON.parse(value);
-    if (Array.isArray(parsed) && parsed.every((v) => typeof v === "string"))
-      return JSON.stringify(parsed);
+    if (
+      Array.isArray(parsed) &&
+      parsed.every((v): v is string => typeof v === "string")
+    )
+      return parsed;
   } catch {
     /* Provider also emits unquoted bracket lists, e.g. [Agnostic]. */
   }
-  return JSON.stringify(
-    value
-      .replace(/^\[/, "")
-      .replace(/\]$/, "")
-      .split(",")
-      .map((v) => v.trim())
-      .filter(Boolean),
-  );
+  return value
+    .replace(/^\[/, "")
+    .replace(/\]$/, "")
+    .split(",")
+    .map((v) => v.trim())
+    .filter(Boolean);
+}
+function list(value: string | undefined) {
+  const items = parseList(value);
+  return items && JSON.stringify(items);
+}
+function activityKind(
+  table: HingeCsvActivityTable,
+  row: Record<string, string>,
+): HingeCsvKind {
+  switch (table) {
+    case "match_likes":
+      return "LIKE";
+    case "match_roses":
+      return "ROSE";
+    case "match_skips":
+      return "SKIP";
+    case "match_blocks":
+      return "BLOCK";
+    case "chat_message":
+    case "chat_voice_note": {
+      const { action } = row;
+      if (!row.match_id || (action !== "sent" && action !== "received"))
+        throw new Error(
+          `${table}.csv has an unsupported message direction or missing match ID.`,
+        );
+      if (table === "chat_message")
+        return action === "sent" ? "MESSAGE_SENT" : "MESSAGE_RECEIVED";
+      return action === "sent" ? "VOICE_NOTE_SENT" : "VOICE_NOTE_RECEIVED";
+    }
+  }
 }
 
 export async function extractHingeCsvData(
@@ -166,8 +201,8 @@ export async function extractHingeCsvData(
   for (const table of HINGE_CSV_TABLES)
     if (files[table] !== undefined)
       tables.set(table, readHingeCsvTable(table, files[table]));
-  const users = tables.get("user")!;
-  if (!users.length) throw new Error("user.csv has no profile history.");
+  const users = tables.get("user");
+  if (!users?.length) throw new Error("user.csv has no profile history.");
   // These are sparse field updates, NOT complete snapshots. Blank cells mean
   // no update. Fold nonempty cells in provider chronological order.
   const user: Record<string, string> = {};
@@ -188,10 +223,9 @@ export async function extractHingeCsvData(
   );
   if (signups.size > 1)
     throw new Error("user.csv contains more than one account signup.");
-  const signup = user.signup_timestamp;
-  timestamp(signup, "user");
+  const signup = timestamp(user.signup_timestamp, "user");
   // registration.timestamp is an authentication event, not signup_timestamp.
-  const hingeId = await deriveHingeProfileId(signup!);
+  const hingeId = await deriveHingeProfileId(signup);
   const activity: HingeCsvActivity = {
     version: 1,
     tables: [...tables.keys()],
@@ -207,13 +241,7 @@ export async function extractHingeCsvData(
     }
     return p;
   };
-  let lastObserved = user.timestamp!;
-  const kinds: Partial<Record<HingeCsvTable, HingeCsvKind>> = {
-    match_likes: "LIKE",
-    match_roses: "ROSE",
-    match_skips: "SKIP",
-    match_blocks: "BLOCK",
-  };
+  let lastObserved = timestamp(user.timestamp, "user");
   for (const table of HINGE_CSV_ACTIVITY_TABLES) {
     const rows = tables.get(table) ?? [];
     // Hash in batches to avoid a serial WebCrypto roundtrip per record.
@@ -221,22 +249,14 @@ export async function extractHingeCsvData(
       const batch = await Promise.all(
         rows.slice(start, start + 500).map(async (row) => {
           const at = timestamp(row.timestamp, table);
-          if (compareHingeTimestamps(at, signup!) < 0)
+          if (compareHingeTimestamps(at, signup) < 0)
             throw new Error(
               "Activity predates this Hinge account. Use files from one export.",
             );
           if (compareHingeTimestamps(at, lastObserved) > 0) lastObserved = at;
-          let kind = kinds[table];
+          const kind = activityKind(table, row);
           const isMessage =
             table === "chat_message" || table === "chat_voice_note";
-          if (isMessage) {
-            if (!row.match_id || !["sent", "received"].includes(row.action!))
-              throw new Error(
-                `${table}.csv has an unsupported message direction or missing match ID.`,
-              );
-            kind =
-              `${table === "chat_message" ? "MESSAGE" : "VOICE_NOTE"}_${row.action === "sent" ? "SENT" : "RECEIVED"}` as HingeCsvKind;
-          }
           const fingerprint = await hash(
             JSON.stringify([
               hingeId,
@@ -248,7 +268,7 @@ export async function extractHingeCsvData(
           );
           return {
             fingerprint,
-            kind: kind!,
+            kind,
             timestamp: at,
             ...(isMessage
               ? {
@@ -273,9 +293,10 @@ export async function extractHingeCsvData(
       }
     }
   }
-  if (tables.has("store_subscription_purchases")) {
+  const purchases = tables.get("store_subscription_purchases");
+  if (purchases) {
     const periods = await Promise.all(
-      tables.get("store_subscription_purchases")!.map(async (row) => {
+      purchases.map(async (row) => {
         const startAt = timestamp(
           row.start_timestamp,
           "store_subscription_purchases",
@@ -285,7 +306,7 @@ export async function extractHingeCsvData(
           row.timestamp,
           "store_subscription_purchases",
         );
-        if (compareHingeTimestamps(startAt, signup!) < 0)
+        if (compareHingeTimestamps(startAt, signup) < 0)
           throw new Error("Subscription predates this account.");
         return hingeSubscriptionPeriodSchema.parse({
           id: await hash(
@@ -344,9 +365,7 @@ export async function extractHingeCsvData(
               : "prompt_poll",
           prompt: row.prompt,
           text: row.answer,
-          ...(row.options
-            ? { options: JSON.parse(list(row.options)!) as string[] }
-            : {}),
+          ...(row.options ? { options: parseList(row.options) } : {}),
           created: timestamp(row.timestamp, table),
           user_updated: row.timestamp,
         })),

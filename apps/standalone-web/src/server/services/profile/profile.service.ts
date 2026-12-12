@@ -6,6 +6,7 @@ import type {
 } from "@/lib/interfaces/TinderDataJSON";
 import { assertTinderProfileIdMatchesExport } from "@/lib/upload/tinder-profile-id";
 import { withTransaction, db } from "@/server/db";
+import { insertedRow } from "@/server/db/returning";
 import {
   accountTable,
   purchaseTable,
@@ -377,10 +378,9 @@ export async function createTinderProfile(data: {
 
     // Insert profile
     const profileStart = Date.now();
-    const [profile] = await tx
-      .insert(tinderProfileTable)
-      .values(profileData)
-      .returning();
+    const profile = insertedRow(
+      await tx.insert(tinderProfileTable).values(profileData).returning(),
+    );
     console.log(`   ✓ Profile inserted (${Date.now() - profileStart}ms)`);
 
     // Insert photos/media (respects consent - Photos will be empty array if filtered)
@@ -503,7 +503,7 @@ export async function createTinderProfile(data: {
       data.transientUpload,
       data.tinderId,
     );
-    return profile!;
+    return profile;
   });
 
   console.log(`\n✅ Transaction completed in ${Date.now() - txStart}ms`);

@@ -76,6 +76,61 @@ type DemoData = {
   events: Event[];
 };
 
+/** A Drizzle row after JSON.stringify: its Date columns are ISO strings. */
+type Jsonified<T> = {
+  [K in keyof T]: T[K] extends Date
+    ? string
+    : T[K] extends Date | null
+      ? string | null
+      : T[K];
+};
+
+type DemoJson = {
+  profile: Jsonified<TinderProfile> & {
+    usage: Jsonified<TinderUsage>[];
+    profileMeta: Jsonified<ProfileMeta>[];
+  };
+  events: Jsonified<Event>[];
+};
+
+const toDate = (value: string) => new Date(value);
+const toDateOrNull = (value: string | null) =>
+  value === null ? null : new Date(value);
+
+/** Turns the JSON demo file back into typed rows (every Date column). */
+function reviveDemoData({ profile, events }: DemoJson): DemoData {
+  return {
+    profile: {
+      ...profile,
+      createDate: toDate(profile.createDate),
+      birthDate: toDate(profile.birthDate),
+      createdAt: toDate(profile.createdAt),
+      updatedAt: toDate(profile.updatedAt),
+      firstDayOnApp: toDate(profile.firstDayOnApp),
+      lastDayOnApp: toDate(profile.lastDayOnApp),
+      activeTime: toDateOrNull(profile.activeTime),
+      llmAnalyzedAt: toDateOrNull(profile.llmAnalyzedAt),
+      usage: profile.usage.map((u) => ({
+        ...u,
+        dateStamp: toDate(u.dateStamp),
+      })),
+      profileMeta: profile.profileMeta.map((m) => ({
+        ...m,
+        computedAt: toDate(m.computedAt),
+        from: toDate(m.from),
+        to: toDate(m.to),
+      })),
+    },
+    events: events.map((e) => ({
+      ...e,
+      startDate: toDate(e.startDate),
+      endDate: toDateOrNull(e.endDate),
+      createdAt: toDate(e.createdAt),
+      updatedAt: toDate(e.updatedAt),
+    })),
+  };
+}
+
 /**
  * Marketing showcase component that displays demo insights without backend calls
  * Lazy loads data from public folder when component becomes visible
@@ -125,75 +180,14 @@ function InsightsShowcaseContent() {
     if (!isVisible || demoData) return;
 
     fetch("/demo-profile.json")
-      .then((res) => {
+      .then(async (res) => {
         if (!res.ok) throw new Error("Failed to load demo data");
-        return res.json() as Promise<{
-          profile: {
-            createDate: string;
-            birthDate: string;
-            createdAt: string;
-            updatedAt: string;
-            firstDayOnApp: string;
-            lastDayOnApp: string;
-            usage: Array<{
-              dateStamp: string;
-              [key: string]: unknown;
-            }>;
-            profileMeta: Array<{
-              createdAt: string;
-              updatedAt: string;
-              [key: string]: unknown;
-            }>;
-            [key: string]: unknown;
-          };
-          events: Array<{
-            startDate: string;
-            endDate: string | null;
-            createdAt: string;
-            updatedAt: string;
-            [key: string]: unknown;
-          }>;
-        }>;
+        // Trust boundary: a first-party static asset written by
+        // src/scripts/demo/export-demo-profile.ts with JSON.stringify.
+        // oxlint-disable-next-line typescript/no-unsafe-type-assertion
+        return (await res.json()) as DemoJson;
       })
-      .then((data) => {
-        const { profile, events } = data;
-
-        // Convert date strings to Date objects for profile
-        const profileWithDates = {
-          ...profile,
-          createDate: new Date(profile.createDate),
-          birthDate: new Date(profile.birthDate),
-          createdAt: new Date(profile.createdAt),
-          updatedAt: new Date(profile.updatedAt),
-          firstDayOnApp: new Date(profile.firstDayOnApp),
-          lastDayOnApp: new Date(profile.lastDayOnApp),
-          // Convert dateStamp strings to Date objects for usage
-          usage: profile.usage.map((u) => ({
-            ...u,
-            dateStamp: new Date(u.dateStamp),
-          })),
-          // Convert date strings for profileMeta
-          profileMeta: profile.profileMeta.map((m) => ({
-            ...m,
-            createdAt: new Date(m.createdAt),
-            updatedAt: new Date(m.updatedAt),
-          })),
-        } as unknown as ShowcaseTinderProfile;
-
-        // Convert date strings for events
-        const eventsWithDates = events.map((e) => ({
-          ...e,
-          startDate: new Date(e.startDate),
-          endDate: e.endDate ? new Date(e.endDate) : null,
-          createdAt: new Date(e.createdAt),
-          updatedAt: new Date(e.updatedAt),
-        })) as unknown as Event[];
-
-        setDemoData({
-          profile: profileWithDates,
-          events: eventsWithDates,
-        });
-      })
+      .then((data) => setDemoData(reviveDemoData(data)))
       .catch((error) => {
         console.error("Failed to load demo data:", error);
       });

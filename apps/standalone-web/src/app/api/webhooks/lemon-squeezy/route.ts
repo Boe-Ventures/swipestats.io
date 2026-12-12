@@ -1,6 +1,7 @@
 import { and, eq } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { waitUntil } from "@vercel/functions";
+import { z } from "zod";
 
 import { db } from "@/server/db";
 import { userTable } from "@/server/db/schema";
@@ -83,56 +84,44 @@ function logWebhookEvent(
   console.log(`  └─ Action: ${details.action}\n`);
 }
 
-// Webhook event types we handle
-type WebhookEventName =
-  | "order_created" // Lifetime purchases
-  | "order_refunded" // Refunded lifetime purchases
-  | "subscription_created" // New subscription
-  | "subscription_updated" // Plan changes, renewals
-  | "subscription_cancelled" // Cancellation
-  | "subscription_expired" // Subscription expired
-  | "subscription_resumed" // Subscription resumed
-  | "license_key_created"; // Dataset license-key fulfillment
-
-interface WebhookPayload {
-  meta: {
-    event_name: WebhookEventName;
-    test_mode?: boolean;
-    custom_data?: {
-      user_id?: string;
-      dataset_tier?: string;
-      checkout_attempt_id?: string;
-      checkout_surface?: string;
-      product_line?: string;
-    };
-  };
-  data: {
-    id: string;
-    attributes: {
-      // Order attributes (for order_created, order_refunded)
+/**
+ * The parts of a Lemon Squeezy webhook body we read. `event_name` stays a
+ * string: Lemon Squeezy also sends events we do not handle (for example
+ * `subscription_payment_success`), which fall through to the default branch.
+ * Handled events: order_created, order_refunded, subscription_created,
+ * subscription_updated, subscription_cancelled, subscription_expired,
+ * subscription_resumed, license_key_created.
+ */
+const webhookPayloadSchema = z.object({
+  meta: z.object({
+    event_name: z.string(),
+    test_mode: z.boolean().optional(),
+    custom_data: z
+      .object({
+        user_id: z.string().optional(),
+        checkout_attempt_id: z.string().optional(),
+      })
+      .nullish(),
+  }),
+  data: z.object({
+    id: z.string(),
+    attributes: z.object({
+      // Order attributes (order_created, order_refunded).
       // See: https://docs.lemonsqueezy.com/api/orders#the-order-object
-      status?: string; // Order status: "pending", "paid", "failed", "refunded"
-      first_order_item?: {
-        variant_id: number;
-      };
-      user_email?: string; // Customer email
-      order_number?: number; // Order number
-      // License key attributes (for products with license keys)
-      order_id?: number;
-      product_id?: number;
-      key?: string;
-      activation_limit?: number;
-      expires_at?: string | null;
-      // Subscription attributes (for subscription_* events)
+      first_order_item: z.object({ variant_id: z.number() }).optional(),
+      // License key attributes (license_key_created).
+      order_id: z.number().optional(),
+      product_id: z.number().optional(),
+      key: z.string().optional(),
+      expires_at: z.string().nullish(),
+      // Subscription attributes (subscription_* events).
       // See: https://docs.lemonsqueezy.com/api/subscriptions#the-subscription-object
-      // Note: status field exists for both orders and subscriptions, but with different values
-      variant_id?: number;
-      renews_at?: string | null; // Next renewal date (for active subscriptions)
-      ends_at?: string | null; // End date (for cancelled subscriptions)
-      cancelled_at?: string | null;
-    };
-  };
-}
+      variant_id: z.number().optional(),
+      renews_at: z.string().nullish(), // Next renewal date (active subscriptions)
+      ends_at: z.string().nullish(), // End date (cancelled subscriptions)
+    }),
+  }),
+});
 
 export async function POST(request: Request) {
   try {
@@ -152,7 +141,12 @@ export async function POST(request: Request) {
     }
 
     // 3. Parse payload and validate event name
-    const payload = JSON.parse(rawBody) as WebhookPayload;
+    const parsedPayload = webhookPayloadSchema.safeParse(JSON.parse(rawBody));
+    if (!parsedPayload.success) {
+      console.warn("[Webhook] Invalid payload", parsedPayload.error.issues);
+      return NextResponse.json({ error: "Invalid payload" }, { status: 400 });
+    }
+    const payload = parsedPayload.data;
 
     // Use event_name from payload as source of truth (per LemonSqueezy docs)
     const eventNameFromPayload = payload.meta.event_name;

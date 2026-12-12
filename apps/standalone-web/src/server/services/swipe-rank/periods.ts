@@ -1,9 +1,14 @@
 import type { SwipeRankPeriodKind } from "@/server/db/schema";
+import { isOneOf } from "@/lib/utils/guards";
 
-export type ClosedSwipeRankPeriodKind = Extract<
-  SwipeRankPeriodKind,
-  "MONTH" | "QUARTER" | "YEAR"
->;
+const CLOSED_SWIPE_RANK_PERIOD_KINDS = [
+  "MONTH",
+  "QUARTER",
+  "YEAR",
+] as const satisfies readonly SwipeRankPeriodKind[];
+
+export type ClosedSwipeRankPeriodKind =
+  (typeof CLOSED_SWIPE_RANK_PERIOD_KINDS)[number];
 
 export interface SwipeRankPeriodBounds {
   kind: SwipeRankPeriodKind;
@@ -155,7 +160,7 @@ export function assertClosedSwipeRankPeriod(
   period: SwipeRankPeriodBounds,
   now = new Date(),
 ): asserts period is ClosedSwipeRankPeriodBounds {
-  if (!(["MONTH", "QUARTER", "YEAR"] as string[]).includes(period.kind)) {
+  if (!isOneOf(CLOSED_SWIPE_RANK_PERIOD_KINDS, period.kind)) {
     throw new Error("SwipeRank publishes completed calendar seasons only.");
   }
   assertAlignedPeriod(period);
@@ -164,16 +169,16 @@ export function assertClosedSwipeRankPeriod(
   }
 }
 
-export function assertAlignedPeriod(period: SwipeRankPeriodBounds): void {
-  if (!(["MONTH", "QUARTER", "YEAR"] as string[]).includes(period.kind)) {
+export function assertAlignedPeriod(
+  period: SwipeRankPeriodBounds,
+): asserts period is ClosedSwipeRankPeriodBounds {
+  const { kind } = period;
+  if (!isOneOf(CLOSED_SWIPE_RANK_PERIOD_KINDS, kind)) {
     throw new Error(
       "SwipeRank supports month, quarter, and year seasons only.",
     );
   }
-  const expected = periodContaining(
-    period.kind as ClosedSwipeRankPeriodKind,
-    period.start,
-  );
+  const expected = periodContaining(kind, period.start);
   if (period.start !== expected.start || period.end !== expected.end) {
     throw new Error(
       `${period.kind} must be aligned; expected [${expected.start}, ${expected.end}).`,

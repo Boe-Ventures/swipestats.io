@@ -40,7 +40,7 @@ function payload(): SwipestatsHingeProfilePayload {
       Prompts: [],
       Media: [{ type: "photo", url: "https://example.com/photo" }],
     },
-  } as SwipestatsHingeProfilePayload;
+  };
 }
 describe("Hinge transient upload identity", () => {
   it("binds the retry key to the Hinge profile ID and filtered blob body", () => {

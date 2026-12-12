@@ -1,3 +1,5 @@
+import { isOneOf } from "@/lib/utils/guards";
+
 export type PromptType = "text" | "image";
 export const PROMPT_SOURCES = ["TINDER", "HINGE", "BUMBLE"] as const;
 export type PromptSource = (typeof PROMPT_SOURCES)[number];
@@ -2134,7 +2136,7 @@ export const PROMPT_BANK: Record<PromptSource, Prompt[]> = {
 
 // Helper functions
 export function isPromptSource(app: string): app is PromptSource {
-  return PROMPT_SOURCES.includes(app as PromptSource);
+  return isOneOf(PROMPT_SOURCES, app);
 }
 
 export function getPromptsByApp(app: PromptSource): Prompt[] {
@@ -2155,9 +2157,7 @@ export function getPromptsByCategory(category: string): Prompt[] {
 
 export function getCategories(): string[] {
   const categories = new Set(
-    getAllPrompts()
-      .map((p) => p.category)
-      .filter(Boolean),
+    getAllPrompts().flatMap((p) => (p.category ? [p.category] : [])),
   );
-  return Array.from(categories) as string[];
+  return Array.from(categories);
 }

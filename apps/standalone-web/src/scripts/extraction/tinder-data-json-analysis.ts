@@ -30,7 +30,7 @@ interface TypeInfo {
  */
 function analyzeValue(
   value: unknown,
-  options: AnalysisOptions,
+  _options: AnalysisOptions,
   _depth = 0,
 ): { type: string; details?: string } {
   if (value === null) {
@@ -315,7 +315,7 @@ function trimStructure(
         }
         if (info.unionTypes && info.unionTypes.size > 1) {
           trimmedValue = {
-            ...((trimmedValue as Record<string, unknown>) || {}),
+            ...(trimmedValue || {}),
             __unionTypes: Array.from(info.unionTypes),
           };
         }

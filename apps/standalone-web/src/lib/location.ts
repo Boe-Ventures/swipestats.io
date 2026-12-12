@@ -84,14 +84,16 @@ export function missingLocationPatch(
     locationText(existing.country) &&
     normalized.country &&
     existingCountry !== normalized.country;
+  const existingCity = locationText(existing.city);
+  const existingRegion = locationText(existing.region);
   const cityConflict =
-    locationText(existing.city) &&
+    existingCity &&
     normalized.city &&
-    !samePlace(existing.city!, normalized.city);
+    !samePlace(existingCity, normalized.city);
   const regionConflict =
-    locationText(existing.region) &&
+    existingRegion &&
     normalized.region &&
-    regionKey(existing.region!, existing.country ?? normalized.country) !==
+    regionKey(existingRegion, existing.country ?? normalized.country) !==
       regionKey(normalized.region, normalized.country ?? existing.country);
   if (!countryConflict && !cityConflict && !regionConflict) {
     for (const field of ["country", "city", "region"] as const) {
@@ -114,18 +116,18 @@ export function missingLocationPatch(
 export function countryFromRegion(
   region: string | null | undefined,
 ): string | undefined {
-  if (!locationText(region)) return undefined;
-  const directCountry = canonicalCountryCode(region!);
+  const text = locationText(region);
+  if (!text) return undefined;
+  const directCountry = canonicalCountryCode(text);
   // Two-letter labels such as CA can also mean California. Never treat them as countries here.
   const matches = allCountries.filter((data) =>
     data[2].some(
       ([name, short]) =>
-        (name && samePlace(name, region!)) ||
-        (short && samePlace(short, region!)),
+        (name && samePlace(name, text)) || (short && samePlace(short, text)),
     ),
   );
   const countries = new Set(matches.map((country) => country[1] as string));
-  if (directCountry && region!.trim().length > 3) countries.add(directCountry);
+  if (directCountry && text.length > 3) countries.add(directCountry);
   if (
     [
       "england",
@@ -136,7 +138,7 @@ export function countryFromRegion(
       "wls",
       "northernireland",
       "nir",
-    ].includes(normalizeCountryComparisonKey(region!))
+    ].includes(normalizeCountryComparisonKey(text))
   )
     countries.add("GB");
   return countries.size === 1 ? [...countries][0] : undefined;

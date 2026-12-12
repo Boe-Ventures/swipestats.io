@@ -186,12 +186,22 @@ function DialogDescriptionPrimitive({
 }
 
 // Responsive Dialog Components (Public API)
+
+// Root props both the desktop dialog (Base UI) and the mobile drawer (Vaul)
+// understand, so either can render them.
+type DialogProps = {
+  open?: boolean;
+  defaultOpen?: boolean;
+  onOpenChange?: (open: boolean) => void;
+  modal?: boolean;
+  children?: React.ReactNode;
+  repositionInputs?: boolean;
+};
+
 function Dialog({
   repositionInputs = false, // Default to false for better mobile keyboard handling (ironically)
   ...props
-}: React.ComponentProps<typeof DialogRoot> & {
-  repositionInputs?: boolean;
-}) {
+}: DialogProps) {
   const isDesktop = useMediaQuery("(min-width: 768px)");
 
   return (
@@ -199,10 +209,7 @@ function Dialog({
       {isDesktop ? (
         <DialogRoot {...props} />
       ) : (
-        <Drawer
-          repositionInputs={repositionInputs}
-          {...(props as React.ComponentProps<typeof Drawer>)}
-        />
+        <Drawer repositionInputs={repositionInputs} {...props} />
       )}
     </DialogResponsiveContext.Provider>
   );
@@ -227,16 +234,13 @@ function DialogTrigger({
     );
   }
 
-  if (React.isValidElement(render)) {
-    const renderElement = render as React.ReactElement<{
-      children?: React.ReactNode;
-    }>;
+  if (React.isValidElement<{ children?: React.ReactNode }>(render)) {
     return (
       <DrawerTriggerPrimitive asChild {...props}>
         {React.cloneElement(
-          renderElement,
+          render,
           undefined,
-          children ?? renderElement.props.children,
+          children ?? render.props.children,
         )}
       </DrawerTriggerPrimitive>
     );
@@ -342,58 +346,36 @@ function DialogDescription({
   return <DrawerDescriptionPrimitive className={className} {...props} />;
 }
 
-function DialogClose({
-  className,
-  ...props
-}: React.ComponentProps<typeof DialogClosePrimitive>) {
+// Close, overlay and portal take only the props both the Base UI dialog and
+// the Vaul drawer understand, so either can render them.
+function DialogClose(props: React.ComponentProps<"button">) {
   const isDesktop = useDialogIsDesktop();
 
   if (isDesktop) {
-    return <DialogClosePrimitive className={className} {...props} />;
+    return <DialogClosePrimitive {...props} />;
   }
 
-  return (
-    <DrawerClosePrimitive
-      className={typeof className === "string" ? className : undefined}
-      {...(props as React.ComponentProps<typeof DrawerClosePrimitive>)}
-    />
-  );
+  return <DrawerClosePrimitive {...props} />;
 }
 
-function DialogOverlay({
-  className,
-  ...props
-}: React.ComponentProps<typeof DialogOverlayPrimitive>) {
+function DialogOverlay(props: React.ComponentProps<"div">) {
   const isDesktop = useDialogIsDesktop();
 
   if (isDesktop) {
-    return <DialogOverlayPrimitive className={className} {...props} />;
+    return <DialogOverlayPrimitive {...props} />;
   }
 
-  return (
-    <DrawerOverlayPrimitive
-      className={typeof className === "string" ? className : undefined}
-      {...(props as React.ComponentProps<typeof DrawerOverlayPrimitive>)}
-    />
-  );
+  return <DrawerOverlayPrimitive {...props} />;
 }
 
-function DialogPortal({
-  ...props
-}: React.ComponentProps<typeof DialogPortalPrimitive>) {
+function DialogPortal(props: { children?: React.ReactNode }) {
   const isDesktop = useDialogIsDesktop();
 
   if (isDesktop) {
     return <DialogPortalPrimitive {...props} />;
   }
 
-  return (
-    <DrawerPortalPrimitive
-      {...(props as unknown as React.ComponentProps<
-        typeof DrawerPortalPrimitive
-      >)}
-    />
-  );
+  return <DrawerPortalPrimitive {...props} />;
 }
 
 export {

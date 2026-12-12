@@ -184,7 +184,7 @@ export function expandAndAugmentProfileWithMissingDays(dateValueMaps: {
   const endDate = new Date(lastDayOnApp);
 
   while (currentDate <= endDate) {
-    const dateKey = currentDate.toISOString().split("T")[0]!; // Converts date to YYYY-MM-DD format
+    const dateKey = currentDate.toISOString().slice(0, 10); // YYYY-MM-DD
     const appOpens = dateValueMaps.appOpens[dateKey];
 
     const dateIsMissingFromOriginalData = appOpens === undefined;
@@ -224,7 +224,7 @@ function isConsideredActiveUserOnDate(
     // Check preceding dates and the current date
     const date = new Date(targetDate);
     date.setDate(date.getDate() + i);
-    const currentKey = date.toISOString().split("T")[0]!;
+    const currentKey = date.toISOString().slice(0, 10);
     const appOpens = dateValueMaps.appOpens[currentKey];
     const swipeLikes = dateValueMaps.swipeLikes[currentKey];
     const swipePasses = dateValueMaps.swipePasses[currentKey];

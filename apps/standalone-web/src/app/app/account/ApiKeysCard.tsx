@@ -16,13 +16,19 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 
+type ApiKeyLifetime = (typeof API_KEY_LIFETIMES)[number];
+
+/** Select controls carry strings, so each lifetime gets a string key. */
+const lifetimeKey = (lifetime: ApiKeyLifetime) =>
+  lifetime === null ? "never" : String(lifetime);
+
 export function ApiKeysCard() {
   const session = authClient.useSession();
   const registered = !!session.data?.user && !session.data.user.isAnonymous;
   const cache = useQueryClient();
   const [name, setName] = useState("");
   const [access, setAccess] = useState<LoveStoriesAccess>("write");
-  const [days, setDays] = useState<(typeof API_KEY_LIFETIMES)[number]>(90);
+  const [days, setDays] = useState<ApiKeyLifetime>(90);
   const [credential, setCredential] = useState<{
     id: string;
     key: string;
@@ -106,18 +112,17 @@ export function ApiKeysCard() {
                   <SimpleSelect
                     aria-label="API key expiration"
                     className="w-full"
-                    value={days === null ? "never" : String(days)}
+                    value={lifetimeKey(days)}
                     options={API_KEY_LIFETIMES.map((value) => ({
-                      value: value === null ? "never" : String(value),
+                      value: lifetimeKey(value),
                       label: value === null ? "Never expires" : `${value} days`,
                     }))}
-                    onValueChange={(value) =>
-                      setDays(
-                        value === "never"
-                          ? null
-                          : (Number(value) as 30 | 90 | 365),
-                      )
-                    }
+                    onValueChange={(key) => {
+                      const next = API_KEY_LIFETIMES.find(
+                        (value) => lifetimeKey(value) === key,
+                      );
+                      if (next !== undefined) setDays(next);
+                    }}
                     disabled={create.isPending || !!credential}
                   />
                 </div>

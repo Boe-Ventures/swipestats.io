@@ -96,8 +96,9 @@ export const profileComposeRouter = {
       const seen = new Set<string>();
       const orderedAttachmentIds: string[] = [];
       for (const i of composition.photoOrder) {
-        if (!Number.isInteger(i) || i < 0 || i >= analyzed.length) continue;
-        const id = analyzed[i]!.a.id;
+        const entry = Number.isInteger(i) ? analyzed[i] : undefined;
+        if (!entry) continue;
+        const id = entry.a.id;
         if (seen.has(id)) continue;
         seen.add(id);
         orderedAttachmentIds.push(id);

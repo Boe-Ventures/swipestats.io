@@ -37,8 +37,8 @@ type GroupBy = "region" | "city";
 type SortBy = "count" | "name";
 
 export default function CountryGeographyPage() {
-  const params = useParams();
-  const country = decodeURIComponent(params.country as string);
+  const params = useParams<{ country: string }>();
+  const country = decodeURIComponent(params.country);
   const domain = useDomain();
 
   const [page, setPage] = useState(1);

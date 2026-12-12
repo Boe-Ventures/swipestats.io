@@ -6,6 +6,7 @@ import type {
   PromptEntryList,
   Conversations,
   HingeValidationData,
+  HingeMedia,
 } from "@/lib/interfaces/HingeDataJSON";
 
 // HingeDataFilePart is documented in HingeDataJSON.ts but we use `unknown[]`
@@ -14,14 +15,14 @@ import { isPlausibleHingeAge } from "@/lib/hinge/age";
 import { tryParseHingeTimestampToDate } from "@/lib/hinge/timestamp";
 import { deriveHingeProfileIdFromExport } from "./hinge-profile-id";
 import { sanitizeAnonymizedHingeBlob } from "./hinge-runtime-schema";
+import { isRecord } from "@/lib/utils/guards";
 
 /**
  * Helper functions to detect file types based on content structure
  */
 function isUserFile(data: unknown): data is UserData {
-  if (typeof data !== "object" || data === null) return false;
-  const obj = data as Record<string, unknown>;
-  return !!(obj.preferences || obj.identity || obj.account || obj.profile);
+  if (!isRecord(data)) return false;
+  return !!(data.preferences || data.identity || data.account || data.profile);
 }
 
 function isMatchesFile(data: unknown): data is Conversations {
@@ -50,7 +51,7 @@ function isPromptsFile(data: unknown): data is PromptEntryList {
   );
 }
 
-function isMediaFile(data: unknown): boolean {
+function isMediaFile(data: unknown): data is HingeMedia[] {
   return (
     Array.isArray(data) &&
     data.length > 0 &&
@@ -60,7 +61,7 @@ function isMediaFile(data: unknown): boolean {
   );
 }
 
-function isSubscriptionsFile(data: unknown): boolean {
+function isSubscriptionsFile(data: unknown): data is unknown[] {
   return (
     Array.isArray(data) &&
     data.length > 0 &&
@@ -89,35 +90,39 @@ function combineHingeDataParts(
   dataParts: unknown[],
   filePresence: HingeExportFilePresence,
 ): FullHingeDataJSON {
-  const combined: Partial<FullHingeDataJSON> = {
-    User: {} as UserData,
-    Matches: [],
-    Media: [],
-    Subscriptions: [],
-  };
-  if (filePresence.prompts) combined.Prompts = [];
+  let user: UserData | undefined;
+  let matches: Conversations = [];
+  let prompts: PromptEntryList | undefined = filePresence.prompts
+    ? []
+    : undefined;
+  let media: HingeMedia[] = [];
+  let subscriptions: unknown[] = [];
 
   // Only recognized core files are merged. Unknown sidecars are ignored because
   // some Hinge exports include selfie audit images or extra prompt metadata.
   for (const part of dataParts) {
     if (isUserFile(part)) {
-      combined.User = part;
+      user = part;
     } else if (isMatchesFile(part)) {
-      combined.Matches = part;
+      matches = part;
     } else if (isPromptsFile(part)) {
-      combined.Prompts = part;
+      prompts = part;
     } else if (isMediaFile(part)) {
-      if (Array.isArray(part)) {
-        combined.Media = part;
-      }
+      media = part;
     } else if (isSubscriptionsFile(part)) {
-      if (Array.isArray(part)) {
-        combined.Subscriptions = part;
-      }
+      subscriptions = part;
     }
   }
 
-  return combined as FullHingeDataJSON;
+  if (!user) throw new Error("Hinge export is missing user.json");
+
+  return {
+    User: user,
+    Matches: matches,
+    ...(prompts !== undefined ? { Prompts: prompts } : {}),
+    Media: media,
+    Subscriptions: subscriptions,
+  };
 }
 
 function getLocationCountry(
@@ -190,8 +195,8 @@ export async function extractHingeData(
 ): Promise<SwipestatsHingeProfilePayload> {
   try {
     // Parse each file - treat as unknown until validated by type guards
-    const hingeDataParts = jsonStrings.map(
-      (jsonString) => JSON.parse(jsonString) as unknown,
+    const hingeDataParts = jsonStrings.map((jsonString): unknown =>
+      JSON.parse(jsonString),
     );
 
     const hingeJson = combineHingeDataParts(hingeDataParts, filePresence);

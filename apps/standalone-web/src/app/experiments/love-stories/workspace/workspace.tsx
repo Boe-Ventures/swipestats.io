@@ -32,11 +32,15 @@ const button =
 const primary = `${button} bg-stone-800 text-white hover:bg-stone-700`;
 type Encounter = RouterOutputs["loveStories"]["encounter"]["list"][number];
 type Entry = RouterOutputs["loveStories"]["entry"]["get"];
-const countryOptions = Object.keys(countries).sort((a, b) =>
+// Stored codes are plain strings, so look names up by string key.
+const countryNames = new Map<string, string>(
+  Object.entries(countries).map(([code, country]) => [code, country.name]),
+);
+const countryOptions = [...countryNames.keys()].sort((a, b) =>
   countryName(a).localeCompare(countryName(b)),
 );
 function countryName(code: string) {
-  return countries[code as keyof typeof countries]?.name ?? code;
+  return countryNames.get(code) ?? code;
 }
 const countryLabels = Object.fromEntries(
   countryOptions.map((code) => [code, countryName(code)]),
@@ -179,7 +183,7 @@ const personFormFields: Field[] = [
   { name: "lookingFor", label: "Looking for" },
   ...["compatibility", "chemistry"].map((name) => ({
     name,
-    label: `${name[0]!.toUpperCase()}${name.slice(1)} (1–10)`,
+    label: `${name.charAt(0).toUpperCase()}${name.slice(1)} (1–10)`,
     type: "number" as const,
     min: 1,
     max: 10,
@@ -237,7 +241,7 @@ const encounterFormFields: Field[] = [
   },
   ...["experienceRating", "chemistry", "compatibility"].map((name) => ({
     name,
-    label: `${name === "experienceRating" ? "Experience" : name[0]!.toUpperCase() + name.slice(1)} (1–10)`,
+    label: `${name === "experienceRating" ? "Experience" : name.charAt(0).toUpperCase() + name.slice(1)} (1–10)`,
     type: "number" as const,
     min: 1,
     max: 10,
@@ -623,10 +627,11 @@ function PersonStory({
   const rows = encounters.data ?? [];
   async function move(index: number, direction: number) {
     const items = rows.map(({ id, version }) => ({ id, version }));
-    [items[index], items[index + direction]] = [
-      items[index + direction]!,
-      items[index]!,
-    ];
+    const current = items[index];
+    const neighbour = items[index + direction];
+    if (!current || !neighbour) return;
+    items[index] = neighbour;
+    items[index + direction] = current;
     return api.encounter.reorder({ personId, items });
   }
   const canReorder = encounterOffset === 0 && rows.length < 100;
@@ -735,8 +740,7 @@ function PersonStory({
               <div>
                 <h4 className="font-medium capitalize">
                   {[e.kind, e.medium, e.platform]
-                    .filter(Boolean)
-                    .map((v) => title(v!))
+                    .flatMap((v) => (v ? [title(v)] : []))
                     .join(" · ") || "Encounter"}
                 </h4>
                 <p className="mt-1 text-sm text-stone-500">
@@ -1060,7 +1064,7 @@ export function LoveStoriesWorkspace({
               ) : creating ? (
                 <EditForm
                   heading="Someone worth remembering"
-                  fields={[personFormFields[0]!, personFormFields[1]!]}
+                  fields={personFormFields.slice(0, 2)}
                   save={async (raw, requestId) => {
                     const p = await api.person.create({
                       ...personFields.parse(raw),

@@ -1,20 +1,22 @@
 import type {
   AnonymizedTinderDataJSON,
-  FullTinderDataJSON,
   SwipestatsProfilePayload,
 } from "@/lib/interfaces/TinderDataJSON";
 import { isNewPhotoFormat } from "@/lib/interfaces/TinderDataJSON";
 import {
   anonymizedTinderDataSchema,
   fullTinderDataSchema,
+  type FullTinderDataParsed,
 } from "@/lib/interfaces/TinderDataJSON.schema";
+import { isRecord } from "@/lib/utils/guards";
+
 import { deriveTinderProfileIdFromExport } from "./tinder-profile-id";
 
 /**
  * Validate that Tinder JSON has required fields
  */
 export function isValidTinderJson(
-  tinderJson: FullTinderDataJSON | AnonymizedTinderDataJSON,
+  tinderJson: FullTinderDataParsed | AnonymizedTinderDataJSON,
 ): [boolean, Record<string, { message: string; [key: string]: unknown }>] {
   const errors: Record<string, { message: string; [key: string]: unknown }> =
     {};
@@ -32,7 +34,7 @@ export function isValidTinderJson(
   }
 
   // Check for all expected usage metrics
-  const usageMetrics = [
+  const usageMetrics: (keyof typeof tinderJson.Usage)[] = [
     "app_opens",
     "swipes_likes",
     "swipes_passes",
@@ -41,7 +43,7 @@ export function isValidTinderJson(
     "messages_received",
   ];
   for (const metric of usageMetrics) {
-    if (!tinderJson.Usage[metric as keyof typeof tinderJson.Usage]) {
+    if (!tinderJson.Usage[metric]) {
       console.warn(`⚠️  Usage.${metric} is missing`);
     }
   }
@@ -72,7 +74,7 @@ export function isValidTinderJson(
   }
 
   // Validate critical User fields
-  const criticalUserFields = [
+  const criticalUserFields: (keyof typeof tinderJson.User)[] = [
     "birth_date",
     "gender",
     "gender_filter",
@@ -82,7 +84,7 @@ export function isValidTinderJson(
   ];
 
   for (const field of criticalUserFields) {
-    if (!tinderJson.User[field as keyof typeof tinderJson.User]) {
+    if (!tinderJson.User[field]) {
       console.warn(`⚠️  User.${field} is missing`);
     }
   }
@@ -142,17 +144,9 @@ export function isValidTinderJson(
  * Safely extract Spotify connection status from User object
  * Handles both old format { spotify_connected: boolean } and new format {}
  */
-function getSpotifyConnectionStatus(
-  spotify: FullTinderDataJSON["User"]["spotify"],
-): boolean {
-  if (!spotify) return false;
-  // Handle empty object from newer exports
-  if (Object.keys(spotify).length === 0) return false;
-  // Handle old format with spotify_connected
-  if ("spotify_connected" in spotify) {
-    return !!spotify.spotify_connected;
-  }
-  return false;
+function getSpotifyConnectionStatus(spotify: unknown): boolean {
+  // Older exports carry { spotify_connected: boolean }; newer ones send {}.
+  return isRecord(spotify) && spotify.spotify_connected === true;
 }
 
 function sanitizeCountry(
@@ -179,10 +173,10 @@ function sanitizeCountry(
  * deliberately excluded because the insights pipeline does not need them.
  */
 function createAnonymizedTinderData(
-  tinderJson: FullTinderDataJSON,
+  tinderJson: FullTinderDataParsed,
   createDateInferred: boolean,
 ): AnonymizedTinderDataJSON {
-  const userWithCountry = tinderJson.User as FullTinderDataJSON["User"] & {
+  const userWithCountry = tinderJson.User as FullTinderDataParsed["User"] & {
     country?: unknown;
   };
   const activeTime = tinderJson.User.active_time;
@@ -265,9 +259,7 @@ function createAnonymizedTinderData(
       : tinderJson.Photos,
   };
 
-  return anonymizedTinderDataSchema.parse(
-    candidate,
-  ) as AnonymizedTinderDataJSON;
+  return anonymizedTinderDataSchema.parse(candidate);
 }
 
 /**
@@ -277,7 +269,7 @@ export async function extractTinderData(
   jsonString: string,
 ): Promise<SwipestatsProfilePayload> {
   try {
-    const parsedJson = JSON.parse(jsonString) as unknown;
+    const parsedJson: unknown = JSON.parse(jsonString);
     const fullDataResult = fullTinderDataSchema.safeParse(parsedJson);
     if (!fullDataResult.success) {
       const issue = fullDataResult.error.issues[0];
@@ -286,7 +278,7 @@ export async function extractTinderData(
       );
     }
     const createDateInferred = !fullDataResult.data.User.create_date;
-    const tinderJson = fullDataResult.data as FullTinderDataJSON;
+    const tinderJson = fullDataResult.data;
 
     const [jsonDataIsValid, invalidKeysAndValues] =
       isValidTinderJson(tinderJson);

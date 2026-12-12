@@ -124,8 +124,9 @@ export function RoastProfileDialog({
   }, [open]);
 
   const handleReplacePhoto = (photo: RoastPhoto) => {
-    if (!photo.contentId) return;
-    setPhotoOverrides((prev) => ({ ...prev, [photo.contentId!]: photo }));
+    const { contentId } = photo;
+    if (!contentId) return;
+    setPhotoOverrides((prev) => ({ ...prev, [contentId]: photo }));
   };
 
   const roastQueryOptions = domain.roast.getProfileRoast.queryOptions({
@@ -185,7 +186,7 @@ export function RoastProfileDialog({
   const activeTone =
     (mutationBelongsToSelectedLens ? roastMutation.variables?.tone : null) ??
     roast?.tone;
-  const reRoastTone = (activeTone ?? "mild") as Tone;
+  const reRoastTone: Tone = activeTone ?? "mild";
   const isGenerating = roastMutation.isPending && mutationBelongsToSelectedLens;
   const isLoadingExisting = roastQuery.isLoading && !roast;
 
@@ -355,10 +356,8 @@ export function RoastProfileDialog({
 
             {roast.photos.length > 0 && (
               <PhotoVerdicts
-                photos={roast.photos.map((p) =>
-                  p.contentId && photoOverrides[p.contentId]
-                    ? photoOverrides[p.contentId]!
-                    : p,
+                photos={roast.photos.map(
+                  (p) => (p.contentId && photoOverrides[p.contentId]) || p,
                 )}
                 columnId={columnId}
                 lens={selectedLens}

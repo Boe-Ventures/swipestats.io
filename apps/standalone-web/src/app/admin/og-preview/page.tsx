@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useMemo, useState } from "react";
 import { Copy, ExternalLink, RefreshCcw } from "lucide-react";
 
@@ -43,7 +44,8 @@ type Preset = {
   variant: Variant;
 };
 
-const PRESETS: Preset[] = [
+// Non-empty tuple so the first preset is a guaranteed default.
+const PRESETS: [Preset, ...Preset[]] = [
   {
     label: "Home (/)",
     title: "Your dating data, finally visualized",
@@ -139,9 +141,10 @@ function buildUrl(preset: Preset, cacheBust = 0) {
 // ---------------------------------------------------------------------------
 
 export default function OgPreviewPage() {
-  const [title, setTitle] = useState(PRESETS[0]!.title);
-  const [subtitle, setSubtitle] = useState(PRESETS[0]!.subtitle);
-  const [path, setPath] = useState(PRESETS[0]!.path);
+  const [defaultPreset] = PRESETS;
+  const [title, setTitle] = useState(defaultPreset.title);
+  const [subtitle, setSubtitle] = useState(defaultPreset.subtitle);
+  const [path, setPath] = useState(defaultPreset.path);
   const [screenshot, setScreenshot] = useState("");
   const [variant, setVariant] = useState<Variant>("centered");
   const [cacheBust, setCacheBust] = useState(0);
@@ -181,13 +184,13 @@ export default function OgPreviewPage() {
       </div>
 
       <div className="mb-4">
-        <a
+        <Link
           href="/admin/og-map"
           className="inline-flex items-center gap-1 text-sm text-rose-500 hover:underline"
         >
           <ExternalLink className="size-3.5" />
           OG / Meta Audit (all pages)
-        </a>
+        </Link>
       </div>
 
       <Tabs defaultValue="preview">

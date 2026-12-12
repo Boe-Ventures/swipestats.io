@@ -1,5 +1,6 @@
 import { open, readFile } from "node:fs/promises";
 import { z } from "zod";
+import { isErrnoException } from "@/lib/utils/guards";
 import {
   JEV_INPUT_USD_PER_MILLION,
   JEV_SCREENING_POLICY,
@@ -39,7 +40,7 @@ export class JevBudget {
         this.charges.set(entry.id, entry.charge);
       }
     } catch (error) {
-      if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+      if (!isErrnoException(error) || error.code !== "ENOENT") throw error;
     }
   }
   get spent() {

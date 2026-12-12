@@ -56,10 +56,9 @@ export function PromptSelector({
     const grouped = new Map<string, Prompt[]>();
     filteredPrompts.forEach((prompt) => {
       const category = prompt.category || "Other";
-      if (!grouped.has(category)) {
-        grouped.set(category, []);
-      }
-      grouped.get(category)!.push(prompt);
+      const group = grouped.get(category);
+      if (group) group.push(prompt);
+      else grouped.set(category, [prompt]);
     });
     return grouped;
   }, [filteredPrompts]);
@@ -96,10 +95,7 @@ export function PromptSelector({
         </div>
 
         {/* App Tabs */}
-        <Tabs
-          value={selectedApp}
-          onValueChange={(v) => setSelectedApp(v as PromptSource)}
-        >
+        <Tabs value={selectedApp} onValueChange={(v) => setSelectedApp(v)}>
           <TabsList className="grid w-full grid-cols-3">
             {PROMPT_SOURCES.map((source) => (
               <TabsTrigger key={source} value={source}>

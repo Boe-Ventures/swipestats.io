@@ -1,7 +1,7 @@
 "use client";
 
 import type { DateRange } from "react-day-picker";
-import type { Control, FieldPath, FieldValues } from "react-hook-form";
+import type { Control, FieldPathByValue, FieldValues } from "react-hook-form";
 import { format } from "date-fns";
 import { CalendarIcon } from "lucide-react";
 
@@ -22,7 +22,8 @@ import {
 
 interface DateRangePickerFieldProps<
   TFieldValues extends FieldValues = FieldValues,
-  TName extends FieldPath<TFieldValues> = FieldPath<TFieldValues>,
+  TName extends FieldPathByValue<TFieldValues, DateRange | undefined> =
+    FieldPathByValue<TFieldValues, DateRange | undefined>,
 > {
   control: Control<TFieldValues>;
   name: TName;
@@ -40,7 +41,8 @@ interface DateRangePickerFieldProps<
 
 export function DateRangePickerField<
   TFieldValues extends FieldValues = FieldValues,
-  TName extends FieldPath<TFieldValues> = FieldPath<TFieldValues>,
+  TName extends FieldPathByValue<TFieldValues, DateRange | undefined> =
+    FieldPathByValue<TFieldValues, DateRange | undefined>,
 >({
   control,
   name,
@@ -72,6 +74,7 @@ export function DateRangePickerField<
       control={control}
       name={name}
       render={({ field, fieldState }) => {
+        const range: DateRange | undefined = field.value;
         const ids = getFormFieldIds(field.name);
         const controlA11y = getFieldControlA11yProps(field.name, {
           hasDescription: Boolean(description),
@@ -97,11 +100,11 @@ export function DateRangePickerField<
                     variant="outline"
                     className={cn(
                       "w-full justify-between pl-3 text-left font-normal",
-                      !field.value?.from && "text-muted-foreground",
+                      !range?.from && "text-muted-foreground",
                     )}
                     disabled={disabled}
                   >
-                    {formatDateRange(field.value)}
+                    {formatDateRange(range)}
                     <CalendarIcon className="h-4 w-4 opacity-50" />
                   </Button>
                 }
@@ -109,8 +112,8 @@ export function DateRangePickerField<
               <PopoverContent className="w-auto p-0" align="start">
                 <Calendar
                   mode="range"
-                  defaultMonth={field.value?.from as Date | undefined}
-                  selected={field.value}
+                  defaultMonth={range?.from}
+                  selected={range}
                   onSelect={field.onChange}
                   numberOfMonths={numberOfMonths}
                   disabled={disabledDates}

@@ -12,7 +12,7 @@ import {
   isDatasetVariant,
   getDatasetTierFromVariant,
   DATASET_PRODUCTS,
-  type DatasetTier,
+  isPurchasableDatasetTier,
 } from "@/server/services/lemonSqueezy.service";
 import { datasetCheckoutSurfaceSchema } from "@/lib/validators";
 import {
@@ -172,9 +172,26 @@ export const researchRouter = {
         expiresAt: validation.expiresAt ? new Date(validation.expiresAt) : null,
       });
 
-      if (exportRecord && created) {
+      if (!exportRecord) {
+        throw new DomainError({
+          code: "INTERNAL_SERVER_ERROR",
+          message: "Failed to create or retrieve export record.",
+        });
+      }
+
+      // A race can hand back an existing row, which may hold the legacy
+      // ACADEMIC tier (no product); reject it like the stored-export path.
+      const { tier } = exportRecord;
+      if (!isPurchasableDatasetTier(tier)) {
+        throw new DomainError({
+          code: "FORBIDDEN",
+          message: "This dataset license is invalid or has expired.",
+        });
+      }
+      const product = DATASET_PRODUCTS[tier];
+
+      if (created) {
         const exportId = exportRecord.id;
-        const product = DATASET_PRODUCTS[exportRecord.tier as DatasetTier];
 
         trackServerEvent(
           ctx.session?.user.id ?? `dataset_export:${exportId}`,
@@ -183,7 +200,7 @@ export const researchRouter = {
             exportId,
             orderId: exportRecord.orderId ?? null,
             licenseKeyId: exportRecord.licenseKeyId ?? undefined,
-            tier: exportRecord.tier as DatasetTier,
+            tier,
             profileCount: exportRecord.profileCount,
             recency: product.recency,
             source: "download_page",
@@ -198,15 +215,6 @@ export const researchRouter = {
           }),
         );
       }
-
-      if (!exportRecord) {
-        throw new DomainError({
-          code: "INTERNAL_SERVER_ERROR",
-          message: "Failed to create or retrieve export record.",
-        });
-      }
-
-      const product = DATASET_PRODUCTS[exportRecord.tier as DatasetTier];
 
       return {
         found: true,

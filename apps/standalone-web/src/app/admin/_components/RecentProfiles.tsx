@@ -14,10 +14,18 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { oneOf } from "@/lib/utils/guards";
+
+const PLATFORMS = ["tinder", "hinge"] as const;
+type Platform = (typeof PLATFORMS)[number];
+const PLATFORM_LABELS: Record<Platform, string> = {
+  tinder: "Tinder",
+  hinge: "Hinge",
+};
 
 export function RecentProfiles() {
   const domain = useDomain();
-  const [platform, setPlatform] = useState<"tinder" | "hinge" | null>(null);
+  const [platform, setPlatform] = useState<Platform | null>(null);
 
   // Original file links are intentionally available only through the
   // authenticated admin router.
@@ -41,7 +49,7 @@ export function RecentProfiles() {
           <Select
             value={platform ?? "all"}
             onValueChange={(v) => {
-              setPlatform(v === "all" ? null : (v as "tinder" | "hinge"));
+              setPlatform(oneOf(PLATFORMS, v, null));
             }}
           >
             <SelectTrigger className="w-[140px]">
@@ -49,8 +57,11 @@ export function RecentProfiles() {
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="all">All Platforms</SelectItem>
-              <SelectItem value="tinder">Tinder</SelectItem>
-              <SelectItem value="hinge">Hinge</SelectItem>
+              {PLATFORMS.map((value) => (
+                <SelectItem key={value} value={value}>
+                  {PLATFORM_LABELS[value]}
+                </SelectItem>
+              ))}
             </SelectContent>
           </Select>
         </div>

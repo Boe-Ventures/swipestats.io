@@ -38,6 +38,17 @@ import type {
   CatalogSubmissionData,
 } from "@/lib/catalog";
 import type { InquiryData, InquiryKind } from "@/lib/inquiries";
+import type { RoastTone } from "@/server/services/roast-tone";
+import type { TopicKey } from "@/server/clients/resend.constants";
+import type { PhotoAnalysis } from "@/lib/photo-analysis";
+import type {
+  AnonymizedTinderDataJSON,
+  AnonymizedTinderUser,
+} from "@/lib/interfaces/TinderDataJSON";
+import type { AnonymizedHingeDataJSON } from "@/lib/interfaces/HingeDataJSON";
+
+/** Tinder export user fields, without the optional `undefined`. */
+type TinderUserJson = Required<AnonymizedTinderUser>;
 
 // ---- ENUMS --------------------------------------------------------
 
@@ -319,11 +330,13 @@ export const userTable = pgTable("user", (t) => ({
   analyticsConsent: t.jsonb().$type<ConsentRecord>(),
   languages: t.jsonb().$type<LanguageCode[]>().default([]).notNull(), // aggregated from match-level analysis
   firstStartedWithDatingApps: t.timestamp(),
-  happinessHistory: t.jsonb().default([]).notNull(),
-  hotnessHistory: t.jsonb().default([]).notNull(),
-  locationHistory: t.jsonb().default([]).notNull(),
-  pastDatingApps: t.jsonb().default([]).notNull(),
-  relationshipHistory: t.jsonb().default([]).notNull(),
+  // Legacy self-reported histories. Nothing writes entries anymore (only the
+  // `[]` default and the guest-merge union), so the element shape is opaque.
+  happinessHistory: t.jsonb().$type<unknown[]>().default([]).notNull(),
+  hotnessHistory: t.jsonb().$type<unknown[]>().default([]).notNull(),
+  locationHistory: t.jsonb().$type<unknown[]>().default([]).notNull(),
+  pastDatingApps: t.jsonb().$type<unknown[]>().default([]).notNull(),
+  relationshipHistory: t.jsonb().$type<unknown[]>().default([]).notNull(),
   swipestatsTier: swipestatsTierEnum().default("FREE").notNull(),
   // Billing fields - LemonSqueezy is source of truth, we store minimal data
   subscriptionProviderId: t.text(), // e.g. "sub_abc123" from LS
@@ -381,7 +394,7 @@ export const appTokenTable = pgTable(
     createdBy: t
       .text("created_by")
       .references(() => userTable.id, { onDelete: "set null" }),
-    metadata: t.jsonb().default({}).notNull(),
+    metadata: t.jsonb().$type<AppTokenMetadata>().default({}).notNull(),
     createdAt: t
       .timestamp("created_at")
       .$defaultFn(() => new Date())
@@ -398,6 +411,13 @@ export const appTokenTable = pgTable(
     index("app_token_expires_at_idx").on(table.expiresAt),
   ],
 );
+
+/**
+ * What `createNewsletterUnsubscribeUrl` stores on an unsubscribe token: one
+ * topic, or every topic. Other purposes store `{}`. `topic` is re-validated on
+ * read because a stored topic can outlive its removal from NEWSLETTER_TOPICS.
+ */
+export type AppTokenMetadata = { topic?: TopicKey; scope?: "all" };
 
 export type AppToken = typeof appTokenTable.$inferSelect;
 export type AppTokenInsert = typeof appTokenTable.$inferInsert;
@@ -498,10 +518,14 @@ export const tinderProfileTable = pgTable(
     city: t.text(),
     country: t.text(),
     region: t.text(),
-    userInterests: t.jsonb(),
-    interests: t.jsonb(),
-    sexualOrientations: t.jsonb(),
-    descriptors: t.jsonb(),
+    // Raw Tinder export fields, copied by transformTinderJsonToProfile.
+    userInterests: t.jsonb().$type<TinderUserJson["user_interests"]>(),
+    // Legacy Facebook interests; no longer written (always null).
+    interests: t.jsonb().$type<unknown[]>(),
+    sexualOrientations: t
+      .jsonb()
+      .$type<TinderUserJson["sexual_orientations"]>(),
+    descriptors: t.jsonb().$type<TinderUserJson["descriptors"]>(),
     instagramConnected: t.boolean().notNull(),
     spotifyConnected: t.boolean().notNull(),
     jobTitle: t.text(),
@@ -510,9 +534,10 @@ export const tinderProfileTable = pgTable(
     companyDisplayed: t.boolean(),
     school: t.text(),
     schoolDisplayed: t.boolean(),
-    college: t.jsonb(),
-    jobsRaw: t.jsonb(),
-    schoolsRaw: t.jsonb(),
+    // Legacy; no longer written (always null).
+    college: t.jsonb().$type<unknown[]>(),
+    jobsRaw: t.jsonb().$type<TinderUserJson["jobs"]>(),
+    schoolsRaw: t.jsonb().$type<TinderUserJson["schools"]>(),
     educationLevel: t.text(),
     ageFilterMin: t.integer(),
     ageFilterMax: t.integer(),
@@ -846,9 +871,10 @@ export const matchTable = pgTable(
     tinderProfileId: t
       .text()
       .references(() => tinderProfileTable.tinderId, { onDelete: "cascade" }),
-    weMet: t.jsonb(),
-    like: t.jsonb(),
-    match: t.jsonb(),
+    // Hinge evidence, written by hinge-messages.service (null for Tinder).
+    weMet: t.jsonb().$type<HingeMatchWeMet>(),
+    like: t.jsonb().$type<HingeMatchLike>(),
+    match: t.jsonb().$type<HingeMatchEvent>(),
     likedAt: t.timestamp(),
     matchedAt: t.timestamp(),
     hingeProfileId: t
@@ -860,6 +886,17 @@ export const matchTable = pgTable(
     index("match_hinge_profile_id_idx").on(table.hingeProfileId),
   ],
 );
+
+/** First `we_met` follow-up of a Hinge thread. */
+export type HingeMatchWeMet = {
+  timestamp: string;
+  did_meet_subject: string;
+  was_my_type: string | null;
+};
+/** The like that led to a Hinge match, with its optional comment. */
+export type HingeMatchLike = { timestamp: string; comment: string | null };
+/** The Hinge match event; `timestamp` is the provider's raw string. */
+export type HingeMatchEvent = { timestamp: string };
 
 export type Match = typeof matchTable.$inferSelect;
 export type MatchInsert = typeof matchTable.$inferInsert;
@@ -2079,7 +2116,9 @@ export const originalAnonymizedFileTable = pgTable(
     id: t.text().primaryKey(),
     dataProvider: dataProviderEnum().notNull(),
     swipestatsVersion: swipestatsVersionEnum().notNull(),
-    file: t.jsonb(), // Nullable - deprecated for new uploads (use blobUrl instead)
+    // Nullable - deprecated for new uploads (use blobUrl instead). Legacy rows
+    // hold the anonymized export for `dataProvider` at `swipestatsVersion`.
+    file: t.jsonb().$type<AnonymizedTinderDataJSON | AnonymizedHingeDataJSON>(),
     blobUrl: t.text(), // Vercel Blob URL for external storage
     userId: t
       .text()
@@ -2190,7 +2229,7 @@ export const datasetExportTable = pgTable("dataset_export", (t) => ({
   status: datasetExportStatusEnum().default("PENDING").notNull(),
   profileCount: t.integer().notNull(),
   recency: t.text().$type<"MIXED" | "RECENT">().notNull(),
-  profileIds: t.jsonb().default([]),
+  profileIds: t.jsonb().$type<string[]>().default([]), // tinderIds in the export
   blobUrl: t.text(),
   blobSize: t.integer(),
   downloadCount: t.integer().default(0).notNull(),
@@ -2264,7 +2303,7 @@ export const attachmentTable = pgTable(
     mimeType: t.text().notNull(),
     size: t.integer().notNull(), // bytes
     url: t.text().notNull(), // blob storage URL
-    metadata: t.jsonb().default({}), // width, height for images, duration for video/audio
+    metadata: t.jsonb().$type<AttachmentMetadata>().default({}),
     createdAt: t
       .timestamp()
       .$defaultFn(() => new Date())
@@ -2281,6 +2320,24 @@ export const attachmentTable = pgTable(
     uniqueIndex("attachment_url_key").on(table.url),
   ],
 );
+
+/**
+ * Attachment `metadata`: media dimensions from the uploader, the blob pathname
+ * and upload path from the blob router / upload webhook, and the AI photo
+ * analysis under `METADATA_ANALYSIS_KEY` (read it with `readPhotoAnalysis`,
+ * which also drops tags from older vocabularies).
+ */
+export interface AttachmentMetadata {
+  width?: number;
+  height?: number;
+  /** Seconds, for video/audio. */
+  duration?: number;
+  blobPathname?: string;
+  uploadType?: "client" | "client-webhook-fallback";
+  /** Stored under `METADATA_ANALYSIS_KEY`. */
+  aiAnalysis?: PhotoAnalysis;
+  [key: string]: unknown;
+}
 
 export type Attachment = typeof attachmentTable.$inferSelect;
 export type AttachmentInsert = typeof attachmentTable.$inferInsert;
@@ -2499,14 +2556,21 @@ export type ProfileComparisonFeedbackInsert =
 //    behind - so the payload can evolve without DB migrations or backfills.
 //  - `shareKey`/`isPublic` are the share primitive, built once for all kinds.
 
-export type AiOutputKind = "tinder_roast" | "hinge_roast" | "profile_roast";
-
 // Re-exported so existing importers keep `import { StatsRoastResult } from
 // "@/server/db/schema"`. Definitions live in the zod leaf (imported above).
 export type { StatsRoastResult, ProfileRoastResult };
 
-/** `output` payload - shape depends on `kind`, narrowed at the edge by zod. */
-export type AiOutputPayload = StatsRoastResult | ProfileRoastResult;
+/** The `output` payload each `kind` stores (validated by zod at write time). */
+export type AiOutputPayloadByKind = {
+  tinder_roast: StatsRoastResult;
+  hinge_roast: StatsRoastResult;
+  profile_roast: ProfileRoastResult;
+};
+
+export type AiOutputKind = keyof AiOutputPayloadByKind;
+
+/** `output` payload - shape depends on `kind`; read it with `ai-output-payload`. */
+export type AiOutputPayload = AiOutputPayloadByKind[AiOutputKind];
 
 /** What was fed to the model, stored for reproducibility. Shape depends on kind. */
 export type AiOutputInput =
@@ -2558,7 +2622,7 @@ export const aiOutputTable = pgTable(
     scope: t.text().notNull().default(""),
     // Voice knob, promoted out of `input` because it's read back often. Nullable
     // (not every kind has a tone).
-    tone: t.text(),
+    tone: t.text().$type<RoastTone>(),
     model: t.text().notNull(),
     version: t.smallint().notNull().default(1),
     input: t.jsonb().$type<AiOutputInput>().notNull(),

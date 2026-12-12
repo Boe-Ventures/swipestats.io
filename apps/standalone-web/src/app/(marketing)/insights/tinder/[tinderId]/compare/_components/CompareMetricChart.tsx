@@ -133,7 +133,12 @@ export function CompareMetricChart({ metric, title }: CompareMetricChartProps) {
 
     // Create merged data points
     return allPeriods.map((period) => {
-      const dataPoint: Record<string, string | number> = {
+      // One row per period; each profile's value is keyed by its tinderId,
+      // which Recharts reads as the series dataKey.
+      const dataPoint: { period: string; periodDisplay: string } & Record<
+        string,
+        string | number
+      > = {
         period,
         periodDisplay: "",
       };
@@ -174,7 +179,7 @@ export function CompareMetricChart({ metric, title }: CompareMetricChartProps) {
     startDate.setDate(startDate.getDate() - daysToSubtract);
 
     return mergedData.filter((item) => {
-      const period = item.period as string;
+      const period = item.period;
       let itemDate: Date;
 
       if (period.includes("-W")) {
@@ -203,10 +208,10 @@ export function CompareMetricChart({ metric, title }: CompareMetricChartProps) {
   const profileTotals = React.useMemo(() => {
     const totals: Record<string, number> = {};
     profiles.forEach((profile) => {
-      totals[profile.tinderId] = filteredData.reduce(
-        (sum, item) => sum + ((item[profile.tinderId] as number) ?? 0),
-        0,
-      );
+      totals[profile.tinderId] = filteredData.reduce((sum, item) => {
+        const value = item[profile.tinderId];
+        return sum + (typeof value === "number" ? value : 0);
+      }, 0);
     });
     return totals;
   }, [filteredData, profiles]);

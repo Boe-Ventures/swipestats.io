@@ -4,7 +4,27 @@ import { Tabs as TabsPrimitive } from "@base-ui/react/tabs";
 
 import { cn } from "./lib/utils";
 
-function Tabs({ className, ...props }: TabsPrimitive.Root.Props) {
+type TabsProps<Value> = Omit<
+  TabsPrimitive.Root.Props,
+  "value" | "defaultValue" | "onValueChange"
+> & {
+  value?: Value;
+  defaultValue?: Value;
+  onValueChange?: (
+    value: Value,
+    eventDetails: TabsPrimitive.Root.ChangeEventDetails,
+  ) => void;
+};
+
+/**
+ * `Value` is inferred from `value`/`defaultValue`, so `onValueChange` hands
+ * back the same union instead of Base UI's untyped tab value. Every
+ * `TabsTrigger` in the group must use a `Value` (as with Base UI's `Select`).
+ */
+function Tabs<Value = TabsPrimitive.Tab.Value>({
+  className,
+  ...props
+}: TabsProps<Value>) {
   return (
     <TabsPrimitive.Root
       data-slot="tabs"

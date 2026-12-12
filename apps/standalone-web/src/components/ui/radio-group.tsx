@@ -6,7 +6,11 @@ import { CircleIcon } from "lucide-react";
 
 import { cn } from "./lib/utils";
 
-function RadioGroup({ className, ...props }: RadioGroupPrimitive.Props) {
+/** Generic like Base UI's own group: `Value` is inferred from `value`. */
+function RadioGroup<Value>({
+  className,
+  ...props
+}: RadioGroupPrimitive.Props<Value>) {
   return (
     <RadioGroupPrimitive
       data-slot="radio-group"

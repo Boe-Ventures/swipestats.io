@@ -34,3 +34,6 @@ jobs:
       - run: bun install --frozen-lockfile
       # Keep validation independent of deployment and database migrations.
       - run: bun check
+      # tsrs is the fast local checker; keep the official compiler as the release gate.
+      - name: Cross-check types with the official TypeScript 7 compiler
+        run: bun run typecheck:tsc

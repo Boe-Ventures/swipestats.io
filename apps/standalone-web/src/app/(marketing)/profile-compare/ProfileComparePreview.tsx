@@ -26,7 +26,7 @@ const photos = [
 
 export function ProfileComparePreview() {
   const [lead, setLead] = useState(0);
-  const selected = photos[lead]!;
+  const selected = photos[lead] ?? photos[0];
   const LeadIcon = selected.icon;
 
   return (

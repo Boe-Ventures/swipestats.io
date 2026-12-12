@@ -426,7 +426,9 @@ export async function getAdminSwipeRankLeaderboard(
         row.profile_id === null ||
         row.provider_profile_id === null ||
         row.filtered_rank === null ||
-        row.filtered_tie_count === null
+        row.filtered_tie_count === null ||
+        // Entry rows only exist alongside a selected snapshot, so as_of is set.
+        row.as_of === null
       ) {
         return [];
       }
@@ -457,7 +459,7 @@ export async function getAdminSwipeRankLeaderboard(
           qualityFlags: row.quality_flags ?? [],
           hasQualityAnomaly: (row.quality_flags?.length ?? 0) > 0,
           aiReview:
-            row.ai_review_id && row.ai_review_verdict
+            row.ai_review_id && row.ai_review_verdict && row.ai_reviewed_at
               ? {
                   id: row.ai_review_id,
                   verdict: row.ai_review_verdict,
@@ -466,10 +468,10 @@ export async function getAdminSwipeRankLeaderboard(
                   recommendedAction: row.ai_review_recommended_action ?? "",
                   signals: row.ai_review_signals ?? [],
                   model: row.ai_review_model ?? "",
-                  reviewedAt: asDate(row.ai_reviewed_at!),
+                  reviewedAt: asDate(row.ai_reviewed_at),
                 }
               : null,
-          computedAt: asDate(row.as_of!),
+          computedAt: asDate(row.as_of),
           rank,
           tieCount: number(row.filtered_tie_count),
           fieldSize,

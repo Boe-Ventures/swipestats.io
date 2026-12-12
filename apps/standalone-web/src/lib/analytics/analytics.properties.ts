@@ -28,6 +28,7 @@ import {
   BILLING_PROVIDERS,
   BILLING_SURFACES,
   DATASET_TIERS,
+  STORED_DATASET_TIERS,
   PAID_TIERS,
 } from "@/lib/validators";
 
@@ -504,7 +505,7 @@ export const SERVER_EVENT_PROPERTIES: EventPropertyRegistry<ServerEventPropertie
       checkoutAttemptId: { type: "string", required: false },
       orderId: { type: "string | null", required: true },
       licenseKeyId: { type: "string", required: false },
-      tier: { type: "enum", required: true, values: DATASET_TIERS },
+      tier: { type: "enum", required: true, values: STORED_DATASET_TIERS },
       profileCount: { type: "number", required: true },
       recency: { type: "enum", required: true, values: DATASET_RECENCY },
       source: {
@@ -517,7 +518,7 @@ export const SERVER_EVENT_PROPERTIES: EventPropertyRegistry<ServerEventPropertie
     },
     dataset_export_ready: {
       exportId: { type: "string", required: true },
-      tier: { type: "enum", required: true, values: DATASET_TIERS },
+      tier: { type: "enum", required: true, values: STORED_DATASET_TIERS },
       profileCount: { type: "number", required: true },
       recency: { type: "enum", required: true, values: DATASET_RECENCY },
       blobSize: { type: "number", required: true },
@@ -526,7 +527,7 @@ export const SERVER_EVENT_PROPERTIES: EventPropertyRegistry<ServerEventPropertie
     },
     dataset_export_failed: {
       exportId: { type: "string", required: true },
-      tier: { type: "enum", required: true, values: DATASET_TIERS },
+      tier: { type: "enum", required: true, values: STORED_DATASET_TIERS },
       profileCount: { type: "number", required: true },
       recency: { type: "enum", required: true, values: DATASET_RECENCY },
       errorMessage: { type: "string", required: true },
@@ -534,7 +535,7 @@ export const SERVER_EVENT_PROPERTIES: EventPropertyRegistry<ServerEventPropertie
     dataset_downloaded: {
       exportId: { type: "string", required: true },
       orderId: { type: "string | null", required: true },
-      tier: { type: "enum", required: true, values: DATASET_TIERS },
+      tier: { type: "enum", required: true, values: STORED_DATASET_TIERS },
       profileCount: { type: "number", required: true },
       downloadCount: { type: "number", required: true },
       downloadsRemaining: { type: "number", required: true },

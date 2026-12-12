@@ -45,6 +45,8 @@ const config: NextConfig = {
 
   /** Enable MDX pages */
   pageExtensions: ["ts", "tsx", "md", "mdx"],
+  /** TypeScript 7 has no compiler API; `next build` type-checks via its CLI. */
+  experimental: { useTypeScriptCli: true },
 
   turbopack: {
     root: process.env.DRAUPNIR_WORKSPACE_ROOT ?? projectRoot,

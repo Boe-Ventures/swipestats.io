@@ -6,6 +6,7 @@ import type { HingeConsentState } from "@/lib/interfaces/HingeConsent";
 import { format } from "date-fns";
 import { ProfilePhotoGrid } from "../../_components/ProfilePhotoGrid";
 import { mapHingeGender } from "@/lib/utils/gender";
+import { parseHingeStringArray } from "@/lib/hinge/json-string-array";
 import {
   compareHingeTimestamps,
   tryParseHingeTimestampToDate,
@@ -159,11 +160,8 @@ export function HingeProfilePreview({
                       Company:
                     </span>
                     <span className="dark:text-foreground ml-2 text-gray-800">
-                      {typeof profile.workplaces === "string"
-                        ? (JSON.parse(profile.workplaces) as string[]).join(
-                            ", ",
-                          )
-                        : profile.workplaces}
+                      {parseHingeStringArray(profile.workplaces)?.join(", ") ??
+                        profile.workplaces}
                     </span>
                   </div>
                 )}
@@ -173,9 +171,8 @@ export function HingeProfilePreview({
                     School:
                   </span>
                   <span className="dark:text-foreground ml-2 text-gray-800">
-                    {typeof profile.schools === "string"
-                      ? (JSON.parse(profile.schools) as string[]).join(", ")
-                      : profile.schools}
+                    {parseHingeStringArray(profile.schools)?.join(", ") ??
+                      profile.schools}
                   </span>
                 </div>
               )}
@@ -235,8 +232,8 @@ export function HingeProfilePreview({
                   </span>
                 </div>
               )}
-              {user.preferences.age_min !== undefined &&
-                user.preferences.age_max !== undefined && (
+              {user.preferences.age_min != null &&
+                user.preferences.age_max != null && (
                   <div>
                     <span className="dark:text-muted-foreground font-medium text-gray-600">
                       Age:
@@ -251,7 +248,7 @@ export function HingeProfilePreview({
                     </span>
                   </div>
                 )}
-              {user.preferences.distance_miles_max !== undefined && (
+              {user.preferences.distance_miles_max != null && (
                 <div>
                   <span className="dark:text-muted-foreground font-medium text-gray-600">
                     Distance:
@@ -261,8 +258,8 @@ export function HingeProfilePreview({
                   </span>
                 </div>
               )}
-              {user.preferences.height_min !== undefined &&
-                user.preferences.height_max !== undefined &&
+              {user.preferences.height_min != null &&
+                user.preferences.height_max != null &&
                 // Only show if not default range (roughly 3' to 7')
                 (user.preferences.height_min > 92 ||
                   user.preferences.height_max < 214) && (

@@ -3,7 +3,22 @@ import { useState } from "react";
 import { parseAsStringLiteral, useQueryState } from "nuqs";
 import Link from "next/link";
 import { ArrowUpRight, BookOpen, Heart, Plus, Sparkles } from "lucide-react";
-const people = [
+type StoryEntry = {
+  date: string;
+  title: string;
+  text: string;
+  place: string;
+  reflection: string;
+};
+type Person = {
+  name: string;
+  initial: string;
+  context: string;
+  status: string;
+  color: string;
+  entries: StoryEntry[];
+};
+const people: [Person, ...Person[]] = [
   {
     name: "Mira",
     initial: "M",
@@ -60,7 +75,7 @@ export function LoveStoriesPreview() {
     ),
   );
   const [selected, setSelected] = useState(0);
-  const person = people[selected]!;
+  const person = people[selected] ?? people[0];
   const [draft, setDraft] = useState("");
   const [saved, setSaved] = useState("");
   return (

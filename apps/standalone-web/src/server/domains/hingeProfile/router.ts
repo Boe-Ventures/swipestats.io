@@ -318,7 +318,10 @@ const hingeProfileProcedures = {
         }
         const isExistingProfile = !!existingForUser;
         const uploadParams = {
-          hingeId: replaceGuest ? existingForUser!.hingeId : target.hingeId,
+          hingeId:
+            replaceGuest && existingForUser
+              ? existingForUser.hingeId
+              : target.hingeId,
           blobUrl: input.blobUrl,
           userId: ctx.session.user.id,
           timezone: detectedLocation.timeZone ?? undefined,

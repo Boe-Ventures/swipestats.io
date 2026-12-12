@@ -61,7 +61,12 @@ import {
 import { useDomain } from "@/domain/react";
 import type { RouterOutputs } from "@/domain/react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { dataProviderEnum, educationLevelEnum } from "@/server/db/schema";
+import {
+  dataProviderEnum,
+  educationLevelEnum,
+  type DataProvider,
+} from "@/server/db/schema";
+import { isOneOf } from "@/lib/utils/guards";
 import { ComparisonColumn } from "./comparison-column";
 import { getProviderConfig } from "./provider-config";
 import { PhotoLibraryDialog } from "./photo-library-dialog";
@@ -69,10 +74,7 @@ import { useGalleryUpload } from "../_hooks/useGalleryUpload";
 import { getDefaultComparisonName } from "../_lib/default-name";
 import { useSubscription } from "@/hooks/useSubscription";
 import { useUpgrade } from "@/contexts/UpgradeContext";
-import {
-  COMPOSE_PROVIDER_KEYS,
-  type ComposeProvider,
-} from "../compose-providers";
+import { COMPOSE_PROVIDER_KEYS } from "../compose-providers";
 
 type Comparison = RouterOutputs["profileCompare"]["get"];
 
@@ -116,7 +118,8 @@ export function ComparisonDetail({ comparison }: ComparisonDetailProps) {
   const [shareOpen, setShareOpen] = useState(false);
   const [addColumnOpen, setAddColumnOpen] = useState(false);
   const [libraryOpen, setLibraryOpen] = useState(false);
-  const [newColumnProvider, setNewColumnProvider] = useState<string>("TINDER");
+  const [newColumnProvider, setNewColumnProvider] =
+    useState<DataProvider>("TINDER");
 
   const form = useForm<SettingsFormValues>({
     resolver: zodResolver(settingsFormSchema),
@@ -182,8 +185,7 @@ export function ComparisonDetail({ comparison }: ComparisonDetailProps) {
   const handleAddColumn = () => {
     addColumnMutation.mutate({
       comparisonId: comparison.id,
-      dataProvider:
-        newColumnProvider as (typeof dataProviderEnum.enumValues)[number],
+      dataProvider: newColumnProvider,
     });
   };
 
@@ -194,9 +196,10 @@ export function ComparisonDetail({ comparison }: ComparisonDetailProps) {
   const { effectiveTier } = useSubscription();
   const { openUpgradeModal } = useUpgrade();
   const isPaid = effectiveTier === "PLUS" || effectiveTier === "ELITE";
-  const canCompose = (COMPOSE_PROVIDER_KEYS as readonly string[]).includes(
-    newColumnProvider,
-  );
+  const composeProvider = isOneOf(COMPOSE_PROVIDER_KEYS, newColumnProvider)
+    ? newColumnProvider
+    : null;
+  const canCompose = composeProvider !== null;
 
   const composeColumnMutation = useMutation(
     domain.profileCompose.compose.mutationOptions({
@@ -217,12 +220,13 @@ export function ComparisonDetail({ comparison }: ComparisonDetailProps) {
   );
 
   const handleComposeColumn = () => {
+    if (!composeProvider) return;
     if (!isPaid) {
       openUpgradeModal({ feature: "aiRoast" });
       return;
     }
     composeColumnMutation.mutate({
-      provider: newColumnProvider as ComposeProvider,
+      provider: composeProvider,
       comparisonId: comparison.id,
     });
   };
@@ -281,7 +285,8 @@ export function ComparisonDetail({ comparison }: ComparisonDetailProps) {
 
     const reordered = [...cols];
     const [moved] = reordered.splice(index, 1);
-    reordered.splice(target, 0, moved!);
+    if (!moved) return;
+    reordered.splice(target, 0, moved);
 
     reorderColumnsMutation.mutate({
       comparisonId: comparison.id,
@@ -469,6 +474,8 @@ export function ComparisonDetail({ comparison }: ComparisonDetailProps) {
     e.target.value = "";
     void handleEmptyStateUpload(files);
   };
+
+  const [firstColumn] = comparison.columns;
 
   return (
     <div className="space-y-6">
@@ -677,8 +684,8 @@ export function ComparisonDetail({ comparison }: ComparisonDetailProps) {
 
       {/* Mobile: Tabs */}
       <div className="lg:hidden">
-        {comparison.columns.length > 0 ? (
-          <Tabs defaultValue={comparison.columns[0]!.id}>
+        {firstColumn ? (
+          <Tabs defaultValue={firstColumn.id}>
             <TabsList className="w-full">
               {comparison.columns.map((column) => (
                 <TabsTrigger
