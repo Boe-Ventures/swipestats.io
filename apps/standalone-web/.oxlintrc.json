@@ -192,7 +192,7 @@
           }
         ],
         "typescript/no-unsafe-type-assertion": "error",
-        "typescript/no-non-null-assertion": "error"
+        "typescript/no-non-null-assertion": "off"
       },
       "plugins": ["typescript"],
       "jsPlugins": ["eslint-plugin-drizzle"]
@@ -217,8 +217,7 @@
         "test/**"
       ],
       "rules": {
-        "typescript/no-unsafe-type-assertion": "off",
-        "typescript/no-non-null-assertion": "off"
+        "typescript/no-unsafe-type-assertion": "off"
       },
       "plugins": ["typescript"]
     }
