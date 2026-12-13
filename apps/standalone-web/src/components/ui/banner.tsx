@@ -1,4 +1,4 @@
-import { XMarkIcon } from "@heroicons/react/20/solid";
+import { X } from "lucide-react";
 import Link from "next/link";
 
 import { cn } from "@/components/ui/lib/utils";
@@ -168,7 +168,7 @@ export function Banner({
             )}
           >
             <span className="sr-only">Dismiss</span>
-            <XMarkIcon
+            <X
               aria-hidden="true"
               className="dark:text-foreground size-5 text-gray-900"
             />

@@ -2,17 +2,17 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { withInternalUtm } from "@/lib/cta-links";
 import {
-  ArrowRightIcon,
-  ArrowTopRightOnSquareIcon,
-  ChartPieIcon,
-  CheckCircleIcon,
-  ClockIcon,
-  EnvelopeIcon,
-  GlobeAltIcon,
+  ArrowRight,
+  ExternalLink,
+  ChartPie,
+  CircleCheck,
+  Clock,
+  Mail,
+  Globe,
   LinkIcon,
-  LockClosedIcon,
-  ShieldCheckIcon,
-} from "@heroicons/react/20/solid";
+  Lock,
+  ShieldCheck,
+} from "lucide-react";
 import { cn } from "@/components/ui/lib/utils";
 import {
   Eyebrow,
@@ -69,7 +69,7 @@ function HeroSection() {
               className={marketingButton({ variant: "primary", size: "lg" })}
             >
               Pick your app
-              <ArrowRightIcon className="h-4 w-4" />
+              <ArrowRight className="h-4 w-4" />
             </Link>
             <TrackedDataRequestLink
               event="reminder"
@@ -81,7 +81,7 @@ function HeroSection() {
             </TrackedDataRequestLink>
           </div>
           <p className="dark:text-muted-foreground mt-[18px] flex flex-wrap items-center gap-2 text-[13px] text-gray-500">
-            <LockClosedIcon className="dark:text-muted-foreground h-[15px] w-[15px] text-gray-400" />
+            <Lock className="dark:text-muted-foreground h-[15px] w-[15px] text-gray-400" />
             Already have your export file?
             <TrackedDataRequestLink
               event="upload"
@@ -110,19 +110,19 @@ function FlowSection() {
       n: 1,
       title: "Request your export",
       body: "Open your dating app or its website and submit a data request. It takes about two minutes.",
-      badge: { icon: ClockIcon, label: "~2 min to submit" },
+      badge: { icon: Clock, label: "~2 min to submit" },
     },
     {
       n: 2,
       title: "Wait for the email",
       body: "The app or support team emails your export. Tinder and Hinge are usually quick; Raya and Bumble can take longer.",
-      badge: { icon: EnvelopeIcon, label: "24–48 hrs · manual requests vary" },
+      badge: { icon: Mail, label: "24–48 hrs · manual requests vary" },
     },
     {
       n: 3,
       title: "Upload to SwipeStats",
       body: "Drop the file in. We strip your name, email & phone in your browser, then show your insights.",
-      badge: { icon: CheckCircleIcon, label: "Instant & free" },
+      badge: { icon: CircleCheck, label: "Instant & free" },
     },
   ];
   return (
@@ -155,7 +155,7 @@ function FlowSection() {
                 </span>
                 {i < steps.length - 1 && (
                   <div className="dark:border-border dark:bg-card dark:text-muted-foreground absolute top-1/2 -right-[11px] z-[2] hidden h-[22px] w-[22px] -translate-y-1/2 place-items-center rounded-full border border-gray-200 bg-white text-gray-400 md:grid">
-                    <ArrowRightIcon className="h-[13px] w-[13px]" />
+                    <ArrowRight className="h-[13px] w-[13px]" />
                   </div>
                 )}
               </div>
@@ -194,7 +194,7 @@ function PrivacySection() {
       <div className="mx-auto max-w-[1216px] px-6 lg:px-8">
         <div className="grid grid-cols-1 items-center gap-5 rounded-3xl border border-rose-600/20 bg-rose-50 px-9 py-[30px] md:grid-cols-[auto_1fr_auto] md:gap-7 dark:bg-rose-950/40">
           <div className="grid h-14 w-14 flex-none place-items-center rounded-2xl bg-rose-600 shadow-[0_1px_2px_oklch(0.5_0.2_17/0.3),0_12px_28px_oklch(0.5_0.2_17/0.22)]">
-            <ShieldCheckIcon className="h-[30px] w-[30px] text-white" />
+            <ShieldCheck className="h-[30px] w-[30px] text-white" />
           </div>
           <div>
             <h3 className="dark:text-foreground text-[19px] font-bold tracking-[-0.02em] text-gray-900">
@@ -215,7 +215,7 @@ function PrivacySection() {
             className={marketingButton({ variant: "ghost" })}
           >
             See the code
-            <ArrowTopRightOnSquareIcon className="h-4 w-4" />
+            <ExternalLink className="h-4 w-4" />
           </a>
         </div>
       </div>
@@ -228,13 +228,13 @@ function PrivacySection() {
 function AfterSection() {
   const cards = [
     {
-      icon: ChartPieIcon,
+      icon: ChartPie,
       title: "Your personal insights",
       body: "Swipe patterns, match rate, response times, and how you stack up against everyone else. Visualized.",
       link: { label: "See a demo dashboard →", href: "/demo" },
     },
     {
-      icon: GlobeAltIcon,
+      icon: Globe,
       title: "Compare with friends",
       body: "Your profile becomes a shareable page. Send it to friends and compare your dating stats side by side.",
       link: { label: "How sharing works →", href: UPLOAD_HREF },

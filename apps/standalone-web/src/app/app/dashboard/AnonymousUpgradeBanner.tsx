@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { XMarkIcon } from "@heroicons/react/20/solid";
+import { X } from "lucide-react";
 import { useSubscription } from "@/hooks/useSubscription";
 import { ConversionModal } from "./ConversionModal";
 
@@ -42,7 +42,7 @@ export function AnonymousUpgradeBanner() {
           className="absolute right-4 p-2 focus-visible:-outline-offset-4"
         >
           <span className="sr-only">Dismiss</span>
-          <XMarkIcon
+          <X
             aria-hidden="true"
             className="dark:text-muted-foreground size-4 text-gray-500"
           />

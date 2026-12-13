@@ -5,13 +5,13 @@ import Image from "next/image";
 import Link from "next/link";
 import { withInternalUtm } from "@/lib/cta-links";
 import {
-  ArrowTopRightOnSquareIcon,
-  CheckIcon,
-  ClockIcon,
-  EnvelopeIcon,
-  DevicePhoneMobileIcon,
-  ExclamationTriangleIcon,
-} from "@heroicons/react/20/solid";
+  ExternalLink,
+  Check,
+  Clock,
+  Mail,
+  Smartphone,
+  TriangleAlert,
+} from "lucide-react";
 import { cn } from "@/components/ui/lib/utils";
 import { useAnalytics } from "@/contexts/AnalyticsProvider";
 import { marketingButton } from "../_components/marketing-ui";
@@ -108,7 +108,7 @@ function InlineCode({ children }: { children: React.ReactNode }) {
 
 type Chip = {
   label: string;
-  icon: typeof CheckIcon;
+  icon: typeof Check;
   variant?: "good" | "warn";
 };
 
@@ -152,9 +152,9 @@ const providers: [Provider, ...Provider[]] = [
       </>
     ),
     chips: [
-      { label: "Beginner friendly", icon: CheckIcon, variant: "good" },
-      { label: "Arrives in 24–48 hours", icon: ClockIcon },
-      { label: "Delivered by email", icon: EnvelopeIcon },
+      { label: "Beginner friendly", icon: Check, variant: "good" },
+      { label: "Arrives in 24–48 hours", icon: Clock },
+      { label: "Delivered by email", icon: Mail },
     ],
     steps: [
       {
@@ -241,9 +241,9 @@ const providers: [Provider, ...Provider[]] = [
     numberInk: "#fff",
     sub: "Requested inside the app, in Account settings.",
     chips: [
-      { label: "Done in the Hinge app", icon: DevicePhoneMobileIcon },
-      { label: "Arrives in 24–48 hours", icon: ClockIcon },
-      { label: "Delivered by email", icon: EnvelopeIcon },
+      { label: "Done in the Hinge app", icon: Smartphone },
+      { label: "Arrives in 24–48 hours", icon: Clock },
+      { label: "Delivered by email", icon: Mail },
     ],
     steps: [
       {
@@ -311,10 +311,10 @@ const providers: [Provider, ...Provider[]] = [
     chips: [
       {
         label: "Can take up to 30 days",
-        icon: ExclamationTriangleIcon,
+        icon: TriangleAlert,
         variant: "warn",
       },
-      { label: "Via support form", icon: EnvelopeIcon },
+      { label: "Via support form", icon: Mail },
     ],
     steps: [
       {
@@ -393,9 +393,9 @@ const providers: [Provider, ...Provider[]] = [
     numberInk: "#fff",
     sub: "Requested manually from Raya support and delivered as a ZIP archive.",
     chips: [
-      { label: "Manual support request", icon: EnvelopeIcon },
-      { label: "Timing varies", icon: ClockIcon },
-      { label: "Delivered as a ZIP", icon: CheckIcon, variant: "good" },
+      { label: "Manual support request", icon: Mail },
+      { label: "Timing varies", icon: Clock },
+      { label: "Delivered as a ZIP", icon: Check, variant: "good" },
     ],
     steps: [
       {
@@ -657,7 +657,7 @@ function ProviderPanel({ provider }: { provider: Provider }) {
             style={{ background: provider.accent, color: ctaInk }}
           >
             {provider.primaryCta.label}
-            <ArrowTopRightOnSquareIcon className="h-4 w-4" />
+            <ExternalLink className="h-4 w-4" />
           </a>
           <Link
             href={withInternalUtm(provider.secondaryCta.href, {

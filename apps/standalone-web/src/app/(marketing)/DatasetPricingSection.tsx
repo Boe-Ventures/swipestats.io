@@ -1,7 +1,6 @@
 "use client";
 
-import { CheckIcon } from "@heroicons/react/20/solid";
-import { Loader2 } from "lucide-react";
+import { Loader2, Check } from "lucide-react";
 import { cn } from "@/components/ui/lib/utils";
 import { useDomain } from "@/domain/react";
 import { useMutation } from "@tanstack/react-query";
@@ -165,7 +164,7 @@ export function DatasetPricingSection() {
                 >
                   {tier.features.map((feature) => (
                     <li key={feature} className="flex gap-x-3">
-                      <CheckIcon
+                      <Check
                         className="h-6 w-5 flex-none text-rose-600 dark:text-rose-400"
                         aria-hidden="true"
                       />

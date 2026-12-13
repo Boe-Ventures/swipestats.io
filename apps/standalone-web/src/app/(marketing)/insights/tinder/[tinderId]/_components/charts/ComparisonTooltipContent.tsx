@@ -143,7 +143,7 @@ export function ComparisonTooltipContent({
               label="Matches"
               current={data.matches}
               previous={data.prevMatches}
-              color="hsl(4, 90%, 58%)"
+              color="var(--data-matches)"
             />
           )}
 
@@ -154,7 +154,7 @@ export function ComparisonTooltipContent({
               label="Right Swipes"
               current={data.swipeLikes}
               previous={data.prevSwipeLikes}
-              color="hsl(168, 76%, 42%)"
+              color="var(--data-likes)"
             />
           )}
 
@@ -165,7 +165,7 @@ export function ComparisonTooltipContent({
               label="Left Swipes"
               current={data.swipePasses}
               previous={data.prevSwipePasses}
-              color="hsl(45, 93%, 58%)"
+              color="var(--data-passes)"
             />
           )}
 
@@ -176,7 +176,7 @@ export function ComparisonTooltipContent({
               label="App Opens"
               current={data.appOpens}
               previous={data.prevAppOpens}
-              color="hsl(245, 58%, 51%)"
+              color="var(--data-opens)"
             />
           )}
       </div>

@@ -43,22 +43,22 @@ const chartConfig = {
   matches: {
     label: "Matches",
     // Warm coral-red for love/matches - the hero metric
-    color: "hsl(4, 90%, 58%)",
+    color: "var(--data-matches)",
   },
   swipeLikes: {
     label: "Right Swipes",
     // Vibrant teal for positive actions
-    color: "hsl(168, 76%, 42%)",
+    color: "var(--data-likes)",
   },
   swipePasses: {
     label: "Left Swipes",
     // Soft amber/gold - neutral but visible
-    color: "hsl(45, 93%, 58%)",
+    color: "var(--data-passes)",
   },
   appOpens: {
     label: "App Opens",
     // Deep indigo for activity tracking
-    color: "hsl(245, 58%, 51%)",
+    color: "var(--data-opens)",
   },
 } satisfies ChartConfig;
 
@@ -399,13 +399,13 @@ export function SwipeActivityComboChart() {
                     key={event.id}
                     x1={event.startPeriodDisplay}
                     x2={event.endPeriodDisplay}
-                    fill="var(--chart-event)"
+                    fill="var(--data-event)"
                     fillOpacity={0.08}
                     label={{
                       value: event.name,
                       position: "insideTop",
                       fontSize: 11,
-                      fill: "var(--chart-event-label)",
+                      fill: "var(--data-event)",
                     }}
                   />
                 );
@@ -414,14 +414,14 @@ export function SwipeActivityComboChart() {
                   <ReferenceLine
                     key={event.id}
                     x={event.startPeriodDisplay}
-                    stroke="var(--chart-event)"
+                    stroke="var(--data-event)"
                     strokeWidth={1.5}
                     strokeDasharray="4 4"
                     label={{
                       value: event.name,
                       position: "insideTopLeft",
                       fontSize: 12,
-                      fill: "var(--chart-event-label)",
+                      fill: "var(--data-event)",
                       fontWeight: 600,
                       offset: 5,
                     }}

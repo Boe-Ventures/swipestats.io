@@ -119,23 +119,23 @@ function formatDateRange(dateRange: DateRange | undefined): string {
   return format(dateRange.from, "LLL dd, y");
 }
 
-// Hinge brand colors - purple/pink theme
+// Series colours come from the design system data tokens
 const chartConfig = {
   matches: {
     label: "Matches",
-    color: "hsl(4, 90%, 58%)",
+    color: "var(--data-matches)",
   },
   likes: {
     label: "Likes",
-    color: "hsl(270, 70%, 60%)",
+    color: "var(--data-likes)",
   },
   rejects: {
     label: "Removes",
-    color: "hsl(0, 70%, 50%)",
+    color: "var(--data-passes)",
   },
   messagesSent: {
     label: "Messages Sent",
-    color: "hsl(168, 76%, 42%)",
+    color: "var(--data-sent)",
   },
 } satisfies ChartConfig;
 
@@ -888,13 +888,13 @@ export function MasterHingeActivityChart() {
                         key={event.id}
                         x1={event.startPeriodKey}
                         x2={event.endPeriodKey}
-                        fill="var(--chart-event)"
+                        fill="var(--data-event)"
                         fillOpacity={0.08}
                         label={{
                           value: event.name,
                           position: "insideTop",
                           fontSize: 11,
-                          fill: "var(--chart-event-label)",
+                          fill: "var(--data-event)",
                         }}
                       />
                     );
@@ -903,14 +903,14 @@ export function MasterHingeActivityChart() {
                       <ReferenceLine
                         key={event.id}
                         x={event.startPeriodKey}
-                        stroke="var(--chart-event)"
+                        stroke="var(--data-event)"
                         strokeWidth={1.5}
                         strokeDasharray="4 4"
                         label={{
                           value: event.name,
                           position: "insideTopLeft",
                           fontSize: 12,
-                          fill: "var(--chart-event-label)",
+                          fill: "var(--data-event)",
                           fontWeight: 600,
                           offset: 5,
                         }}

@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
-import { ShieldCheckIcon } from "@heroicons/react/20/solid";
+import { ShieldCheck } from "lucide-react";
 
 export function HingeEducationalContent() {
   const router = useRouter();
@@ -78,7 +78,7 @@ export function HingeEducationalContent() {
 
         {/* Privacy callout */}
         <div className="mt-4 flex items-start gap-2 rounded-md bg-purple-50 p-3 dark:bg-purple-950/40">
-          <ShieldCheckIcon className="h-5 w-5 shrink-0 text-purple-600 dark:text-purple-400" />
+          <ShieldCheck className="h-5 w-5 shrink-0 text-purple-600 dark:text-purple-400" />
           <p className="text-xs text-purple-800 dark:text-purple-200">
             <strong>Privacy first:</strong> Direct identifiers (name, email,
             phone, username) are stripped in your browser before upload. Your

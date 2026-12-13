@@ -1,28 +1,28 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import {
-  AcademicCapIcon,
-  ArrowRightIcon,
-  ArrowDownTrayIcon,
-  BeakerIcon,
-  ChartBarIcon,
-  ChartPieIcon,
-  CheckIcon,
-  ClockIcon,
-  CodeBracketSquareIcon,
-  CpuChipIcon,
-  DocumentDuplicateIcon,
-  DocumentTextIcon,
-  NewspaperIcon,
-  PlayCircleIcon,
-  PresentationChartLineIcon,
-  ShieldCheckIcon,
-  UsersIcon,
-  VideoCameraIcon,
-  DocumentArrowUpIcon,
-  PlusIcon,
-  XCircleIcon,
-} from "@heroicons/react/24/solid";
+  GraduationCap,
+  ArrowRight,
+  Download,
+  FlaskConical,
+  ChartColumn,
+  ChartPie,
+  Check,
+  Clock,
+  SquareCode,
+  Cpu,
+  Files,
+  FileText,
+  Newspaper,
+  CirclePlay,
+  Presentation,
+  ShieldCheck,
+  Users,
+  Video,
+  FileUp,
+  Plus,
+  CircleX,
+} from "lucide-react";
 import { cn } from "@/components/ui/lib/utils";
 import {
   Eyebrow,
@@ -268,14 +268,14 @@ function HeroSection() {
                 className={marketingButton({ variant: "primary", size: "lg" })}
               >
                 Browse datasets
-                <ArrowRightIcon className="h-4 w-4" />
+                <ArrowRight className="h-4 w-4" />
               </Link>
               <Link
                 href={SAMPLE_DOWNLOAD}
                 target="_blank"
                 className={marketingButton({ variant: "ghost", size: "lg" })}
               >
-                <ArrowDownTrayIcon className="h-4 w-4" />
+                <Download className="h-4 w-4" />
                 Download free sample
               </Link>
             </div>
@@ -311,10 +311,10 @@ function HeroSection() {
 
 function LogoStrip() {
   const logos = [
-    { icon: AcademicCapIcon, label: "University of Chicago" },
-    { icon: VideoCameraIcon, label: "YouTube creators" },
-    { icon: DocumentArrowUpIcon, label: "Data journalists" },
-    { icon: UsersIcon, label: "Data scientists" },
+    { icon: GraduationCap, label: "University of Chicago" },
+    { icon: Video, label: "YouTube creators" },
+    { icon: FileUp, label: "Data journalists" },
+    { icon: Users, label: "Data scientists" },
   ];
   return (
     <section className="dark:border-border dark:bg-background border-y border-gray-200 bg-gray-50 py-14">
@@ -343,22 +343,22 @@ function LogoStrip() {
 function ValueSection() {
   const valueProps = [
     {
-      icon: ChartPieIcon,
+      icon: ChartPie,
       title: "Observed, not claimed",
       body: "Daily swipe, match, and message counts from users’ Tinder exports, ready for longitudinal analysis.",
     },
     {
-      icon: ShieldCheckIcon,
+      icon: ShieldCheck,
       title: "Anonymized & consent-based",
       body: "Profiles are voluntarily uploaded by their owners. Purchased exports omit account links, original bios, photos, and raw conversation text.",
     },
     {
-      icon: DocumentDuplicateIcon,
+      icon: Files,
       title: "Rich, computed data model",
       body: "Profile fields, computed statistics, daily usage records, and match counts in one JSONL record per profile.",
     },
     {
-      icon: ClockIcon,
+      icon: Clock,
       title: "Continuously refreshed",
       body: "New profiles arrive every week as users upload their exports. Fresh tiers ship the most recent activity available.",
     },
@@ -416,7 +416,7 @@ function ValueSection() {
                   key={t}
                   className="dark:text-muted-foreground flex items-start gap-2.5 text-[14.5px] text-gray-700"
                 >
-                  <XCircleIcon className="dark:text-muted-foreground mt-px h-[18px] w-[18px] flex-none text-gray-400" />
+                  <CircleX className="dark:text-muted-foreground mt-px h-[18px] w-[18px] flex-none text-gray-400" />
                   {t}
                 </li>
               ))}
@@ -432,7 +432,7 @@ function ValueSection() {
                   key={t}
                   className="dark:text-muted-foreground flex items-start gap-2.5 text-[14.5px] text-gray-700"
                 >
-                  <CheckIcon className="mt-px h-[18px] w-[18px] flex-none text-rose-600 dark:text-rose-400" />
+                  <Check className="mt-px h-[18px] w-[18px] flex-none text-rose-600 dark:text-rose-400" />
                   {t}
                 </li>
               ))}
@@ -589,7 +589,7 @@ function SchemaSection() {
                 className={marketingButton({ variant: "primary" })}
               >
                 Preview sample fields
-                <ArrowRightIcon className="h-4 w-4" />
+                <ArrowRight className="h-4 w-4" />
               </Link>
               <Link
                 href={SAMPLE_DOWNLOAD}
@@ -658,7 +658,7 @@ function DashboardSection() {
             <span className="hidden min-[360px]:inline">
               Download the free sample profile
             </span>
-            <ArrowRightIcon className="h-4 w-4" />
+            <ArrowRight className="h-4 w-4" />
           </Link>
         </div>
       </div>
@@ -704,7 +704,7 @@ function UseCaseVisual({ kind }: { kind: UseCaseVisualKind }) {
         <div className="relative flex h-full flex-col justify-between">
           <div className="flex items-center justify-between">
             <span className="inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-1 font-mono text-[11px] text-white/75">
-              <PlayCircleIcon className="h-4 w-4 text-rose-300" />
+              <CirclePlay className="h-4 w-4 text-rose-300" />
               video analysis
             </span>
             <span className="font-mono text-[11px] text-white/45">
@@ -734,7 +734,7 @@ function UseCaseVisual({ kind }: { kind: UseCaseVisualKind }) {
         <div className="relative grid h-full grid-cols-[minmax(0,1fr)_112px] gap-4 sm:grid-cols-[1fr_150px] sm:gap-5">
           <div className="dark:border-border dark:bg-card flex min-w-0 flex-col justify-between rounded-[14px] border border-gray-200 bg-white p-3 shadow-[0_1px_2px_oklch(0.2_0.02_286/0.04)] sm:p-4">
             <div className="flex min-w-0 items-center gap-2">
-              <DocumentTextIcon className="h-5 w-5 text-rose-600 dark:text-rose-400" />
+              <FileText className="h-5 w-5 text-rose-600 dark:text-rose-400" />
               <span className="dark:text-muted-foreground truncate font-mono text-[11px] tracking-[0.06em] text-gray-500 uppercase">
                 manuscript figure
               </span>
@@ -750,7 +750,7 @@ function UseCaseVisual({ kind }: { kind: UseCaseVisualKind }) {
           </div>
           <div className="self-end">
             <div className="dark:text-muted-foreground mb-2 flex items-center gap-2 text-[12px] font-semibold text-gray-500">
-              <PresentationChartLineIcon className="h-4 w-4" />
+              <Presentation className="h-4 w-4" />
               effect size
             </div>
             <MiniBars values={[36, 51, 44, 67, 72, 58]} tone="teal" />
@@ -767,7 +767,7 @@ function UseCaseVisual({ kind }: { kind: UseCaseVisualKind }) {
         <div className="relative grid h-full grid-cols-[minmax(0,1fr)_108px] gap-4 sm:grid-cols-[1fr_132px] sm:gap-5">
           <div className="flex min-w-0 flex-col justify-between">
             <span className="dark:border-border dark:bg-card dark:text-muted-foreground inline-flex w-fit items-center gap-2 rounded-full border border-gray-200 bg-white px-3 py-1 font-mono text-[11px] text-gray-500">
-              <NewspaperIcon className="h-4 w-4 text-rose-600 dark:text-rose-400" />
+              <Newspaper className="h-4 w-4 text-rose-600 dark:text-rose-400" />
               data story
             </span>
             <div>
@@ -787,7 +787,7 @@ function UseCaseVisual({ kind }: { kind: UseCaseVisualKind }) {
             </div>
           </div>
           <div className="relative flex items-end justify-center">
-            <ChartBarIcon className="absolute top-2 right-1 h-5 w-5 text-amber-500" />
+            <ChartColumn className="absolute top-2 right-1 h-5 w-5 text-amber-500" />
             <MiniBars values={[32, 48, 64, 38, 82]} tone="amber" />
           </div>
         </div>
@@ -801,7 +801,7 @@ function UseCaseVisual({ kind }: { kind: UseCaseVisualKind }) {
       <div className="relative grid h-full grid-cols-[minmax(0,1fr)_108px] gap-4 sm:grid-cols-[1fr_138px] sm:gap-5">
         <div className="flex min-w-0 flex-col justify-between">
           <span className="inline-flex w-fit items-center gap-2 rounded-full bg-white/10 px-3 py-1 font-mono text-[11px] text-white/70">
-            <CodeBracketSquareIcon className="h-4 w-4 text-teal-300" />
+            <SquareCode className="h-4 w-4 text-teal-300" />
             notebook.ipynb
           </span>
           <div className="font-mono text-[12px] leading-[1.7] text-white/70">
@@ -821,7 +821,7 @@ function UseCaseVisual({ kind }: { kind: UseCaseVisualKind }) {
         </div>
         <div className="self-end rounded-[14px] border border-white/10 bg-white/[0.06] p-3">
           <div className="mb-3 flex items-center justify-between">
-            <ChartPieIcon className="h-5 w-5 text-rose-300" />
+            <ChartPie className="h-5 w-5 text-rose-300" />
             <span className="font-mono text-[10px] text-white/40">run 12</span>
           </div>
           <MiniBars values={[40, 58, 45, 76, 64, 86]} tone="rose" />
@@ -963,7 +963,7 @@ function AITrainingSection() {
           <div className="relative grid items-center gap-10 lg:grid-cols-[1.05fr_0.95fr] lg:gap-16">
             <div>
               <span className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/[0.07] px-3 py-1.5 text-[12px] font-semibold text-rose-200">
-                <CpuChipIcon className="h-4 w-4" />
+                <Cpu className="h-4 w-4" />
                 AI training &amp; evaluation
               </span>
               <h2 className="mt-5 max-w-[640px] text-[clamp(32px,4.5vw,52px)] leading-[1.04] font-bold tracking-[-0.035em] text-balance">
@@ -984,7 +984,7 @@ function AITrainingSection() {
                   })}
                 >
                   Explore AI data
-                  <ArrowRightIcon className="h-4 w-4" />
+                  <ArrowRight className="h-4 w-4" />
                 </Link>
                 <a
                   href="mailto:kris@swipestats.io?subject=AI%20training%20data%20inquiry"
@@ -1007,7 +1007,7 @@ function AITrainingSection() {
                 <span className="dark:text-muted-foreground font-mono text-[11px] tracking-[0.08em] text-gray-400 uppercase">
                   Custom dataset layers
                 </span>
-                <BeakerIcon className="h-5 w-5 text-rose-300" />
+                <FlaskConical className="h-5 w-5 text-rose-300" />
               </div>
               <div className="space-y-2 p-2 pt-3">
                 {layers.map((layer, index) => (
@@ -1275,7 +1275,7 @@ function FAQSection() {
             >
               <summary className="dark:text-foreground flex cursor-pointer list-none items-center justify-between gap-5 py-[22px] text-[16.5px] font-semibold text-gray-900 [&::-webkit-details-marker]:hidden">
                 {f.q}
-                <PlusIcon className="h-[22px] w-[22px] flex-none text-rose-600 transition-transform group-open:rotate-45 dark:text-rose-400" />
+                <Plus className="h-[22px] w-[22px] flex-none text-rose-600 transition-transform group-open:rotate-45 dark:text-rose-400" />
               </summary>
               <div className="dark:text-muted-foreground max-w-[760px] pb-6 text-[14.5px] leading-[1.7] text-gray-600">
                 {f.a}

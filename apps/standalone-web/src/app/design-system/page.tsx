@@ -1,11 +1,5 @@
 import Link from "next/link";
-import {
-  ArrowRightIcon,
-  BoltIcon,
-  CheckIcon,
-  FaceFrownIcon,
-  SparklesIcon,
-} from "@heroicons/react/20/solid";
+import { ArrowRight, Zap, Check, Frown, Sparkles } from "lucide-react";
 import { cn } from "@/components/ui/lib/utils";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { SmartLink } from "@/components/ui/smart-link";
@@ -569,7 +563,7 @@ export default function DesignSystemPage() {
                   })}
                 >
                   Primary lg
-                  <ArrowRightIcon className="h-4 w-4" />
+                  <ArrowRight className="h-4 w-4" />
                 </button>
                 <button className={marketingButton({ variant: "ghost" })}>
                   Ghost
@@ -613,7 +607,7 @@ export default function DesignSystemPage() {
                 note="ButtonLink = link styled as a button (icon+text safe). Button loading renders <Spinner>. The render prop composes another element. SmartLink = inline text link."
               >
                 <ButtonLink href="/upload" size="sm">
-                  <ArrowRightIcon className="h-4 w-4" />
+                  <ArrowRight className="h-4 w-4" />
                   ButtonLink
                 </ButtonLink>
                 <Button size="sm" loading>
@@ -777,11 +771,11 @@ export default function DesignSystemPage() {
                 note="golden.css .cohort (top/good/mid). Candidate: <CohortBadge>."
               >
                 <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-300 bg-amber-50 px-3 py-1 text-[12.5px] font-semibold whitespace-nowrap text-amber-700 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-400">
-                  <SparklesIcon className="h-3.5 w-3.5" />
+                  <Sparkles className="h-3.5 w-3.5" />
                   Top 10% of men
                 </span>
                 <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-300 bg-emerald-50 px-3 py-1 text-[12.5px] font-semibold text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-400">
-                  <CheckIcon className="h-3.5 w-3.5" />
+                  <Check className="h-3.5 w-3.5" />
                   Above average
                 </span>
               </Specimen>
@@ -965,7 +959,7 @@ export default function DesignSystemPage() {
               >
                 <div className="w-full">
                   <ErrorState
-                    icon={<FaceFrownIcon />}
+                    icon={<Frown />}
                     eyebrow="404"
                     title="Page not found"
                     message="That page slipped through the cracks."
@@ -1228,10 +1222,10 @@ export default function DesignSystemPage() {
                     ]}
                   />
                   <div className="flex flex-wrap gap-2">
-                    <CohortBadge tier="top" icon={<SparklesIcon />}>
+                    <CohortBadge tier="top" icon={<Sparkles />}>
                       Top 10% of men
                     </CohortBadge>
-                    <CohortBadge tier="good" icon={<CheckIcon />}>
+                    <CohortBadge tier="good" icon={<Check />}>
                       Above average
                     </CohortBadge>
                     <CohortBadge tier="mid">Median</CohortBadge>
@@ -1354,7 +1348,7 @@ export default function DesignSystemPage() {
               >
                 <div className="flex w-full flex-col gap-4">
                   <UpsellCard
-                    icon={<BoltIcon />}
+                    icon={<Zap />}
                     title="Unlock percentile rankings"
                     description="See exactly where you land against every cohort."
                     action={

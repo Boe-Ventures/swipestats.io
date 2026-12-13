@@ -1,6 +1,6 @@
 "use client";
 
-import { ShieldCheckIcon } from "@heroicons/react/20/solid";
+import { ShieldCheck } from "lucide-react";
 import { useRouter } from "next/navigation";
 
 import { Button } from "@/components/ui/button";
@@ -52,7 +52,7 @@ export function RayaEducationalContent() {
         </ol>
 
         <div className="dark:bg-muted mt-4 flex items-start gap-2 rounded-md bg-gray-100 p-3">
-          <ShieldCheckIcon className="dark:text-foreground h-5 w-5 shrink-0 text-gray-900" />
+          <ShieldCheck className="dark:text-foreground h-5 w-5 shrink-0 text-gray-900" />
           <p className="dark:text-muted-foreground text-xs text-gray-700">
             <strong>Format-aware privacy:</strong> Raya does not include
             conversation IDs or received messages in this export. SwipeStats

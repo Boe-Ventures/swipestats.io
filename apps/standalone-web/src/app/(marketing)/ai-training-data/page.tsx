@@ -1,19 +1,19 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import {
-  ArrowDownTrayIcon,
-  ArrowRightIcon,
-  BeakerIcon,
-  ChatBubbleLeftRightIcon,
-  CheckCircleIcon,
-  CircleStackIcon,
-  ClockIcon,
-  CodeBracketSquareIcon,
-  CpuChipIcon,
-  DocumentCheckIcon,
-  LockClosedIcon,
-  ShieldCheckIcon,
-} from "@heroicons/react/24/solid";
+  Download,
+  ArrowRight,
+  FlaskConical,
+  MessagesSquare,
+  CircleCheck,
+  Database,
+  Clock,
+  SquareCode,
+  Cpu,
+  FileCheck,
+  Lock,
+  ShieldCheck,
+} from "lucide-react";
 
 import { CtaBand } from "../_components/CtaBand";
 import {
@@ -188,7 +188,7 @@ function HeroSection() {
         <div className="grid items-center gap-12 lg:grid-cols-[1.04fr_0.96fr] lg:gap-16">
           <div>
             <span className="inline-flex items-center gap-2 rounded-full border border-rose-600/20 bg-rose-50 px-3 py-1.5 text-[13px] font-semibold text-rose-700 dark:bg-rose-950/40 dark:text-rose-400">
-              <CpuChipIcon className="h-4 w-4" />
+              <Cpu className="h-4 w-4" />
               AI training &amp; evaluation data
             </span>
             <h1 className="dark:text-foreground mt-6 max-w-[720px] text-[clamp(42px,6vw,70px)] leading-[1.01] font-bold tracking-[-0.04em] text-balance text-gray-950">
@@ -205,14 +205,14 @@ function HeroSection() {
                 className={marketingButton({ variant: "primary", size: "lg" })}
               >
                 Discuss your dataset
-                <ArrowRightIcon className="h-4 w-4" />
+                <ArrowRight className="h-4 w-4" />
               </a>
               <Link
                 href={SAMPLE_DOWNLOAD}
                 target="_blank"
                 className={marketingButton({ variant: "ghost", size: "lg" })}
               >
-                <ArrowDownTrayIcon className="h-4 w-4" />
+                <Download className="h-4 w-4" />
                 Download sample
               </Link>
             </div>
@@ -249,25 +249,25 @@ function HeroSection() {
 function UseCasesSection() {
   const useCases = [
     {
-      icon: ChatBubbleLeftRightIcon,
+      icon: MessagesSquare,
       eyebrow: "Post-training",
       title: "Adapt models to real social conversation",
       body: "Use naturally occurring dialogue structure, message direction, timing, and language context to develop systems that handle human conversation with more nuance.",
     },
     {
-      icon: BeakerIcon,
+      icon: FlaskConical,
       eyebrow: "Evaluation",
       title: "Build domain-specific tests",
       body: "Create held-out evaluations for social reasoning, conversation continuity, ambiguous intent, and privacy-preserving behavior in a high-context domain.",
     },
     {
-      icon: ShieldCheckIcon,
+      icon: ShieldCheck,
       eyebrow: "Trust & safety",
       title: "Study sensitive interaction patterns",
       body: "Develop approved datasets for moderation, redaction, and safety research with explicit provenance and a documented handling boundary.",
     },
     {
-      icon: CircleStackIcon,
+      icon: Database,
       eyebrow: "Behavior modeling",
       title: "Connect language to longitudinal context",
       body: "Pair conversation structure with activity, match history, response timing, and profile context for richer modeling and analysis.",
@@ -312,24 +312,24 @@ function UseCasesSection() {
 function DataLayersSection() {
   const layers = [
     {
-      icon: DocumentCheckIcon,
+      icon: FileCheck,
       title: "Profile context",
       fields: "Age, geography, interests, preferences, and account history",
     },
     {
-      icon: ClockIcon,
+      icon: Clock,
       title: "Longitudinal behavior",
       fields:
         "Daily usage, swipes, matches, activity windows, and response timing",
     },
     {
-      icon: ChatBubbleLeftRightIcon,
+      icon: MessagesSquare,
       title: "Conversation structure",
       fields:
         "Message order, direction, language, duration, and engagement metadata",
     },
     {
-      icon: CodeBracketSquareIcon,
+      icon: SquareCode,
       title: "Approved text fields",
       fields:
         "Redacted profile and message text where the engagement allows it",
@@ -358,7 +358,7 @@ function DataLayersSection() {
               className="mt-7 inline-flex items-center gap-2 text-[14px] font-semibold text-rose-600 hover:text-rose-700 dark:text-rose-400 dark:hover:text-rose-400"
             >
               Inspect the public sample
-              <ArrowRightIcon className="h-4 w-4" />
+              <ArrowRight className="h-4 w-4" />
             </Link>
           </div>
 
@@ -405,7 +405,7 @@ function GovernanceSection() {
       <div className="mx-auto grid max-w-[1216px] gap-12 px-6 lg:grid-cols-[0.9fr_1.1fr] lg:gap-16 lg:px-8">
         <div>
           <span className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/[0.06] px-3 py-1.5 text-[12px] font-semibold text-rose-200">
-            <LockClosedIcon className="h-4 w-4" />
+            <Lock className="h-4 w-4" />
             Provenance &amp; governance
           </span>
           <h2 className="mt-5 text-[clamp(32px,4.5vw,52px)] leading-[1.04] font-bold tracking-[-0.035em] text-balance">
@@ -422,7 +422,7 @@ function GovernanceSection() {
           <div className="space-y-4">
             {safeguards.map((item) => (
               <div key={item} className="flex gap-3">
-                <CheckCircleIcon className="mt-0.5 h-5 w-5 flex-none text-rose-300" />
+                <CircleCheck className="mt-0.5 h-5 w-5 flex-none text-rose-300" />
                 <span className="text-[14.5px] leading-6 text-gray-300">
                   {item}
                 </span>

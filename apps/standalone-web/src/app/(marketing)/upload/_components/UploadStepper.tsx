@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { CheckIcon } from "@heroicons/react/20/solid";
+import { Check } from "lucide-react";
 import { cn } from "@/components/ui";
 
 type StepStatus = "complete" | "current" | "upcoming";
@@ -39,7 +39,7 @@ function StepCircle({
           "flex flex-shrink-0 items-center justify-center rounded-full bg-rose-600 text-white transition-colors hover:bg-rose-700",
         )}
       >
-        <CheckIcon className={iconSize} />
+        <Check className={iconSize} />
         <span className="sr-only">{step.name}</span>
       </Link>
     );

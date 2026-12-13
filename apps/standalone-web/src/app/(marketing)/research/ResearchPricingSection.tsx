@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
-import { CheckIcon } from "@heroicons/react/20/solid";
+import { Check } from "lucide-react";
 import { cn } from "@/components/ui/lib/utils";
 import { useDomain } from "@/domain/react";
 import { useMutation, useQuery } from "@tanstack/react-query";
@@ -198,7 +198,7 @@ function TierCard({
                 : "dark:text-muted-foreground text-gray-700",
             )}
           >
-            <CheckIcon className="mt-px h-[18px] w-[18px] flex-none text-rose-600 dark:text-rose-400" />
+            <Check className="mt-px h-[18px] w-[18px] flex-none text-rose-600 dark:text-rose-400" />
             {feature}
           </li>
         ))}

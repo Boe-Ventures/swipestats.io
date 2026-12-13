@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { CheckCircleIcon } from "@heroicons/react/20/solid";
+import { CircleCheck } from "lucide-react";
 import { cn } from "@/components/ui/lib/utils";
 import type { NewsletterSource, TopicKey } from "@/lib/validators";
 import { useNewsletter } from "@/hooks/useNewsletter";
@@ -97,7 +97,7 @@ export function NewsletterSignup({
     if (renderSuccess) return <>{renderSuccess(state)}</>;
     return (
       <div className={successClassName}>
-        <CheckCircleIcon className="h-5 w-5 flex-none text-rose-400" />
+        <CircleCheck className="h-5 w-5 flex-none text-rose-400" />
         {successLabel}
       </div>
     );

@@ -121,27 +121,27 @@ function formatDateRange(dateRange: DateRange | undefined): string {
 const chartConfig = {
   matches: {
     label: "Matches",
-    color: "hsl(4, 90%, 58%)",
+    color: "var(--data-matches)",
   },
   swipeLikes: {
     label: "Right Swipes",
-    color: "hsl(168, 76%, 42%)",
+    color: "var(--data-likes)",
   },
   swipePasses: {
     label: "Left Swipes",
-    color: "hsl(45, 93%, 58%)",
+    color: "var(--data-passes)",
   },
   appOpens: {
     label: "App Opens",
-    color: "hsl(245, 58%, 51%)",
+    color: "var(--data-opens)",
   },
   messagesSent: {
     label: "Messages Sent",
-    color: "hsl(142, 71%, 45%)",
+    color: "var(--data-sent)",
   },
   messagesReceived: {
     label: "Messages Received",
-    color: "hsl(217, 91%, 60%)",
+    color: "var(--data-received)",
   },
 } satisfies ChartConfig;
 
@@ -863,7 +863,7 @@ export function MasterActivityChart() {
                         key={event.id}
                         x1={event.startPeriodKey}
                         x2={event.endPeriodKey}
-                        fill="var(--chart-event)"
+                        fill="var(--data-event)"
                         fillOpacity={0.08}
                         label={
                           isCompact
@@ -872,7 +872,7 @@ export function MasterActivityChart() {
                                 value: event.name,
                                 position: "insideTop",
                                 fontSize: 11,
-                                fill: "var(--chart-event-label)",
+                                fill: "var(--data-event)",
                               }
                         }
                       />
@@ -882,7 +882,7 @@ export function MasterActivityChart() {
                       <ReferenceLine
                         key={event.id}
                         x={event.startPeriodKey}
-                        stroke="var(--chart-event)"
+                        stroke="var(--data-event)"
                         strokeWidth={1.5}
                         strokeDasharray="4 4"
                         label={
@@ -892,7 +892,7 @@ export function MasterActivityChart() {
                                 value: event.name,
                                 position: "insideTopLeft",
                                 fontSize: 12,
-                                fill: "var(--chart-event-label)",
+                                fill: "var(--data-event)",
                                 fontWeight: 600,
                                 offset: 5,
                               }

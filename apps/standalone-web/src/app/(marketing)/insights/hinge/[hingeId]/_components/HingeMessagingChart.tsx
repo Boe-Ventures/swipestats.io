@@ -24,7 +24,7 @@ type TimeGranularity = "day" | "week" | "month";
 const chartConfig = {
   messagesSent: {
     label: "Messages Sent",
-    color: "hsl(270, 70%, 60%)", // Purple for Hinge
+    color: "var(--data-sent)",
   },
 } satisfies ChartConfig;
 
@@ -208,9 +208,9 @@ export function HingeMessagingChart() {
             <Area
               dataKey="messagesSent"
               type="monotone"
-              fill="hsl(270, 70%, 60%)"
+              fill="var(--data-sent)"
               fillOpacity={0.2}
-              stroke="hsl(270, 70%, 60%)"
+              stroke="var(--data-sent)"
               strokeWidth={2}
               stackId="a"
             />

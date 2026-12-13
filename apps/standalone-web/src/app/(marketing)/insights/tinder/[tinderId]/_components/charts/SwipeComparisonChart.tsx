@@ -46,10 +46,10 @@ import {
 
 // Semantic color palette for metrics
 const METRIC_COLORS = {
-  matches: "hsl(4, 90%, 58%)", // Warm coral-red
-  swipeLikes: "hsl(168, 76%, 42%)", // Vibrant teal
-  swipePasses: "hsl(45, 93%, 58%)", // Soft amber
-  appOpens: "hsl(245, 58%, 51%)", // Deep indigo
+  matches: "var(--data-matches)", // Warm coral-red
+  swipeLikes: "var(--data-likes)", // Vibrant teal
+  swipePasses: "var(--data-passes)", // Soft amber
+  appOpens: "var(--data-opens)", // Deep indigo
 } as const;
 
 const METRIC_LABELS = {
@@ -577,13 +577,13 @@ export function SwipeComparisonChart() {
                     key={event.id}
                     x1={event.startPeriodDisplay}
                     x2={event.endPeriodDisplay}
-                    fill="var(--chart-event)"
+                    fill="var(--data-event)"
                     fillOpacity={0.08}
                     label={{
                       value: event.name,
                       position: "insideTop",
                       fontSize: 11,
-                      fill: "var(--chart-event-label)",
+                      fill: "var(--data-event)",
                     }}
                   />
                 );
@@ -592,14 +592,14 @@ export function SwipeComparisonChart() {
                   <ReferenceLine
                     key={event.id}
                     x={event.startPeriodDisplay}
-                    stroke="var(--chart-event)"
+                    stroke="var(--data-event)"
                     strokeWidth={1.5}
                     strokeDasharray="4 4"
                     label={{
                       value: event.name,
                       position: "insideTopLeft",
                       fontSize: 12,
-                      fill: "var(--chart-event-label)",
+                      fill: "var(--data-event)",
                       fontWeight: 600,
                       offset: 5,
                     }}
