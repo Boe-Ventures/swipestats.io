@@ -8,11 +8,9 @@ import {
   ShieldCheck,
   Users,
 } from "lucide-react";
-import { format } from "date-fns";
 
 import { SwipeStatsMark } from "@/components/ui/SwipeStatsMark";
 import { Skeleton } from "@/components/ui/skeleton";
-import { photoChangeEffect } from "@/lib/photo-change-effect";
 import { useDemoProfile } from "../InsightsShowcase";
 import { TinderProfileProvider } from "../insights/tinder/[tinderId]/TinderProfileProvider";
 import { MasterActivityChart } from "../insights/tinder/[tinderId]/_components/charts/MasterActivityChart";
@@ -38,17 +36,12 @@ const NAV = [
   { label: "Love Stories", icon: Heart },
 ];
 
-const pct = (n: number) => `${(n * 100).toFixed(1)}%`;
-
 /**
  * The home hero's live demo: the real dashboard components in a browser
  * window, filled from the demo profile, with a phone showing its photos.
  */
 export function HeroDashboard() {
   const { demoData, containerRef } = useDemoProfile();
-  const effect = demoData
-    ? photoChangeEffect(demoData.profile.usage, demoData.events)
-    : null;
 
   return (
     <div ref={containerRef} className="relative mx-auto max-w-[1216px]">
@@ -134,7 +127,7 @@ export function HeroDashboard() {
 
       <div
         role="img"
-        aria-label="The demo profile on a phone: four photos with faces blurred and the match rate before and after they changed"
+        aria-label="Four demo profile photos on a phone, faces blurred"
         className="absolute top-72 z-10 hidden w-[222px] rounded-[38px] bg-[#0c0c10] p-2 shadow-[inset_0_0_0_1px_oklch(1_0_0/0.08),0_30px_70px_-20px_oklch(0_0_0/0.45)] xl:-right-10 xl:block 2xl:-right-28"
       >
         <div className="bg-background text-foreground flex h-[430px] flex-col overflow-hidden rounded-[30px]">
@@ -143,24 +136,13 @@ export function HeroDashboard() {
             <i className="h-[17px] w-[58px] rounded-full bg-[#0c0c10]" />
             <span>5G</span>
           </div>
-          <div className="flex flex-1 flex-col gap-2.5 px-3 pt-1.5">
-            <div className="flex items-baseline justify-between">
-              <span className="text-sm font-bold">Your photos</span>
-              <span className="ss-label text-[9px]">Tinder</span>
-            </div>
-            <div className="relative">
-              {/* eslint-disable-next-line @next/next/no-img-element -- static demo asset */}
-              <img
-                src={DEMO_PHOTOS[0]}
-                alt=""
-                className="block h-[178px] w-full rounded-xl object-cover"
-              />
-              {effect && (
-                <span className="ss-mono absolute bottom-2 left-2 rounded-full bg-black/55 px-2 py-1 text-[10px] text-white">
-                  New photos {format(effect.changedOn, "MMM yyyy")}
-                </span>
-              )}
-            </div>
+          <div className="flex min-h-0 flex-1 flex-col gap-1.5 px-2.5 pt-1.5 pb-3">
+            {/* eslint-disable-next-line @next/next/no-img-element -- static demo asset */}
+            <img
+              src={DEMO_PHOTOS[0]}
+              alt=""
+              className="block min-h-0 w-full flex-1 rounded-[14px] object-cover"
+            />
             <div className="grid grid-cols-4 gap-1">
               {DEMO_PHOTOS.map((src, i) => (
                 // eslint-disable-next-line @next/next/no-img-element -- static demo asset
@@ -172,25 +154,6 @@ export function HeroDashboard() {
                 />
               ))}
             </div>
-            {effect && (
-              <div className="bg-card flex flex-col gap-1.5 rounded-xl border px-2.5 py-2.5">
-                <span className="ss-label text-[9px]">
-                  Match rate, {effect.windowDays} days either side
-                </span>
-                <span className="flex items-baseline gap-1.5">
-                  <span className="ss-num text-muted-foreground text-[22px]">
-                    {pct(effect.before.rate)}
-                  </span>
-                  <span className="text-muted-foreground text-[13px]">to</span>
-                  <span className="ss-num text-primary text-[22px]">
-                    {pct(effect.after.rate)}
-                  </span>
-                </span>
-                <span className="text-muted-foreground text-[11px] leading-[15px]">
-                  after the photos changed
-                </span>
-              </div>
-            )}
           </div>
         </div>
       </div>
