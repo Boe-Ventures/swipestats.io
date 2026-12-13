@@ -135,9 +135,47 @@ export const profileRouter = {
       }),
     )
     .handler(async ({ context: ctx, input }) => {
-      return ctx.db.query.mediaTable.findMany({
-        where: eq(mediaTable.tinderProfileId, input.tinderId),
-        limit: 6,
+      const [owner, media] = await Promise.all([
+        ctx.db.query.tinderProfileTable.findFirst({
+          where: eq(tinderProfileTable.tinderId, input.tinderId),
+          columns: { userId: true },
+        }),
+        ctx.db.query.mediaTable.findMany({
+          where: eq(mediaTable.tinderProfileId, input.tinderId),
+          columns: {
+            id: true,
+            type: true,
+            url: true,
+            prompt: true,
+            caption: true,
+            swipeRankAnonymizedUrl: true,
+            swipeRankImageReviewStatus: true,
+          },
+          limit: 6,
+        }),
+      ]);
+      const isOwner =
+        !!ctx.session?.user.id && owner?.userId === ctx.session.user.id;
+      // Public route. Visitors get only the face-blurred copy, once review
+      // approved it; the original URL goes to the profile's owner alone.
+      // Review fields stay private.
+      return media.flatMap((m) => {
+        const blurredUrl =
+          m.swipeRankImageReviewStatus === "APPROVED"
+            ? m.swipeRankAnonymizedUrl
+            : null;
+        const url = isOwner ? m.url : null;
+        if (!url && !blurredUrl) return [];
+        return [
+          {
+            id: m.id,
+            type: m.type,
+            url,
+            prompt: m.prompt,
+            caption: m.caption,
+            blurredUrl,
+          },
+        ];
       });
     }),
 

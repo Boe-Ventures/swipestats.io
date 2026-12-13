@@ -1,17 +1,21 @@
 import type { FaceDetector } from "@tensorflow-models/face-detection";
 import sharp from "sharp";
 
+import type { FaceBox } from "@/lib/face-blur/geometry";
+import {
+  distinctFaces,
+  faceBlurPlan,
+  imageDetectionTiles,
+  normalizedFaceBox,
+  softPatchMaskSvg,
+} from "@/lib/face-blur/geometry";
+
 const MAX_INPUT_BYTES = 20_000_000;
 const MAX_INPUT_PIXELS = 40_000_000;
 const MAX_OUTPUT_DIMENSION = 2048;
 const MAX_FACES = 20;
 
-export interface ImageFaceBox {
-  x: number;
-  y: number;
-  width: number;
-  height: number;
-}
+export type ImageFaceBox = FaceBox;
 
 export interface ImageAnonymizationResult {
   buffer: Buffer;
@@ -89,32 +93,6 @@ async function detectImageFacesWithModel(
   }
 }
 
-function intersectionOverUnion(a: ImageFaceBox, b: ImageFaceBox) {
-  const intersectionWidth = Math.max(
-    0,
-    Math.min(a.x + a.width, b.x + b.width) - Math.max(a.x, b.x),
-  );
-  const intersectionHeight = Math.max(
-    0,
-    Math.min(a.y + a.height, b.y + b.height) - Math.max(a.y, b.y),
-  );
-  const intersection = intersectionWidth * intersectionHeight;
-  const union = a.width * a.height + b.width * b.height - intersection;
-  return union > 0 ? intersection / union : 0;
-}
-
-function distinctFaces(faces: ImageFaceBox[]) {
-  return faces.reduce<ImageFaceBox[]>((result, face) => {
-    if (
-      result.some((candidate) => intersectionOverUnion(candidate, face) > 0.35)
-    ) {
-      return result;
-    }
-    result.push(face);
-    return result;
-  }, []);
-}
-
 function mapRotatedFace(
   face: ImageFaceBox,
   angle: 90 | 180 | 270,
@@ -155,36 +133,6 @@ async function rotatedRgb(
     .rotate(angle)
     .raw()
     .toBuffer({ resolveWithObject: true });
-}
-
-export function imageDetectionTiles(width: number, height: number) {
-  if (width < 768 || height < 768) return [];
-
-  const tileWidth = Math.ceil(width * 0.32);
-  const tileHeight = Math.ceil(height * 0.32);
-  const horizontalTravel = width - tileWidth;
-  const verticalTravel = height - tileHeight;
-  const leftOffsets = [
-    0,
-    Math.round(horizontalTravel / 3),
-    Math.round((horizontalTravel * 2) / 3),
-    horizontalTravel,
-  ];
-  const topOffsets = [
-    0,
-    Math.round(verticalTravel / 3),
-    Math.round((verticalTravel * 2) / 3),
-    verticalTravel,
-  ];
-
-  return topOffsets.flatMap((top) =>
-    leftOffsets.map((left) => ({
-      left,
-      top,
-      width: tileWidth,
-      height: tileHeight,
-    })),
-  );
 }
 
 async function tiledFaces(
@@ -263,45 +211,6 @@ export async function detectImageFaces(
   return distinctFaces(rotatedFaces);
 }
 
-function expandedFaceBox(
-  face: ImageFaceBox,
-  imageWidth: number,
-  imageHeight: number,
-) {
-  const horizontalMargin = face.width * 0.4;
-  const verticalMargin = face.height * 0.5;
-  const left = Math.max(0, Math.floor(face.x - horizontalMargin));
-  const top = Math.max(0, Math.floor(face.y - verticalMargin));
-  const right = Math.min(
-    imageWidth,
-    Math.ceil(face.x + face.width + horizontalMargin),
-  );
-  const bottom = Math.min(
-    imageHeight,
-    Math.ceil(face.y + face.height + verticalMargin),
-  );
-
-  return {
-    left,
-    top,
-    width: Math.max(1, right - left),
-    height: Math.max(1, bottom - top),
-  };
-}
-
-function normalizedFaceBox(
-  face: ImageFaceBox,
-  imageWidth: number,
-  imageHeight: number,
-) {
-  const x = Math.max(0, Math.min(imageWidth - 1, face.x));
-  const y = Math.max(0, Math.min(imageHeight - 1, face.y));
-  const width = Math.max(1, Math.min(imageWidth - x, face.width));
-  const height = Math.max(1, Math.min(imageHeight - y, face.height));
-
-  return { x, y, width, height };
-}
-
 export async function anonymizeImageBuffer(
   input: Uint8Array,
   options: ImageAnonymizationOptions = {},
@@ -354,19 +263,46 @@ export async function anonymizeImageBuffer(
 
   const overlays = await Promise.all(
     faces.map(async (face) => {
-      const region = expandedFaceBox(face, width, height);
-      const sigma = Math.max(
-        18,
-        Math.min(100, Math.min(region.width, region.height) * 0.22),
+      // A soft, rounded patch instead of a hard rectangle. The geometry is
+      // shared with the browser blur in `@/lib/face-blur/geometry`.
+      const { region, patch, sigma, feather } = faceBlurPlan(
+        face,
+        width,
+        height,
       );
-      const input = await baseImage
+      const blurred = await baseImage
         .clone()
-        .extract(region)
+        .extract(patch)
         .blur(sigma)
+        .raw()
+        .toBuffer({ resolveWithObject: true });
+      const mask = await sharp(
+        Buffer.from(
+          softPatchMaskSvg(
+            patch.width,
+            patch.height,
+            region.left - patch.left,
+            region.top - patch.top,
+            region.width,
+            region.height,
+            feather,
+          ),
+        ),
+      )
+        .resize(patch.width, patch.height)
+        .extractChannel(0)
+        .raw()
+        .toBuffer();
+      // Sharp applies removeAlpha at the end of a pipeline, so join the mask
+      // onto the 3-channel patch directly.
+      const input = await sharp(blurred.data, { raw: blurred.info })
+        .joinChannel(mask, {
+          raw: { width: patch.width, height: patch.height, channels: 1 },
+        })
         .png()
         .toBuffer();
 
-      return { input, left: region.left, top: region.top };
+      return { input, left: patch.left, top: patch.top };
     }),
   );
 

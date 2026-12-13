@@ -40,6 +40,7 @@ export function SwipestatsProfilePreview() {
   const photos =
     media?.map((m) => ({
       url: m.url,
+      blurredUrl: m.blurredUrl,
       alt: m.prompt ?? m.caption ?? undefined,
     })) ?? [];
   const hasPhotos = photos.length > 0;
