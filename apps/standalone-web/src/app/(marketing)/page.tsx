@@ -4,10 +4,11 @@ import { withInternalUtm } from "@/lib/cta-links";
 import Image from "next/image";
 import { Figtree } from "next/font/google";
 import {
-  ArrowDownTrayIcon,
-  ArrowUpTrayIcon,
-  CheckIcon,
-} from "@heroicons/react/20/solid";
+  Check,
+  Download as ArrowDownTrayIcon,
+  Upload,
+  Check as CheckIcon,
+} from "lucide-react";
 import { cn } from "@/components/ui/lib/utils";
 import { posts } from "./BlogSection";
 import {
@@ -18,7 +19,7 @@ import {
 } from "./_components/marketing-ui";
 import { CtaBand } from "./_components/CtaBand";
 import { FaqList } from "./_components/FaqList";
-import { InsightsShowcase } from "./InsightsShowcase";
+import { HeroDashboard } from "./_components/HeroDashboard";
 import NewsletterCTA from "./NewsletterCTA";
 import { ResearchBanner } from "./ResearchBanner";
 import homepageOg from "@/lib/generated/homepage-og.png";
@@ -87,22 +88,26 @@ function RoseGlow({ className }: { className?: string }) {
 
 function Hero() {
   return (
-    <section className="relative overflow-x-clip pt-16 pb-12">
+    <section className="relative overflow-x-clip pt-16 pb-12 sm:pt-[88px]">
       <GridBg />
       <RoseGlow className="top-[-160px] left-1/2 h-[560px] w-[680px] -translate-x-1/2" />
-      <div className="mx-auto max-w-[1216px] px-6 lg:px-8">
-        <div className="mx-auto max-w-[820px] text-center">
-          <Eyebrow center>Tinder · Hinge · Bumble</Eyebrow>
+      <div className="mx-auto max-w-[1280px] px-5 md:px-8">
+        <div className="mx-auto flex max-w-[980px] flex-col items-center gap-7 text-center">
+          <Link
+            href="/leaderboard"
+            className="ss-chip ss-mono text-muted-foreground hover:text-foreground text-xs"
+          >
+            <i className="bg-primary size-1.5 rounded-full" aria-hidden />
+            12,000+ anonymous profiles to compare against
+          </Link>
           {/* Backup: render <HeroHeadlineRotating /> here for the rotating
               Tinder/Hinge/Bumble typewriter variant (_components/HeroHeadlineRotating). */}
-          <h1 className="dark:text-foreground mt-5 text-[clamp(40px,6vw,68px)] leading-[1.02] font-bold tracking-[-0.035em] text-balance text-gray-900">
-            Your dating data, finally visualized.
-          </h1>
-          <p className="dark:text-muted-foreground mx-auto mt-[22px] max-w-[600px] text-[clamp(17px,2vw,20px)] leading-[1.6] text-gray-600">
-            Every swipe, match, and message, turned into charts and ranked
-            against 12,000+ anonymous profiles.
+          <h1 className="ss-display">Is it you, or is it the app?</h1>
+          <p className="ss-lede max-w-[600px]">
+            Upload your Tinder, Hinge or Raya export. See every swipe, match and
+            message as charts, and where you rank among people like you.
           </p>
-          <div className="mt-8 flex flex-wrap items-center justify-center gap-3.5">
+          <div className="flex flex-wrap items-center justify-center gap-3">
             <Link
               href={withInternalUtm(UPLOAD, {
                 medium: "homepage_hero",
@@ -111,8 +116,8 @@ function Hero() {
               })}
               className={marketingButton({ variant: "primary", size: "lg" })}
             >
-              Upload data
-              <ArrowUpTrayIcon className="h-4 w-4" />
+              <Upload className="h-4 w-4" aria-hidden />
+              Upload your data
             </Link>
             <Link
               href={withInternalUtm(HOW_TO, {
@@ -122,23 +127,26 @@ function Hero() {
               })}
               className={marketingButton({ variant: "ghost", size: "lg" })}
             >
-              How to request your data →
+              How to request it
             </Link>
           </div>
-          <div className="dark:text-muted-foreground mt-6 flex flex-wrap items-center justify-center gap-x-3 gap-y-2 text-[13.5px] font-medium text-gray-600">
-            <span>Free to upload</span>
-            <span className="h-1 w-1 rounded-full bg-gray-300" />
-            <span>100% anonymous</span>
-            <span className="h-1 w-1 rounded-full bg-gray-300" />
-            <span>No account required</span>
-            <span className="h-1 w-1 rounded-full bg-gray-300" />
-            <span>Open source</span>
-          </div>
+          <ul className="ss-mono text-muted-foreground flex flex-wrap justify-center gap-x-5 gap-y-2 text-[13px]">
+            {[
+              "Free to upload",
+              "100% anonymous",
+              "No account required",
+              "Open source",
+            ].map((item) => (
+              <li key={item} className="flex items-center gap-1.5">
+                <Check className="size-3.5" aria-hidden />
+                {item}
+              </li>
+            ))}
+          </ul>
         </div>
 
-        {/* the real, richer insights showcase, framed as the live demo */}
-        <div className="mt-12">
-          <InsightsShowcase />
+        <div className="mt-14">
+          <HeroDashboard />
         </div>
 
         <div className="mt-8 text-center">
@@ -148,10 +156,9 @@ function Hero() {
               campaign: "upload_data",
               content: "upload",
             })}
-            className="dark:text-foreground inline-flex items-center gap-1.5 text-[15px] font-semibold text-gray-900 hover:text-rose-600 dark:hover:text-rose-400"
+            className="ss-link inline-flex items-center gap-1.5 text-[15px]"
           >
-            Get your own SwipeStats
-            <span className="text-rose-600 dark:text-rose-400">→</span>
+            Get your own SwipeStats →
           </Link>
         </div>
       </div>

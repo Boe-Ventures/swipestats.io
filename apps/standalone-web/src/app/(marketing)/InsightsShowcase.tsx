@@ -150,7 +150,11 @@ export function InsightsShowcase() {
   );
 }
 
-function InsightsShowcaseContent() {
+/**
+ * Loads the demo profile from /demo-profile.json once the returned ref's
+ * element is near the viewport.
+ */
+export function useDemoProfile() {
   const [demoData, setDemoData] = useState<DemoData | null>(null);
   const [isVisible, setIsVisible] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -192,6 +196,12 @@ function InsightsShowcaseContent() {
         console.error("Failed to load demo data:", error);
       });
   }, [isVisible, demoData]);
+
+  return { demoData, containerRef };
+}
+
+function InsightsShowcaseContent() {
+  const { demoData, containerRef } = useDemoProfile();
 
   // Show skeleton while loading
   if (!demoData) {
