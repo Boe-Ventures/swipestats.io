@@ -5,7 +5,6 @@ import {
   Heart,
   LayoutDashboard,
   MessageSquare,
-  ShieldCheck,
   Users,
 } from "lucide-react";
 
@@ -79,24 +78,6 @@ export function HeroDashboard() {
                 </li>
               ))}
             </ul>
-            <div className="mt-auto flex items-center gap-2.5 rounded-[10px] border p-2">
-              {/* eslint-disable-next-line @next/next/no-img-element -- small static demo asset */}
-              <img
-                src={DEMO_PHOTOS[0]}
-                alt="First demo photo, face blurred"
-                className="h-12 w-[38px] flex-none rounded-md object-cover"
-              />
-              <span className="flex min-w-0 flex-col gap-0.5">
-                <span className="text-[13px] font-semibold">Your photos</span>
-                <span className="ss-mono text-muted-foreground text-[11px]">
-                  4 · faces blurred
-                </span>
-              </span>
-            </div>
-            <p className="ss-mono text-muted-foreground flex gap-1.5 px-1.5 text-[11px] leading-[15px]">
-              <ShieldCheck className="size-3.5 flex-none" aria-hidden />
-              Names, emails and phones removed before upload
-            </p>
           </aside>
           <div className="min-w-0 flex-1 space-y-4 p-4 sm:p-6">
             {demoData ? (
@@ -156,6 +137,9 @@ export function HeroDashboard() {
             </div>
           </div>
         </div>
+        <p className="ss-mono text-muted-foreground bg-background absolute -bottom-8 left-1/2 w-max -translate-x-1/2 rounded-full border px-2.5 py-1 text-[11px]">
+          4 photos · faces blurred
+        </p>
       </div>
     </div>
   );
