@@ -20,6 +20,8 @@ import { CohortBenchmarksSection } from "./CohortBenchmarksSection";
 import { RoastCtaCard } from "./RoastCtaCard";
 import { SwipeRankCard } from "./SwipeRankCard";
 import { ShareButton } from "@/components/ShareButton";
+import { InsightsSummary, MatchStallCard } from "./InsightsSummary";
+import { ProfilePhotosCard } from "./ProfilePhotosCard";
 
 export function MainInsightsPageContent() {
   const { usageLoading, tinderId, isOwner, isAnonymous } = useTinderProfile();
@@ -28,51 +30,43 @@ export function MainInsightsPageContent() {
     return <MainInsightsSkeleton />;
   }
 
+  const actions = (
+    <div className="flex gap-2">
+      <ShareButton
+        title="My SwipeStats"
+        text="Check out my Tinder analytics!"
+      />
+      <ButtonLink
+        href={`/insights/tinder/${tinderId}/compare`}
+        variant="outline"
+        size="sm"
+        className="gap-2"
+      >
+        <Users className="h-4 w-4" />
+        <span className="hidden sm:inline">Compare</span>
+      </ButtonLink>
+    </div>
+  );
+
   return (
     <main className="bg-background min-h-screen">
-      <div className="mx-auto max-w-7xl space-y-6 px-4 py-6 sm:space-y-8 sm:px-6 sm:py-12 lg:px-8">
-        {/* Page Header */}
-        <div className="flex items-start justify-between gap-4">
-          <div className="space-y-2">
-            <h1 className="text-3xl font-bold tracking-tight sm:text-4xl lg:text-5xl">
-              Your SwipeStats
-            </h1>
-            <p className="text-muted-foreground text-base sm:text-lg">
-              Profile insights and analytics
-            </p>
-          </div>
+      <div className="ss-wrap space-y-6 py-8 sm:space-y-8 sm:py-12">
+        <InsightsSummary actions={actions} />
 
-          {/* Action Buttons */}
-          <div className="flex gap-2">
-            <ShareButton
-              title="My SwipeStats"
-              text="Check out my Tinder analytics!"
-            />
+        <MasterActivityChart />
 
-            <ButtonLink
-              href={`/insights/tinder/${tinderId}/compare`}
-              variant="outline"
-              size="sm"
-              className="gap-2"
-            >
-              <Users className="h-4 w-4" />
-              <span className="hidden sm:inline">Compare</span>
-            </ButtonLink>
-          </div>
+        <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
+          <MatchStallCard />
+          <ProfileOverview className="w-full" />
         </div>
 
-        {/* Row 2: Master Chart */}
-        <MasterActivityChart />
+        <ProfilePhotosCard />
 
         {isOwner && <SwipeRankCard />}
 
-        {/* Row 3: Funnel Visualization + Messages Meta Card */}
-        <div className="grid items-start gap-8 lg:grid-cols-2">
+        <div className="grid items-start gap-6 lg:grid-cols-2">
           <TinderInsightsFunnel />
-
-          {/* Right column: Stacked placeholder cards */}
           <div className="flex w-full min-w-0 flex-col gap-4 sm:gap-6">
-            <ProfileOverview className="w-full" />
             {isOwner && <RoastCtaCard />}
             <MessagesMetaCard />
             <div className="grid w-full grid-cols-2 gap-4 sm:gap-6">
