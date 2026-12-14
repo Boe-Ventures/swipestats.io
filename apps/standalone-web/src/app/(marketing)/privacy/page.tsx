@@ -749,8 +749,8 @@ export default function PrivacyPage() {
           </li>
           <li>
             <strong>Opt out of sale/sharing:</strong> We don&apos;t sell
-            personal info or share it for behavioral advertising, so this
-            doesn&apos;t apply
+            personal information. You can disable advertising conversion sharing
+            in Cookie Settings, and we honor Global Privacy Control.
           </li>
           <li>
             <strong>Limit sensitive info use:</strong> You can restrict how we
@@ -807,7 +807,12 @@ export default function PrivacyPage() {
             </tr>
             <tr>
               <td>Advertising</td>
-              <td>Third-party / cross-site ad pixels. We run none today.</td>
+              <td>
+                With your advertising consent, ad click identifiers and basic
+                upload, checkout and purchase events may be sent to Meta through
+                Zernio. Dating data, messages, photos and profile statistics are
+                excluded.
+              </td>
               <td>Yes</td>
             </tr>
           </tbody>

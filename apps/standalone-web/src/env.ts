@@ -40,6 +40,12 @@ export const env = createEnv({
     // Pairs with NEXT_PUBLIC_AMPLITUDE_API_KEY for Basic Auth on the
     // Amplitude Taxonomy API. Optional: taxonomy tooling no-ops when unset.
     AMPLITUDE_SECRET_KEY: z.string().optional(),
+    ZERNIO_API_KEY: z.string().optional(),
+    ZERNIO_PROFILE_ID: z.string().optional(),
+    ZERNIO_META_ACCOUNT_ID: z.string().optional(),
+    ZERNIO_META_PIXEL_ID: z.string().optional(),
+    ZERNIO_META_TEST_CODE: z.string().optional(),
+    ZERNIO_CONVERSIONS_MODE: z.enum(["off", "test", "live"]).default("off"),
   },
 
   /**
@@ -91,6 +97,12 @@ export const env = createEnv({
     SLACK_WEBHOOK_RICH_MESSAGE_TEST:
       process.env.SLACK_WEBHOOK_RICH_MESSAGE_TEST,
     AMPLITUDE_SECRET_KEY: process.env.AMPLITUDE_SECRET_KEY,
+    ZERNIO_API_KEY: process.env.ZERNIO_API_KEY,
+    ZERNIO_PROFILE_ID: process.env.ZERNIO_PROFILE_ID,
+    ZERNIO_META_ACCOUNT_ID: process.env.ZERNIO_META_ACCOUNT_ID,
+    ZERNIO_META_PIXEL_ID: process.env.ZERNIO_META_PIXEL_ID,
+    ZERNIO_META_TEST_CODE: process.env.ZERNIO_META_TEST_CODE,
+    ZERNIO_CONVERSIONS_MODE: process.env.ZERNIO_CONVERSIONS_MODE,
     // Priority: Portless > explicit override > true production > branch URL >
     // localhost default. Portless sets PORTLESS_URL before spawning Next.js;
     // it must win over a localhost URL that may already be present in .env.

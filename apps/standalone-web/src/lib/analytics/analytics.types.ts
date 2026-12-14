@@ -1,3 +1,4 @@
+import type { Acquisition } from "./acquisition";
 import type {
   BillingProvider,
   BillingSurface,
@@ -907,6 +908,11 @@ export type ClientEventPropertiesMap =
 // =====================================================
 
 export interface AnalyticsMetadata {
+  /** Provider webhooks must not attribute the provider server IP to the buyer. */
+  captureRequestIp?: boolean;
+  acquisition?: Acquisition | null;
+  /** Stable provider identity for server conversion deduplication. */
+  eventId?: string;
   timestamp?: Date;
   /** Event-level analytics groups (ready for future org/cohort resources). */
   groups?: Record<string, string>;

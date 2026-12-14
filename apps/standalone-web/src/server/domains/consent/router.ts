@@ -1,3 +1,4 @@
+import { clearAttributionForUser } from "@/server/services/campaign-conversion.service";
 import { z } from "zod";
 import { eq } from "drizzle-orm";
 import { DomainError } from "@/server/domains/error";
@@ -67,6 +68,13 @@ export const consentRouter = {
         .update(userTable)
         .set({ analyticsConsent: record })
         .where(eq(userTable.id, ctx.session.user.id));
+
+      if (!record.preferences.analytics || !record.preferences.advertising) {
+        await clearAttributionForUser(ctx.session.user.id, {
+          analytics: !record.preferences.analytics,
+          advertising: !record.preferences.advertising,
+        });
+      }
 
       // On grant, set the user's traits in analytics - server-side, so this is
       // where tier/city/country (absent from the client session) reach PostHog

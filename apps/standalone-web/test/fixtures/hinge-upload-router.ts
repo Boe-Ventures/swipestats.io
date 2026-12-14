@@ -56,6 +56,11 @@ await mock.module("@/server/services/user/location.service", () => ({
 await mock.module("@/server/services/analytics.service", () => ({
   trackServerEvent: () => undefined,
 }));
+// Delivery/persistence is exercised against real PostgreSQL in attribution-postgres.
+// This fixture isolates ownership without contacting any database or provider.
+await mock.module("@/server/services/campaign-conversion.service", () => ({
+  recordUploadConversion: async () => null,
+}));
 await mock.module("@/server/clients/posthog.client", () => ({
   captureException: async () => undefined,
 }));

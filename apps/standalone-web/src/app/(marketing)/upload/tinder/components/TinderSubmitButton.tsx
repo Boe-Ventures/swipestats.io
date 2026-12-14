@@ -1,5 +1,7 @@
 "use client";
 
+import { getAttribution } from "@/lib/analytics/attribution.client";
+
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { upload } from "@vercel/blob/client";
@@ -195,6 +197,7 @@ export function TinderSubmitButton({
       // Step 3: Process profile
       setUploadState("processing");
       const uploadData = {
+        attribution: getAttribution(),
         tinderId: payload.tinderId,
         uploadId,
         blobUrl,

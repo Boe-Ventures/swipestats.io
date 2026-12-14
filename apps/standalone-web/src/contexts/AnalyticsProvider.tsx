@@ -1,5 +1,11 @@
 "use client";
 
+import {
+  captureAttribution,
+  clearAdvertising,
+} from "@/lib/analytics/attribution.client";
+
+import { clearAcquisition } from "@/lib/analytics/acquisition.client";
 import type { ReactNode } from "react";
 import {
   createContext,
@@ -124,6 +130,18 @@ export const useAnalytics = () => {
 // =====================================================
 
 export function AnalyticsProvider({ children }: { children: ReactNode }) {
+  const landing = useRef<{
+    href: string;
+    referrer: string;
+    capturedAt: number;
+  } | null>(null);
+  useEffect(() => {
+    landing.current = {
+      href: window.location.href,
+      referrer: document.referrer,
+      capturedAt: Date.now(),
+    };
+  }, []);
   const session = authClient.useSession();
   const domain = useDomain();
   const lastIdentifiedUserId = useRef<string | null>(null);
@@ -157,6 +175,43 @@ export function AnalyticsProvider({ children }: { children: ReactNode }) {
 
   const decided = preferences !== null;
   const analyticsOn = isAllowed(preferences, "analytics");
+  const { mutate: clearSavedAcquisition } = useMutation(
+    domain.billing.clearAcquisition.mutationOptions(),
+  );
+  const clearedForUser = useRef<string | null>(null);
+  const advertisingOn = isAllowed(preferences, "advertising");
+  useEffect(() => {
+    if (!decided) return;
+    if (landing.current) {
+      captureAttribution(
+        landing.current.href,
+        landing.current.referrer,
+        landing.current.capturedAt,
+      );
+    }
+    if (!analyticsOn) clearAcquisition();
+    if (!advertisingOn) clearAdvertising();
+    const userId = session.data?.user.id;
+    const key = `${userId}:${analyticsOn}:${advertisingOn}`;
+    if (analyticsOn && advertisingOn) clearedForUser.current = null;
+    if (
+      userId &&
+      (!analyticsOn || !advertisingOn) &&
+      clearedForUser.current !== key
+    ) {
+      clearedForUser.current = key;
+      clearSavedAcquisition({
+        analytics: !analyticsOn,
+        advertising: !advertisingOn,
+      });
+    }
+  }, [
+    analyticsOn,
+    advertisingOn,
+    decided,
+    session.data?.user.id,
+    clearSavedAcquisition,
+  ]);
 
   // ── Resolve initial state: GPC > fresh local > real-user backend ─────
   useEffect(() => {
