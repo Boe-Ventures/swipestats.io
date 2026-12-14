@@ -110,9 +110,11 @@ export function HingeUploadPage({ isUpdate, isDebug }: HingeUploadPageProps) {
   }, [uploadContext, payload]);
 
   // Filter out broken images from payload
-  const getFilteredPayload = (): SwipestatsHingeProfilePayload => {
-    if (!payload || brokenImageUrls.length === 0) {
-      return payload!;
+  const getFilteredPayload = (
+    payload: SwipestatsHingeProfilePayload,
+  ): SwipestatsHingeProfilePayload => {
+    if (brokenImageUrls.length === 0) {
+      return payload;
     }
 
     const brokenUrlsSet = new Set(brokenImageUrls);
@@ -197,7 +199,7 @@ export function HingeUploadPage({ isUpdate, isDebug }: HingeUploadPageProps) {
           {/* Submit button */}
           <div className="mt-6">
             <HingeSubmitButton
-              payload={getFilteredPayload()}
+              payload={getFilteredPayload(payload)}
               isUpdate={isUpdate}
               disabled={
                 !!error ||
@@ -343,11 +345,10 @@ export function HingeUploadPage({ isUpdate, isDebug }: HingeUploadPageProps) {
               <DevAdminPanel
                 provider="hinge"
                 uploadContext={uploadContext}
-                deleteProfileMutation={
-                  deleteProfileMutation as unknown as Parameters<
-                    typeof DevAdminPanel
-                  >[0]["deleteProfileMutation"]
+                onDeleteProfile={(hingeId) =>
+                  deleteProfileMutation.mutate({ hingeId })
                 }
+                isDeletingProfile={deleteProfileMutation.isPending}
               />
             )}
 

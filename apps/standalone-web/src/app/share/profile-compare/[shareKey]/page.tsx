@@ -99,6 +99,7 @@ export default function SharedComparisonPage() {
   // This is purely a render-time filter - the columns still exist, so the
   // moment the owner adds content they reappear on the next load.
   const visibleColumns = comparison.columns.filter((c) => c.content.length > 0);
+  const [firstVisibleColumn] = visibleColumns;
 
   return (
     <>
@@ -205,8 +206,8 @@ export default function SharedComparisonPage() {
 
           {/* Mobile: Tabs */}
           <div className="lg:hidden">
-            {visibleColumns.length > 0 ? (
-              <Tabs defaultValue={visibleColumns[0]!.id}>
+            {firstVisibleColumn ? (
+              <Tabs defaultValue={firstVisibleColumn.id}>
                 <TabsList className="w-full">
                   {visibleColumns.map((column) => (
                     <TabsTrigger

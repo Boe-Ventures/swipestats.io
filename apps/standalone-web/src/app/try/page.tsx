@@ -31,6 +31,7 @@ import {
   ANONYMOUS_SOURCES,
   type AnonymousSource,
 } from "@/lib/analytics/analytics.types";
+import { oneOf } from "@/lib/utils/guards";
 
 /** Columns a freshly seeded comparison starts with - matches the create dialog. */
 const DEFAULT_COLUMNS = [
@@ -53,10 +54,7 @@ function resolveNext(next: string | null): string | null {
  * for PostHog pageview attribution - it does not change where the visitor lands.
  */
 function resolveSource(source: string | null): AnonymousSource {
-  if (source && (ANONYMOUS_SOURCES as readonly string[]).includes(source)) {
-    return source as AnonymousSource;
-  }
-  return "try_gateway";
+  return oneOf(ANONYMOUS_SOURCES, source, "try_gateway");
 }
 
 function Splash({ error, onRetry }: { error?: string; onRetry?: () => void }) {

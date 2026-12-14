@@ -24,7 +24,7 @@ import {
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ShareNotFound } from "@/components/share/share-shell";
 
-import { useDomain, type RouterOutputs } from "@/domain/react";
+import { useDomain } from "@/domain/react";
 import { useQuery } from "@tanstack/react-query";
 import { dataProviderEnum, type DataProvider } from "@/server/db/schema";
 import {
@@ -33,14 +33,13 @@ import {
 } from "@/app/app/profile-compare/[id]/provider-config";
 import { StackView } from "@/app/app/profile-compare/[id]/stack-view";
 import { FlowView } from "@/app/app/profile-compare/[id]/flow-view";
+import type { ViewColumn } from "@/app/app/profile-compare/[id]/view-column";
 import { SelectedPhotosGrid } from "./selected-photos-grid";
 import { PhotoGalleryDialog } from "./photo-gallery-dialog";
 import { PublishDialog } from "./publish-dialog";
 
 // The share page renders profiles with StackView; build a matching column from
 // the friend's selection so the preview is pixel-identical to the live page.
-type PreviewColumn = RouterOutputs["profileCompare"]["get"]["columns"][number];
-
 const MAX_PHOTOS = 6;
 
 export default function FriendCreationPage() {
@@ -91,24 +90,23 @@ export default function FriendCreationPage() {
 
   // Build a StackView-compatible column from the selection so the preview
   // matches the share page exactly. StackView only reads content + bio.
-  const previewColumn = useMemo(() => {
-    const content = selectedPhotos.map((id, index) => {
-      const photo = photos.find((p) => p.id === id);
-      return {
-        id,
-        type: "photo",
-        caption: null,
-        order: index,
-        attachment: photo ? { url: photo.url } : null,
-      };
-    });
-    return {
-      id: "preview",
-      title: null,
+  const previewColumn = useMemo(
+    (): ViewColumn => ({
       bio: null,
-      content,
-    } as unknown as PreviewColumn;
-  }, [selectedPhotos, photos]);
+      content: selectedPhotos.map((id) => {
+        const photo = photos.find((p) => p.id === id);
+        return {
+          id,
+          type: "photo",
+          caption: null,
+          prompt: null,
+          answer: null,
+          attachment: photo ? { url: photo.url } : null,
+        };
+      }),
+    }),
+    [selectedPhotos, photos],
+  );
 
   if (isLoading) {
     return (
@@ -269,9 +267,7 @@ export default function FriendCreationPage() {
                       <div className="flex justify-center">
                         <Tabs
                           value={activeDisplayMode}
-                          onValueChange={(v) =>
-                            setDisplayMode(v as DisplayMode)
-                          }
+                          onValueChange={(v) => setDisplayMode(v)}
                         >
                           <TabsList className="h-8">
                             <TabsTrigger value="stack" className="text-xs">

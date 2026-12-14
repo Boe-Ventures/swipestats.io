@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import * as React from "react";
 import { Cookie } from "lucide-react";
 
@@ -72,12 +73,12 @@ export const CookieBanner = ({
         </CardHeader>
         <CardContent className="space-y-2">
           <CardDescription className="text-sm">{description}</CardDescription>
-          <a
+          <Link
             href="/privacy"
             className="text-muted-foreground text-xs underline underline-offset-4 hover:no-underline"
           >
             Privacy policy
-          </a>
+          </Link>
         </CardContent>
         <CardFooter className="flex flex-col gap-2 pt-2">
           {/* "Reject all" and "Accept all" are equally easy - same size, same

@@ -136,9 +136,9 @@ function PropertyTable({
 }: {
   properties: Record<string, PropertyMeta>;
 }) {
-  const names = Object.keys(properties);
+  const entries = Object.entries(properties);
 
-  if (names.length === 0) {
+  if (entries.length === 0) {
     return (
       <p className="dark:text-muted-foreground px-4 py-3 text-xs text-gray-400 italic">
         No properties. This event carries no payload.
@@ -157,8 +157,7 @@ function PropertyTable({
         </tr>
       </thead>
       <tbody>
-        {names.map((name) => {
-          const meta = properties[name]!;
+        {entries.map(([name, meta]) => {
           return (
             <tr key={name} className="align-top">
               <td className="dark:text-foreground px-4 py-1 font-mono text-gray-800">
@@ -389,13 +388,13 @@ function SharedProperties() {
 }
 
 function IdentifyTraits() {
-  const names = Object.keys(USER_TRAITS);
+  const traits = Object.entries(USER_TRAITS);
   return (
     <div className="space-y-4">
       <h2 className="dark:text-foreground text-xl font-semibold text-gray-900">
         Identify · user traits
         <span className="dark:text-muted-foreground ml-2 text-sm font-normal text-gray-500">
-          {names.length} traits
+          {traits.length} traits
         </span>
       </h2>
       <p className="dark:text-muted-foreground text-sm text-gray-600">
@@ -420,8 +419,7 @@ function IdentifyTraits() {
               </tr>
             </thead>
             <tbody className="dark:divide-border divide-y divide-gray-100">
-              {names.map((name) => {
-                const meta = USER_TRAITS[name]!;
+              {traits.map(([name, meta]) => {
                 return (
                   <tr key={name} className="align-top">
                     <td className="dark:text-foreground px-4 py-2 font-mono text-xs text-gray-900">

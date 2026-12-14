@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import posthog from "posthog-js";
@@ -149,6 +150,7 @@ export default function AdminAnalyticsPage() {
       onSuccess: () => void dbConsentQuery.refetch(),
     }),
   );
+  const dbConsent = dbConsentQuery.data;
 
   const fireClientEvent = () => {
     const nonce = crypto.randomUUID();
@@ -205,19 +207,19 @@ export default function AdminAnalyticsPage() {
           <p className="dark:text-muted-foreground mt-2 text-gray-600">
             Fire test events, manage granular consent, and inspect identity
             across PostHog, Vercel, and Amplitude. See the{" "}
-            <a
+            <Link
               href="/admin/tracking-plan"
               className="text-blue-600 underline dark:text-blue-400"
             >
               tracking plan
-            </a>{" "}
+            </Link>{" "}
             for the catalog, or the{" "}
-            <a
+            <Link
               href="/cookies"
               className="text-blue-600 underline dark:text-blue-400"
             >
               cookies page
-            </a>{" "}
+            </Link>{" "}
             for the user-facing UI.
           </p>
         </div>
@@ -454,22 +456,18 @@ export default function AdminAnalyticsPage() {
           )}
           {dbConsentQuery.isFetched && (
             <div className="dark:divide-border divide-y divide-gray-100 pt-1">
-              {dbConsentQuery.data ? (
+              {dbConsent ? (
                 <>
                   {CONSENT_CATEGORY_META.map((cat) => (
                     <Row
                       key={cat.key}
                       label={`db · ${cat.key}`}
-                      value={
-                        dbConsentQuery.data!.preferences[cat.key] ? "✅" : "🚫"
-                      }
+                      value={dbConsent.preferences[cat.key] ? "✅" : "🚫"}
                     />
                   ))}
                   <Row
                     label="db decidedAt"
-                    value={new Date(
-                      dbConsentQuery.data.decidedAt,
-                    ).toLocaleString()}
+                    value={new Date(dbConsent.decidedAt).toLocaleString()}
                   />
                 </>
               ) : (

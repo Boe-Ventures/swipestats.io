@@ -77,12 +77,14 @@ export function createNativeDownload(
       pending = { id, licenseKey };
       onState({ phase: "requesting" });
       timer = setInterval(() => {
-        if (!pending || disposed) return;
+        const current = pending;
+        if (!current || disposed) return;
+        const ackCookie = `${DOWNLOAD_ACK_COOKIE}_${current.id}=1`;
         const acknowledged = doc.cookie
           .split(";")
-          .some((c) => c.trim() === `${DOWNLOAD_ACK_COOKIE}_${pending!.id}=1`);
+          .some((c) => c.trim() === ackCookie);
         if (acknowledged) {
-          const key = pending.licenseKey;
+          const key = current.licenseKey;
           finish({ phase: "initiated" });
           onInitiated(key);
         }

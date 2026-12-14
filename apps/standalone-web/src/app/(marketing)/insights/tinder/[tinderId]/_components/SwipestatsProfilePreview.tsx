@@ -44,23 +44,10 @@ export function SwipestatsProfilePreview() {
     })) ?? [];
   const hasPhotos = photos.length > 0;
 
-  // Parse interests from JSON field
-  const interests = myTinderProfile.userInterests
-    ? (myTinderProfile.userInterests as string[])
-    : [];
-
-  // Parse jobs from JSON field
-  const jobs = myTinderProfile.jobsRaw
-    ? (myTinderProfile.jobsRaw as Array<{
-        title?: { name?: string };
-        company?: { name?: string };
-      }>)
-    : [];
-
-  // Parse schools from JSON field
-  const schools = myTinderProfile.schoolsRaw
-    ? (myTinderProfile.schoolsRaw as Array<{ name?: string }>)
-    : [];
+  // Raw Tinder export fields (typed jsonb columns)
+  const interests = myTinderProfile.userInterests ?? [];
+  const jobs = myTinderProfile.jobsRaw ?? [];
+  const schools = myTinderProfile.schoolsRaw ?? [];
 
   return (
     <div className="relative w-full overflow-hidden rounded-lg bg-white shadow-lg dark:bg-gray-900">

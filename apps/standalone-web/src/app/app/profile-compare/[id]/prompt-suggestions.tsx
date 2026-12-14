@@ -22,6 +22,12 @@ import { useSubscription } from "@/hooks/useSubscription";
 import { useUpgrade } from "@/contexts/UpgradeContext";
 import type { SuggestMode } from "@/server/services/prompt-suggest.service";
 
+// Toggle labels per mode, checked against SuggestMode.
+const MODE_OPTIONS = [
+  { value: "full", label: "Prompt + answer" },
+  { value: "promptsOnly", label: "Just prompts" },
+] as const satisfies readonly { value: SuggestMode; label: string }[];
+
 type Suggestion = { prompt: string; answer: string; rationale: string };
 type SuggestionCardData = Suggestion & { _id: string };
 
@@ -79,21 +85,24 @@ export function PromptSuggestions({
           size="sm"
           value={[mode]}
           onValueChange={(values) => {
-            const v = values[0];
+            const [v] = values;
             if (!v || v === mode) return;
             // Cards carry mode-specific shape (answers in "full"), so drop
             // stale ones when switching - the next Generate matches the toggle.
-            setMode(v as SuggestMode);
+            setMode(v);
             setCards([]);
           }}
           className="bg-background"
         >
-          <ToggleGroupItem value="full" className="text-xs">
-            Prompt + answer
-          </ToggleGroupItem>
-          <ToggleGroupItem value="promptsOnly" className="text-xs">
-            Just prompts
-          </ToggleGroupItem>
+          {MODE_OPTIONS.map((option) => (
+            <ToggleGroupItem
+              key={option.value}
+              value={option.value}
+              className="text-xs"
+            >
+              {option.label}
+            </ToggleGroupItem>
+          ))}
         </ToggleGroup>
       </div>
 

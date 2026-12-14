@@ -1,8 +1,8 @@
-import { normalizeGeneratedCopy } from "@/lib/ai/copy-style";
 import { and, eq, isNull, inArray, or } from "drizzle-orm";
 import { nanoid } from "nanoid";
 
 import { db, withTransaction } from "../db";
+import { profileRoastOrNull } from "./ai-output-payload";
 import {
   profileComparisonTable,
   comparisonColumnTable,
@@ -15,7 +15,6 @@ import {
   aiOutputTable,
   type DataProvider,
   type educationLevelEnum,
-  type ProfileRoastResult,
 } from "../db/schema";
 
 // Generate a cryptographically secure random share key
@@ -160,9 +159,8 @@ export async function getComparison(comparisonId: string, userId: string) {
   const columns = comparison.columns.map((column) => {
     const roast = roastBySubject.get(column.id);
     // kind="profile_roast" rows always hold a ProfileRoastResult payload.
-    const overall = roast
-      ? normalizeGeneratedCopy(roast.output as ProfileRoastResult).overall
-      : null;
+    const overall =
+      (roast && profileRoastOrNull(roast.output)?.overall) ?? null;
     const roastStatus = roast
       ? {
           roasted: true as const,
@@ -236,9 +234,8 @@ export async function getPublicComparison(shareKey: string) {
     ...comparison,
     columns: comparison.columns.map((column) => {
       const roast = roastByColumn.get(column.id);
-      const overall = roast
-        ? normalizeGeneratedCopy(roast.output as ProfileRoastResult).overall
-        : null;
+      const overall =
+        (roast && profileRoastOrNull(roast.output)?.overall) ?? null;
       return {
         ...column,
         publishedRoast:
@@ -546,9 +543,8 @@ export async function getComparisonForAdmin(comparisonId: string) {
 
   const columns = comparison.columns.map((column) => {
     const roast = roastByColumn.get(column.id);
-    const overall = roast
-      ? normalizeGeneratedCopy(roast.output as ProfileRoastResult).overall
-      : null;
+    const overall =
+      (roast && profileRoastOrNull(roast.output)?.overall) ?? null;
     return {
       ...column,
       roast: roast
@@ -676,7 +672,7 @@ export async function addColumn(data: {
     limit: 1,
   });
 
-  const order = existingColumns.length > 0 ? existingColumns[0]!.order + 1 : 0;
+  const order = (existingColumns[0]?.order ?? -1) + 1;
 
   const [column] = await db
     .insert(comparisonColumnTable)
@@ -725,7 +721,7 @@ export async function duplicateColumn(data: {
     orderBy: (table, { desc }) => [desc(table.order)],
     limit: 1,
   });
-  const order = lastColumn.length > 0 ? lastColumn[0]!.order + 1 : 0;
+  const order = (lastColumn[0]?.order ?? -1) + 1;
 
   // neon-http has no transaction support - withTransaction runs on the
   // WebSocket (neon-serverless) driver, which does.
@@ -900,7 +896,7 @@ export async function addContentToColumn(data: {
   }
 
   // Get the highest order number for existing content
-  const order = column.content.length > 0 ? column.content[0]!.order + 1 : 0;
+  const order = (column.content[0]?.order ?? -1) + 1;
 
   const [content] = await db
     .insert(comparisonColumnContentTable)
@@ -988,8 +984,7 @@ export async function addPhotosToColumn(data: {
       throw new Error("Some photos are invalid or not yours");
     }
 
-    const startOrder =
-      column.content.length > 0 ? column.content[0]!.order + 1 : 0;
+    const startOrder = (column.content[0]?.order ?? -1) + 1;
 
     const rows = await tx
       .insert(comparisonColumnContentTable)
@@ -1696,16 +1691,16 @@ export async function getPhotoSummary(comparisonId: string, userId: string) {
       ) {
         const attachmentId = content.attachmentId;
 
-        if (!photoMap.has(attachmentId)) {
-          photoMap.set(attachmentId, {
+        let photoData = photoMap.get(attachmentId);
+        if (!photoData) {
+          photoData = {
             attachment: content.attachment,
             appearances: [],
             ratings: [],
             comments: [],
-          });
+          };
+          photoMap.set(attachmentId, photoData);
         }
-
-        const photoData = photoMap.get(attachmentId)!;
 
         // Add appearance
         photoData.appearances.push({

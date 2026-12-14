@@ -1,6 +1,6 @@
 import { and, eq, isNull } from "drizzle-orm";
 
-import type { ResourceType } from "../db/schema";
+import type { AttachmentMetadata, ResourceType } from "../db/schema";
 import { db } from "../db";
 import { attachmentTable } from "../db/schema";
 import type { BlobMetadata, BlobUploadResult } from "./blob.service";
@@ -29,7 +29,7 @@ export interface AttachmentWithBlob {
   mimeType: string;
   size: number;
   url: string;
-  metadata: Record<string, unknown>;
+  metadata: AttachmentMetadata;
   createdAt: Date;
   deletedAt: Date | null;
   blobMetadata?: BlobMetadata;
@@ -88,7 +88,7 @@ export async function uploadAttachment(
 
     return {
       ...attachment,
-      metadata: attachment.metadata as Record<string, unknown>,
+      metadata: attachment.metadata ?? {},
       blobResult,
       blobMetadata: blobResult.metadata,
     };
@@ -109,27 +109,36 @@ export async function uploadMultipleAttachments(
   success: AttachmentUploadResult[];
   failed: { input: AttachmentCreateInput; error: string }[];
 }> {
-  const results = await Promise.allSettled(
-    inputs.map((input) => uploadAttachment(input)),
+  // Pair each settled upload with its input so both lists keep input order.
+  const results = await Promise.all(
+    inputs.map(async (input) => {
+      try {
+        return {
+          ok: true as const,
+          input,
+          value: await uploadAttachment(input),
+        };
+      } catch (error) {
+        return { ok: false as const, input, error };
+      }
+    }),
   );
 
   const success: AttachmentUploadResult[] = [];
   const failed: { input: AttachmentCreateInput; error: string }[] = [];
-
-  results.forEach((result, index) => {
-    const input = inputs[index]!;
-    if (result.status === "fulfilled") {
+  for (const result of results) {
+    if (result.ok) {
       success.push(result.value);
     } else {
       failed.push({
-        input,
+        input: result.input,
         error:
-          result.reason instanceof Error
-            ? result.reason.message
+          result.error instanceof Error
+            ? result.error.message
             : "Unknown error",
       });
     }
-  });
+  }
 
   return { success, failed };
 }
@@ -153,7 +162,7 @@ export async function getAttachments(
 
     return attachments.map((attachment) => ({
       ...attachment,
-      metadata: attachment.metadata as Record<string, unknown>,
+      metadata: attachment.metadata ?? {},
     }));
   } catch (error) {
     console.error("❌ Get attachments failed:", error);
@@ -178,7 +187,7 @@ export async function getAttachment(
 
     return {
       ...attachment,
-      metadata: attachment.metadata as Record<string, unknown>,
+      metadata: attachment.metadata ?? {},
     };
   } catch (error) {
     console.error("❌ Get attachment failed:", error);
@@ -296,7 +305,7 @@ export async function deleteResourceAttachments(
 export async function updateAttachmentMetadata(
   id: string,
   userId: string,
-  metadata: Record<string, unknown>,
+  metadata: AttachmentMetadata,
 ): Promise<AttachmentWithBlob> {
   try {
     console.log(`📝 Updating attachment metadata: ${id}`);
@@ -327,7 +336,7 @@ export async function updateAttachmentMetadata(
     console.log(`✅ Attachment metadata updated: ${id}`);
     return {
       ...updatedAttachment,
-      metadata: updatedAttachment.metadata as Record<string, unknown>,
+      metadata: updatedAttachment.metadata ?? {},
     };
   } catch (error) {
     console.error("❌ Update attachment metadata failed:", error);
@@ -390,7 +399,7 @@ export async function copyAttachment(
     return {
       ...newAttachment,
       blobResult,
-      metadata: newAttachment.metadata as Record<string, unknown>,
+      metadata: newAttachment.metadata ?? {},
     };
   } catch (error) {
     console.error("❌ Copy attachment failed:", error);

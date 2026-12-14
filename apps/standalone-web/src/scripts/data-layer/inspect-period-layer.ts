@@ -47,7 +47,7 @@ function summarizePlan(plan: unknown): Record<string, unknown> {
     nodes.push(node);
     for (const child of node.Plans ?? []) visit(child);
   };
-  visit(root as PlanNode);
+  visit(root);
 
   const maximum = (field: string): number =>
     Math.max(

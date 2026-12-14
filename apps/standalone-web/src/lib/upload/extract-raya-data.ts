@@ -1,11 +1,9 @@
+import { z } from "zod";
+
 import type {
   AnonymizedRayaDataJSON,
   RayaArchiveFiles,
   RayaDailyUsage,
-  RayaMatchExport,
-  RayaMessageExport,
-  RayaSwipeExport,
-  RayaUserExport,
   SwipestatsRayaProfilePayload,
 } from "@/lib/interfaces/RayaDataJSON";
 import { createSHA256Hash } from "@/lib/utils/hash";
@@ -24,15 +22,92 @@ function findFile(files: RayaArchiveFiles, baseName: string): string | null {
   return entry?.[1] ?? null;
 }
 
-function parseFile<T>(files: RayaArchiveFiles, baseName: string): T {
+function parseFile(files: RayaArchiveFiles, baseName: string): unknown {
   const content = findFile(files, baseName);
   if (!content) throw new Error(`Missing required Raya file: ${baseName}`);
 
   try {
-    return JSON.parse(content) as T;
+    return JSON.parse(content);
   } catch {
     throw new Error(`Could not parse Raya file: ${baseName}`);
   }
+}
+
+/** Cosmetic profile text: anything that is not a string reads as absent. */
+const optionalText = z.string().nullish().catch(null);
+
+/** The parts of Raya's user.json we read. Names never leave this module. */
+const rayaUserSchema = z.object(
+  {
+    birth_date: z
+      .string()
+      .refine((value) => value.length > 0 && !Number.isNaN(Date.parse(value)), {
+        error: "Invalid Raya date in birth_date",
+      }),
+    gender: z
+      .string({ error: "Raya user.json is missing gender" })
+      .min(1, { error: "Raya user.json is missing gender" }),
+    email_address: z
+      .string({ error: "Raya user.json is missing email_address" })
+      .min(1, { error: "Raya user.json is missing email_address" }),
+    occupation: optionalText,
+    instagram_username: optionalText,
+    residence_location: optionalText,
+    company_name: optionalText,
+    company: optionalText,
+    status: optionalText,
+    website: optionalText,
+    profile_image: optionalText,
+    slideshow_images: z
+      .array(z.object({ url: optionalText }))
+      .nullish()
+      .catch(null),
+  },
+  { error: "Raya user.json is invalid" },
+);
+type RayaUser = z.infer<typeof rayaUserSchema>;
+
+const rayaSwipeSchema = z.object({
+  user: z.string().nullish(),
+  liked: z.boolean(),
+  swiped_at: z.string().min(1),
+});
+const rayaMatchSchema = z.object({
+  match_type: z.string(),
+  created_at: z.string().min(1),
+});
+/** Message bodies are deliberately not read. */
+const rayaMessageSchema = z.object({
+  sender: z.string().nullish(),
+  created_at: z.string().min(1),
+});
+
+function parseUser(files: RayaArchiveFiles): RayaUser {
+  const result = rayaUserSchema.safeParse(parseFile(files, "user.json"));
+  if (!result.success) {
+    throw new Error(
+      result.error.issues[0]?.message ?? "Raya user.json is invalid",
+    );
+  }
+  return result.data;
+}
+
+function parseRecords<T>(
+  files: RayaArchiveFiles,
+  fileName: string,
+  schema: z.ZodType<T>,
+): T[] {
+  const value = parseFile(files, fileName);
+  if (!Array.isArray(value)) {
+    throw new Error(`Raya ${fileName} must contain an array`);
+  }
+  return value.map((record: unknown) => {
+    const result = schema.safeParse(record);
+    if (!result.success) {
+      throw new Error(`Raya ${fileName} has an invalid record`);
+    }
+    return result.data;
+  });
 }
 
 function assertDate(value: string, field: string): void {
@@ -59,27 +134,7 @@ function incrementDaily(
   daily.set(date, row);
 }
 
-function validateUser(user: RayaUserExport): void {
-  if (!user || typeof user !== "object") {
-    throw new Error("Raya user.json is invalid");
-  }
-  if (!user.email_address) {
-    throw new Error("Raya user.json is missing email_address");
-  }
-  assertDate(user.birth_date, "birth_date");
-  if (!user.gender) throw new Error("Raya user.json is missing gender");
-}
-
-function validateArray(
-  value: unknown,
-  fileName: string,
-): asserts value is unknown[] {
-  if (!Array.isArray(value)) {
-    throw new Error(`Raya ${fileName} must contain an array`);
-  }
-}
-
-function collectPhotos(user: RayaUserExport): string[] {
+function collectPhotos(user: RayaUser): string[] {
   const urls = [
     user.profile_image,
     ...(user.slideshow_images?.map((image) => image.url) ?? []),
@@ -104,48 +159,35 @@ export async function extractRayaData(
     }
   }
 
-  const user = parseFile<RayaUserExport>(files, "user.json");
-  const matches = parseFile<RayaMatchExport[]>(files, "matches.json");
-  const messages = parseFile<RayaMessageExport[]>(files, "messages.json");
-  const swipes = parseFile<RayaSwipeExport[]>(
+  const user = parseUser(files);
+  const matches = parseRecords(files, "matches.json", rayaMatchSchema);
+  const messages = parseRecords(files, "messages.json", rayaMessageSchema);
+  const swipes = parseRecords(
     files,
     "social_likes_dislikes.json",
+    rayaSwipeSchema,
   );
-
-  validateUser(user);
-  validateArray(matches, "matches.json");
-  validateArray(messages, "messages.json");
-  validateArray(swipes, "social_likes_dislikes.json");
 
   const daily = new Map<string, RayaDailyUsage>();
 
   for (const swipe of swipes) {
-    if (typeof swipe?.liked !== "boolean" || !swipe.swiped_at) {
-      throw new Error("Raya social_likes_dislikes.json has an invalid record");
-    }
     incrementDaily(daily, swipe.swiped_at, swipe.liked ? "likes" : "passes");
   }
 
   for (const match of matches) {
-    if (!match?.created_at || typeof match.match_type !== "string") {
-      throw new Error("Raya matches.json has an invalid record");
-    }
     if (match.match_type === "MATCHED") {
       incrementDaily(daily, match.created_at, "matches");
     }
   }
 
   const selfUserIds = new Set(
-    swipes.map((swipe) => swipe.user).filter((userId) => !!userId),
+    swipes.flatMap((swipe) => (swipe.user ? [swipe.user] : [])),
   );
   for (const message of messages) {
-    if (!message?.created_at) {
-      throw new Error("Raya messages.json has an invalid record");
-    }
     // Current Raya exports identify the uploader as the same opaque user ID in
     // swipe and message records. Ignore any other senders rather than guessing
     // that a received message was sent by the uploader.
-    if (selfUserIds.has(message.sender)) {
+    if (message.sender && selfUserIds.has(message.sender)) {
       incrementDaily(daily, message.created_at, "messagesSent");
     }
   }
@@ -153,7 +195,9 @@ export async function extractRayaData(
   const usage = [...daily.values()].sort((a, b) =>
     a.date.localeCompare(b.date),
   );
-  if (usage.length === 0) {
+  const [firstDay] = usage;
+  const lastDay = usage.at(-1);
+  if (!firstDay || !lastDay) {
     throw new Error("Raya archive contains no activity");
   }
 
@@ -184,8 +228,8 @@ export async function extractRayaData(
     Usage: usage,
     Summary: {
       ...summary,
-      firstActivityAt: usage[0]!.date,
-      lastActivityAt: usage.at(-1)!.date,
+      firstActivityAt: firstDay.date,
+      lastActivityAt: lastDay.date,
     },
   };
 

@@ -12,7 +12,7 @@ export async function fetchVerifiedHingeBlob(
   expectedHingeId: string,
   _options: { consume?: boolean } = {},
 ): Promise<AnonymizedHingeDataJSON> {
-  const rawBlob = await fetchBlobJson<unknown>(blobUrl);
+  const rawBlob = await fetchBlobJson(blobUrl);
   const hingeJson = parseAnonymizedHingeBlob(rawBlob);
   await assertHingeProfileIdMatchesExport(expectedHingeId, hingeJson);
   // The provider transaction promotes accepted Hinge sources to retained
@@ -31,9 +31,7 @@ export async function fetchVerifiedHingeProfileBlob(
     >[0]["existingProfile"];
   },
 ): Promise<AnonymizedHingeDataJSON> {
-  const hingeJson = parseAnonymizedHingeBlob(
-    await fetchBlobJson<unknown>(blobUrl),
-  );
+  const hingeJson = parseAnonymizedHingeBlob(await fetchBlobJson(blobUrl));
   const target = await resolveHingeUploadTarget({
     ...params,
     signupTime: hingeJson.User.account.signup_time,

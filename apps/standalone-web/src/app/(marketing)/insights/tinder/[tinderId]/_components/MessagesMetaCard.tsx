@@ -53,11 +53,11 @@ function MetricRow({ icon: Icon, label, value, description }: MetricRowProps) {
 
 export function MessagesMetaCard() {
   const { meta, tinderId, isOwner } = useTinderProfile();
+  const router = useRouter();
 
   if (!meta) return null;
 
   const globalMeta = meta;
-  const router = useRouter();
 
   const handleAnalyze = () => {
     router.push(`/insights/tinder/${tinderId}/messages`);

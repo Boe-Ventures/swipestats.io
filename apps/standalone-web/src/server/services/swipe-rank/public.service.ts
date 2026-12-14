@@ -93,11 +93,14 @@ interface PeriodRow extends Record<string, unknown> {
   field_size: number | string;
 }
 
-function iso(value: Date | string | null): string | null {
-  if (value === null) return null;
+function isoString(value: Date | string): string {
   return value instanceof Date
     ? value.toISOString()
     : new Date(value).toISOString();
+}
+
+function iso(value: Date | string | null): string | null {
+  return value === null ? null : isoString(value);
 }
 
 function publicIdentitySecret(): string {
@@ -333,7 +336,7 @@ export async function listPublicSwipeRankPeriods(
         start: row.period_start,
         end: row.period_end,
       },
-      asOf: iso(row.as_of)!,
+      asOf: isoString(row.as_of),
       minimumRateDenominator: Number(row.minimum_rate_denominator),
       minimumActiveDays: Number(row.minimum_active_days),
       fieldSize: Number(row.field_size),

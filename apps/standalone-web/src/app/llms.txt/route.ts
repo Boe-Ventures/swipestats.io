@@ -98,12 +98,12 @@ const buildLlmsTxt = () => {
     byCategory.set(key, bucket);
   }
 
-  const categorySections = CATEGORY_ORDER.filter((c) => byCategory.has(c)).map(
-    (category) => {
-      const bucket = byCategory.get(category)!;
-      return `### ${category}\n\n${bucket.map(renderPost).join("\n")}`;
-    },
-  );
+  const categorySections = CATEGORY_ORDER.flatMap((category) => {
+    const bucket = byCategory.get(category);
+    return bucket
+      ? [`### ${category}\n\n${bucket.map(renderPost).join("\n")}`]
+      : [];
+  });
 
   const uncategorized = byCategory.get("Uncategorized");
   if (uncategorized && uncategorized.length > 0) {

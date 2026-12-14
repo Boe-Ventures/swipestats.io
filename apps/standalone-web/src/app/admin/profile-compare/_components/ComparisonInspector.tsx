@@ -108,6 +108,7 @@ export function ComparisonInspector({ id }: { id: string }) {
       setLightbox({ ...lightbox, index: next });
     }
   };
+  const lightboxPhoto = lightbox?.photos[lightbox.index];
 
   if (isLoading) {
     return (
@@ -246,12 +247,13 @@ export function ComparisonInspector({ id }: { id: string }) {
 
       {/* Columns */}
       {data.columns.map((column) => {
-        const photos = column.content.filter(
-          (c) => c.type === "photo" && c.attachment?.url,
-        );
+        const photos = column.content.flatMap((c) => {
+          const url = c.type === "photo" ? c.attachment?.url : undefined;
+          return url ? [{ ...c, url }] : [];
+        });
         const prompts = column.content.filter((c) => c.type === "prompt");
         const lightboxPhotos: LightboxPhoto[] = photos.map((p) => ({
-          url: p.attachment!.url,
+          url: p.url,
           caption: p.caption,
         }));
 
@@ -301,7 +303,7 @@ export function ComparisonInspector({ id }: { id: string }) {
                         }
                       >
                         <Image
-                          src={p.attachment!.url}
+                          src={p.url}
                           alt={p.caption ?? `Photo ${photoIdx + 1}`}
                           fill
                           className="object-cover"
@@ -424,23 +426,23 @@ export function ComparisonInspector({ id }: { id: string }) {
               </div>
             </DialogTitle>
           </DialogHeader>
-          {lightbox?.photos[lightbox.index] && (
+          {lightboxPhoto && (
             <div className="space-y-3">
               <div className="dark:bg-muted relative aspect-3/4 w-full overflow-hidden rounded-lg bg-gray-100">
                 <Image
-                  src={lightbox.photos[lightbox.index]!.url}
+                  src={lightboxPhoto.url}
                   alt="Selected photo"
                   fill
                   className="object-contain"
                   sizes="(max-width: 1024px) 100vw, 768px"
                 />
               </div>
-              {lightbox.photos[lightbox.index]?.caption && (
+              {lightboxPhoto.caption && (
                 <p className="dark:text-muted-foreground text-sm text-gray-600">
                   <span className="dark:text-muted-foreground font-medium text-gray-500">
                     Caption:{" "}
                   </span>
-                  {lightbox.photos[lightbox.index]?.caption}
+                  {lightboxPhoto.caption}
                 </p>
               )}
             </div>

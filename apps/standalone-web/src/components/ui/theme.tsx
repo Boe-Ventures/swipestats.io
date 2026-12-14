@@ -89,14 +89,14 @@ const getNextTheme = (current: ThemeMode): ThemeMode => {
       ? ["auto", "light", "dark"]
       : ["auto", "dark", "light"];
 
-  return themes[(themes.indexOf(current) + 1) % themes.length]!;
+  return themes[(themes.indexOf(current) + 1) % themes.length] ?? current;
 };
 
 export const themeDetectorScript = (function () {
   function themeFn() {
     const isValidTheme = (theme: string): theme is ThemeMode => {
       const validThemes = ["light", "dark", "auto"] as const;
-      return validThemes.includes(theme as ThemeMode);
+      return validThemes.some((valid) => valid === theme);
     };
 
     try {

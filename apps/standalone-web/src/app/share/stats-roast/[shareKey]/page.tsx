@@ -1,4 +1,3 @@
-import { normalizeGeneratedCopy } from "@/lib/ai/copy-style";
 // Public share page for the STATS roast (ai_output kinds tinder_roast /
 // hinge_roast) - the data-driven roast of a profile's ProfileMeta numbers.
 // Distinct from /share/profile-roast (kind profile_roast, the vision roast).
@@ -7,7 +6,8 @@ import { notFound } from "next/navigation";
 import Link from "next/link";
 
 import { db } from "@/server/db";
-import { aiOutputTable, type StatsRoastResult } from "@/server/db/schema";
+import { aiOutputTable } from "@/server/db/schema";
+import { statsRoastOrNull } from "@/server/services/ai-output-payload";
 import { eq } from "drizzle-orm";
 
 interface Props {
@@ -24,10 +24,10 @@ async function getRoast(shareKey: string) {
   ) {
     return null;
   }
-  const output = normalizeGeneratedCopy(row.output as StatsRoastResult);
   // Defensive on the public path: a malformed/older-version payload renders the
   // not-found state rather than throwing for an anonymous viewer.
-  if (!Array.isArray(output.roastLines)) return null;
+  const output = statsRoastOrNull(row.output);
+  if (!output || !Array.isArray(output.roastLines)) return null;
   // PAYWALL: only the first 3 lines may reach the browser. CSS blur is not
   // access control, so the locked lines must never enter the server-rendered
   // HTML - mirror roast.getPublic and drop them here.

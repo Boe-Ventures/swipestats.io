@@ -6,12 +6,22 @@
 // source of truth; after real-user login it is mirrored into `user.analyticsConsent`
 // (DB) so the server can read it too. Types live in `./consent`.
 
+import { z } from "zod";
+
 import {
   CONSENT_VERSION,
+  consentPreferencesSchema,
   normalizeConsent,
   type ConsentPreferences,
   type ConsentRecord,
 } from "./consent";
+
+/** Older records may lack a version or timestamp; those default on read. */
+const storedConsentSchema = z.object({
+  preferences: consentPreferencesSchema,
+  version: z.number().optional(),
+  decidedAt: z.string().optional(),
+});
 
 const STORAGE_KEY = "swipestats_consent";
 
@@ -21,12 +31,12 @@ export function getStoredConsent(): ConsentRecord | null {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return null;
-    const parsed = JSON.parse(raw) as Partial<ConsentRecord>;
-    if (!parsed?.preferences) return null;
+    const parsed = storedConsentSchema.safeParse(JSON.parse(raw));
+    if (!parsed.success) return null;
     return {
-      preferences: normalizeConsent(parsed.preferences),
-      version: parsed.version ?? 0,
-      decidedAt: parsed.decidedAt ?? new Date().toISOString(),
+      preferences: parsed.data.preferences,
+      version: parsed.data.version ?? 0,
+      decidedAt: parsed.data.decidedAt ?? new Date().toISOString(),
     };
   } catch {
     return null;

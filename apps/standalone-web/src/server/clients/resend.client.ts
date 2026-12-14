@@ -2,6 +2,7 @@ import { Resend } from "resend";
 import { render } from "@react-email/components";
 
 import { env } from "@/env";
+import { entriesOf } from "@/lib/utils/guards";
 import { type NewsletterSource, type TopicKey } from "./resend.constants";
 
 // Re-export TopicKey for convenience
@@ -31,8 +32,8 @@ const TOPIC_ID_MAP: Record<TopicKey, string> = {
 /**
  * Reverse mapping: Resend topic ID -> Topic key
  */
-const TOPIC_KEY_MAP: Record<string, TopicKey> = Object.fromEntries(
-  Object.entries(TOPIC_ID_MAP).map(([key, id]) => [id, key as TopicKey]),
+const TOPIC_KEY_MAP = new Map<string, TopicKey>(
+  entriesOf(TOPIC_ID_MAP).map(([key, id]) => [id, key]),
 );
 
 // =====================================================
@@ -46,7 +47,7 @@ function getTopicId(key: TopicKey): string {
 
 /** Convert Resend ID to topic key */
 function getTopicKey(id: string): TopicKey | undefined {
-  return TOPIC_KEY_MAP[id];
+  return TOPIC_KEY_MAP.get(id);
 }
 
 /** Convert array of topic keys to IDs */
@@ -63,17 +64,28 @@ function getTopicKeys(ids: string[]): TopicKey[] {
 // CLIENT
 // =====================================================
 
-/**
- * Resend client instance
- * Initialized directly on module load for consistency with other service clients
- */
-export const resend = env.RESEND_API_KEY
+/** Resend client, or null when RESEND_API_KEY is not configured. */
+const resendClient: Resend | null = env.RESEND_API_KEY
   ? new Resend(env.RESEND_API_KEY)
-  : new Proxy({} as Resend, {
-      get() {
-        throw new Error("Email delivery is not configured in this environment");
-      },
-    });
+  : null;
+
+/** The configured client; throws when email delivery is not configured. */
+export function requireResend(): Resend {
+  if (!resendClient) {
+    throw new Error("Email delivery is not configured in this environment");
+  }
+  return resendClient;
+}
+
+/**
+ * Email sending. Reading `emails` throws when Resend is not configured, so
+ * callers fail at send time rather than at import.
+ */
+export const resend: Pick<Resend, "emails"> = {
+  get emails() {
+    return requireResend().emails;
+  },
+};
 
 export async function sendEmailPreferencesEmail(
   email: string,
@@ -115,7 +127,6 @@ export async function createContact(params: {
   source?: NewsletterSource;
   path?: string;
 }) {
-  const client = resend;
   const subscribedAt = new Date().toISOString();
   const signupPath = params.path ?? "unknown";
   const attributionProperties = params.source
@@ -130,6 +141,7 @@ export async function createContact(params: {
     : undefined;
 
   try {
+    const client = requireResend();
     if (params.source) {
       const existingContact = await client.contacts.get({
         email: params.email,
@@ -205,9 +217,8 @@ export async function createContact(params: {
  * INTERNAL: Fetch all topics for a contact
  */
 async function getContactTopics(params: { email: string }) {
-  const client = resend;
-
   try {
+    const client = requireResend();
     const { data, error } = await client.contacts.topics.list({
       email: params.email,
     });
@@ -238,9 +249,8 @@ async function updateContactTopics(params: {
   email: string;
   topics: Array<{ id: string; subscription: "opt_in" | "opt_out" }>;
 }) {
-  const client = resend;
-
   try {
+    const client = requireResend();
     console.log(
       `📝 Updating ${params.topics.length} topic(s) for ${params.email}:`,
       params.topics

@@ -10,7 +10,11 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { ChartContainer, ChartTooltip } from "@/components/ui/chart";
+import {
+  ChartContainer,
+  ChartTooltip,
+  findTooltipRow,
+} from "@/components/ui/chart";
 
 import { useHingeInsights } from "../HingeInsightsProvider";
 import { useMemo, useState } from "react";
@@ -37,7 +41,7 @@ export function HingeMessagingChart() {
   const aggregatedData = useMemo(() => {
     if (!profile?.matches) return [];
 
-    const dataMap = new Map<string, { sent: number }>();
+    const dataMap = new Map<string, number>();
 
     // Process all messages - messages are nested inside matches
     profile.matches.forEach((match) => {
@@ -49,12 +53,12 @@ export function HingeMessagingChart() {
 
         switch (granularity) {
           case "day":
-            key = date.toISOString().split("T")[0]!; // YYYY-MM-DD
+            key = date.toISOString().slice(0, 10); // YYYY-MM-DD
             break;
           case "week": {
             const weekStart = new Date(date);
             weekStart.setDate(date.getDate() - date.getDay()); // Start of week (Sunday)
-            key = weekStart.toISOString().split("T")[0]!;
+            key = weekStart.toISOString().slice(0, 10);
             break;
           }
           case "month":
@@ -62,20 +66,15 @@ export function HingeMessagingChart() {
             break;
         }
 
-        if (!dataMap.has(key)) {
-          dataMap.set(key, { sent: 0 });
-        }
-
-        const data = dataMap.get(key)!;
-        data.sent++;
+        dataMap.set(key, (dataMap.get(key) ?? 0) + 1);
       });
     });
 
     // Convert to array and sort
     const result: MessageDataPoint[] = Array.from(dataMap.entries())
-      .map(([date, counts]) => ({
+      .map(([date, sent]) => ({
         date,
-        messagesSent: counts.sent,
+        messagesSent: sent,
         timestamp: new Date(date).getTime(),
       }))
       .sort((a, b) => a.timestamp - b.timestamp);
@@ -180,12 +179,8 @@ export function HingeMessagingChart() {
             />
             <ChartTooltip
               content={({ active, payload }) => {
-                if (!active || !payload?.length) return null;
-
-                const entry = payload[0] as
-                  | { payload?: MessageDataPoint }
-                  | undefined;
-                const data = entry?.payload;
+                if (!active) return null;
+                const data = findTooltipRow(aggregatedData, payload);
                 if (!data) return null;
                 return (
                   <div className="bg-background rounded-lg border p-2 shadow-sm">

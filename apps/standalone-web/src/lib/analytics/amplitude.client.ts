@@ -35,12 +35,13 @@ let initialized = false;
  * consistently (PostHog + Amplitude), rather than one honoring it and one not.
  */
 export function enableAmplitude(): void {
-  if (!amplitudeEnabled) return;
+  const apiKey = env.NEXT_PUBLIC_AMPLITUDE_API_KEY;
+  if (!apiKey) return;
 
   if (!initialized) {
     initialized = true;
     amplitude
-      .initAll(env.NEXT_PUBLIC_AMPLITUDE_API_KEY!, {
+      .initAll(apiKey, {
         serverZone: "EU",
         analytics: {
           autocapture: {
@@ -100,8 +101,13 @@ export function amplitudeIdentify(
     amplitude.setUserId(userId);
     const identify = new amplitude.Identify();
     for (const [key, value] of Object.entries(traits)) {
-      if (value !== null && value !== undefined) {
-        identify.set(key, value as string | number | boolean);
+      // Traits are curated primitives; anything else is not a user property.
+      if (
+        typeof value === "string" ||
+        typeof value === "number" ||
+        typeof value === "boolean"
+      ) {
+        identify.set(key, value);
       }
     }
     amplitude.identify(identify);

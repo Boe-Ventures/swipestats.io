@@ -247,7 +247,7 @@ export function SwipeRankLeaderboard() {
     () => resolveLeaderboardQuickJumps(availablePeriods.data?.periods),
     [availablePeriods.data?.periods],
   );
-  const placeholderPeriod = generatedPeriodOptions(kind)[0]!;
+  const placeholderPeriod = generatedPeriodOptions(kind)[0];
   const defaultPeriod = options[0] ?? placeholderPeriod;
   const [selectedKey, setSelectedKey] = useState(() =>
     swipeRankPeriodKey(defaultPeriod),
@@ -284,7 +284,7 @@ export function SwipeRankLeaderboard() {
       nextKind,
       availablePeriods.data?.periods,
     );
-    const preferred = nextOptions[0] ?? generatedPeriodOptions(nextKind)[0]!;
+    const preferred = nextOptions[0] ?? generatedPeriodOptions(nextKind)[0];
     setKind(nextKind);
     setSelectedKey(swipeRankPeriodKey(preferred));
     setPage(1);
@@ -297,6 +297,8 @@ export function SwipeRankLeaderboard() {
   }
 
   const data = leaderboard.data;
+  // Null exactly when counts are suppressed; narrowed below before ranks render.
+  const fieldSize = data?.fieldSize ?? null;
   const periodLabel = formatSwipeRankPeriodLabel(selected);
 
   useEffect(() => {
@@ -395,7 +397,9 @@ export function SwipeRankLeaderboard() {
               <div className="flex flex-col gap-3 sm:flex-row">
                 <Select
                   value={kind}
-                  onValueChange={(value) => chooseKind(value!)}
+                  onValueChange={(value) => {
+                    if (value) chooseKind(value);
+                  }}
                 >
                   <SelectTrigger
                     className="dark:bg-card h-11 bg-white sm:w-44"
@@ -578,7 +582,7 @@ export function SwipeRankLeaderboard() {
                   title="The first full field is being prepared"
                   description="SwipeRank stays hidden until this closed season has passed validation and publication."
                 />
-              ) : data.countsSuppressed ? (
+              ) : data.countsSuppressed || fieldSize === null ? (
                 <EmptyLeaderboard
                   title="This field is still too small"
                   description={`At least ${data.minimumPublicFieldSize} eligible profiles are required before public rows are shown.`}
@@ -620,17 +624,12 @@ export function SwipeRankLeaderboard() {
                             entry.matchYieldPercent,
                             100,
                           );
-                          const band = percentileBand(
-                            entry.rank,
-                            data.fieldSize!,
-                          );
-                          const previousBand =
-                            index === 0
-                              ? null
-                              : percentileBand(
-                                  data.entries[index - 1]!.rank,
-                                  data.fieldSize!,
-                                );
+                          const band = percentileBand(entry.rank, fieldSize);
+                          const previousEntry =
+                            index === 0 ? undefined : data.entries[index - 1];
+                          const previousBand = previousEntry
+                            ? percentileBand(previousEntry.rank, fieldSize)
+                            : null;
                           const showBand = index === 0 || band !== previousBand;
                           return (
                             <Fragment key={entry.entryKey}>
@@ -648,12 +647,10 @@ export function SwipeRankLeaderboard() {
                                     <span className="dark:text-muted-foreground ml-3 text-slate-400">
                                       Ranks 1–
                                       {Math.min(
-                                        data.fieldSize!,
+                                        fieldSize,
                                         Math.max(
                                           1,
-                                          Math.floor(
-                                            (data.fieldSize! * band) / 100,
-                                          ),
+                                          Math.floor((fieldSize * band) / 100),
                                         ),
                                       ).toLocaleString()}{" "}
                                     </span>

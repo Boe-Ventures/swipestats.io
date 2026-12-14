@@ -10,7 +10,11 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { ChartContainer, ChartTooltip } from "@/components/ui/chart";
+import {
+  ChartContainer,
+  ChartTooltip,
+  findTooltipRow,
+} from "@/components/ui/chart";
 import {
   getHingePeriodDisplayFromKey,
   getHingePeriodKey,
@@ -157,12 +161,8 @@ export function EnhancedMatchTimeline() {
             />
             <ChartTooltip
               content={({ active, payload }) => {
-                if (!active || !payload?.length) return null;
-
-                const entry = payload[0] as
-                  | { payload?: MatchDataPoint }
-                  | undefined;
-                const data = entry?.payload;
+                if (!active) return null;
+                const data = findTooltipRow(aggregatedData, payload);
                 if (!data) return null;
                 return (
                   <div className="bg-background rounded-lg border p-2 shadow-sm">

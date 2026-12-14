@@ -12,8 +12,26 @@ on Neon Postgres, Better Auth, Tailwind 4 + Radix, Velite for MDX, React Email
 - Resend, LemonSqueezy billing, Vercel AI SDK v7 with `@ai-sdk/anthropic`.
   Package manager is **Bun**.
 
-`bun check` (copy and migration-history validation, Velite, ESLint, tsc,
-and the retained Bun tests) is the pre-PR gate.
+`bun check` (copy and migration-history validation, Velite, type-aware
+Oxlint, tsrs, and the retained Bun tests) is the pre-PR gate.
+
+## Tooling
+
+- **Oxlint** (`.oxlintrc.json`, type-aware through `oxlint-tsgolint`) replaces
+  ESLint. `bun lint:fix` applies fixes; rerun `bun typecheck` afterwards, because the
+  type-aware assertion fix can remove casts that `tsc` still needs. The Drizzle rules that block
+  `delete`/`update` without `where` run as an Oxlint JS plugin; keep
+  `drizzleObjectName` in step if you add a new database handle name.
+- **TypeScript 7** is the compiler. `tsrs` (a Rust port of the same checker)
+  runs the everyday `typecheck`; `bun typecheck:tsc` runs the official
+  compiler, and CI runs both. `next build` needs
+  `experimental.useTypeScriptCli` because TypeScript 7 has no JS API.
+- Pin exact versions in this package: the standalone export copies it
+  without the workspace catalog. Refresh `bun.lock` here after dependency
+  changes as well as the root lockfile.
+- Husky runs Prettier on staged files before a commit and `bun check`
+  before a push. `sherif` keeps workspace versions consistent.
+
 Scripts, env vars, directory layout, and the table list are discoverable from
 `package.json`, `.env.example`, `src/env.ts`, and the file tree. This file
 covers what they don't tell you.

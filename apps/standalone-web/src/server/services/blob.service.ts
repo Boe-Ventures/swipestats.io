@@ -298,25 +298,33 @@ export async function copyBlob(
 export async function deleteBulkBlobs(
   urls: string[],
 ): Promise<{ success: string[]; failed: { url: string; error: string }[] }> {
-  const results = await Promise.allSettled(urls.map((url) => deleteBlob(url)));
+  // Pair each settled delete with its url so both lists keep input order.
+  const results = await Promise.all(
+    urls.map(async (url) => {
+      try {
+        await deleteBlob(url);
+        return { ok: true as const, url };
+      } catch (error) {
+        return { ok: false as const, url, error };
+      }
+    }),
+  );
 
   const success: string[] = [];
   const failed: { url: string; error: string }[] = [];
-
-  results.forEach((result, index) => {
-    const url = urls[index]!;
-    if (result.status === "fulfilled") {
-      success.push(url);
+  for (const result of results) {
+    if (result.ok) {
+      success.push(result.url);
     } else {
       failed.push({
-        url,
+        url: result.url,
         error:
-          result.reason instanceof Error
-            ? result.reason.message
+          result.error instanceof Error
+            ? result.error.message
             : "Unknown error",
       });
     }
-  });
+  }
 
   return { success, failed };
 }
@@ -427,9 +435,9 @@ export async function fetchBlob(url: string): Promise<Response> {
 }
 
 /**
- * Fetch and parse JSON blob content
+ * Fetch and parse JSON blob content. Untrusted: callers validate the result.
  */
-export async function fetchBlobJson<T = unknown>(url: string): Promise<T> {
+export async function fetchBlobJson(url: string): Promise<unknown> {
   const response = await fetchBlob(url);
   try {
     const declaredSize = Number(response.headers.get("content-length"));
@@ -455,7 +463,8 @@ export async function fetchBlobJson<T = unknown>(url: string): Promise<T> {
     }
 
     const body = Buffer.concat(chunks).toString("utf8");
-    return JSON.parse(body) as T;
+    const parsed: unknown = JSON.parse(body);
+    return parsed;
   } catch (error) {
     console.error("❌ Failed to parse blob JSON:", error);
     throw new Error(

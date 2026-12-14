@@ -9,20 +9,26 @@
       "packages/*"
     ],
     "catalog": {
-      "react": "19.2.3",
-      "react-dom": "19.2.3",
-      "zod": "4.5.4",
-      "typescript": "^6.0.3",
+      "@types/node": "^25.9.1",
       "@types/react": "19.2.10",
       "@types/react-dom": "19.2.3",
-      "@types/node": "^25.9.1"
+      "@typescript-eslint/utils": "8.60.0",
+      "oxlint": "1.97.0",
+      "oxlint-tsgolint": "7.0.2009",
+      "prettier": "3.8.1",
+      "prettier-plugin-tailwindcss": "0.7.2",
+      "react": "19.2.3",
+      "react-dom": "19.2.3",
+      "tsrs": "7.1.0-rc.3",
+      "typescript": "7.0.2",
+      "zod": "4.5.4"
     }
   },
   "scripts": {
     "dev": "DRAUPNIR_WORKSPACE_ROOT=\"$PWD\" bun run --cwd apps/standalone-web dev",
     "dev:all": "turbo run dev --env-mode=loose",
     "build": "DRAUPNIR_WORKSPACE_ROOT=\"$PWD\" sh -c 'cd apps/standalone-web && bun run build'",
-    "check": "DRAUPNIR_WORKSPACE_ROOT=\"$PWD\" sh -c 'cd apps/standalone-web && bun run check'",
+    "check": "sherif && DRAUPNIR_WORKSPACE_ROOT=\"$PWD\" sh -c 'cd apps/standalone-web && bun run check'",
     "lint": "DRAUPNIR_WORKSPACE_ROOT=\"$PWD\" sh -c 'cd apps/standalone-web && bun run lint'",
     "typecheck": "DRAUPNIR_WORKSPACE_ROOT=\"$PWD\" sh -c 'cd apps/standalone-web && bun run typecheck'",
     "test": "DRAUPNIR_WORKSPACE_ROOT=\"$PWD\" sh -c 'cd apps/standalone-web && bun run test'",
@@ -48,15 +54,22 @@
     "dev:direct": "DRAUPNIR_WORKSPACE_ROOT=\"$PWD\" bun run --cwd apps/standalone-web dev:direct",
     "dev:shared": "DRAUPNIR_WORKSPACE_ROOT=\"$PWD\" bun run --cwd apps/standalone-web dev:shared",
     "dev:doctor": "DRAUPNIR_WORKSPACE_ROOT=\"$PWD\" bun run --cwd apps/standalone-web dev:doctor",
-    "test:local-dev": "bun run --cwd apps/standalone-web test:local-dev"
+    "test:local-dev": "bun run --cwd apps/standalone-web test:local-dev",
+    "typecheck:tsc": "DRAUPNIR_WORKSPACE_ROOT=\"$PWD\" sh -c 'cd apps/standalone-web && bun run typecheck:tsc'",
+    "prepare": "husky",
+    "lint:ws": "sherif"
   },
   "devDependencies": {
-    "turbo": "^2.5.8",
-    "typescript": "catalog:",
     "@types/bun": "^1.3.14",
     "@types/node": "catalog:",
-    "prettier": "^3.8.3",
-    "prettier-plugin-tailwindcss": "^0.8.0"
+    "husky": "9.1.7",
+    "lint-staged": "^17.7.0",
+    "prettier": "catalog:",
+    "prettier-plugin-tailwindcss": "catalog:",
+    "sherif": "1.13.0",
+    "tsrs": "catalog:",
+    "turbo": "^2.5.8",
+    "typescript": "catalog:"
   },
   "trustedDependencies": [
     "unrs-resolver"
@@ -68,5 +81,10 @@
     "@types/react": "19.2.10",
     "@types/react-dom": "19.2.3",
     "zod": "4.5.4"
+  },
+  "lint-staged": {
+    "*.{ts,tsx,js,jsx,mjs,cjs,json,md,mdx,css,yaml,yml}": [
+      "prettier --write"
+    ]
   }
 }

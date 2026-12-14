@@ -1,5 +1,4 @@
 import { useState } from "react";
-import { createInput } from "@draupnir/contracts/posts";
 import "./App.css";
 
 export default function App() {
@@ -8,7 +7,7 @@ export default function App() {
   return (
     <main>
       <h1>Draupnir Extension</h1>
-      <p>WXT + React, sharing validation with the other apps.</p>
+      <p>A WXT and React browser extension starter.</p>
       <label htmlFor="title">Example post title</label>
       <input
         id="title"
@@ -17,9 +16,8 @@ export default function App() {
       />
       <button
         onClick={() => {
-          const parsed = createInput.safeParse({ title: title.trim() });
           setMessage(
-            parsed.success
+            title.trim()
               ? "Valid draft. Connect the API client next."
               : "Enter a title first.",
           );

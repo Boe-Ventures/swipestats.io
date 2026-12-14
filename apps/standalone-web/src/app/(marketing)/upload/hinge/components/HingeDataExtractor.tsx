@@ -124,11 +124,12 @@ export function HingeDataExtractor({
           (f) => newStatus[f.key] === "loaded",
         );
 
-        if (hasAllRequired) {
+        const { user, matches } = newFiles;
+        if (hasAllRequired && user !== undefined && matches !== undefined) {
           // Extract and combine data
           const jsonStrings = [
-            newFiles.user!,
-            newFiles.matches!,
+            user,
+            matches,
             newFiles.prompts,
             newFiles.media,
           ].filter((file): file is string => file !== undefined);

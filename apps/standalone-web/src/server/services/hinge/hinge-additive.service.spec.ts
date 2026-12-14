@@ -96,7 +96,11 @@ describe("prepareHingeAdditiveRows", () => {
       timestamp: likedAt.toISOString(),
       comment: "first observed",
     };
-    const existingWeMet = { did_meet_subject: "Yes" };
+    const existingWeMet = {
+      timestamp: likedAt.toISOString(),
+      did_meet_subject: "Yes",
+      was_my_type: null,
+    };
     const prepared = prepareHingeAdditiveRows(
       new Map([
         [

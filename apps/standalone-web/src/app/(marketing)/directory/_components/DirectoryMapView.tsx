@@ -64,7 +64,7 @@ export function DirectoryMapView({
         return {
           ...profile,
           coordinates: jitteredCoords,
-        } as ProfileWithCoords;
+        };
       })
       .filter((profile): profile is ProfileWithCoords => profile !== null);
   }, [profiles]);

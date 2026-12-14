@@ -110,17 +110,12 @@ const serverAnalyticsProviders: ServerAnalyticsProvider[] = [
       properties: ServerEventPropertiesDefinition[T],
       meta?: AnalyticsMetadata,
     ) =>
-      trackAmplitudeServerEvent(
-        userId,
-        event,
-        properties as Record<string, unknown>,
-        {
-          eventId: meta?.eventId,
-          timestamp: meta?.timestamp,
-          groups: meta?.groups,
-          ip: meta?.ip,
-        },
-      ),
+      trackAmplitudeServerEvent(userId, event, properties, {
+        eventId: meta?.eventId,
+        timestamp: meta?.timestamp,
+        groups: meta?.groups,
+        ip: meta?.ip,
+      }),
     identifyServerUser: (userId, traits) =>
       identifyAmplitudeServerUser(userId, traits),
     aliasServerUser: aliasAmplitudeServerUser,

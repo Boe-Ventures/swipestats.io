@@ -29,47 +29,11 @@ export interface AnonymizedTinderPhoto {
 
 export type TinderPhotoData = TinderPhoto | AnonymizedTinderPhoto;
 
-interface TinderDataJSONBase {
-  Usage: Usage;
-  Campaigns: Campaigns;
-  Experiences: Experiences;
-  Purchases: Purchases;
-  Photos: string[] | TinderPhoto[]; // Old format: string[], New format: TinderPhoto[]
-  Spotify: Spotify;
-  Messages: TinderJsonMatch[];
-  RoomsAndInteractions?: RoomsAndInteractions; // Optional - not present in newer exports
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  SwipeNotes: any[];
-  SwipeParty?: {
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    assignments: any[];
-  };
-  StudentVerifications?: StudentVerifications;
-  // New fields found in both old and new exports
-  SocialGraph?: {
-    mutuals: null | unknown;
-  };
-  // New fields only in newer exports (2025+)
-  ReportContent?: unknown[];
-  Tailor?: {
-    insights: unknown[];
-    questions: {
-      questions_answers: unknown[];
-      questions_user_metadata: Record<string, unknown>;
-    };
-  };
-  ShareMyDate?: boolean;
-}
-
 export interface AnonymizedTinderDataJSON {
   Usage: Usage;
   User: AnonymizedTinderUser;
   Messages: TinderJsonMatch[];
   Photos: string[] | AnonymizedTinderPhoto[];
-}
-
-export interface FullTinderDataJSON extends TinderDataJSONBase {
-  User: FullTinderUser;
 }
 
 export interface Usage {
@@ -91,88 +55,6 @@ export const TinderJsonGenderValues = [
   "Unknown",
 ] as const;
 export type TinderJsonGender = (typeof TinderJsonGenderValues)[number];
-interface TinderUserBase {
-  // TODO: Probably move all Date to DateString
-  active_time?: DateString;
-  // Tinder omits discovery age preferences from some exports.
-  age_filter_max?: number;
-  age_filter_min?: number;
-  birth_date: DateString;
-  create_date: DateString;
-
-  gender: TinderJsonGender;
-  genders?: string;
-  gender_extended?: string; // usually ""
-  gender_filter: TinderJsonGender;
-  interested_in: TinderJsonGender;
-  // Unreliable display metadata. Tinder exports values such as "Unknown" and
-  // "Unknown, Unknown, and Unknown"; SwipeStats discards it in favor of the
-  // normalized interested_in and gender_filter fields.
-  interested_in_genders?: unknown;
-  bio?: string;
-  city?: City | string;
-  connection_count?: number;
-  education: string; // I think this is depreciated
-
-  interests?: Interest[];
-  ip_address: string;
-  is_traveling?: boolean; // Absent in 2026+ exports
-  jobs?: Job[];
-
-  pos: Pos;
-  schools?: School[];
-  travel_location_info?: TravelLocationInfo[]; // Absent in 2026+ exports
-  client_registration_info?: {
-    platform: "ios" | "android" | string;
-    app_version: number;
-  };
-  travel_pos?: TravelPos; // Absent in 2026+ exports
-
-  college: unknown[];
-  user_interests?: string[]; //  "Fashion","Grab a drink","Cooking","Brunch","Wine"
-  sexual_orientations?: string[] | string; // ['str'] || Straight
-
-  descriptors?: Descriptor[]; // NOTE: Ethnicity/race data is NOT included in Tinder data exports
-
-  // New fields in 2025+ exports (not currently extracted to DB)
-  account_source?: string; // "sms", "facebook", etc.
-  // TODO: Consider extracting distance_filter to DB for analytics
-  distance_filter?: number; // Search radius in miles/km
-  selfie_verification?: string; // "verified", "not_verified", etc.
-  onboarded_at?: string; // ISO date string
-  show_gender_on_profile?: boolean;
-  display_genders?: string[] | string | null;
-  display_sexual_orientations?: string[] | string | null;
-  pos_major?: unknown; // Position data
-  signup_pos?: unknown; // Sign-up location
-  client_metadata?: unknown;
-  events?: unknown[];
-  excluded_tags?: unknown[];
-  image_tags?: unknown[];
-  user_contents?: unknown[];
-  user_message_consents?: unknown[];
-  authIds?: unknown;
-
-  // New fields in 2026+ exports
-  bio_suppression?: boolean;
-  plus_subscription?: string; // e.g. "plus_subscription_0035_1m"
-  // "Modes" feature (Music Mode, Astrology Mode) - deeply nested settings/engagement
-  modes?: { modes?: Record<string, unknown> } & Record<string, unknown>;
-  // "Duo"/Matchmaker feature. NOTE: partner_uid is a foreign Tinder user id (third-party PII) - stripped during anonymization
-  duo_groups?: {
-    group_id: string;
-    partner_uid: string;
-    created_at: string;
-  }[];
-  // Matchmaker invites. NOTE: contains share_id referencing invites between users - stripped during anonymization
-  invites_received?: {
-    state: string;
-    share_id: string;
-    created_at?: string;
-    updated_at?: string;
-  }[];
-  invites_sent?: unknown[];
-}
 
 interface Descriptor {
   // Known descriptor types found in real data (as of 2026-01):
@@ -233,15 +115,6 @@ export interface AnonymizedTinderUser {
   country?: { code: string } | string;
 }
 
-interface FullTinderUser extends TinderUserBase {
-  email: string;
-  full_name: string;
-  name: string;
-  username: string;
-  phone_id: string;
-  instagram?: Instagram;
-  spotify?: Spotify;
-}
 export type Experiences = Record<string, unknown>;
 // export interface Experiences {
 //   [key: string]: any;
@@ -267,16 +140,6 @@ export interface RoomsAndInteractions {
   }[];
 }
 
-interface StudentVerifications {
-  entries: unknown[];
-}
-
-interface Campaigns {
-  current_campaigns: unknown[];
-  expired_campaigns: unknown[];
-  // [{"event_name": "Free Tonight?", "campaign_name": "Free Tonight?"}, {"event_name": "Looking for love.", "campaign_name": "Looking for love."}]
-}
-
 interface Coords {
   lat: number;
   lon: number;
@@ -286,29 +149,6 @@ export interface City {
   name: string;
   region?: string;
   coords?: Coords;
-}
-
-interface Photo {
-  image: string;
-  thumbnail: string;
-  ts: string;
-  link: string;
-}
-
-interface Instagram {
-  completed_initial_fetch: boolean;
-  last_fetch_time: Date;
-  media_count: number;
-  photos: Photo[];
-  profile_picture: string;
-  username: string;
-}
-
-interface Interest {
-  // facebook interest
-  id: string;
-  created_time: Date;
-  name: string;
 }
 
 interface Company {
@@ -326,67 +166,9 @@ interface Job {
   title?: Title;
 }
 
-interface Pos {
-  at: string;
-  lat: number;
-  lon: number;
-}
-
 interface School {
   displayed: boolean;
   name: string;
-}
-
-interface AdministrativeAreaLevel1 {
-  long_name: string;
-  short_name: string;
-}
-
-interface AdministrativeAreaLevel2 {
-  long_name: string;
-  short_name: string;
-}
-
-interface Country {
-  long_name: string;
-  short_name: string;
-}
-
-interface Locality {
-  long_name: string;
-  short_name: string;
-}
-
-interface PostalCode {
-  long_name: string;
-  short_name: string;
-}
-
-interface Route {
-  long_name: string;
-  short_name: string;
-}
-
-interface StreetNumber {
-  long_name: string;
-  short_name: string;
-}
-
-interface TravelLocationInfo {
-  administrative_area_level_1: AdministrativeAreaLevel1;
-  administrative_area_level_2: AdministrativeAreaLevel2;
-  country: Country;
-  locality: Locality;
-  postal_code: PostalCode;
-  route: Route;
-  street_number: StreetNumber;
-  lat: number;
-  lon: number;
-}
-
-interface TravelPos {
-  lat: number;
-  lon: number;
 }
 
 interface Pos2 {

@@ -73,10 +73,9 @@ function buildMetric(
     (a, b) => a.sentDate.getTime() - b.sentDate.getTime(),
   );
 
-  if (messages.length === 0) return null;
-
-  const first = messages[0]!;
-  const last = messages[messages.length - 1]!;
+  const first = messages[0];
+  const last = messages.at(-1);
+  if (!first || !last) return null;
   const durationMs = Math.max(
     0,
     last.sentDate.getTime() - first.sentDate.getTime(),

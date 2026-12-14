@@ -8,7 +8,7 @@ import type {
   MessageInsert,
   MessageType,
 } from "@/server/db/schema";
-import { getMedian } from "../meta-utils.service";
+import { adjacentPairs, getMedian } from "../meta-utils.service";
 
 /**
  * Determines message type from Tinder JSON message
@@ -73,14 +73,11 @@ export function computeTinderMatchDerivedMetrics(
     {} as Partial<Record<MessageType, number>>,
   );
 
-  const gapsSeconds = messages
-    .slice(1)
-    .map((message, index) =>
-      Math.floor(
-        (message.sentDate.getTime() - messages[index]!.sentDate.getTime()) /
-          1000,
-      ),
-    );
+  const gapsSeconds = adjacentPairs(messages).map(([previous, message]) =>
+    Math.floor(
+      (message.sentDate.getTime() - previous.sentDate.getTime()) / 1000,
+    ),
+  );
 
   // REVIEW(provider assumption): Tinder exports uploader-sent messages only.
   // These legacy "response time" fields therefore measure gaps between the

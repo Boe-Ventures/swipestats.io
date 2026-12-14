@@ -1,4 +1,4 @@
-import { getMedian } from "../meta-utils.service";
+import { adjacentPairs, getMedian } from "../meta-utils.service";
 
 export type HingeMetricMessage = {
   id?: string | null;
@@ -52,14 +52,11 @@ function roundedMedian(values: number[]): number | null {
 
 function getMessageGapSeconds(messages: HingeMetricMessage[]): number[] {
   const ordered = [...messages].sort(compareMessages);
-  return ordered
-    .slice(1)
-    .map((message, index) =>
-      Math.floor(
-        (message.sentDate.getTime() - ordered[index]!.sentDate.getTime()) /
-          1000,
-      ),
-    );
+  return adjacentPairs(ordered).map(([previous, message]) =>
+    Math.floor(
+      (message.sentDate.getTime() - previous.sentDate.getTime()) / 1000,
+    ),
+  );
 }
 
 /**

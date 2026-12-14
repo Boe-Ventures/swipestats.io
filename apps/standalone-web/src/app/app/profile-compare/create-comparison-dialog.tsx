@@ -130,10 +130,13 @@ export function CreateComparisonDialog({
     );
   };
 
-  const handleChangeColumn = (index: number, app: string) => {
+  const handleChangeColumn = (
+    index: number,
+    app: (typeof AVAILABLE_APPS)[number],
+  ) => {
     const currentColumns = form.getValues("columns");
     const newColumns = [...currentColumns];
-    newColumns[index] = app as (typeof AVAILABLE_APPS)[number];
+    newColumns[index] = app;
     form.setValue("columns", newColumns, { shouldValidate: true });
   };
 

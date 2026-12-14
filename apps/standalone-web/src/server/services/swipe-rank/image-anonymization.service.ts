@@ -449,7 +449,7 @@ async function saveReviewedImages(
   images: PreparedSwipeRankImage[],
   audit: ImagePrivacyAudit,
 ) {
-  const uploaded: Array<PreparedSwipeRankImage & { url: string }> = [];
+  const uploadedUrls = new Map<number, string>();
   const approvedIndexes = approvedImageIndexes(audit);
   try {
     for (const [index, image] of images.entries()) {
@@ -463,16 +463,17 @@ async function saveReviewedImages(
           contentType: "image/jpeg",
         },
       );
-      uploaded.push({ ...image, url: result.url });
+      uploadedUrls.set(index, result.url);
     }
     const completedAt = new Date();
     await withTransaction(async (tx) => {
       for (const [index, image] of images.entries()) {
-        const approved = approvedIndexes.has(index);
-        const uploadedImage = approved
-          ? uploaded.find((candidate) => candidate.mediaId === image.mediaId)
-          : undefined;
-        const imageAudit = audit.images[index]!;
+        const anonymizedUrl = uploadedUrls.get(index);
+        const approved = anonymizedUrl !== undefined;
+        const imageAudit = audit.images[index];
+        if (!imageAudit) {
+          throw new Error(`Image audit is missing image ${index + 1}.`);
+        }
         const note = approved
           ? null
           : [
@@ -488,7 +489,7 @@ async function saveReviewedImages(
         await tx
           .update(mediaTable)
           .set({
-            swipeRankAnonymizedUrl: approved ? uploadedImage!.url : null,
+            swipeRankAnonymizedUrl: anonymizedUrl ?? null,
             swipeRankAnonymizedAt: completedAt,
             swipeRankAnonymizationModel: AUDIT_MODEL,
             swipeRankAnonymizedFaceCount: image.faceCount,
@@ -499,10 +500,12 @@ async function saveReviewedImages(
       }
     });
   } catch (error) {
-    await Promise.allSettled(uploaded.map((image) => deleteBlob(image.url)));
+    await Promise.allSettled(
+      [...uploadedUrls.values()].map((url) => deleteBlob(url)),
+    );
     throw error;
   }
-  return uploaded.length;
+  return uploadedUrls.size;
 }
 
 export async function anonymizeSwipeRankProfileImages(input: {

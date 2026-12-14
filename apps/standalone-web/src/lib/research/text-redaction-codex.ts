@@ -9,8 +9,10 @@ import {
   REDACTION_SYSTEM_PROMPT,
   replacementsSchema,
   TEXT_REDACTION_VERSION,
+  textProfileSchema,
   type Conversation,
 } from "./text-redaction";
+import { isErrnoException } from "@/lib/utils/guards";
 
 const batchSchema = z.object({
   conversations: z.array(
@@ -34,24 +36,38 @@ export function applyCodexBatch(conversations: Conversation[], value: unknown) {
     throw new Error(
       "Codex result must account for every conversation exactly once",
     );
+  const resultsById = new Map(
+    parsed.conversations.map((item) => [item.id, item]),
+  );
   return conversations.map((conversation) => {
-    const result = parsed.conversations.find(
-      (item) => item.id === conversation.id,
-    )!;
+    const result = resultsById.get(conversation.id);
+    // Unreachable: the ID checks above cover every conversation.
+    if (!result) throw new Error("Codex result is missing a conversation");
     return applyQuotedReplacements(conversation, result.replacements);
   });
 }
 
-export type CodexBatchResult = {
-  fingerprint: string;
-  redacted: Conversation[];
-  elapsedMs: number;
-  usage: {
-    input_tokens: number;
-    cached_input_tokens: number;
-    output_tokens: number;
-  };
-};
+const codexUsageSchema = z.object({
+  input_tokens: z.number(),
+  cached_input_tokens: z.number(),
+  output_tokens: z.number(),
+});
+
+/** One line of `codex exec --json` output, as far as we read it. */
+const codexEventSchema = z.object({
+  type: z.string(),
+  item: z.object({ type: z.string() }).nullish(),
+  usage: z.unknown().optional(),
+});
+
+/** The `completed.json` checkpoint written after a successful batch. */
+const codexBatchResultSchema = z.object({
+  fingerprint: z.string(),
+  redacted: textProfileSchema.shape.conversations,
+  elapsedMs: z.number(),
+  usage: codexUsageSchema,
+});
+export type CodexBatchResult = z.infer<typeof codexBatchResultSchema>;
 
 export function createCodexTextRedactor(options: {
   outputDirectory: string;
@@ -80,14 +96,14 @@ export function createCodexTextRedactor(options: {
     await mkdir(directory, { recursive: true, mode: 0o700 });
     const checkpoint = path.join(directory, "completed.json");
     try {
-      const cached = JSON.parse(
-        await readFile(checkpoint, "utf8"),
-      ) as CodexBatchResult;
+      const cached = codexBatchResultSchema.parse(
+        JSON.parse(await readFile(checkpoint, "utf8")),
+      );
       if (cached.fingerprint !== fingerprint)
         throw new Error("Codex checkpoint mismatch");
       return { ...cached, cached: true };
     } catch (error) {
-      if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+      if (!isErrnoException(error) || error.code !== "ENOENT") throw error;
     }
     const schemaPath = path.join(directory, "schema.json");
     const resultPath = path.join(directory, "response.json");
@@ -123,9 +139,10 @@ export function createCodexTextRedactor(options: {
           "wss_proxy",
           "CODEX_NETWORK_PROXY_ACTIVE",
           "CODEX_SANDBOX_NETWORK_DISABLED",
-        ]
-          .filter((key) => process.env[key] !== undefined)
-          .map((key) => [key, process.env[key]!]),
+        ].flatMap((key): [string, string][] => {
+          const value = process.env[key];
+          return value === undefined ? [] : [[key, value]];
+        }),
       ),
     };
     const started = Date.now();
@@ -200,14 +217,7 @@ export function createCodexTextRedactor(options: {
     const events = stdout
       .split("\n")
       .filter(Boolean)
-      .map(
-        (line) =>
-          JSON.parse(line) as {
-            type: string;
-            item?: { type: string };
-            usage?: CodexBatchResult["usage"];
-          },
-      );
+      .map((line) => codexEventSchema.parse(JSON.parse(line)));
     if (
       events.some(
         (event) =>
@@ -220,8 +230,8 @@ export function createCodexTextRedactor(options: {
       .slice()
       .reverse()
       .find((event) => event.type === "turn.completed");
-    if (!completed?.usage)
-      throw new Error("Codex did not report completed usage");
+    const usage = codexUsageSchema.safeParse(completed?.usage);
+    if (!usage.success) throw new Error("Codex did not report completed usage");
     const redacted = applyCodexBatch(
       conversations,
       JSON.parse(await readFile(resultPath, "utf8")),
@@ -230,7 +240,7 @@ export function createCodexTextRedactor(options: {
       fingerprint,
       redacted,
       elapsedMs: Date.now() - started,
-      usage: completed.usage,
+      usage: usage.data,
     };
     await writeFile(`${checkpoint}.partial`, JSON.stringify(result), {
       mode: 0o600,
@@ -242,7 +252,10 @@ export function createCodexTextRedactor(options: {
     configuration,
     redactBatch,
     async redact(conversation: Conversation) {
-      return (await redactBatch([conversation])).redacted[0]!;
+      const [redacted] = (await redactBatch([conversation])).redacted;
+      // applyCodexBatch returns exactly one result per input conversation.
+      if (!redacted) throw new Error("Codex returned no redaction");
+      return redacted;
     },
   };
 }

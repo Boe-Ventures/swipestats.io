@@ -162,6 +162,38 @@ function Tag({ surface }: { surface: Surface }) {
 
 type StatusKind = "current" | "golden" | "shadcn" | "candidate" | "not-built";
 
+const COVERAGE_BACKLOG: [string, Surface, StatusKind][] = [
+  ["MarketingCtaSection (legacy)", "marketing", "current"],
+  ["NewsletterCTA block", "marketing", "current"],
+  ["marketingButton", "marketing", "golden"],
+  ["Spinner + Button (shadcn spec)", "shared", "golden"],
+  ["Eyebrow / SectionHead / GridBg", "shared", "golden"],
+  ["NewsletterSignup", "marketing", "golden"],
+  ["CtaBand (research + how-to + golden)", "marketing", "golden"],
+  ["FaqList", "shared", "golden"],
+  ["Blog CTAs (Sticky/Cta/CTA/Newsletter)", "blog", "golden"],
+  ["Compare dialogs → Field/Controller", "app", "golden"],
+  ["Form controls (input/select/toggles)", "shared", "shadcn"],
+  ["Feedback (alert/toast/skeleton/empty)", "shared", "shadcn"],
+  ["Overlays (dialog/sheet/popover/menu)", "shared", "shadcn"],
+  ["Card / Badge / Avatar", "shared", "shadcn"],
+  ["StatTiles", "shared", "candidate"],
+  ["Provider / pricing cards", "marketing", "candidate"],
+  ["Insights cards (CohortBenchmark/Percentile)", "app", "candidate"],
+  ["File-upload / dropzone + stepper", "marketing", "candidate"],
+  ["Auth forms (sign-in/up/reset)", "app", "candidate"],
+  ["App-mode (HeroStats/CohortBadge/StatTiles/Panel)", "app", "golden"],
+  ["App shell (GoldenAppHeader / Sidebar)", "app", "golden"],
+  ["Data-viz (Funnel / PercentileBars + chart palette)", "app", "golden"],
+  ["Premium gate (LockedValue / UpsellCard)", "app", "golden"],
+  ["Blog: Prose / Tldr / PullStat", "blog", "golden"],
+  ["ErrorState + golden 404", "shared", "golden"],
+  ["Chat (ChatTranscript + turn-state waiting rules)", "app", "golden"],
+  ["Live charts (Recharts) golden re-theme · Mapbox", "app", "candidate"],
+  ["Dark-mode + a11y token axes", "shared", "candidate"],
+  ["3 dashboards → 1 (stray -2/-3 deleted)", "app", "golden"],
+];
+
 function Status({ kind }: { kind: StatusKind }) {
   const map = {
     current: { label: "● live today", cls: "text-blue-600 dark:text-blue-400" },
@@ -1533,95 +1565,7 @@ export default function DesignSystemPage() {
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {(
-                    [
-                      ["MarketingCtaSection (legacy)", "marketing", "current"],
-                      ["NewsletterCTA block", "marketing", "current"],
-                      ["marketingButton", "marketing", "golden"],
-                      ["Spinner + Button (shadcn spec)", "shared", "golden"],
-                      ["Eyebrow / SectionHead / GridBg", "shared", "golden"],
-                      ["NewsletterSignup", "marketing", "golden"],
-                      [
-                        "CtaBand (research + how-to + golden)",
-                        "marketing",
-                        "golden",
-                      ],
-                      ["FaqList", "shared", "golden"],
-                      [
-                        "Blog CTAs (Sticky/Cta/CTA/Newsletter)",
-                        "blog",
-                        "golden",
-                      ],
-                      ["Compare dialogs → Field/Controller", "app", "golden"],
-                      [
-                        "Form controls (input/select/toggles)",
-                        "shared",
-                        "shadcn",
-                      ],
-                      [
-                        "Feedback (alert/toast/skeleton/empty)",
-                        "shared",
-                        "shadcn",
-                      ],
-                      [
-                        "Overlays (dialog/sheet/popover/menu)",
-                        "shared",
-                        "shadcn",
-                      ],
-                      ["Card / Badge / Avatar", "shared", "shadcn"],
-                      ["StatTiles", "shared", "candidate"],
-                      ["Provider / pricing cards", "marketing", "candidate"],
-                      [
-                        "Insights cards (CohortBenchmark/Percentile)",
-                        "app",
-                        "candidate",
-                      ],
-                      [
-                        "File-upload / dropzone + stepper",
-                        "upload",
-                        "candidate",
-                      ],
-                      ["Auth forms (sign-in/up/reset)", "app", "candidate"],
-                      [
-                        "App-mode (HeroStats/CohortBadge/StatTiles/Panel)",
-                        "app",
-                        "golden",
-                      ],
-                      [
-                        "App shell (GoldenAppHeader / Sidebar)",
-                        "app",
-                        "golden",
-                      ],
-                      [
-                        "Data-viz (Funnel / PercentileBars + chart palette)",
-                        "app",
-                        "golden",
-                      ],
-                      [
-                        "Premium gate (LockedValue / UpsellCard)",
-                        "app",
-                        "golden",
-                      ],
-                      ["Blog: Prose / Tldr / PullStat", "blog", "golden"],
-                      ["ErrorState + golden 404", "shared", "golden"],
-                      [
-                        "Chat (ChatTranscript + turn-state waiting rules)",
-                        "app",
-                        "golden",
-                      ],
-                      [
-                        "Live charts (Recharts) golden re-theme · Mapbox",
-                        "app",
-                        "candidate",
-                      ],
-                      ["Dark-mode + a11y token axes", "shared", "candidate"],
-                      [
-                        "3 dashboards → 1 (stray -2/-3 deleted)",
-                        "app",
-                        "golden",
-                      ],
-                    ] as [string, Surface, StatusKind][]
-                  ).map(([name, surface, status]) => (
+                  {COVERAGE_BACKLOG.map(([name, surface, status]) => (
                     <TableRow key={name}>
                       <TableCell className="dark:text-foreground font-mono text-[12.5px] text-gray-900">
                         {name}

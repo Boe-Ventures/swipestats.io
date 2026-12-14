@@ -3,7 +3,7 @@ import type { MediaInsert } from "@/server/db/schema";
 import { createId } from "@/server/db/utils";
 
 type PersistableHingeMedia = Omit<HingeMedia, "type"> & {
-  type?: string;
+  type?: string | null;
 };
 
 /** Convert current-profile Hinge media into one durable row per source URL. */

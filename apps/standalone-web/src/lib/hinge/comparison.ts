@@ -1,3 +1,5 @@
+import { keysOf, recordFromKeys } from "@/lib/utils/guards";
+
 import type { HingeCsvActivity } from "./csv-activity";
 
 export const HINGE_COMPARISON_METRICS = {
@@ -29,14 +31,8 @@ export const HINGE_COMPARISON_METRICS = {
   },
 } as const;
 export type HingeComparisonMetric = keyof typeof HINGE_COMPARISON_METRICS;
-const metrics = Object.keys(
-  HINGE_COMPARISON_METRICS,
-) as HingeComparisonMetric[];
-const empty = () =>
-  Object.fromEntries(metrics.map((key) => [key, 0])) as Record<
-    HingeComparisonMetric,
-    number
-  >;
+const metrics = keysOf(HINGE_COMPARISON_METRICS);
+const empty = () => recordFromKeys(metrics, () => 0);
 export type HingeComparisonDay = { date: string } & Record<
   HingeComparisonMetric,
   number
@@ -103,7 +99,9 @@ export function normalizeHingeComparison(
       if (event.kind === "SKIP") record(event.timestamp, "skips");
       if (event.kind === "MESSAGE_SENT" || event.kind === "VOICE_NOTE_SENT") {
         record(event.timestamp, "messagesSent");
-        const id = event.conversationId!;
+        // The activity schema requires a conversation ID on message events.
+        const id = event.conversationId;
+        if (!id) continue;
         const previous = conversations.get(id);
         conversations.set(id, {
           first:
@@ -125,8 +123,9 @@ export function normalizeHingeComparison(
         .map((message) => message.sentDate)
         .sort((a, b) => a.getTime() - b.getTime());
       for (const at of sent) record(at, "messagesSent");
-      if (sent.length) {
-        record(sent[0]!, "conversations");
+      const [first] = sent;
+      if (first) {
+        record(first, "conversations");
         conversationSizes.push(sent.length);
       }
     }
@@ -142,9 +141,10 @@ export function normalizeHingeComparison(
     source.createDate,
     ...(daily[0] ? [new Date(daily[0].date)] : []),
   ].map((date) => date.getTime());
+  const last = daily.at(-1);
   const end = [
     source.lastSeenAt ?? source.createDate,
-    ...(daily.at(-1) ? [new Date(daily.at(-1)!.date)] : []),
+    ...(last ? [new Date(last.date)] : []),
   ].map((date) => date.getTime());
   // Only this aggregate projection leaves the server. Never include message
   // content, conversation IDs, account identity fields, or private life events.
@@ -173,32 +173,34 @@ function next(at: number, granularity: HingeComparisonGranularity) {
     ? Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 1)
     : at + (granularity === "weekly" ? 7 : 1) * DAY;
 }
+export type HingeComparisonTimelineRow = {
+  timestamp: number;
+  date: string;
+} & Record<string, number | string | null>;
+export interface HingeComparisonTimeline {
+  data: HingeComparisonTimelineRow[];
+  domain: [number, number];
+  totals: Record<string, number | null>;
+}
 export function buildHingeComparisonTimeline(
   profiles: HingeComparisonProfile[],
   metric: HingeComparisonMetric,
   granularity: HingeComparisonGranularity = "monthly",
   from = "",
   through = "",
-) {
-  const ranged = profiles.filter((p) => p.from && p.to);
-  if (!ranged.length)
-    return {
-      data: [],
-      domain: [0, 1] as [number, number],
-      totals: {} as Record<string, number | null>,
-    };
+): HingeComparisonTimeline {
+  const ranges = profiles.flatMap((p) =>
+    p.from && p.to ? [{ from: p.from, to: p.to }] : [],
+  );
+  if (!ranges.length) return { data: [], domain: [0, 1], totals: {} };
   const min = from
     ? Date.parse(from)
-    : Math.min(...ranged.map((p) => Date.parse(p.from!)));
+    : Math.min(...ranges.map((range) => Date.parse(range.from)));
   const max = through
     ? Date.parse(through) + DAY
-    : Math.max(...ranged.map((p) => Date.parse(p.to!))) + DAY;
+    : Math.max(...ranges.map((range) => Date.parse(range.to))) + DAY;
   if (max <= min || !Number.isFinite(min) || !Number.isFinite(max))
-    return {
-      data: [],
-      domain: [0, 1] as [number, number],
-      totals: {} as Record<string, number | null>,
-    };
+    return { data: [], domain: [0, 1], totals: {} };
   const values = new Map<string, Map<number, number>>();
   const totals: Record<string, number | null> = {};
   for (const profile of profiles) {
@@ -214,23 +216,16 @@ export function buildHingeComparisonTimeline(
     }
     values.set(profile.hingeId, sums);
   }
-  const data: ({ timestamp: number; date: string } & Record<
-    string,
-    number | string | null
-  >)[] = [];
+  const data: HingeComparisonTimelineRow[] = [];
   for (
     let at = bucket(min, granularity);
     at < max;
     at = next(at, granularity)
   ) {
     // Never silently truncate the shared calendar.
-    if (data.length >= 5000)
-      return { data: [], domain: [min, max] as [number, number], totals };
+    if (data.length >= 5000) return { data: [], domain: [min, max], totals };
     const finish = next(at, granularity);
-    const row: { timestamp: number; date: string } & Record<
-      string,
-      number | string | null
-    > = {
+    const row: HingeComparisonTimelineRow = {
       timestamp: (Math.max(at, min) + Math.min(finish, max)) / 2,
       date: new Date(at).toISOString().slice(0, 10),
     };
@@ -247,5 +242,5 @@ export function buildHingeComparisonTimeline(
     }
     data.push(row);
   }
-  return { data, domain: [min, max] as [number, number], totals };
+  return { data, domain: [min, max], totals };
 }

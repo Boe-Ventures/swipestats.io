@@ -16,9 +16,59 @@ import {
   issueTransientUploadLease,
 } from "@/server/services/transient-upload.service";
 
+const putBlobResultSchema = z.object({
+  url: z.string(),
+  downloadUrl: z.string(),
+  pathname: z.string(),
+  contentType: z.string(),
+  contentDisposition: z.string(),
+});
+
+const handleUploadBodySchema = z.discriminatedUnion("type", [
+  z.object({
+    type: z.literal("blob.generate-client-token"),
+    payload: z.object({
+      pathname: z.string(),
+      callbackUrl: z.string(),
+      multipart: z.boolean(),
+      clientPayload: z.string().nullable(),
+    }),
+  }),
+  z.object({
+    type: z.literal("blob.upload-completed"),
+    payload: z.object({
+      blob: putBlobResultSchema,
+      tokenPayload: z.string().nullish(),
+    }),
+  }),
+]);
+
+/**
+ * Checks the shape without rebuilding the object: `handleUpload` verifies the
+ * upload-completed signature against `JSON.stringify(body)`, so the body must
+ * reach it byte-for-byte as received (a zod parse would drop or reorder keys).
+ */
+function isHandleUploadBody(value: unknown): value is HandleUploadBody {
+  return handleUploadBodySchema.safeParse(value).success;
+}
+
+/** The JSON we write into `tokenPayload` in `resolveClientUploadPolicy`. */
+const tokenPayloadSchema = z.object({
+  userId: z.string().optional(),
+  resourceType: z.string().optional(),
+  resourceId: z.string().optional(),
+  uploadId: z.string().optional(),
+});
+
 export async function POST(request: NextRequest): Promise<NextResponse> {
   try {
-    const body = (await request.json()) as HandleUploadBody;
+    const body: unknown = await request.json();
+    if (!isHandleUploadBody(body)) {
+      return NextResponse.json(
+        { error: "Invalid upload request body" },
+        { status: 400 },
+      );
+    }
     const jsonResponse = await handleUpload({
       body,
       request,
@@ -78,12 +128,9 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
 
         try {
           // Parse token payload to get upload context
-          const payload = JSON.parse(tokenPayload || "{}") as {
-            userId?: string;
-            resourceType?: string;
-            resourceId?: string;
-            uploadId?: string;
-          };
+          const payload = tokenPayloadSchema.parse(
+            JSON.parse(tokenPayload || "{}"),
+          );
           const { userId, resourceType, resourceId } = payload;
 
           if (

@@ -20,19 +20,12 @@ import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { EDUCATION_LABELS } from "@/lib/format";
 
-import type { RouterOutputs } from "@/domain/react";
 import type { EducationLevel } from "@/server/db/schema";
 import type { ProviderConfig } from "./provider-config";
-
-// Shared by the authed edit page and the public share page. The public column
-// has no `roastStatus`, and this view doesn't need it, so omit it from the prop.
-type ComparisonColumn = Omit<
-  RouterOutputs["profileCompare"]["get"]["columns"][number],
-  "roastStatus"
->;
+import type { ViewColumn } from "./view-column";
 
 interface FlowViewProps {
-  column: ComparisonColumn;
+  column: ViewColumn;
   providerConfig: ProviderConfig;
   defaultBio?: string;
   onAddContent?: () => void;

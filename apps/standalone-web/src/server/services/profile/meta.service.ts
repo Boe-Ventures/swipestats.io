@@ -7,7 +7,7 @@ import type {
   TinderUsage,
 } from "@/server/db/schema";
 import { normalizeTinderUsageDateKey } from "@/lib/profile.utils";
-import { getMedian } from "../meta-utils.service";
+import { adjacentPairs, getMedian } from "../meta-utils.service";
 
 export type TinderProfileWithUsageAndMatches = TinderProfile & {
   usage: TinderUsage[];
@@ -62,9 +62,9 @@ export function filterUsageByPeriod(
 
   // Quarter: "2024-Q1"
   if (/^\d{4}-Q[1-4]$/.test(period)) {
-    const [yearStr, quarterStr] = period.split("-");
-    const year = parseInt(yearStr!);
-    const quarter = parseInt(quarterStr!.replace("Q", ""));
+    // "YYYY-QN", already validated by the pattern above.
+    const year = parseInt(period.slice(0, 4));
+    const quarter = parseInt(period.slice(6));
     const startMonth = (quarter - 1) * 3;
     const endMonth = startMonth + 3;
 
@@ -109,7 +109,9 @@ export function getMessagesMetaFromMatches(
     const messagesSent = conversation.messages.length;
     meta.averageConversationMessageCount += messagesSent;
 
-    if (messagesSent === 0) {
+    const firstMessage = conversation.messages[0];
+    const lastMessage = conversation.messages.at(-1);
+    if (!firstMessage || !lastMessage) {
       meta.nrOfGhostingsAfterInitialMatch += 1;
       conversationLengths.push({ days: 0, messages: 0 });
     } else {
@@ -117,24 +119,24 @@ export function getMessagesMetaFromMatches(
         meta.numberOfOneMessageConversations += 1;
       }
 
-      const conversationStartDate = new Date(
-        conversation.messages[0]!.sentDate,
-      );
-      const conversationEndDate = new Date(
-        conversation.messages[messagesSent - 1]!.sentDate,
-      );
+      const conversationStartDate = new Date(firstMessage.sentDate);
+      const conversationEndDate = new Date(lastMessage.sentDate);
       const conversationLengthInDays = differenceInDays(
         conversationEndDate,
         conversationStartDate,
       );
 
-      const maxGap = conversation.messages
-        .slice(1)
-        .reduce((max, message, index) => {
-          const previousDate = new Date(conversation.messages[index]!.sentDate);
-          const currentDate = new Date(message.sentDate);
-          return Math.max(max, differenceInDays(currentDate, previousDate));
-        }, 0);
+      const maxGap = adjacentPairs(conversation.messages).reduce(
+        (max, [previous, message]) =>
+          Math.max(
+            max,
+            differenceInDays(
+              new Date(message.sentDate),
+              new Date(previous.sentDate),
+            ),
+          ),
+        0,
+      );
 
       if (
         maxGap < 14 &&
@@ -172,8 +174,9 @@ export function getMessagesMetaFromMatches(
     );
     const midIndex = Math.floor(conversationLengths.length / 2);
 
-    meta.medianConversationLengthInDays = sortedByDays[midIndex]!.days;
-    meta.medianConversationMessageCount = sortedByMessages[midIndex]!.messages;
+    meta.medianConversationLengthInDays = sortedByDays[midIndex]?.days ?? 0;
+    meta.medianConversationMessageCount =
+      sortedByMessages[midIndex]?.messages ?? 0;
 
     meta.averageConversationMessageCount =
       meta.averageConversationMessageCount / meta.numberOfConversations;
@@ -201,8 +204,9 @@ export function aggregateUsageAndMessages(params: {
   byMonth: UsageAndMessagesByPeriod;
   byYear: UsageAndMessagesByPeriod;
 } {
-  const startDate = params.usage[0]!.dateStamp;
-  const endDate = params.usage[params.usage.length - 1]!.dateStamp;
+  const startDate = params.usage[0]?.dateStamp;
+  const endDate = params.usage.at(-1)?.dateStamp;
+  if (!startDate || !endDate) return { byMonth: {}, byYear: {} };
 
   const aggregationByMonth = initializeMonthlyAggregations(startDate, endDate);
   const aggregationByYear = initializeYearlyAggregations(startDate, endDate);
@@ -241,7 +245,7 @@ function initializeMonthlyAggregations(
   const end = new Date(endDate.getFullYear(), endDate.getMonth(), 1);
 
   for (
-    let date = new Date(start);
+    const date = new Date(start);
     date <= end;
     date.setMonth(date.getMonth() + 1)
   ) {
@@ -463,14 +467,11 @@ export function computeProfileMeta(
     const ordered = [...match.messages].sort(
       (left, right) => left.sentDate.getTime() - right.sentDate.getTime(),
     );
-    return ordered
-      .slice(1)
-      .map((message, index) =>
-        Math.floor(
-          (message.sentDate.getTime() - ordered[index]!.sentDate.getTime()) /
-            1000,
-        ),
-      );
+    return adjacentPairs(ordered).map(([previous, message]) =>
+      Math.floor(
+        (message.sentDate.getTime() - previous.sentDate.getTime()) / 1000,
+      ),
+    );
   });
   // This is the true message-weighted mean across every adjacent outgoing
   // message gap. It deliberately differs from the conversation-weighted

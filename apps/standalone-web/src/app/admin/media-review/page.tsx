@@ -67,6 +67,7 @@ export default function AdminMediaReviewPage() {
   };
 
   const closeLightbox = () => setLightbox(null);
+  const lightboxItem = lightbox?.media[lightbox.index];
 
   const navigateLightbox = (direction: -1 | 1) => {
     if (!lightbox) return;
@@ -300,12 +301,10 @@ export default function AdminMediaReviewPage() {
                   Photo {(lightbox?.index ?? 0) + 1} of{" "}
                   {lightbox?.media.length ?? 0}
                 </span>
-                {lightbox?.media[lightbox.index]?.type && (
-                  <Badge variant="outline">
-                    {lightbox.media[lightbox.index]?.type}
-                  </Badge>
+                {lightboxItem?.type && (
+                  <Badge variant="outline">{lightboxItem?.type}</Badge>
                 )}
-                {lightbox?.media[lightbox.index]?.fromSoMe && (
+                {lightboxItem?.fromSoMe && (
                   <Badge variant="secondary">Social Media</Badge>
                 )}
               </div>
@@ -335,13 +334,13 @@ export default function AdminMediaReviewPage() {
             </DialogTitle>
           </DialogHeader>
 
-          {lightbox?.media[lightbox.index] && (
+          {lightboxItem && (
             <div className="space-y-3">
               <div className="dark:bg-muted relative aspect-3/4 w-full overflow-hidden rounded-lg bg-gray-100">
-                {lightbox.media[lightbox.index]?.type === "photo" ||
-                lightbox.media[lightbox.index]?.type === "image" ? (
+                {lightboxItem.type === "photo" ||
+                lightboxItem.type === "image" ? (
                   <Image
-                    src={lightbox.media[lightbox.index]!.url}
+                    src={lightboxItem.url}
                     alt="Selected media"
                     fill
                     className="object-contain"
@@ -350,29 +349,28 @@ export default function AdminMediaReviewPage() {
                 ) : (
                   <div className="flex h-full items-center justify-center">
                     <span className="text-muted-foreground">
-                      {lightbox.media[lightbox.index]?.type}
+                      {lightboxItem.type}
                     </span>
                   </div>
                 )}
               </div>
 
-              {(lightbox.media[lightbox.index]?.prompt ||
-                lightbox.media[lightbox.index]?.caption) && (
+              {(lightboxItem.prompt || lightboxItem.caption) && (
                 <div className="space-y-1 text-sm">
-                  {lightbox.media[lightbox.index]?.prompt && (
+                  {lightboxItem.prompt && (
                     <p>
                       <span className="dark:text-muted-foreground font-medium text-gray-500">
                         Prompt:{" "}
                       </span>
-                      {lightbox.media[lightbox.index]?.prompt}
+                      {lightboxItem.prompt}
                     </p>
                   )}
-                  {lightbox.media[lightbox.index]?.caption && (
+                  {lightboxItem.caption && (
                     <p>
                       <span className="dark:text-muted-foreground font-medium text-gray-500">
                         Caption:{" "}
                       </span>
-                      {lightbox.media[lightbox.index]?.caption}
+                      {lightboxItem.caption}
                     </p>
                   )}
                 </div>

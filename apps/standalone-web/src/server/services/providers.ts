@@ -1,4 +1,5 @@
 import type { DataProvider } from "@/server/db/schema";
+import { isOneOf, keysOf } from "@/lib/utils/guards";
 
 /**
  * One keyed source of truth for per-provider prompt metadata used by the AI
@@ -103,7 +104,7 @@ export interface ProviderMeta extends ProviderGuidance {
  */
 export function getProviderMeta(key: string): ProviderMeta {
   return {
-    name: PROVIDER_NAME[key as DataProvider] ?? key,
-    ...(GUIDANCE[key as GuidedProvider] ?? GENERIC_GUIDANCE),
+    name: isOneOf(keysOf(PROVIDER_NAME), key) ? PROVIDER_NAME[key] : key,
+    ...(isOneOf(keysOf(GUIDANCE), key) ? GUIDANCE[key] : GENERIC_GUIDANCE),
   };
 }

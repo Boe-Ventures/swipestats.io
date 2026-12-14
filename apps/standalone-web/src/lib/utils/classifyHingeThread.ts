@@ -19,13 +19,14 @@ export function classifyHingeThread(
   thread: ConversationThread,
 ): HingeThreadClassification {
   const hasLike = Array.isArray(thread.like) && thread.like.length > 0;
-  const hasMatch = Array.isArray(thread.match) && thread.match.length > 0;
+  const firstMatch = Array.isArray(thread.match) ? thread.match[0] : undefined;
+  const hasMatch = firstMatch !== undefined;
   const hasChats =
     (Array.isArray(thread.chats) && thread.chats.length > 0) ||
     (Array.isArray(thread.voice_notes) && thread.voice_notes.length > 0);
   const hasBlock = Array.isArray(thread.block) && thread.block.length > 0;
   const hasWeMet = Array.isArray(thread.we_met) && thread.we_met.length > 0;
-  const matchTimestamp = hasMatch ? thread.match![0]!.timestamp : null;
+  const matchTimestamp = firstMatch ? firstMatch.timestamp : null;
   const hasPreMatchLike =
     matchTimestamp !== null &&
     thread.like?.some(

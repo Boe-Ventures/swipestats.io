@@ -487,10 +487,7 @@ export function ComparisonColumn({
 
   return (
     <Card>
-      <Tabs
-        value={displayMode}
-        onValueChange={(v) => setDisplayMode(v as DisplayMode)}
-      >
+      <Tabs value={displayMode} onValueChange={(v) => setDisplayMode(v)}>
         <CardHeader>
           {/* Identity on the left, view toggle + menu right-aligned - same
               layout as the share page header. */}

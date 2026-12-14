@@ -18,14 +18,14 @@ const ToggleGroupContext = React.createContext<
   spacing: 0,
 });
 
-function ToggleGroup({
+function ToggleGroup<Value extends string = string>({
   className,
   variant,
   size,
   spacing = 0,
   children,
   ...props
-}: ToggleGroupPrimitive.Props &
+}: ToggleGroupPrimitive.Props<Value> &
   VariantProps<typeof toggleVariants> & {
     spacing?: number;
   }) {
@@ -35,7 +35,7 @@ function ToggleGroup({
       data-variant={variant}
       data-size={size}
       data-spacing={spacing}
-      style={{ "--gap": spacing } as React.CSSProperties}
+      style={{ "--gap": spacing }}
       className={cn(
         "group/toggle-group flex w-fit items-center gap-[--spacing(var(--gap))] rounded-md data-[spacing=default]:data-[variant=outline]:shadow-xs",
         className,
@@ -49,13 +49,13 @@ function ToggleGroup({
   );
 }
 
-function ToggleGroupItem({
+function ToggleGroupItem<Value extends string = string>({
   className,
   children,
   variant,
   size,
   ...props
-}: TogglePrimitive.Props & VariantProps<typeof toggleVariants>) {
+}: TogglePrimitive.Props<Value> & VariantProps<typeof toggleVariants>) {
   const context = React.useContext(ToggleGroupContext);
 
   return (

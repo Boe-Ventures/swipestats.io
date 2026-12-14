@@ -16,6 +16,16 @@ import {
 import { additiveUpdateHingeProfile } from "@/server/services/hinge/hinge-additive.service";
 import { fetchVerifiedHingeProfileBlob } from "@/server/services/hinge/hinge-blob.service";
 import { isAdminRequestAuthorized } from "@/lib/admin-request-auth";
+import { z } from "zod";
+
+const reprocessBodySchema = z.object({
+  provider: z.string().optional(),
+  profileId: z.string().optional(),
+  userId: z.string().optional(),
+  blobUrl: z.string().optional(),
+  timezone: z.string().optional(),
+  country: z.string().optional(),
+});
 
 /**
  * Admin endpoint to re-trigger profile extraction from an existing blob URL.
@@ -30,16 +40,14 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const body = (await request.json()) as {
-    provider?: string;
-    profileId?: string;
-    userId?: string;
-    blobUrl?: string;
-    timezone?: string;
-    country?: string;
-  };
-
-  const { provider, profileId, userId, blobUrl, timezone, country } = body;
+  const parsed = reprocessBodySchema.safeParse(
+    await request.json().catch(() => null),
+  );
+  if (!parsed.success) {
+    return NextResponse.json({ error: "Invalid body" }, { status: 400 });
+  }
+  const { provider, profileId, userId, blobUrl, timezone, country } =
+    parsed.data;
 
   if (!provider || !profileId || !userId || !blobUrl) {
     return NextResponse.json(
@@ -66,7 +74,7 @@ export async function POST(request: Request) {
         );
       }
       const verifiedTinderJson = parseAnonymizedTinderData(
-        await fetchBlobJson<unknown>(blobUrl),
+        await fetchBlobJson(blobUrl),
       );
       const verifiedTinderId =
         await deriveTinderProfileIdFromExport(verifiedTinderJson);

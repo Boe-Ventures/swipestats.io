@@ -5,8 +5,13 @@
  *
  * Distinct from the SERVER tone personas in `roast-tone.ts` (`TONE_PERSONA`),
  * which are the prompt-injection voice strings. The tone KEYS match the server
- * enum (`ROAST_TONES`: helpful / mild / spicy).
+ * enum (`ROAST_TONES`: helpful / mild / spicy), and `Tone` is derived from it.
+ * `roast-tone.ts` has no imports, so the type-only import is client-safe.
  */
+import type { RoastTone } from "@/server/services/roast-tone";
+
+export type Tone = RoastTone;
+
 export const TONES = [
   {
     key: "helpful",
@@ -26,6 +31,9 @@ export const TONES = [
     emoji: "🌶️",
     blurb: "No mercy. Bring tissues.",
   },
-] as const;
-
-export type Tone = (typeof TONES)[number]["key"];
+] as const satisfies readonly {
+  key: Tone;
+  label: string;
+  emoji: string;
+  blurb: string;
+}[];

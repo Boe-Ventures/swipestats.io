@@ -1,6 +1,6 @@
 # Draupnir Desktop
 
-Official `create-tauri-app` React/TypeScript scaffold, adapted for the Bun workspace. The sample validates input using `@draupnir/contracts` and invokes the native Rust greeting command. It does not yet implement backend authentication.
+Official `create-tauri-app` React/TypeScript scaffold, adapted for the Bun workspace. The sample validates its name field locally and invokes the native Rust greeting command. It does not yet implement backend authentication.
 
 From the monorepo root:
 

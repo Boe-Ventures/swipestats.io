@@ -11,6 +11,7 @@ import {
   YAxis,
 } from "recharts";
 import { Button } from "@/components/ui/button";
+import { findTooltipRow } from "@/components/ui/chart";
 import { getProfileColor } from "@/lib/charts/profile-colors";
 import {
   buildHingeComparisonTimeline,
@@ -19,6 +20,13 @@ import {
   type HingeComparisonMetric,
   type HingeComparisonGranularity,
 } from "@/lib/hinge/comparison";
+import { entriesOf, isOneOf, keysOf } from "@/lib/utils/guards";
+
+const GRANULARITY_LABELS: Record<HingeComparisonGranularity, string> = {
+  monthly: "Monthly",
+  weekly: "Weekly",
+  daily: "Daily",
+};
 
 export function HingeComparisonView({
   profiles,
@@ -89,17 +97,18 @@ export function HingeComparisonView({
               <select
                 className="bg-background mt-1 block rounded-md border p-2"
                 value={metric}
-                onChange={(event) =>
-                  setMetric(event.target.value as HingeComparisonMetric)
-                }
+                onChange={(event) => {
+                  const next = event.target.value;
+                  if (isOneOf(keysOf(HINGE_COMPARISON_METRICS), next)) {
+                    setMetric(next);
+                  }
+                }}
               >
-                {Object.entries(HINGE_COMPARISON_METRICS).map(
-                  ([key, config]) => (
-                    <option value={key} key={key}>
-                      {config.label}
-                    </option>
-                  ),
-                )}
+                {entriesOf(HINGE_COMPARISON_METRICS).map(([key, config]) => (
+                  <option value={key} key={key}>
+                    {config.label}
+                  </option>
+                ))}
               </select>
             </label>
             <label className="text-sm">
@@ -107,15 +116,18 @@ export function HingeComparisonView({
               <select
                 className="bg-background mt-1 block rounded-md border p-2"
                 value={granularity}
-                onChange={(event) =>
-                  setGranularity(
-                    event.target.value as HingeComparisonGranularity,
-                  )
-                }
+                onChange={(event) => {
+                  const next = event.target.value;
+                  if (isOneOf(keysOf(GRANULARITY_LABELS), next)) {
+                    setGranularity(next);
+                  }
+                }}
               >
-                <option value="monthly">Monthly</option>
-                <option value="weekly">Weekly</option>
-                <option value="daily">Daily</option>
+                {entriesOf(GRANULARITY_LABELS).map(([key, optionLabel]) => (
+                  <option value={key} key={key}>
+                    {optionLabel}
+                  </option>
+                ))}
               </select>
             </label>
           </div>
@@ -204,11 +216,9 @@ export function HingeComparisonView({
                 <YAxis allowDecimals={false} width={45} />
                 <Tooltip
                   content={({ active, payload }) => {
-                    if (!active || !payload?.length) return null;
-                    const entry = payload[0] as { payload?: unknown };
-                    const row = entry.payload as {
-                      date: string;
-                    } & Record<string, number | string | null>;
+                    if (!active) return null;
+                    const row = findTooltipRow(timeline.data, payload);
+                    if (!row) return null;
                     return (
                       <div className="bg-background rounded-lg border p-3 text-sm shadow-lg">
                         <p className="mb-2 font-medium">{row.date}</p>

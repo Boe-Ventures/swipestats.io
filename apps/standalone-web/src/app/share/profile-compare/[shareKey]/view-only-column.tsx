@@ -161,10 +161,7 @@ export function ViewOnlyColumn({
         </div>
 
         {hasContent && (
-          <Tabs
-            value={displayMode}
-            onValueChange={(v) => setDisplayMode(v as DisplayMode)}
-          >
+          <Tabs value={displayMode} onValueChange={(v) => setDisplayMode(v)}>
             <TabsList className="h-8">
               <TabsTrigger value="stack" className="text-xs">
                 <Layers className="mr-1.5 h-3.5 w-3.5" />

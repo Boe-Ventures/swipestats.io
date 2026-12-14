@@ -229,7 +229,9 @@ function MultiChoiceControl({
   initial: unknown;
 }) {
   const [values, setValues] = useState<string[]>(
-    Array.isArray(initial) ? (initial as string[]) : [],
+    Array.isArray(initial)
+      ? initial.filter((value): value is string => typeof value === "string")
+      : [],
   );
   const label = (value: string) =>
     field.optionLabels?.[value] ?? optionLabel(value);

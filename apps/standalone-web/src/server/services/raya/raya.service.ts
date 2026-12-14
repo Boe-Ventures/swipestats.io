@@ -58,12 +58,14 @@ function summarizeUsage(json: AnonymizedRayaData) {
     }),
     { likes: 0, passes: 0, matches: 0, messagesSent: 0 },
   );
-  const dates = json.Usage.map((day) => day.date).sort();
+  const [firstDate, ...laterDates] = json.Usage.map((day) => day.date).sort();
+  // The schema requires at least one usage day.
+  if (firstDate === undefined) throw new Error("Raya export has no usage days");
 
   return {
     ...totals,
-    firstActivityAt: dates[0]!,
-    lastActivityAt: dates.at(-1)!,
+    firstActivityAt: firstDate,
+    lastActivityAt: laterDates.at(-1) ?? firstDate,
   };
 }
 
@@ -153,7 +155,7 @@ export async function saveRayaProfile(data: {
     messagesSent: number;
   };
 }> {
-  const rawJson = await fetchBlobJson<unknown>(data.blobUrl);
+  const rawJson = await fetchBlobJson(data.blobUrl);
   const json = anonymizedRayaDataSchema.parse(rawJson);
   const summary = summarizeUsage(json);
   const profileInput = buildProfileInsert(

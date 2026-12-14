@@ -1,9 +1,9 @@
-import { normalizeGeneratedCopy } from "@/lib/ai/copy-style";
 import { ImageResponse } from "next/og";
 import { eq } from "drizzle-orm";
 
 import { db } from "@/server/db";
-import { aiOutputTable, type StatsRoastResult } from "@/server/db/schema";
+import { aiOutputTable } from "@/server/db/schema";
+import { statsRoastOrNull } from "@/server/services/ai-output-payload";
 
 // Default (Node.js) runtime - the Neon HTTP client + ImageResponse both work
 // here, and it avoids edge-bundling the db module's `ws` import.
@@ -25,7 +25,7 @@ export default async function Image({
   // still embeds a valid image.
   const output =
     row?.isPublic && (row.kind === "tinder_roast" || row.kind === "hinge_roast")
-      ? normalizeGeneratedCopy(row.output as StatsRoastResult)
+      ? statsRoastOrNull(row.output)
       : null;
   const headline = output
     ? output.headline

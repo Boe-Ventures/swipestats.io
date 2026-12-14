@@ -2,10 +2,12 @@
 
 import { useRef, useCallback } from "react";
 import { InfoAlert } from "@/components/ui/alert";
-import { GenderForm } from "../../_components/ProfileEnhancement/GenderForm";
+import {
+  GenderForm,
+  type GenderFormResult,
+} from "../../_components/ProfileEnhancement/GenderForm";
 import { isGenderDataUnknown } from "@/lib/utils/gender";
 import type { SwipestatsProfilePayload } from "@/lib/interfaces/TinderDataJSON";
-import type { TinderJsonGender } from "@/server/db/constants";
 import type { TinderConsentState } from "@/lib/interfaces/TinderConsent";
 import { TinderConsentForm } from "./TinderConsentForm";
 import { useAnalytics } from "@/contexts/AnalyticsProvider";
@@ -31,11 +33,7 @@ export function TinderEnhancement({
     isGenderDataUnknown(user.interested_in) ||
     isGenderDataUnknown(user.gender_filter);
 
-  const handleGenderUpdate = (data: {
-    gender: string;
-    genderFilter: string;
-    interestedIn: string;
-  }) => {
+  const handleGenderUpdate = (data: GenderFormResult) => {
     const hadChanges =
       data.gender !== user.gender ||
       data.interestedIn !== user.interested_in ||
@@ -55,9 +53,9 @@ export function TinderEnhancement({
         ...payload.anonymizedTinderJson,
         User: {
           ...user,
-          gender: data.gender as TinderJsonGender,
-          gender_filter: data.genderFilter as TinderJsonGender,
-          interested_in: data.interestedIn as TinderJsonGender,
+          gender: data.gender,
+          gender_filter: data.genderFilter,
+          interested_in: data.interestedIn,
         },
       },
     });

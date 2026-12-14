@@ -40,6 +40,7 @@ export function PhotoSummaryItem({ photo }: PhotoSummaryItemProps) {
     comments,
     appearances,
   } = photo;
+  const [firstComment] = comments;
 
   // Format average position (0-indexed to 1-indexed for display)
   const displayPosition = (avgPosition + 1).toFixed(1);
@@ -175,15 +176,15 @@ export function PhotoSummaryItem({ photo }: PhotoSummaryItemProps) {
               )}
 
               {/* Comments Preview (when collapsed) */}
-              {!commentsExpanded && comments.length > 0 && (
+              {!commentsExpanded && firstComment && (
                 <div className="bg-muted/30 rounded-lg border p-2">
                   <div className="flex items-start gap-2">
                     <Avatar className="h-5 w-5 shrink-0">
                       <AvatarImage
-                        src={comments[0]!.author.image ?? undefined}
+                        src={firstComment.author.image ?? undefined}
                       />
                       <AvatarFallback className="text-[9px]">
-                        {comments[0]!.author.name
+                        {firstComment.author.name
                           ?.split(" ")
                           .map((n) => n[0])
                           .join("")
@@ -193,9 +194,9 @@ export function PhotoSummaryItem({ photo }: PhotoSummaryItemProps) {
                     <div className="min-w-0 flex-1">
                       <p className="line-clamp-2 text-xs">
                         <span className="font-medium">
-                          {comments[0]!.author.name || "Anonymous"}:
+                          {firstComment.author.name || "Anonymous"}:
                         </span>{" "}
-                        {comments[0]!.body}
+                        {firstComment.body}
                       </p>
                       {comments.length > 1 && (
                         <p className="text-muted-foreground mt-1 text-[10px]">

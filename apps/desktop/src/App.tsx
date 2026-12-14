@@ -1,6 +1,5 @@
 import { useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
-import { createInput } from "@draupnir/contracts/posts";
 import "./App.css";
 
 export default function App() {
@@ -8,13 +7,13 @@ export default function App() {
   const [message, setMessage] = useState("");
 
   async function greet() {
-    const input = createInput.safeParse({ title: name.trim() });
-    if (!input.success) {
+    const greetingName = name.trim();
+    if (!greetingName) {
       setMessage("Enter a name first.");
       return;
     }
     try {
-      setMessage(await invoke<string>("greet", { name: input.data.title }));
+      setMessage(await invoke<string>("greet", { name: greetingName }));
     } catch {
       setMessage("The native bridge is available when running through Tauri.");
     }
@@ -23,7 +22,7 @@ export default function App() {
   return (
     <main className="container">
       <h1>Draupnir Desktop</h1>
-      <p>A Tauri 2 shell with React and shared domain validation.</p>
+      <p>A Tauri 2 shell with React and a native greeting command.</p>
       <label htmlFor="name">Name</label>
       <input
         id="name"

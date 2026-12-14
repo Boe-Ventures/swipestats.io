@@ -131,7 +131,7 @@ export function RoastDialog({ open, onOpenChange }: RoastDialogProps) {
   // The tone currently in flight (optimistic) or saved on the roast; drives the
   // selector's active state. Falls back to "mild" before anything is roasted.
   const activeTone: Tone =
-    generateMutation.variables?.tone ?? (roast?.tone as Tone | null) ?? "mild";
+    generateMutation.variables?.tone ?? roast?.tone ?? "mild";
 
   // Explicit tone clicks always re-roll (server reuses cache only for the same
   // tone); for the first-ever roast `regenerate` is a harmless no-op.

@@ -61,6 +61,13 @@ const METRIC_LABELS = {
 
 type MetricKey = keyof typeof METRIC_LABELS;
 
+// One chart row: a period plus each profile's metrics, keyed `${metric}_${suffix}`.
+type ComparisonPoint = {
+  period: string;
+  periodDisplay: string;
+  [metricKey: `${MetricKey}_${string}`]: number;
+};
+
 export function SwipeComparisonChart() {
   const { profile, usage, tinderId, events } = useTinderProfile();
   const { comparisonProfiles, pendingProfileIds, removeComparisonId } =
@@ -142,7 +149,7 @@ export function SwipeComparisonChart() {
     const sortedPeriods = Array.from(periodSet).sort();
 
     return sortedPeriods.map((period) => {
-      const point: Record<string, string | number> = {
+      const point: ComparisonPoint = {
         period,
         periodDisplay: periodDisplayMap.get(period) ?? period,
       };
@@ -177,12 +184,10 @@ export function SwipeComparisonChart() {
       };
 
       mergedData.forEach((point) => {
-        profileTotal.matches += (point[`matches_${suffix}`] as number) ?? 0;
-        profileTotal.swipeLikes +=
-          (point[`swipeLikes_${suffix}`] as number) ?? 0;
-        profileTotal.swipePasses +=
-          (point[`swipePasses_${suffix}`] as number) ?? 0;
-        profileTotal.appOpens += (point[`appOpens_${suffix}`] as number) ?? 0;
+        profileTotal.matches += point[`matches_${suffix}`] ?? 0;
+        profileTotal.swipeLikes += point[`swipeLikes_${suffix}`] ?? 0;
+        profileTotal.swipePasses += point[`swipePasses_${suffix}`] ?? 0;
+        profileTotal.appOpens += point[`appOpens_${suffix}`] ?? 0;
       });
 
       totals.set(profile.tinderId, profileTotal);
@@ -243,39 +248,28 @@ export function SwipeComparisonChart() {
     });
   };
 
-  const toggleProfile = (tinderId: string) => {
-    if (tinderId === tinderId) return; // Can't hide your own profile
+  const toggleProfile = (profileId: string) => {
+    if (profileId === tinderId) return; // Can't hide your own profile
     setHiddenProfileIds((prev) => {
       const next = new Set(prev);
-      if (next.has(tinderId)) {
+      if (next.has(profileId)) {
         // Currently hidden, show it
-        next.delete(tinderId);
+        next.delete(profileId);
       } else {
         // Currently visible, hide it (but keep at least one visible)
         if (visibleProfileIds.size > 1) {
-          next.add(tinderId);
+          next.add(profileId);
         }
       }
       return next;
     });
   };
 
-  const handleRemoveProfile = (e: React.MouseEvent, tinderId: string) => {
+  const handleRemoveProfile = (e: React.MouseEvent, profileId: string) => {
     e.stopPropagation();
-    if (tinderId === tinderId) return;
-    removeComparisonId(tinderId);
+    if (profileId === tinderId) return;
+    removeComparisonId(profileId);
   };
-
-  // Debug logging
-  console.log("SwipeComparisonChart DEBUG:", {
-    profilesCount: profiles.length,
-    tinderId,
-    visibleProfileIds: Array.from(visibleProfileIds),
-    hiddenProfileIds: Array.from(hiddenProfileIds),
-    mergedDataLength: mergedData.length,
-    firstDataPoint: mergedData[0],
-    visibleMetrics: Array.from(visibleMetrics),
-  });
 
   if (!usage?.length) {
     return (
@@ -513,11 +507,6 @@ export function SwipeComparisonChart() {
             {/* Render for each visible profile */}
             {profiles.map((profile, idx) => {
               const isVisible = visibleProfileIds.has(profile.tinderId);
-              console.log(`Chart render profile ${idx}:`, {
-                tinderId: profile.tinderId.slice(0, 8),
-                isVisible,
-                suffix: profile.tinderId === tinderId ? "you" : `p${idx}`,
-              });
 
               if (!isVisible) return null;
 

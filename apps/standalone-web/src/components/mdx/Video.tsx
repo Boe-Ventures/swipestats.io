@@ -1,5 +1,3 @@
-import type React from "react";
-
 interface VideoProps {
   url: string;
   title?: string;
@@ -12,16 +10,16 @@ function extractVideoId(
   // YouTube patterns
   const youtubeRegex =
     /(?:youtube\.com\/(?:[^\/]+\/.+\/|(?:v|e(?:mbed)?)\/|.*[?&]v=)|youtu\.be\/)([^"&?\/\s]{11})/;
-  const youtubeMatch = youtubeRegex.exec(url);
-  if (youtubeMatch) {
-    return { id: youtubeMatch[1]!, platform: "youtube" };
+  const youtubeId = youtubeRegex.exec(url)?.[1];
+  if (youtubeId) {
+    return { id: youtubeId, platform: "youtube" };
   }
 
   // Vimeo patterns
   const vimeoRegex = /(?:vimeo\.com\/)(?:.*\/)?(\d+)/;
-  const vimeoMatch = vimeoRegex.exec(url);
-  if (vimeoMatch) {
-    return { id: vimeoMatch[1]!, platform: "vimeo" };
+  const vimeoId = vimeoRegex.exec(url)?.[1];
+  if (vimeoId) {
+    return { id: vimeoId, platform: "vimeo" };
   }
 
   return null;

@@ -42,3 +42,6 @@ jobs:
       - name: Check attribution and payment replay on disposable PostgreSQL
         working-directory: apps/standalone-web
         run: bun run test:attribution:postgres
+      # tsrs is the fast local checker; keep the official compiler as the release gate.
+      - name: Cross-check types with the official TypeScript 7 compiler
+        run: bun run typecheck:tsc

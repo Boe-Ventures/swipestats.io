@@ -16,17 +16,16 @@ export function classifyPersistedHingeMatchOrigins(
   interactions: HingeInsightsInteraction[],
   matches: Pick<Match, "id" | "likedAt" | "matchedAt">[],
 ): Map<string, HingeMatchOrigin> {
-  const persistedMatchIds = new Set(matches.map((match) => match.id));
   const persistedMatches = new Map(matches.map((match) => [match.id, match]));
   const explicitOrigins = new Map<string, Set<HingeMatchOrigin>>();
   const linkedOutboundMatchIds = new Set<string>();
 
   for (const interaction of interactions) {
-    if (!interaction.matchId || !persistedMatchIds.has(interaction.matchId)) {
-      continue;
-    }
+    const match = interaction.matchId
+      ? persistedMatches.get(interaction.matchId)
+      : undefined;
+    if (!interaction.matchId || !match) continue;
     if (interaction.type === "LIKE_SENT") {
-      const match = persistedMatches.get(interaction.matchId)!;
       if (
         !match.matchedAt ||
         interaction.timestamp.getTime() <= match.matchedAt.getTime()
@@ -54,11 +53,11 @@ export function classifyPersistedHingeMatchOrigins(
 
   const result = new Map<string, HingeMatchOrigin>();
   for (const match of matches) {
-    const explicit = explicitOrigins.get(match.id);
-    if (explicit?.size === 1) {
-      result.set(match.id, [...explicit][0]!);
-    } else if (explicit && explicit.size > 1) {
+    const [onlyOrigin, ...otherOrigins] = explicitOrigins.get(match.id) ?? [];
+    if (otherOrigins.length > 0) {
       result.set(match.id, "UNKNOWN");
+    } else if (onlyOrigin) {
+      result.set(match.id, onlyOrigin);
     } else if (
       linkedOutboundMatchIds.has(match.id) ||
       (match.likedAt && (!match.matchedAt || match.likedAt <= match.matchedAt))

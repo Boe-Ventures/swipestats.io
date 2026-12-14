@@ -1,3 +1,5 @@
+import { isRecord } from "@/lib/utils/guards";
+
 export type UploadErrorDetails = {
   errorType: "auth" | "ownership" | "database" | "unknown";
   errorMessage: string;
@@ -9,9 +11,7 @@ export type UploadErrorDetails = {
 };
 
 function getErrorRecord(error: unknown): Record<string, unknown> {
-  return typeof error === "object" && error !== null
-    ? (error as Record<string, unknown>)
-    : {};
+  return isRecord(error) ? error : {};
 }
 
 function truncateUploadError(

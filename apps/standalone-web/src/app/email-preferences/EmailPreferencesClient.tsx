@@ -18,6 +18,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useDomain } from "@/domain/react";
 import type { TopicKey } from "@/server/clients/resend.client";
+import { keysOf } from "@/lib/utils/guards";
 
 const TOPIC_INFO: Record<TopicKey, { name: string; description: string }> = {
   "newsletter-general": {
@@ -54,7 +55,7 @@ const TOPIC_INFO: Record<TopicKey, { name: string; description: string }> = {
   },
 };
 
-const VISIBLE_TOPICS = Object.keys(TOPIC_INFO) as TopicKey[];
+const VISIBLE_TOPICS = keysOf(TOPIC_INFO);
 
 export function EmailPreferencesClient() {
   const token = useSearchParams().get("token") ?? "";

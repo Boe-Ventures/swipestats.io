@@ -268,6 +268,20 @@ export function aggregateUsageData(
   }
 }
 
+/** First and last of the sorted period keys, or undefined when there are none. */
+function keyBounds(keys: Iterable<string>): [string, string] | undefined {
+  const sorted = Array.from(keys).sort();
+  const first = sorted[0];
+  const last = sorted.at(-1);
+  return first !== undefined && last !== undefined ? [first, last] : undefined;
+}
+
+/** The two numeric parts of a "YYYY-MM" or "YYYY-Qn" key (NaN when absent). */
+function parseKeyParts(key: string, separator: string): [number, number] {
+  const [first, second] = key.split(separator);
+  return [Number(first), Number(second)];
+}
+
 /**
  * Daily aggregation - fills gaps with zero values to show accurate timeline
  */
@@ -284,9 +298,9 @@ function aggregateToDaily(usage: TinderUsage[]): AggregatedUsageData[] {
   });
 
   // Find date range from actual data
-  const sortedDates = Array.from(dailyMap.keys()).sort();
-  const firstDate = sortedDates[0]!;
-  const lastDate = sortedDates[sortedDates.length - 1]!;
+  const bounds = keyBounds(dailyMap.keys());
+  if (!bounds) return [];
+  const [firstDate, lastDate] = bounds;
 
   // Generate all days in range (filling gaps)
   const allDays = generateDayRange(firstDate, lastDate);
@@ -327,16 +341,15 @@ function aggregateToWeekly(usage: TinderUsage[]): AggregatedUsageData[] {
   usage.forEach((day) => {
     const weekKey = getISOWeekKey(getUsageCalendarDateKey(day));
 
-    if (!weeklyMap.has(weekKey)) {
-      weeklyMap.set(weekKey, []);
-    }
-    weeklyMap.get(weekKey)!.push(day);
+    const group = weeklyMap.get(weekKey);
+    if (group) group.push(day);
+    else weeklyMap.set(weekKey, [day]);
   });
 
   // Find date range from actual data
-  const sortedWeeks = Array.from(weeklyMap.keys()).sort();
-  const firstWeek = sortedWeeks[0]!;
-  const lastWeek = sortedWeeks[sortedWeeks.length - 1]!;
+  const bounds = keyBounds(weeklyMap.keys());
+  if (!bounds) return [];
+  const [firstWeek, lastWeek] = bounds;
 
   // Generate all weeks in range (filling gaps)
   const allWeeks = generateWeekRange(firstWeek, lastWeek);
@@ -379,16 +392,15 @@ function aggregateToMonthly(usage: TinderUsage[]): AggregatedUsageData[] {
   usage.forEach((day) => {
     const monthKey = getUsageCalendarDateKey(day).slice(0, 7); // "YYYY-MM"
 
-    if (!monthlyMap.has(monthKey)) {
-      monthlyMap.set(monthKey, []);
-    }
-    monthlyMap.get(monthKey)!.push(day);
+    const group = monthlyMap.get(monthKey);
+    if (group) group.push(day);
+    else monthlyMap.set(monthKey, [day]);
   });
 
   // Find date range from actual data
-  const sortedMonths = Array.from(monthlyMap.keys()).sort();
-  const firstMonth = sortedMonths[0]!;
-  const lastMonth = sortedMonths[sortedMonths.length - 1]!;
+  const bounds = keyBounds(monthlyMap.keys());
+  if (!bounds) return [];
+  const [firstMonth, lastMonth] = bounds;
 
   // Generate all months in range (filling gaps)
   const allMonths = generateMonthRange(firstMonth, lastMonth);
@@ -430,16 +442,15 @@ function aggregateToQuarterly(usage: TinderUsage[]): AggregatedUsageData[] {
     const quarter = Math.floor((month - 1) / 3) + 1;
     const quarterKey = `${year}-Q${quarter}`;
 
-    if (!quarterlyMap.has(quarterKey)) {
-      quarterlyMap.set(quarterKey, []);
-    }
-    quarterlyMap.get(quarterKey)!.push(day);
+    const group = quarterlyMap.get(quarterKey);
+    if (group) group.push(day);
+    else quarterlyMap.set(quarterKey, [day]);
   });
 
   // Find date range from actual data
-  const sortedQuarters = Array.from(quarterlyMap.keys()).sort();
-  const firstQuarter = sortedQuarters[0]!;
-  const lastQuarter = sortedQuarters[sortedQuarters.length - 1]!;
+  const bounds = keyBounds(quarterlyMap.keys());
+  if (!bounds) return [];
+  const [firstQuarter, lastQuarter] = bounds;
 
   // Generate all quarters in range (filling gaps)
   const allQuarters = generateQuarterRange(firstQuarter, lastQuarter);
@@ -474,16 +485,16 @@ function aggregateToYearly(usage: TinderUsage[]): AggregatedUsageData[] {
   usage.forEach((day) => {
     const yearKey = getUsageCalendarDateKey(day).slice(0, 4); // "YYYY"
 
-    if (!yearlyMap.has(yearKey)) {
-      yearlyMap.set(yearKey, []);
-    }
-    yearlyMap.get(yearKey)!.push(day);
+    const group = yearlyMap.get(yearKey);
+    if (group) group.push(day);
+    else yearlyMap.set(yearKey, [day]);
   });
 
   // Find date range from actual data
-  const sortedYears = Array.from(yearlyMap.keys()).sort();
-  const firstYear = parseInt(sortedYears[0]!);
-  const lastYear = parseInt(sortedYears[sortedYears.length - 1]!);
+  const bounds = keyBounds(yearlyMap.keys());
+  if (!bounds) return [];
+  const firstYear = parseInt(bounds[0]);
+  const lastYear = parseInt(bounds[1]);
 
   // Generate all years in range (filling gaps)
   const allYears: string[] = [];
@@ -609,11 +620,8 @@ function generateDayRange(startDate: string, endDate: string): string[] {
  */
 function generateMonthRange(startMonth: string, endMonth: string): string[] {
   const months: string[] = [];
-  const [startYear, startMo] = startMonth.split("-").map(Number) as [
-    number,
-    number,
-  ];
-  const [endYear, endMo] = endMonth.split("-").map(Number) as [number, number];
+  const [startYear, startMo] = parseKeyParts(startMonth, "-");
+  const [endYear, endMo] = parseKeyParts(endMonth, "-");
 
   let year = startYear;
   let month = startMo;
@@ -638,14 +646,8 @@ function generateQuarterRange(
   endQuarter: string,
 ): string[] {
   const quarters: string[] = [];
-  const [startYear, startQ] = startQuarter.split("-Q").map(Number) as [
-    number,
-    number,
-  ];
-  const [endYear, endQ] = endQuarter.split("-Q").map(Number) as [
-    number,
-    number,
-  ];
+  const [startYear, startQ] = parseKeyParts(startQuarter, "-Q");
+  const [endYear, endQ] = parseKeyParts(endQuarter, "-Q");
 
   let year = startYear;
   let quarter = startQ;

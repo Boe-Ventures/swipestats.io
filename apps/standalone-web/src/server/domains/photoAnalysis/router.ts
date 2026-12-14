@@ -60,10 +60,7 @@ export const photoAnalysisRouter = {
       };
 
       // Merge into existing metadata so we don't clobber blobPathname etc.
-      const existingMetadata =
-        attachment.metadata && typeof attachment.metadata === "object"
-          ? (attachment.metadata as Record<string, unknown>)
-          : {};
+      const existingMetadata = attachment.metadata ?? {};
 
       await ctx.db
         .update(attachmentTable)

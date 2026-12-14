@@ -20,6 +20,7 @@ import type {
   ImportTranscriptInput,
 } from "@/lib/love-stories/model";
 import { readTranscriptFile } from "./transcript";
+import { keysOf } from "@/lib/utils/guards";
 import {
   personFields,
   profileFields,
@@ -36,6 +37,12 @@ function conflict(
 }
 function bad(message: string): never {
   throw new DomainError({ code: "BAD_REQUEST", message });
+}
+/** The single row a `.returning()` write produced; NOT_FOUND when none. */
+function one<T>(rows: T[]): T {
+  const [row] = rows;
+  if (!row) missing();
+  return row;
 }
 function assertVersion(row: { version: number }, version: number) {
   if (row.version !== version) conflict();
@@ -263,22 +270,26 @@ export const loveStoriesService = {
         conflict();
       validateProfile({ ...current, ...input.changes });
       if (!current) {
-        const [row] = await tx
-          .insert(selfProfile)
-          .values({ ...input.changes, userId })
-          .returning();
-        return row!;
+        const row = one(
+          await tx
+            .insert(selfProfile)
+            .values({ ...input.changes, userId })
+            .returning(),
+        );
+        return row;
       }
-      const [row] = await tx
-        .update(selfProfile)
-        .set({
-          ...input.changes,
-          version: current.version + 1,
-          updatedAt: new Date(),
-        })
-        .where(eq(selfProfile.userId, userId))
-        .returning();
-      return row!;
+      const row = one(
+        await tx
+          .update(selfProfile)
+          .set({
+            ...input.changes,
+            version: current.version + 1,
+            updatedAt: new Date(),
+          })
+          .where(eq(selfProfile.userId, userId))
+          .returning(),
+      );
+      return row;
     });
   },
   exportData(userId: string) {
@@ -386,17 +397,19 @@ export const loveStoriesService = {
       const previous = replay(existing, hash);
       if (previous) return publicRecord(previous);
       validatePerson(fields);
-      const [row] = await tx
-        .insert(person)
-        .values({
-          ...fields,
-          id: createId("lper"),
-          userId,
-          requestId,
-          requestHash: hash,
-        })
-        .returning();
-      return publicRecord(row!);
+      const row = one(
+        await tx
+          .insert(person)
+          .values({
+            ...fields,
+            id: createId("lper"),
+            userId,
+            requestId,
+            requestHash: hash,
+          })
+          .returning(),
+      );
+      return publicRecord(row);
     });
   },
   updatePerson(
@@ -407,16 +420,18 @@ export const loveStoriesService = {
       const current = await ownedPerson(tx, userId, input.id);
       assertVersion(current, input.version);
       validatePerson({ ...current, ...input.changes });
-      const [row] = await tx
-        .update(person)
-        .set({
-          ...input.changes,
-          version: current.version + 1,
-          updatedAt: new Date(),
-        })
-        .where(and(eq(person.userId, userId), eq(person.id, input.id)))
-        .returning();
-      return publicRecord(row!);
+      const row = one(
+        await tx
+          .update(person)
+          .set({
+            ...input.changes,
+            version: current.version + 1,
+            updatedAt: new Date(),
+          })
+          .where(and(eq(person.userId, userId), eq(person.id, input.id)))
+          .returning(),
+      );
+      return publicRecord(row);
     });
   },
   deletePerson(userId: string, input: { id: string; version: number }) {
@@ -443,22 +458,23 @@ export const loveStoriesService = {
       assertVersion(source, input.merge.version);
 
       const combined = Object.fromEntries(
-        (Object.keys(personFields.shape) as (keyof PersonFields)[]).map(
-          (key) => {
-            const value = keep[key];
-            const empty =
-              value == null ||
-              value === "" ||
-              (Array.isArray(value) && value.length === 0);
-            return [key, empty ? source[key] : value];
-          },
-        ),
+        keysOf(personFields.shape).map((key) => {
+          const value = keep[key];
+          const empty =
+            value == null ||
+            value === "" ||
+            (Array.isArray(value) && value.length === 0);
+          return [key, empty ? source[key] : value];
+        }),
       );
       preserveProfileAttribution(combined, keep, source);
-      combined.additionalOriginCountryCodes =
-        (combined.additionalOriginCountryCodes as string[] | null)?.filter(
-          (code) => code !== combined.originCountryCode,
-        ) ?? null;
+      const combinedCodes = combined.additionalOriginCountryCodes;
+      combined.additionalOriginCountryCodes = Array.isArray(combinedCodes)
+        ? combinedCodes.filter(
+            (code): code is string =>
+              typeof code === "string" && code !== combined.originCountryCode,
+          )
+        : null;
       combined.aliases = [
         ...new Set([
           ...(keep.aliases ?? []),
@@ -562,22 +578,24 @@ export const loveStoriesService = {
           keep.id,
         );
       }
-      const [row] = await tx
-        .update(person)
-        .set({
-          ...parsed.data,
-          version: keep.version + 1,
-          updatedAt: new Date(),
-        })
-        .where(and(eq(person.userId, userId), eq(person.id, keep.id)))
-        .returning();
+      const row = one(
+        await tx
+          .update(person)
+          .set({
+            ...parsed.data,
+            version: keep.version + 1,
+            updatedAt: new Date(),
+          })
+          .where(and(eq(person.userId, userId), eq(person.id, keep.id)))
+          .returning(),
+      );
       // Move every child before deleting: the source person's FK cascades must
       // never remove encounters or their linked journal entries.
       await tx
         .delete(person)
         .where(and(eq(person.userId, userId), eq(person.id, source.id)));
       return {
-        person: publicRecord(row!),
+        person: publicRecord(row),
         removedPersonId: source.id,
         movedEncounters: sourceEncounters.length,
         linkedEntries: linkedEntries.length,
@@ -630,19 +648,21 @@ export const loveStoriesService = {
         )
         .orderBy(desc(encounter.position))
         .limit(1);
-      const [row] = await tx
-        .insert(encounter)
-        .values({
-          ...fields,
-          id,
-          userId,
-          personId,
-          requestId,
-          requestHash: hash,
-          position: (last?.position ?? -1) + 1,
-        })
-        .returning();
-      return publicRecord(row!);
+      const row = one(
+        await tx
+          .insert(encounter)
+          .values({
+            ...fields,
+            id,
+            userId,
+            personId,
+            requestId,
+            requestHash: hash,
+            position: (last?.position ?? -1) + 1,
+          })
+          .returning(),
+      );
+      return publicRecord(row);
     });
   },
   updateEncounter(
@@ -656,16 +676,18 @@ export const loveStoriesService = {
         ...current,
         ...input.changes,
       });
-      const [row] = await tx
-        .update(encounter)
-        .set({
-          ...input.changes,
-          version: current.version + 1,
-          updatedAt: new Date(),
-        })
-        .where(and(eq(encounter.userId, userId), eq(encounter.id, input.id)))
-        .returning();
-      return publicRecord(row!);
+      const row = one(
+        await tx
+          .update(encounter)
+          .set({
+            ...input.changes,
+            version: current.version + 1,
+            updatedAt: new Date(),
+          })
+          .where(and(eq(encounter.userId, userId), eq(encounter.id, input.id)))
+          .returning(),
+      );
+      return publicRecord(row);
     });
   },
   reorderEncounters(
@@ -693,7 +715,8 @@ export const loveStoriesService = {
       const versions = new Map(
         input.items.map((item) => [item.id, item.version]),
       );
-      for (const row of rows) assertVersion(row, versions.get(row.id)!);
+      for (const row of rows)
+        assertVersion(row, versions.get(row.id) ?? conflict());
       for (const [position, item] of input.items.entries())
         await tx
           .update(encounter)
@@ -850,21 +873,23 @@ export const loveStoriesService = {
       const previous = replay(concurrent, hash);
       if (previous) return receipt(previous);
       const id = createId("lent");
-      const [row] = await tx
-        .insert(entry)
-        .values({
-          ...fields,
-          id,
-          userId,
-          body,
-          originalBody: body,
-          sourceKind: "transcript",
-          requestId,
-          requestHash: hash,
-        })
-        .returning();
+      const row = one(
+        await tx
+          .insert(entry)
+          .values({
+            ...fields,
+            id,
+            userId,
+            body,
+            originalBody: body,
+            sourceKind: "transcript",
+            requestId,
+            requestHash: hash,
+          })
+          .returning(),
+      );
       await replaceLinks(tx, userId, id, { personIds, encounterIds });
-      return receipt(row!);
+      return receipt(row);
     });
   },
   createEntry(
@@ -885,19 +910,21 @@ export const loveStoriesService = {
       const previous = replay(existing, hash);
       if (previous) return publicRecord(previous);
       const id = createId("lent");
-      const [row] = await tx
-        .insert(entry)
-        .values({
-          ...fields,
-          id,
-          userId,
-          originalBody: fields.body,
-          requestId,
-          requestHash: hash,
-        })
-        .returning();
+      const row = one(
+        await tx
+          .insert(entry)
+          .values({
+            ...fields,
+            id,
+            userId,
+            originalBody: fields.body,
+            requestId,
+            requestHash: hash,
+          })
+          .returning(),
+      );
       await replaceLinks(tx, userId, id, { personIds, encounterIds });
-      return publicRecord(row!);
+      return publicRecord(row);
     });
   },
   updateEntry(
@@ -916,12 +943,18 @@ export const loveStoriesService = {
       assertVersion(current, input.version);
       const { personIds, encounterIds, ...fields } = input.changes;
       await replaceLinks(tx, userId, input.id, { personIds, encounterIds });
-      const [row] = await tx
-        .update(entry)
-        .set({ ...fields, version: current.version + 1, updatedAt: new Date() })
-        .where(and(eq(entry.userId, userId), eq(entry.id, input.id)))
-        .returning();
-      return publicRecord(row!);
+      const row = one(
+        await tx
+          .update(entry)
+          .set({
+            ...fields,
+            version: current.version + 1,
+            updatedAt: new Date(),
+          })
+          .where(and(eq(entry.userId, userId), eq(entry.id, input.id)))
+          .returning(),
+      );
+      return publicRecord(row);
     });
   },
   deleteEntry(userId: string, input: { id: string; version: number }) {
@@ -964,10 +997,7 @@ export async function transferLoveStoriesInTx(
       const original = JSON.stringify(
         profileFields.parse(
           Object.fromEntries(
-            Object.keys(profileFields.shape).map((key) => [
-              key,
-              sourceProfile[key as keyof ProfileFields],
-            ]),
+            keysOf(profileFields.shape).map((key) => [key, sourceProfile[key]]),
           ),
         ),
         null,
@@ -980,15 +1010,14 @@ export async function transferLoveStoriesInTx(
         original,
       );
       const merged = Object.fromEntries(
-        Object.keys(profileFields.shape).map((key) => {
-          const field = key as keyof ProfileFields;
-          const value = targetProfile[field];
+        keysOf(profileFields.shape).map((key) => {
+          const value = targetProfile[key];
           return [
             key,
             value == null ||
             value === "" ||
             (Array.isArray(value) && !value.length)
-              ? sourceProfile[field]
+              ? sourceProfile[key]
               : value,
           ];
         }),
@@ -1023,10 +1052,13 @@ export async function transferLoveStoriesInTx(
           : sourceProfile;
         for (const key of keys) merged[key] = winner[key];
       }
-      merged.additionalOriginCountryCodes =
-        (merged.additionalOriginCountryCodes as string[] | null)?.filter(
-          (code) => code !== merged.originCountryCode,
-        ) ?? null;
+      const mergedCodes = merged.additionalOriginCountryCodes;
+      merged.additionalOriginCountryCodes = Array.isArray(mergedCodes)
+        ? mergedCodes.filter(
+            (code): code is string =>
+              typeof code === "string" && code !== merged.originCountryCode,
+          )
+        : null;
       const fields = profileFields.parse(merged);
       validateProfile(fields);
       await tx

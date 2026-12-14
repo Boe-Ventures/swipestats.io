@@ -11,8 +11,11 @@ export function hingeProfileOwnedBy(
   hingeId: string,
   userId: string,
 ): SQL<unknown> {
-  return and(
+  const predicate = and(
     eq(hingeProfileTable.hingeId, hingeId),
     eq(hingeProfileTable.userId, userId),
-  )!;
+  );
+  // Drizzle only returns undefined when every condition is undefined.
+  if (!predicate) throw new Error("Hinge ownership predicate is empty");
+  return predicate;
 }

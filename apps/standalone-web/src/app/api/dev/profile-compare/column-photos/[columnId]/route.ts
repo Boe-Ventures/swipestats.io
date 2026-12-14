@@ -40,8 +40,8 @@ export async function GET(
     return NextResponse.json({ error: "Column not found" }, { status: 404 });
   }
 
-  const photos = column.content.filter(
-    (c) => c.type === "photo" && c.attachment?.url,
+  const photos = column.content.flatMap((c) =>
+    c.type === "photo" && c.attachment?.url ? [c.attachment] : [],
   );
 
   if (photos.length === 0) {
@@ -51,8 +51,7 @@ export async function GET(
     );
   }
 
-  const entries = photos.map((c, index) => {
-    const attachment = c.attachment!;
+  const entries = photos.map((attachment, index) => {
     const base = sanitizeFilename(
       attachment.originalFilename ||
         attachment.filename ||

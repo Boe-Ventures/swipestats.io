@@ -29,7 +29,7 @@ not just because implementation structure changed.
 
 Routine copy, layout, formatting, wrapper plumbing, exhaustive helper
 permutations, source-text searches, and assertions that restate an implementation
-usually add more maintenance than protection. Use TypeScript, ESLint,
+usually add more maintenance than protection. Use TypeScript, Oxlint,
 migration-history checks, copy checks, and appropriate manual QA for these.
 Deletion does reduce protection against ordinary regressions; 10% does not
 promise equivalent coverage or prove the deleted cases useless.
@@ -43,7 +43,7 @@ remove essential tests to satisfy a numeric cap.
 ## Validation
 
 Run `bun check` before a PR. It runs copy and migration-history checks, Velite,
-ESLint, TypeScript, and the retained Bun suite. `bun test` uses `test/setup.ts`
+Oxlint, TypeScript, and the retained Bun suite. `bun test` uses `test/setup.ts`
 through `bunfig.toml` to supply local dummy credentials. Mock external calls;
 that preload is not a database sandbox. When changing test setup or removing
 suites, also run retained files individually to catch order dependencies.

@@ -7,6 +7,8 @@
  * gallery UI uses the labels + `readPhotoAnalysis` to render persisted results.
  */
 
+import { isRecord } from "@/lib/utils/guards";
+
 /**
  * Fixed tag vocabulary. A closed set (not free text) so tags stay consistent
  * and countable - that's what lets us later flag "3× sunglasses, no group
@@ -115,11 +117,9 @@ const TAG_SET = new Set<string>(PHOTO_TAGS);
  * UI after the tag list changes.
  */
 export function readPhotoAnalysis(metadata: unknown): PhotoAnalysis | null {
-  if (!metadata || typeof metadata !== "object") return null;
-  const raw = (metadata as Record<string, unknown>)[METADATA_ANALYSIS_KEY];
-  if (!raw || typeof raw !== "object") return null;
-
-  const obj = raw as Record<string, unknown>;
+  if (!isRecord(metadata)) return null;
+  const obj = metadata[METADATA_ANALYSIS_KEY];
+  if (!isRecord(obj)) return null;
   if (typeof obj.name !== "string" || typeof obj.description !== "string") {
     return null;
   }

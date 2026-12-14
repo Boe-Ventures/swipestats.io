@@ -134,7 +134,7 @@ type Provider = {
   phone: { app: string; cta: string; cap: string; rows: number; hl: number };
 };
 
-const providers: Provider[] = [
+const providers: [Provider, ...Provider[]] = [
   {
     id: "tinder",
     name: "Tinder",
@@ -700,22 +700,21 @@ function ProviderPanel({ provider }: { provider: Provider }) {
 /* ----------------------------------------------------------- switcher */
 
 export function ProviderGuides() {
-  const [active, setActive] = useState<Provider["id"]>("tinder");
+  const [activeProvider, setActiveProvider] = useState<Provider>(providers[0]);
   const { trackEvent } = useAnalytics();
-  const activeProvider = providers.find((p) => p.id === active)!;
 
   return (
     <div>
       <div className="flex flex-wrap gap-2.5" role="tablist">
         {providers.map((p) => {
-          const isActive = p.id === active;
+          const isActive = p.id === activeProvider.id;
           return (
             <button
               key={p.id}
               role="tab"
               aria-selected={isActive}
               onClick={() => {
-                setActive(p.id);
+                setActiveProvider(p);
                 trackEvent("upload_provider_selected", {
                   provider: p.id,
                   source: "instructions_page",

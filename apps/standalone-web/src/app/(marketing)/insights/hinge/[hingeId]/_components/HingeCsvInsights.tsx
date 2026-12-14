@@ -82,6 +82,7 @@ export function HingeCsvInsights({
         ? summary.tables.includes("chat_voice_note")
         : true,
   );
+  const [largestConversationSize] = summary.conversationSizes;
   const middle = Math.floor(summary.conversationSizes.length / 2);
   const medianConversationSize =
     summary.conversationSizes.length % 2
@@ -306,18 +307,17 @@ export function HingeCsvInsights({
               </p>
             </div>
           </div>
-          {summary.conversationSizes.length > 0 && (
+          {largestConversationSize !== undefined && (
             <div className="bg-card rounded-xl border p-5">
               <h3 className="font-semibold">
                 Recorded conversation activity, all dates
               </h3>
               <p className="text-muted-foreground mt-2 text-sm">
                 Your largest recorded conversation contains{" "}
-                {summary.conversationSizes[0]!.toLocaleString()} messages and
-                voice notes. The median is{" "}
-                {medianConversationSize?.toLocaleString()} per conversation.
-                These measure exported activity, not replies or full
-                conversation length.
+                {largestConversationSize.toLocaleString()} messages and voice
+                notes. The median is {medianConversationSize?.toLocaleString()}{" "}
+                per conversation. These measure exported activity, not replies
+                or full conversation length.
               </p>
             </div>
           )}

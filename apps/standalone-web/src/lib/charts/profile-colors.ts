@@ -12,7 +12,7 @@ export const PROFILE_COLORS = [
 ] as const;
 
 export function getProfileColor(index: number): string {
-  return PROFILE_COLORS[index % PROFILE_COLORS.length]!;
+  return PROFILE_COLORS[index % PROFILE_COLORS.length] ?? PROFILE_COLORS[0];
 }
 
 export function getProfileLabel(

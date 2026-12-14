@@ -265,9 +265,14 @@ export async function additiveUpdateHingeProfile(data: {
       existingProfileState,
       profileData.createDate,
     );
+    // The transform always parses account.last_seen; its declared insert
+    // type just leaves the column optional.
+    if (!profileData.lastSeenAt) {
+      throw new Error("Hinge last-seen timestamp is missing");
+    }
     const applyCurrentSnapshot = shouldApplyHingeProfileSnapshot(
       existingProfileState.lastSeenAt,
-      profileData.lastSeenAt!,
+      profileData.lastSeenAt,
     );
     const csvActivity = mergeHingeCsvActivity(
       existingProfileState.csvActivity,

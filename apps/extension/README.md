@@ -1,6 +1,6 @@
 # Draupnir Extension
 
-Official WXT React scaffold adapted for the Bun workspace. Its popup validates a draft with `@draupnir/contracts`. No platform scraping, host permissions, or backend authentication is included in this starter.
+Official WXT React scaffold adapted for the Bun workspace. Its popup validates an example title locally. No platform scraping, host permissions, or backend authentication is included in this starter.
 
 ```sh
 bun install --frozen-lockfile

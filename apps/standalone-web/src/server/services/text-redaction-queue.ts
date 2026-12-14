@@ -10,7 +10,8 @@ export async function queueTextRedactionInTx(
   provider: "TINDER" | "HINGE",
   profileIds: string[],
 ) {
-  if (!profileIds.length) return;
+  const [onlyProfileId, ...otherProfileIds] = profileIds;
+  if (onlyProfileId === undefined) return;
   const column =
     provider === "TINDER"
       ? matchTable.tinderProfileId
@@ -19,8 +20,8 @@ export async function queueTextRedactionInTx(
     .update(matchTable)
     .set({ textRedaction: null })
     .where(
-      profileIds.length === 1
-        ? eq(column, profileIds[0]!)
+      otherProfileIds.length === 0
+        ? eq(column, onlyProfileId)
         : inArray(column, profileIds),
     );
 }

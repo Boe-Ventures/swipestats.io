@@ -1,3 +1,5 @@
+import { keysOf } from "@/lib/utils/guards";
+
 export const CATALOG_CATEGORY_KEYS = [
   "dating_coach",
   "dating_photographer",
@@ -373,19 +375,24 @@ export const CATALOG_PLACES = defineCatalogPlaces({
 });
 
 export type CatalogPlaceId = keyof typeof CATALOG_PLACES;
-export type CatalogPlace = {
-  [K in CatalogPlaceId]: { id: K } & Omit<
-    CatalogPlaceInput,
-    "ancestorIds" | "primaryParentId"
-  > & {
-      ancestorIds: readonly CatalogPlaceId[];
-      primaryParentId?: CatalogPlaceId;
-    } & (typeof CATALOG_PLACES)[K];
-}[CatalogPlaceId];
+type CatalogPlaceEntry = (typeof CATALOG_PLACES)[CatalogPlaceId];
+export type CatalogPlace = Omit<
+  CatalogPlaceInput,
+  "slug" | "ancestorIds" | "primaryParentId"
+> & {
+  id: CatalogPlaceId;
+  slug: CatalogPlaceEntry["slug"];
+  ancestorIds: readonly CatalogPlaceId[];
+  primaryParentId?: CatalogPlaceId;
+};
 export type CatalogLocationFilterKey = CatalogPlace["slug"];
 
-export const CATALOG_PLACE_OPTIONS = Object.entries(CATALOG_PLACES)
-  .map(([id, place]) => ({ id, ...place }) as CatalogPlace)
+function catalogPlace(id: CatalogPlaceId): CatalogPlace {
+  return { id, ...CATALOG_PLACES[id] };
+}
+
+export const CATALOG_PLACE_OPTIONS = keysOf(CATALOG_PLACES)
+  .map(catalogPlace)
   .sort((a, b) => a.sortOrder - b.sortOrder);
 
 const catalogPlaceBySlug = new Map<string, CatalogPlace>(
@@ -402,8 +409,13 @@ export function isCatalogLocationFilterKey(
   return value !== undefined && catalogPlaceBySlug.has(value);
 }
 
-export function getCatalogPlaceBySlug(location: CatalogLocationFilterKey) {
-  return catalogPlaceBySlug.get(location)!;
+export function getCatalogPlaceBySlug(
+  location: CatalogLocationFilterKey,
+): CatalogPlace {
+  const place = catalogPlaceBySlug.get(location);
+  // Every filter key is a slug from CATALOG_PLACE_OPTIONS.
+  if (!place) throw new Error(`Unknown catalog location: ${location}`);
+  return place;
 }
 
 export function getCatalogRelatedPlaceIds(
@@ -428,10 +440,7 @@ export function getCatalogLocationBreadcrumb(
     seen.add(current.id);
     breadcrumb.unshift(current);
     current = current.primaryParentId
-      ? ({
-          id: current.primaryParentId,
-          ...CATALOG_PLACES[current.primaryParentId],
-        } as CatalogPlace)
+      ? catalogPlace(current.primaryParentId)
       : undefined;
   }
   return breadcrumb;

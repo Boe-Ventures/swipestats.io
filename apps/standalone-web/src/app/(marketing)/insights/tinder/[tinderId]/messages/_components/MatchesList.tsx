@@ -131,10 +131,9 @@ export function MatchesList() {
     // Group by year
     const yearGroups = new Map<number, Match[]>();
     matchesWithYears.forEach(({ match, year }) => {
-      if (!yearGroups.has(year)) {
-        yearGroups.set(year, []);
-      }
-      yearGroups.get(year)!.push(match);
+      const group = yearGroups.get(year);
+      if (group) group.push(match);
+      else yearGroups.set(year, [match]);
     });
 
     // Convert to array and sort years descending (newest first)

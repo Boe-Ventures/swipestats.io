@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useCallback, useRef, useState } from "react";
+import { z } from "zod";
 import Image from "next/image";
 import { upload } from "@vercel/blob/client";
 import { Camera, Download, Eye, Loader2, Trash2, X } from "lucide-react";
@@ -45,6 +46,16 @@ export interface ImageUploadResult {
   height?: number;
   order?: number;
 }
+
+const uploadErrorSchema = z.object({ error: z.string().min(1) });
+const serverUploadResultSchema = z.object({
+  url: z.string(),
+  pathname: z.string(),
+  contentType: z.string(),
+  size: z.number(),
+  filename: z.string(),
+  id: z.string().optional(),
+});
 
 const IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp", "image/gif"];
 const DEFAULT_MAX_SIZE = 10 * 1024 * 1024; // 10MB for images
@@ -147,11 +158,11 @@ export function ImageUpload({
         );
 
         if (!response.ok) {
-          const error = (await response.json()) as { error?: string };
-          throw new Error(error.error || "Upload failed");
+          const error = uploadErrorSchema.safeParse(await response.json());
+          throw new Error(error.success ? error.data.error : "Upload failed");
         }
 
-        const result = (await response.json()) as ImageUploadResult;
+        const result = serverUploadResultSchema.parse(await response.json());
         return {
           ...result,
           alt,

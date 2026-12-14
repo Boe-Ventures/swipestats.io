@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { recordFromKeys } from "@/lib/utils/guards";
 import { isProviderTimestamp } from "@/lib/upload/provider-boundary-validation";
 
 export const HINGE_CSV_TABLES = [
@@ -24,6 +25,7 @@ export const HINGE_CSV_ACTIVITY_TABLES = [
   "match_skips",
   "match_blocks",
 ] as const;
+export type HingeCsvActivityTable = (typeof HINGE_CSV_ACTIVITY_TABLES)[number];
 export const HINGE_CSV_KINDS = [
   "LIKE",
   "ROSE",
@@ -160,9 +162,7 @@ export function mergeHingeSubscriptions(
 
 /** Public projection: no content, event IDs, or hashed conversation IDs. */
 export function summarizeHingeCsvActivity(activity: HingeCsvActivity) {
-  const counts = Object.fromEntries(
-    HINGE_CSV_KINDS.map((kind) => [kind, 0]),
-  ) as Record<HingeCsvKind, number>;
+  const counts = recordFromKeys(HINGE_CSV_KINDS, () => 0);
   const daily = new Map<string, Record<HingeCsvKind, number>>();
   const conversations = new Map<string, number>();
   let charactersSent = 0;
@@ -170,12 +170,7 @@ export function summarizeHingeCsvActivity(activity: HingeCsvActivity) {
   for (const event of activity.events) {
     counts[event.kind]++;
     const day = new Date(event.timestamp).toISOString().slice(0, 10);
-    const bucket =
-      daily.get(day) ??
-      (Object.fromEntries(HINGE_CSV_KINDS.map((kind) => [kind, 0])) as Record<
-        HingeCsvKind,
-        number
-      >);
+    const bucket = daily.get(day) ?? recordFromKeys(HINGE_CSV_KINDS, () => 0);
     bucket[event.kind]++;
     daily.set(day, bucket);
     if (event.conversationId)

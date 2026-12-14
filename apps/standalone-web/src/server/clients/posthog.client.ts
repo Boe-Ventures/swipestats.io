@@ -35,16 +35,30 @@ if (!isPostHogConfigured) {
  * - flushInterval: 0 - No time-based flushing
  * - shutdown() is called after each operation per PostHog serverless best practices
  *
- * @throws {Error} If NEXT_PUBLIC_POSTHOG_KEY is not configured (at module initialization)
+ * Null when NEXT_PUBLIC_POSTHOG_KEY is not configured.
+ *
  * @see https://posthog.com/docs/libraries/node#short-lived-processes-like-serverless-environments
  */
-export const posthog = env.NEXT_PUBLIC_POSTHOG_KEY
+export const posthog: PostHog | null = env.NEXT_PUBLIC_POSTHOG_KEY
   ? new PostHog(env.NEXT_PUBLIC_POSTHOG_KEY, {
       host: "https://eu.i.posthog.com", // EU endpoint (matching reverse proxy)
       flushAt: 1,
       flushInterval: 0,
     })
-  : (null as unknown as PostHog); // Type assertion to maintain type safety but fail at runtime
+  : null;
+
+/**
+ * The configured client, for the calls documented to fail when PostHog is not
+ * configured. Use the analytics service for graceful degradation.
+ *
+ * @throws {Error} If NEXT_PUBLIC_POSTHOG_KEY is not configured
+ */
+function requirePostHog(): PostHog {
+  if (!posthog) {
+    throw new Error("PostHog is not configured (NEXT_PUBLIC_POSTHOG_KEY)");
+  }
+  return posthog;
+}
 
 // =====================================================
 // EVENT TRACKING
@@ -73,7 +87,8 @@ export async function captureEvent(params: {
   eventId?: string;
   groups?: Record<string, string | number>;
 }): Promise<void> {
-  posthog.capture({
+  const client = requirePostHog();
+  client.capture({
     distinctId: params.distinctId,
     event: params.event,
     uuid: params.eventId ? conversionUuid(params.eventId) : undefined,
@@ -82,14 +97,14 @@ export async function captureEvent(params: {
     groups: params.groups,
   });
 
-  await posthog.shutdown(); // Required for serverless
+  await client.shutdown(); // Required for serverless
 }
 
 /**
  * Capture an exception in PostHog
  *
  * Used by instrumentation.ts for server-side error tracking.
- * Will fail if PostHog is not configured - caller should handle gracefully.
+ * Returns without reporting when PostHog is not configured.
  *
  * @example
  * ```ts
@@ -100,6 +115,8 @@ export async function captureException(
   err: Error,
   distinctId?: string,
 ): Promise<void> {
+  if (!posthog) return;
+
   posthog.capture({
     distinctId: distinctId ?? "unknown",
     event: "$exception",
@@ -139,14 +156,12 @@ export async function trackPosthogServerEvent<
       event: event,
       eventId: meta?.eventId,
       properties: {
-        ...omitNullish(properties as Record<string, unknown>),
+        ...omitNullish(properties),
         // Include $ip for PostHog's automatic GeoIP enrichment
         ...(meta?.ip ? { $ip: meta.ip } : {}),
       },
       timestamp: meta?.timestamp,
-      groups: meta?.groups
-        ? (omitNullish(meta.groups) as Record<string, string | number>)
-        : undefined,
+      groups: meta?.groups,
     });
   } catch (error) {
     console.error(
@@ -181,12 +196,13 @@ export async function identifyUser(params: {
   distinctId: string;
   properties: Record<string, unknown>;
 }): Promise<void> {
-  posthog.identify({
+  const client = requirePostHog();
+  client.identify({
     distinctId: params.distinctId,
     properties: params.properties,
   });
 
-  await posthog.shutdown(); // Required for serverless
+  await client.shutdown(); // Required for serverless
 }
 
 /**
@@ -208,12 +224,13 @@ export async function aliasUser(params: {
   anonymousId: string;
   userId: string;
 }): Promise<void> {
-  posthog.alias({
+  const client = requirePostHog();
+  client.alias({
     distinctId: params.userId,
     alias: params.anonymousId,
   });
 
-  await posthog.shutdown(); // Required for serverless
+  await client.shutdown(); // Required for serverless
 }
 
 // =====================================================
@@ -243,13 +260,14 @@ export async function identifyGroup(params: {
   groupKey: string;
   properties: Record<string, unknown>;
 }): Promise<void> {
-  posthog.groupIdentify({
+  const client = requirePostHog();
+  client.groupIdentify({
     groupType: params.groupType,
     groupKey: params.groupKey,
     properties: params.properties,
   });
 
-  await posthog.shutdown(); // Required for serverless
+  await client.shutdown(); // Required for serverless
 }
 
 // =====================================================
@@ -279,7 +297,8 @@ export async function isFeatureEnabled(params: {
   featureFlag: string;
   groups?: Record<string, string | number>;
 }): Promise<boolean> {
-  const isEnabled = await posthog.isFeatureEnabled(
+  const client = requirePostHog();
+  const isEnabled = await client.isFeatureEnabled(
     params.featureFlag,
     params.distinctId,
     {
@@ -291,7 +310,7 @@ export async function isFeatureEnabled(params: {
     },
   );
 
-  await posthog.shutdown(); // Required for serverless
+  await client.shutdown(); // Required for serverless
 
   return isEnabled ?? false;
 }
@@ -319,7 +338,8 @@ export async function getFeatureFlagValue(params: {
   featureFlag: string;
   groups?: Record<string, string | number>;
 }): Promise<string | boolean | undefined> {
-  const value = await posthog.getFeatureFlag(
+  const client = requirePostHog();
+  const value = await client.getFeatureFlag(
     params.featureFlag,
     params.distinctId,
     {
@@ -331,7 +351,7 @@ export async function getFeatureFlagValue(params: {
     },
   );
 
-  await posthog.shutdown(); // Required for serverless
+  await client.shutdown(); // Required for serverless
 
   return value;
 }

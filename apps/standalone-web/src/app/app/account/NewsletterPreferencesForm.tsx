@@ -14,6 +14,7 @@ import { authClient } from "@/server/better-auth/client";
 import { isAnonymousEmail } from "@/lib/utils/auth";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import type { TopicKey } from "@/server/clients/resend.client";
+import { keysOf, recordFromKeys } from "@/lib/utils/guards";
 
 const TOPIC_INFO: Record<TopicKey, { name: string; description: string }> = {
   "newsletter-general": {
@@ -53,19 +54,22 @@ const TOPIC_INFO: Record<TopicKey, { name: string; description: string }> = {
 };
 
 // Topics to show in the form
-const VISIBLE_TOPICS: TopicKey[] = [
+const VISIBLE_TOPICS = [
   "newsletter-general",
   "waitlist-profile-compare",
   "waitlist-bumble",
   "waitlist-message-analysis",
-];
+] as const satisfies readonly TopicKey[];
+type VisibleTopic = (typeof VISIBLE_TOPICS)[number];
 
 export function NewsletterPreferencesForm() {
   const domain = useDomain();
   const queryClient = useQueryClient();
-  const [localTopics, setLocalTopics] = useState<
-    Partial<Record<TopicKey, boolean>>
-  >({});
+  // null until the subscribed topics load
+  const [localTopics, setLocalTopics] = useState<Record<
+    VisibleTopic,
+    boolean
+  > | null>(null);
   const [preferenceEmail, setPreferenceEmail] = useState("");
   const [requestSent, setRequestSent] = useState(false);
   const { data: session } = authClient.useSession();
@@ -119,45 +123,36 @@ export function NewsletterPreferencesForm() {
 
   // Initialize local state when data loads
   const topicsData = topicsQuery.data;
+  const subscribedTopics: readonly TopicKey[] = topicsData?.topics ?? [];
 
   useEffect(() => {
     if (topicsData) {
-      const initialTopics: Partial<Record<TopicKey, boolean>> = {};
-      VISIBLE_TOPICS.forEach((topic) => {
-        (initialTopics as Record<TopicKey, boolean | undefined>)[topic] =
-          (topicsData.topics as TopicKey[] | undefined)?.includes(topic) ??
-          false;
-      });
-      setLocalTopics(initialTopics);
+      const subscribed: readonly TopicKey[] = topicsData.topics;
+      setLocalTopics(
+        recordFromKeys(VISIBLE_TOPICS, (topic) => subscribed.includes(topic)),
+      );
     }
   }, [topicsData]);
 
-  const handleToggle = (topic: TopicKey) => {
-    setLocalTopics((prev) => ({
-      ...prev,
-      [topic]: !prev[topic],
-    }));
+  const handleToggle = (topic: VisibleTopic) => {
+    setLocalTopics((prev) => prev && { ...prev, [topic]: !prev[topic] });
   };
 
   const handleSave = () => {
-    const selectedTopics = Object.entries(localTopics)
-      .filter(([_, enabled]) => enabled)
-      .map(([topic]) => topic as TopicKey);
+    if (!localTopics) return;
+    const selectedTopics = keysOf(localTopics).filter(
+      (topic) => localTopics[topic],
+    );
 
     updateTopicsMutation.mutate({ topics: selectedTopics });
   };
 
   const hasChanges =
-    Object.keys(localTopics).length > 0 &&
-    topicsData &&
-    (Object.keys(localTopics) as TopicKey[]).some((topic) => {
-      const enabled = localTopics[topic];
-      return (
-        enabled !==
-        ((topicsData.topics as TopicKey[] | undefined)?.includes(topic) ??
-          false)
-      );
-    });
+    localTopics !== null &&
+    topicsData !== undefined &&
+    keysOf(localTopics).some(
+      (topic) => localTopics[topic] !== subscribedTopics.includes(topic),
+    );
 
   if (!isRealUser) {
     return (
@@ -235,7 +230,7 @@ export function NewsletterPreferencesForm() {
           onClick={() => {
             // Trigger subscribe with all visible topics
             updateTopicsMutation.mutate({
-              topics: VISIBLE_TOPICS,
+              topics: [...VISIBLE_TOPICS],
             });
           }}
           disabled={updateTopicsMutation.isPending}
@@ -260,7 +255,7 @@ export function NewsletterPreferencesForm() {
             >
               <Checkbox
                 id={topic}
-                checked={localTopics[topic] ?? false}
+                checked={localTopics?.[topic] ?? false}
                 onCheckedChange={() => handleToggle(topic)}
                 className="mt-0.5"
               />

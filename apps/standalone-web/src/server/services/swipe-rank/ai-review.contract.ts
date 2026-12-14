@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import { AI_MODELS } from "@/lib/ai/models";
+import { medianOrNull } from "@/server/services/meta-utils.service";
 
 export const SWIPE_RANK_AI_REVIEW_VERSION = "swipe-rank-ai-review-v8";
 export const SWIPE_RANK_AI_REVIEW_MODEL = AI_MODELS.sonnet5;
@@ -139,15 +140,6 @@ export interface SwipeRankMechanicalSignalInput {
   negativeDailyRows: number;
 }
 
-function median(values: number[]): number | null {
-  if (values.length === 0) return null;
-  const sorted = [...values].sort((left, right) => left - right);
-  const middle = Math.floor(sorted.length / 2);
-  return sorted.length % 2 === 0
-    ? (sorted[middle - 1]! + sorted[middle]!) / 2
-    : sorted[middle]!;
-}
-
 /** Small source-level checks that keep extreme bursts visible to the reviewer. */
 export function buildSwipeRankMechanicalSignals({
   rightSwipes,
@@ -159,7 +151,7 @@ export function buildSwipeRankMechanicalSignals({
   const signals: SwipeRankAiReviewSignal[] = [];
   const allSwipes = rightSwipes + leftSwipes;
   const rightSwipeShare = allSwipes > 0 ? rightSwipes / allSwipes : 0;
-  const priorMedian = median(
+  const priorMedian = medianOrNull(
     priorSwipesPerActiveDay.filter((value) => value > 0),
   );
   const paceMultiplier =

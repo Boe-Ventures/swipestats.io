@@ -4,11 +4,12 @@ export function findUniqueTinderDataJsonPath(paths: readonly string[]): string {
     return basename === "data.json";
   });
 
-  if (candidates.length === 0) {
+  const [only, ...rest] = candidates;
+  if (only === undefined) {
     throw new Error("Could not find data.json in ZIP archive");
   }
-  if (candidates.length > 1) {
+  if (rest.length > 0) {
     throw new Error("ZIP archive contains multiple data.json files");
   }
-  return candidates[0]!;
+  return only;
 }

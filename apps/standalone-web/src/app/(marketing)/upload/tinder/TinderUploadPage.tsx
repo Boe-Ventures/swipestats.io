@@ -11,7 +11,10 @@ import { TinderProfilePreview } from "./components/TinderProfilePreview";
 import { TinderEnhancement } from "./components/TinderEnhancement";
 import { TinderSubmitButton } from "./components/TinderSubmitButton";
 import { TinderTermsCheckbox } from "./components/TinderTermsCheckbox";
-import type { SwipestatsProfilePayload } from "@/lib/interfaces/TinderDataJSON";
+import type {
+  AnonymizedTinderPhoto,
+  SwipestatsProfilePayload,
+} from "@/lib/interfaces/TinderDataJSON";
 import type { TinderConsentState } from "@/lib/interfaces/TinderConsent";
 import { DEFAULT_TINDER_CONSENT } from "@/lib/interfaces/TinderConsent";
 import { isGenderDataUnknown } from "@/lib/utils/gender";
@@ -21,6 +24,13 @@ import {
 } from "@/lib/utils/timezone";
 import { getTinderObservedUsageRange } from "@/lib/profile.utils";
 import { env } from "@/env";
+
+/** Old exports list photos as bare URL strings. */
+function isLegacyPhotoList(
+  photos: string[] | AnonymizedTinderPhoto[],
+): photos is string[] {
+  return photos.every((photo) => typeof photo === "string");
+}
 
 interface TinderUploadPageProps {
   isUpdate: boolean;
@@ -160,13 +170,13 @@ export function TinderUploadPage({ isUpdate, isDebug }: TinderUploadPageProps) {
     const brokenUrlsSet = new Set(brokenImageUrls);
     const originalPhotos = payload.anonymizedTinderJson.Photos;
 
-    // Type-safe filtering that maintains the original array type
-    const filteredPhotos = Array.isArray(originalPhotos)
-      ? (originalPhotos.filter((photo) => {
-          const url = typeof photo === "string" ? photo : photo.url;
-          return !brokenUrlsSet.has(url);
-        }) as typeof originalPhotos)
-      : [];
+    const isKept = (url: string) => !brokenUrlsSet.has(url);
+    // Filter within each format so the array keeps its single element type.
+    const filteredPhotos = !Array.isArray(originalPhotos)
+      ? []
+      : isLegacyPhotoList(originalPhotos)
+        ? originalPhotos.filter(isKept)
+        : originalPhotos.filter((photo) => isKept(photo.url));
 
     return {
       ...payload,
@@ -342,11 +352,10 @@ export function TinderUploadPage({ isUpdate, isDebug }: TinderUploadPageProps) {
               <DevAdminPanel
                 provider="tinder"
                 uploadContext={uploadContext}
-                deleteProfileMutation={
-                  deleteProfileMutation as unknown as Parameters<
-                    typeof DevAdminPanel
-                  >[0]["deleteProfileMutation"]
+                onDeleteProfile={(tinderId) =>
+                  deleteProfileMutation.mutate({ tinderId })
                 }
+                isDeletingProfile={deleteProfileMutation.isPending}
               />
             )}
 

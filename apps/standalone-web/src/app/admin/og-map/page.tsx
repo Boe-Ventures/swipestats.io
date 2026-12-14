@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 
@@ -161,7 +162,6 @@ function OgThumb({
   className?: string;
 }) {
   if (src) {
-    // eslint-disable-next-line @next/next/no-img-element
     return (
       <img
         src={src}
@@ -483,8 +483,6 @@ export const dynamic = "force-dynamic";
 const DEFAULT_OPEN = new Set(["Marketing", "Blog"]);
 
 export default async function OgMapPage() {
-  const baseUrl =
-    process.env.NEXT_PUBLIC_BASE_URL ?? "https://www.swipestats.io";
   const sitemapEntries = await sitemap();
   const refreshedAt = new Date().toLocaleTimeString("en-US", {
     hour: "2-digit",
@@ -571,12 +569,12 @@ export default async function OgMapPage() {
         <p className="dark:text-muted-foreground mt-1 text-gray-600">
           Live meta tag audit for all pages in the sitemap ({total} pages)
         </p>
-        <a
+        <Link
           href="/admin/og-preview"
           className="mt-2 inline-flex items-center gap-1 text-sm text-rose-500 hover:underline"
         >
           ← OG Image Preview & Wall
-        </a>
+        </Link>
       </div>
 
       {/* Info */}

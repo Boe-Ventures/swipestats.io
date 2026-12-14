@@ -293,22 +293,18 @@ function createAnonymizedHingeBlobSchema(mode: ObjectMode) {
 }
 
 const sanitizingHingeBlobSchema = createAnonymizedHingeBlobSchema("strip");
-const strictHingeBlobSchema = createAnonymizedHingeBlobSchema("strict");
+export const strictHingeBlobSchema = createAnonymizedHingeBlobSchema("strict");
 
 /** Deeply strip everything outside the documented anonymized upload contract. */
 export function sanitizeAnonymizedHingeBlob(
   value: unknown,
 ): AnonymizedHingeDataJSON {
-  return sanitizingHingeBlobSchema.parse(
-    value,
-  ) as unknown as AnonymizedHingeDataJSON;
+  return sanitizingHingeBlobSchema.parse(value);
 }
 
 /** Runtime boundary: uploaded blobs must already satisfy the strict contract. */
 export function parseAnonymizedHingeBlob(
   value: unknown,
 ): AnonymizedHingeDataJSON {
-  return strictHingeBlobSchema.parse(
-    value,
-  ) as unknown as AnonymizedHingeDataJSON;
+  return strictHingeBlobSchema.parse(value);
 }

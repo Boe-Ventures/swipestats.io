@@ -335,10 +335,10 @@ export function AnalyticsProvider({ children }: { children: ReactNode }) {
               eventName,
               meta?.groups
                 ? {
-                    ...(properties as Record<string, unknown>),
+                    ...properties,
                     $groups: meta.groups,
                   }
-                : (properties as Record<string, unknown>),
+                : properties,
               { timestamp: meta?.timestamp },
             );
           } catch (error) {
@@ -384,11 +384,7 @@ export function AnalyticsProvider({ children }: { children: ReactNode }) {
           properties?: ClientEventPropertiesDefinition[T],
           meta?: AnalyticsMetadata,
         ) => {
-          amplitudeTrack(
-            eventName,
-            properties as Record<string, unknown>,
-            meta,
-          );
+          amplitudeTrack(eventName, properties, meta);
         },
         identify: (userId, traits) => {
           amplitudeIdentify(userId, traits);

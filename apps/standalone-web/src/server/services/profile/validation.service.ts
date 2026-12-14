@@ -74,7 +74,7 @@ export function parseAnonymizedTinderData(
     throw new Error(`Tinder data validation failed: ${issues}`);
   }
 
-  const tinderJson = result.data as AnonymizedTinderDataJSON;
+  const tinderJson = result.data;
   if (consent) {
     assertTinderDataMatchesConsent(tinderJson, consent);
   }
@@ -89,7 +89,7 @@ export async function loadVerifiedAnonymizedTinderData(
   _options: { consume?: boolean } = {},
 ): Promise<AnonymizedTinderDataJSON> {
   const { fetchBlobJson } = await import("../blob.service");
-  const blobJson = await fetchBlobJson<unknown>(blobUrl);
+  const blobJson = await fetchBlobJson(blobUrl);
   const tinderJson = parseAnonymizedTinderData(blobJson, consent);
   await assertTinderProfileIdMatchesExport(tinderId, tinderJson);
   // Transport deletion is deliberately owned by transient-upload.service and

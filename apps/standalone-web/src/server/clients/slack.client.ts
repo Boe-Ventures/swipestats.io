@@ -15,6 +15,7 @@ import {
   userTable,
 } from "@/server/db/schema";
 import { captureException } from "@/server/clients/posthog.client";
+import { isOneOf } from "@/lib/utils/guards";
 
 // =====================================================
 // TYPE DEFINITIONS
@@ -667,7 +668,486 @@ function sanitizeSlackText(text: string | undefined | null): string {
 type SlackEventName = (typeof SLACK_EVENTS)[number];
 
 function isSlackEvent(event: string): event is SlackEventName {
-  return SLACK_EVENTS.includes(event as SlackEventName);
+  return isOneOf(SLACK_EVENTS, event);
+}
+
+interface SlackHandlerContext<E extends ServerAnalyticsEventName> {
+  userId: string;
+  /** Default channel for this environment; billing events pick their own. */
+  channel: SlackChannel;
+  event: E;
+}
+
+type SlackHandler<E extends ServerAnalyticsEventName> = (
+  props: ServerEventPropertiesDefinition[E],
+  context: SlackHandlerContext<E>,
+) => Promise<void>;
+
+/**
+ * One handler per Slack event, keyed by event name, so each handler receives
+ * the properties of exactly its own event.
+ */
+const SLACK_HANDLERS: { [E in SlackEventName]: SlackHandler<E> } = {
+  // ─────────────────────────────────────────────────
+  // Tinder Profile Created
+  // ─────────────────────────────────────────────────
+  tinder_profile_created: async (props, { userId, channel, event }) => {
+    const [user, profile, media] = await Promise.all([
+      db.query.userTable.findFirst({
+        where: eq(userTable.id, userId),
+        columns: { name: true, email: true },
+      }),
+      db.query.tinderProfileTable.findFirst({
+        where: eq(tinderProfileTable.tinderId, props.tinderId),
+        columns: {
+          gender: true,
+          birthDate: true,
+          city: true,
+          country: true,
+          bio: true,
+        },
+      }),
+      db.query.mediaTable.findMany({
+        where: eq(mediaTable.tinderProfileId, props.tinderId),
+        columns: { url: true },
+        limit: 5,
+      }),
+    ]);
+
+    // Calculate actual age from birthDate
+    const calculateAge = (birthDate: Date): number => {
+      const today = new Date();
+      let age = today.getFullYear() - birthDate.getFullYear();
+      const monthDiff = today.getMonth() - birthDate.getMonth();
+      if (
+        monthDiff < 0 ||
+        (monthDiff === 0 && today.getDate() < birthDate.getDate())
+      ) {
+        age--;
+      }
+      return age;
+    };
+
+    const userAge = profile?.birthDate
+      ? calculateAge(profile.birthDate)
+      : undefined;
+
+    sendEvent({
+      channel,
+      emoji: "📊",
+      title: "Tinder Profile Created",
+      fields: {
+        tinderId: props.tinderId,
+        userName: sanitizeSlackText(user?.name) || "Unknown",
+        userEmail: sanitizeSlackText(user?.email) || "No email",
+        gender: profile?.gender ?? undefined,
+        age: userAge,
+        city: sanitizeSlackText(profile?.city) || undefined,
+        country: sanitizeSlackText(profile?.country) || undefined,
+        matches: props.matchCount,
+        messages: props.messageCount,
+        photos: props.photoCount,
+        usageDays: props.usageDays,
+        processingTimeMs: props.processingTimeMs,
+      },
+      eventName: event,
+      imageUrls: media.map((m) => m.url).filter((url): url is string => !!url),
+    });
+  },
+
+  // ─────────────────────────────────────────────────
+  // Tinder Profile Updated
+  // ─────────────────────────────────────────────────
+  tinder_profile_updated: async (props, { userId, channel, event }) => {
+    const [user, media] = await Promise.all([
+      db.query.userTable.findFirst({
+        where: eq(userTable.id, userId),
+        columns: { name: true, email: true },
+      }),
+      db.query.mediaTable.findMany({
+        where: eq(mediaTable.tinderProfileId, props.tinderId),
+        columns: { url: true },
+        limit: 3,
+      }),
+    ]);
+
+    sendEvent({
+      channel,
+      emoji: "🔄",
+      title: "Tinder Profile Updated",
+      fields: {
+        tinderId: props.tinderId,
+        userName: sanitizeSlackText(user?.name) || "Unknown",
+        matches: props.matchCount,
+        messages: props.messageCount,
+        photos: props.photoCount,
+        processingTimeMs: props.processingTimeMs,
+        profileUrl: `https://www.swipestats.io/insights/${props.tinderId}`,
+      },
+      eventName: event,
+      imageUrls: media.map((m) => m.url).filter((url): url is string => !!url),
+    });
+  },
+
+  // ─────────────────────────────────────────────────
+  // Tinder Profile Upload Failed
+  // ─────────────────────────────────────────────────
+  tinder_profile_upload_failed: async (props, { userId, channel }) => {
+    const user = await db.query.userTable.findFirst({
+      where: eq(userTable.id, userId),
+      columns: { name: true, email: true },
+    });
+
+    sendError({
+      channel,
+      title: "Tinder Upload Failed",
+      error: sanitizeSlackText(props.errorMessage),
+      context: {
+        userId,
+        userName: sanitizeSlackText(user?.name) || "Unknown",
+        tinderId: props.tinderId ?? "unknown",
+        errorType: props.errorType,
+        errorCode: props.errorCode,
+        constraint: sanitizeSlackText(props.errorConstraint),
+        table: sanitizeSlackText(props.errorTable),
+        column: sanitizeSlackText(props.errorColumn),
+        detail: sanitizeSlackText(props.errorDetail),
+        jsonSizeMB: props.jsonSizeMB,
+      },
+    });
+  },
+
+  // ─────────────────────────────────────────────────
+  // Hinge Profile Created
+  // ─────────────────────────────────────────────────
+  hinge_profile_created: async (props, { userId, channel, event }) => {
+    const [user, profile, media] = await Promise.all([
+      db.query.userTable.findFirst({
+        where: eq(userTable.id, userId),
+        columns: { name: true, email: true },
+      }),
+      db.query.hingeProfileTable.findFirst({
+        where: eq(hingeProfileTable.hingeId, props.hingeId),
+        columns: {
+          gender: true,
+          hometowns: true,
+        },
+      }),
+      db.query.mediaTable.findMany({
+        where: eq(mediaTable.hingeProfileId, props.hingeId),
+        columns: { url: true },
+        limit: 5,
+      }),
+    ]);
+
+    sendEvent({
+      channel,
+      emoji: "💜",
+      title: "Hinge Profile Created",
+      fields: {
+        hingeId: props.hingeId,
+        userName: sanitizeSlackText(user?.name) || "Unknown",
+        userEmail: sanitizeSlackText(user?.email) || "No email",
+        gender: profile?.gender ?? undefined,
+        hometowns:
+          sanitizeSlackText(profile?.hometowns?.join(", ")) || undefined,
+        matches: props.matchCount ?? "N/A",
+        messages: props.messageCount,
+        photos: props.photoCount,
+        prompts: props.promptCount,
+        interactions: props.interactionCount,
+        processingTimeMs: props.processingTimeMs,
+      },
+      eventName: event,
+      imageUrls: media.map((m) => m.url).filter((url): url is string => !!url),
+    });
+  },
+
+  // ─────────────────────────────────────────────────
+  // Hinge Profile Updated
+  // ─────────────────────────────────────────────────
+  hinge_profile_updated: async (props, { userId, channel, event }) => {
+    const [user, media] = await Promise.all([
+      db.query.userTable.findFirst({
+        where: eq(userTable.id, userId),
+        columns: { name: true, email: true },
+      }),
+      db.query.mediaTable.findMany({
+        where: eq(mediaTable.hingeProfileId, props.hingeId),
+        columns: { url: true },
+        limit: 3,
+      }),
+    ]);
+
+    sendEvent({
+      channel,
+      emoji: "🔄",
+      title: "Hinge Profile Updated",
+      fields: {
+        hingeId: props.hingeId,
+        userName: sanitizeSlackText(user?.name) || "Unknown",
+        matches: props.matchCount ?? "N/A",
+        messages: props.messageCount,
+        photos: props.photoCount,
+        prompts: props.promptCount,
+        processingTimeMs: props.processingTimeMs,
+        profileUrl: `https://www.swipestats.io/insights/hinge/${props.hingeId}`,
+      },
+      eventName: event,
+      imageUrls: media.map((m) => m.url).filter((url): url is string => !!url),
+    });
+  },
+
+  // ─────────────────────────────────────────────────
+  // Hinge Profile Upload Failed
+  // ─────────────────────────────────────────────────
+  hinge_profile_upload_failed: async (props, { userId, channel }) => {
+    const user = await db.query.userTable.findFirst({
+      where: eq(userTable.id, userId),
+      columns: { name: true, email: true },
+    });
+
+    sendError({
+      channel,
+      title: "Hinge Upload Failed",
+      error: sanitizeSlackText(props.errorMessage),
+      context: {
+        userId,
+        userName: sanitizeSlackText(user?.name) || "Unknown",
+        hingeId: props.hingeId ?? "unknown",
+        errorType: props.errorType,
+        errorCode: props.errorCode,
+        constraint: sanitizeSlackText(props.errorConstraint),
+        table: sanitizeSlackText(props.errorTable),
+        column: sanitizeSlackText(props.errorColumn),
+        detail: sanitizeSlackText(props.errorDetail),
+        jsonSizeMB: props.jsonSizeMB,
+      },
+    });
+  },
+
+  // ─────────────────────────────────────────────────
+  // Subscription Activated
+  // ─────────────────────────────────────────────────
+  subscription_activated: async (props, { userId, event }) => {
+    const user = await db.query.userTable.findFirst({
+      where: eq(userTable.id, userId),
+      columns: { name: true, email: true },
+    });
+
+    sendEvent({
+      channel: envSelect({
+        prod: "sales" as const,
+        test: "bot-developer" as const,
+      }),
+      emoji: "💰",
+      title: "Subscription Activated",
+      fields: {
+        tier: props.tier,
+        source: props.source,
+        billingPeriod: props.billingPeriod ?? "unknown",
+        userName: sanitizeSlackText(user?.name) || "Unknown",
+        userEmail: sanitizeSlackText(user?.email) || "No email",
+        userId,
+      },
+      eventName: event,
+    });
+  },
+
+  // ─────────────────────────────────────────────────
+  // Subscription Cancelled
+  // ─────────────────────────────────────────────────
+  subscription_cancelled: async (props, { userId, event }) => {
+    const user = await db.query.userTable.findFirst({
+      where: eq(userTable.id, userId),
+      columns: { name: true, email: true },
+    });
+
+    sendEvent({
+      channel: envSelect({
+        prod: "sales" as const,
+        test: "bot-developer" as const,
+      }),
+      emoji: "❌",
+      title: "Subscription Cancelled",
+      fields: {
+        tier: props.tier,
+        reason: sanitizeSlackText(props.reason),
+        hadActiveSubscription: props.hadActiveSubscription,
+        userName: sanitizeSlackText(user?.name) || "Unknown",
+        userEmail: sanitizeSlackText(user?.email) || "No email",
+        userId,
+      },
+      eventName: event,
+    });
+  },
+
+  // ─────────────────────────────────────────────────
+  // Billing Payment Successful (ALL payments including lifetime!)
+  // ─────────────────────────────────────────────────
+  billing_payment_successful: async (props, { userId, event }) => {
+    const user = await db.query.userTable.findFirst({
+      where: eq(userTable.id, userId),
+      columns: { name: true, email: true },
+    });
+
+    // Special emoji for lifetime purchases!
+    const emoji = props.billingPeriod === "lifetime" ? "🎉" : "💰";
+    const title =
+      props.billingPeriod === "lifetime"
+        ? "🚀 Lifetime Purchase!"
+        : "Payment Successful";
+
+    sendEvent({
+      channel: envSelect({
+        prod: "sales" as const,
+        test: "bot-developer" as const,
+      }),
+      emoji,
+      title,
+      fields: {
+        tier: props.tier,
+        billingPeriod: props.billingPeriod,
+        amount: `${props.currency.toUpperCase()} ${props.amount}`,
+        orderId: props.orderId ?? "N/A",
+        subscriptionId: props.subscriptionId ?? "N/A (lifetime)",
+        userName: sanitizeSlackText(user?.name) || "Unknown",
+        userEmail: sanitizeSlackText(user?.email) || "No email",
+        userId,
+      },
+      eventName: event,
+    });
+  },
+
+  // ─────────────────────────────────────────────────
+  // Billing Payment Failed
+  // ─────────────────────────────────────────────────
+  billing_payment_failed: async (props, { userId, channel }) => {
+    const user = await db.query.userTable.findFirst({
+      where: eq(userTable.id, userId),
+      columns: { name: true, email: true },
+    });
+
+    sendError({
+      channel,
+      title: "Payment Failed",
+      error:
+        sanitizeSlackText(props.errorMessage) || "Payment processing failed",
+      context: {
+        userId,
+        userName: sanitizeSlackText(user?.name) || "Unknown",
+        userEmail: sanitizeSlackText(user?.email) || "No email",
+        subscriptionId: props.subscriptionId ?? "none",
+        amount: props.amount,
+        currency: props.currency,
+        errorCode: props.errorCode ?? "unknown",
+      },
+    });
+  },
+
+  // ─────────────────────────────────────────────────
+  // Comparison Created
+  // ─────────────────────────────────────────────────
+  comparison_created: async (props, { userId, channel, event }) => {
+    const user = await db.query.userTable.findFirst({
+      where: eq(userTable.id, userId),
+      columns: { name: true, email: true },
+    });
+
+    sendEvent({
+      channel,
+      emoji: "🆚",
+      title: "Comparison Created",
+      fields: {
+        comparisonId: props.comparisonId,
+        columnCount: props.columnCount,
+        hasCustomPhotos: props.hasCustomPhotos,
+        userName: sanitizeSlackText(user?.name) || "Unknown",
+        comparisonUrl: `https://www.swipestats.io/compare/${props.comparisonId}`,
+      },
+      eventName: event,
+    });
+  },
+
+  // ─────────────────────────────────────────────────
+  // Comparison Shared (made public)
+  // ─────────────────────────────────────────────────
+  comparison_shared: async (props, { userId, channel, event }) => {
+    const user = await db.query.userTable.findFirst({
+      where: eq(userTable.id, userId),
+      columns: { name: true },
+    });
+
+    sendEvent({
+      channel,
+      emoji: "🔗",
+      title: "Comparison Shared",
+      fields: {
+        comparisonId: props.comparisonId,
+        userName: sanitizeSlackText(user?.name) || "Unknown",
+        shareUrl: `${env.NEXT_PUBLIC_BASE_URL}/share/profile-compare/${props.shareKey}`,
+      },
+      eventName: event,
+    });
+  },
+
+  // ─────────────────────────────────────────────────
+  // Profile Roast Shared
+  // ─────────────────────────────────────────────────
+  roast_published: async (props, { userId, channel, event }) => {
+    const user = await db.query.userTable.findFirst({
+      where: eq(userTable.id, userId),
+      columns: { name: true },
+    });
+
+    sendEvent({
+      channel,
+      emoji: "🔥",
+      title: "Profile Roast Shared",
+      fields: {
+        columnId: props.columnId,
+        userName: sanitizeSlackText(user?.name) || "Unknown",
+        shareUrl: `${env.NEXT_PUBLIC_BASE_URL}/share/profile-roast/${props.shareKey}`,
+      },
+      eventName: event,
+    });
+  },
+
+  // ─────────────────────────────────────────────────
+  // Stats Roast Shared
+  // ─────────────────────────────────────────────────
+  stats_roast_shared: async (props, { userId, channel, event }) => {
+    const user = await db.query.userTable.findFirst({
+      where: eq(userTable.id, userId),
+      columns: { name: true },
+    });
+
+    sendEvent({
+      channel,
+      emoji: "🔥",
+      title: "Stats Roast Shared",
+      fields: {
+        roastId: props.roastId,
+        userName: sanitizeSlackText(user?.name) || "Unknown",
+        shareUrl: `${env.NEXT_PUBLIC_BASE_URL}/share/stats-roast/${props.shareKey}`,
+      },
+      eventName: event,
+    });
+  },
+};
+
+/** The same handlers, looked up by any server event (undefined if none). */
+const SLACK_HANDLERS_BY_EVENT: {
+  [E in ServerAnalyticsEventName]?: SlackHandler<E>;
+} = SLACK_HANDLERS;
+
+async function runSlackHandler<E extends ServerAnalyticsEventName>(
+  event: E,
+  properties: ServerEventPropertiesDefinition[E],
+  context: SlackHandlerContext<E>,
+): Promise<void> {
+  const handler: SlackHandler<E> | undefined = SLACK_HANDLERS_BY_EVENT[event];
+  await handler?.(properties, context);
 }
 
 /**
@@ -686,521 +1166,12 @@ export async function trackSlackEvent<T extends ServerAnalyticsEventName>(
     // Early return if not a Slack event
     if (!isSlackEvent(event)) return;
 
-    const channel = envSelect({
-      prod: "bot-messages" as const,
-      test: "bot-developer" as const,
+    const channel = envSelect<SlackChannel>({
+      prod: "bot-messages",
+      test: "bot-developer",
     });
 
-    // ─────────────────────────────────────────────────
-    // Tinder Profile Created
-    // ─────────────────────────────────────────────────
-    if (event === "tinder_profile_created") {
-      const props =
-        properties as ServerEventPropertiesDefinition["tinder_profile_created"];
-
-      const [user, profile, media] = await Promise.all([
-        db.query.userTable.findFirst({
-          where: eq(userTable.id, userId),
-          columns: { name: true, email: true },
-        }),
-        db.query.tinderProfileTable.findFirst({
-          where: eq(tinderProfileTable.tinderId, props.tinderId),
-          columns: {
-            gender: true,
-            birthDate: true,
-            city: true,
-            country: true,
-            bio: true,
-          },
-        }),
-        db.query.mediaTable.findMany({
-          where: eq(mediaTable.tinderProfileId, props.tinderId),
-          columns: { url: true },
-          limit: 5,
-        }),
-      ]);
-
-      // Calculate actual age from birthDate
-      const calculateAge = (birthDate: Date): number => {
-        const today = new Date();
-        let age = today.getFullYear() - birthDate.getFullYear();
-        const monthDiff = today.getMonth() - birthDate.getMonth();
-        if (
-          monthDiff < 0 ||
-          (monthDiff === 0 && today.getDate() < birthDate.getDate())
-        ) {
-          age--;
-        }
-        return age;
-      };
-
-      const userAge = profile?.birthDate
-        ? calculateAge(profile.birthDate)
-        : undefined;
-
-      sendEvent({
-        channel,
-        emoji: "📊",
-        title: "Tinder Profile Created",
-        fields: {
-          tinderId: props.tinderId,
-          userName: sanitizeSlackText(user?.name) || "Unknown",
-          userEmail: sanitizeSlackText(user?.email) || "No email",
-          gender: profile?.gender ?? undefined,
-          age: userAge,
-          city: sanitizeSlackText(profile?.city) || undefined,
-          country: sanitizeSlackText(profile?.country) || undefined,
-          matches: props.matchCount,
-          messages: props.messageCount,
-          photos: props.photoCount,
-          usageDays: props.usageDays,
-          processingTimeMs: props.processingTimeMs,
-        },
-        eventName: event,
-        imageUrls: media
-          .map((m) => m.url)
-          .filter((url): url is string => !!url),
-      });
-      return;
-    }
-
-    // ─────────────────────────────────────────────────
-    // Tinder Profile Updated
-    // ─────────────────────────────────────────────────
-    if (event === "tinder_profile_updated") {
-      const props =
-        properties as ServerEventPropertiesDefinition["tinder_profile_updated"];
-
-      const [user, media] = await Promise.all([
-        db.query.userTable.findFirst({
-          where: eq(userTable.id, userId),
-          columns: { name: true, email: true },
-        }),
-        db.query.mediaTable.findMany({
-          where: eq(mediaTable.tinderProfileId, props.tinderId),
-          columns: { url: true },
-          limit: 3,
-        }),
-      ]);
-
-      sendEvent({
-        channel,
-        emoji: "🔄",
-        title: "Tinder Profile Updated",
-        fields: {
-          tinderId: props.tinderId,
-          userName: sanitizeSlackText(user?.name) || "Unknown",
-          matches: props.matchCount,
-          messages: props.messageCount,
-          photos: props.photoCount,
-          processingTimeMs: props.processingTimeMs,
-          profileUrl: `https://www.swipestats.io/insights/${props.tinderId}`,
-        },
-        eventName: event,
-        imageUrls: media
-          .map((m) => m.url)
-          .filter((url): url is string => !!url),
-      });
-      return;
-    }
-
-    // ─────────────────────────────────────────────────
-    // Tinder Profile Upload Failed
-    // ─────────────────────────────────────────────────
-    if (event === "tinder_profile_upload_failed") {
-      const props =
-        properties as ServerEventPropertiesDefinition["tinder_profile_upload_failed"];
-
-      const user = await db.query.userTable.findFirst({
-        where: eq(userTable.id, userId),
-        columns: { name: true, email: true },
-      });
-
-      sendError({
-        channel,
-        title: "Tinder Upload Failed",
-        error: sanitizeSlackText(props.errorMessage),
-        context: {
-          userId,
-          userName: sanitizeSlackText(user?.name) || "Unknown",
-          tinderId: props.tinderId ?? "unknown",
-          errorType: props.errorType,
-          errorCode: props.errorCode,
-          constraint: sanitizeSlackText(props.errorConstraint),
-          table: sanitizeSlackText(props.errorTable),
-          column: sanitizeSlackText(props.errorColumn),
-          detail: sanitizeSlackText(props.errorDetail),
-          jsonSizeMB: props.jsonSizeMB,
-        },
-      });
-      return;
-    }
-
-    // ─────────────────────────────────────────────────
-    // Hinge Profile Created
-    // ─────────────────────────────────────────────────
-    if (event === "hinge_profile_created") {
-      const props =
-        properties as ServerEventPropertiesDefinition["hinge_profile_created"];
-
-      const [user, profile, media] = await Promise.all([
-        db.query.userTable.findFirst({
-          where: eq(userTable.id, userId),
-          columns: { name: true, email: true },
-        }),
-        db.query.hingeProfileTable.findFirst({
-          where: eq(hingeProfileTable.hingeId, props.hingeId),
-          columns: {
-            gender: true,
-            hometowns: true,
-          },
-        }),
-        db.query.mediaTable.findMany({
-          where: eq(mediaTable.hingeProfileId, props.hingeId),
-          columns: { url: true },
-          limit: 5,
-        }),
-      ]);
-
-      sendEvent({
-        channel,
-        emoji: "💜",
-        title: "Hinge Profile Created",
-        fields: {
-          hingeId: props.hingeId,
-          userName: sanitizeSlackText(user?.name) || "Unknown",
-          userEmail: sanitizeSlackText(user?.email) || "No email",
-          gender: profile?.gender ?? undefined,
-          hometowns:
-            sanitizeSlackText(profile?.hometowns?.join(", ")) || undefined,
-          matches: props.matchCount ?? "N/A",
-          messages: props.messageCount,
-          photos: props.photoCount,
-          prompts: props.promptCount,
-          interactions: props.interactionCount,
-          processingTimeMs: props.processingTimeMs,
-        },
-        eventName: event,
-        imageUrls: media
-          .map((m) => m.url)
-          .filter((url): url is string => !!url),
-      });
-      return;
-    }
-
-    // ─────────────────────────────────────────────────
-    // Hinge Profile Updated
-    // ─────────────────────────────────────────────────
-    if (event === "hinge_profile_updated") {
-      const props =
-        properties as ServerEventPropertiesDefinition["hinge_profile_updated"];
-
-      const [user, media] = await Promise.all([
-        db.query.userTable.findFirst({
-          where: eq(userTable.id, userId),
-          columns: { name: true, email: true },
-        }),
-        db.query.mediaTable.findMany({
-          where: eq(mediaTable.hingeProfileId, props.hingeId),
-          columns: { url: true },
-          limit: 3,
-        }),
-      ]);
-
-      sendEvent({
-        channel,
-        emoji: "🔄",
-        title: "Hinge Profile Updated",
-        fields: {
-          hingeId: props.hingeId,
-          userName: sanitizeSlackText(user?.name) || "Unknown",
-          matches: props.matchCount ?? "N/A",
-          messages: props.messageCount,
-          photos: props.photoCount,
-          prompts: props.promptCount,
-          processingTimeMs: props.processingTimeMs,
-          profileUrl: `https://www.swipestats.io/insights/hinge/${props.hingeId}`,
-        },
-        eventName: event,
-        imageUrls: media
-          .map((m) => m.url)
-          .filter((url): url is string => !!url),
-      });
-      return;
-    }
-
-    // ─────────────────────────────────────────────────
-    // Hinge Profile Upload Failed
-    // ─────────────────────────────────────────────────
-    if (event === "hinge_profile_upload_failed") {
-      const props =
-        properties as ServerEventPropertiesDefinition["hinge_profile_upload_failed"];
-
-      const user = await db.query.userTable.findFirst({
-        where: eq(userTable.id, userId),
-        columns: { name: true, email: true },
-      });
-
-      sendError({
-        channel,
-        title: "Hinge Upload Failed",
-        error: sanitizeSlackText(props.errorMessage),
-        context: {
-          userId,
-          userName: sanitizeSlackText(user?.name) || "Unknown",
-          hingeId: props.hingeId ?? "unknown",
-          errorType: props.errorType,
-          errorCode: props.errorCode,
-          constraint: sanitizeSlackText(props.errorConstraint),
-          table: sanitizeSlackText(props.errorTable),
-          column: sanitizeSlackText(props.errorColumn),
-          detail: sanitizeSlackText(props.errorDetail),
-          jsonSizeMB: props.jsonSizeMB,
-        },
-      });
-      return;
-    }
-
-    // ─────────────────────────────────────────────────
-    // Subscription Activated
-    // ─────────────────────────────────────────────────
-    if (event === "subscription_activated") {
-      const props =
-        properties as ServerEventPropertiesDefinition["subscription_activated"];
-
-      const user = await db.query.userTable.findFirst({
-        where: eq(userTable.id, userId),
-        columns: { name: true, email: true },
-      });
-
-      sendEvent({
-        channel: envSelect({
-          prod: "sales" as const,
-          test: "bot-developer" as const,
-        }),
-        emoji: "💰",
-        title: "Subscription Activated",
-        fields: {
-          tier: props.tier,
-          source: props.source,
-          billingPeriod: props.billingPeriod ?? "unknown",
-          userName: sanitizeSlackText(user?.name) || "Unknown",
-          userEmail: sanitizeSlackText(user?.email) || "No email",
-          userId,
-        },
-        eventName: event,
-      });
-      return;
-    }
-
-    // ─────────────────────────────────────────────────
-    // Subscription Cancelled
-    // ─────────────────────────────────────────────────
-    if (event === "subscription_cancelled") {
-      const props =
-        properties as ServerEventPropertiesDefinition["subscription_cancelled"];
-
-      const user = await db.query.userTable.findFirst({
-        where: eq(userTable.id, userId),
-        columns: { name: true, email: true },
-      });
-
-      sendEvent({
-        channel: envSelect({
-          prod: "sales" as const,
-          test: "bot-developer" as const,
-        }),
-        emoji: "❌",
-        title: "Subscription Cancelled",
-        fields: {
-          tier: props.tier,
-          reason: sanitizeSlackText(props.reason),
-          hadActiveSubscription: props.hadActiveSubscription,
-          userName: sanitizeSlackText(user?.name) || "Unknown",
-          userEmail: sanitizeSlackText(user?.email) || "No email",
-          userId,
-        },
-        eventName: event,
-      });
-      return;
-    }
-
-    // ─────────────────────────────────────────────────
-    // Billing Payment Successful (ALL payments including lifetime!)
-    // ─────────────────────────────────────────────────
-    if (event === "billing_payment_successful") {
-      const props =
-        properties as ServerEventPropertiesDefinition["billing_payment_successful"];
-
-      const user = await db.query.userTable.findFirst({
-        where: eq(userTable.id, userId),
-        columns: { name: true, email: true },
-      });
-
-      // Special emoji for lifetime purchases!
-      const emoji = props.billingPeriod === "lifetime" ? "🎉" : "💰";
-      const title =
-        props.billingPeriod === "lifetime"
-          ? "🚀 Lifetime Purchase!"
-          : "Payment Successful";
-
-      sendEvent({
-        channel: envSelect({
-          prod: "sales" as const,
-          test: "bot-developer" as const,
-        }),
-        emoji,
-        title,
-        fields: {
-          tier: props.tier,
-          billingPeriod: props.billingPeriod,
-          amount: `${props.currency.toUpperCase()} ${props.amount}`,
-          orderId: props.orderId ?? "N/A",
-          subscriptionId: props.subscriptionId ?? "N/A (lifetime)",
-          userName: sanitizeSlackText(user?.name) || "Unknown",
-          userEmail: sanitizeSlackText(user?.email) || "No email",
-          userId,
-        },
-        eventName: event,
-      });
-      return;
-    }
-
-    // ─────────────────────────────────────────────────
-    // Billing Payment Failed
-    // ─────────────────────────────────────────────────
-    if (event === "billing_payment_failed") {
-      const props =
-        properties as ServerEventPropertiesDefinition["billing_payment_failed"];
-
-      const user = await db.query.userTable.findFirst({
-        where: eq(userTable.id, userId),
-        columns: { name: true, email: true },
-      });
-
-      sendError({
-        channel,
-        title: "Payment Failed",
-        error:
-          sanitizeSlackText(props.errorMessage) || "Payment processing failed",
-        context: {
-          userId,
-          userName: sanitizeSlackText(user?.name) || "Unknown",
-          userEmail: sanitizeSlackText(user?.email) || "No email",
-          subscriptionId: props.subscriptionId ?? "none",
-          amount: props.amount,
-          currency: props.currency,
-          errorCode: props.errorCode ?? "unknown",
-        },
-      });
-      return;
-    }
-
-    // ─────────────────────────────────────────────────
-    // Comparison Created
-    // ─────────────────────────────────────────────────
-    if (event === "comparison_created") {
-      const props =
-        properties as ServerEventPropertiesDefinition["comparison_created"];
-
-      const user = await db.query.userTable.findFirst({
-        where: eq(userTable.id, userId),
-        columns: { name: true, email: true },
-      });
-
-      sendEvent({
-        channel,
-        emoji: "🆚",
-        title: "Comparison Created",
-        fields: {
-          comparisonId: props.comparisonId,
-          columnCount: props.columnCount,
-          hasCustomPhotos: props.hasCustomPhotos,
-          userName: sanitizeSlackText(user?.name) || "Unknown",
-          comparisonUrl: `https://www.swipestats.io/compare/${props.comparisonId}`,
-        },
-        eventName: event,
-      });
-      return;
-    }
-
-    // ─────────────────────────────────────────────────
-    // Comparison Shared (made public)
-    // ─────────────────────────────────────────────────
-    if (event === "comparison_shared") {
-      const props =
-        properties as ServerEventPropertiesDefinition["comparison_shared"];
-
-      const user = await db.query.userTable.findFirst({
-        where: eq(userTable.id, userId),
-        columns: { name: true },
-      });
-
-      sendEvent({
-        channel,
-        emoji: "🔗",
-        title: "Comparison Shared",
-        fields: {
-          comparisonId: props.comparisonId,
-          userName: sanitizeSlackText(user?.name) || "Unknown",
-          shareUrl: `${env.NEXT_PUBLIC_BASE_URL}/share/profile-compare/${props.shareKey}`,
-        },
-        eventName: event,
-      });
-      return;
-    }
-
-    // ─────────────────────────────────────────────────
-    // Profile Roast Shared
-    // ─────────────────────────────────────────────────
-    if (event === "roast_published") {
-      const props =
-        properties as ServerEventPropertiesDefinition["roast_published"];
-
-      const user = await db.query.userTable.findFirst({
-        where: eq(userTable.id, userId),
-        columns: { name: true },
-      });
-
-      sendEvent({
-        channel,
-        emoji: "🔥",
-        title: "Profile Roast Shared",
-        fields: {
-          columnId: props.columnId,
-          userName: sanitizeSlackText(user?.name) || "Unknown",
-          shareUrl: `${env.NEXT_PUBLIC_BASE_URL}/share/profile-roast/${props.shareKey}`,
-        },
-        eventName: event,
-      });
-      return;
-    }
-
-    // ─────────────────────────────────────────────────
-    // Stats Roast Shared
-    // ─────────────────────────────────────────────────
-    if (event === "stats_roast_shared") {
-      const props =
-        properties as ServerEventPropertiesDefinition["stats_roast_shared"];
-
-      const user = await db.query.userTable.findFirst({
-        where: eq(userTable.id, userId),
-        columns: { name: true },
-      });
-
-      sendEvent({
-        channel,
-        emoji: "🔥",
-        title: "Stats Roast Shared",
-        fields: {
-          roastId: props.roastId,
-          userName: sanitizeSlackText(user?.name) || "Unknown",
-          shareUrl: `${env.NEXT_PUBLIC_BASE_URL}/share/stats-roast/${props.shareKey}`,
-        },
-        eventName: event,
-      });
-      return;
-    }
+    await runSlackHandler(event, properties, { userId, channel, event });
   } catch (error) {
     // Don't let Slack failures break analytics pipeline
     console.error(

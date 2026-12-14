@@ -211,7 +211,7 @@ export function MyAreaChart({
     startDate.setDate(startDate.getDate() - selectedRange.days);
 
     return data.filter((item) => {
-      const date = new Date(item[dateKey] as string);
+      const date = new Date(item[dateKey] ?? Number.NaN);
       return date >= startDate;
     });
   }, [

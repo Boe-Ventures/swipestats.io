@@ -410,7 +410,7 @@ export const adminRouter = {
 
       // Process Tinder profiles
       for (const row of tinderQuery) {
-        const location = row.location!;
+        const { location } = row;
         if (!location) continue;
 
         const existing = locationMap.get(location) ?? {
@@ -435,7 +435,7 @@ export const adminRouter = {
 
       // Process Hinge profiles
       for (const row of hingeQuery) {
-        const location = row.location!;
+        const { location } = row;
         if (!location) continue;
 
         const existing = locationMap.get(location) ?? {
@@ -549,7 +549,7 @@ export const adminRouter = {
 
       // Process Tinder profiles
       for (const row of tinderQuery) {
-        const location = row.location!;
+        const { location } = row;
         if (!location) continue;
 
         const existing = locationMap.get(location) ?? {
@@ -574,7 +574,7 @@ export const adminRouter = {
 
       // Process Hinge profiles
       for (const row of hingeQuery) {
-        const location = row.location!;
+        const { location } = row;
         if (!location) continue;
 
         const existing = locationMap.get(location) ?? {
@@ -645,9 +645,12 @@ export const adminRouter = {
         .groupBy(profileIdCol)
         .orderBy(desc(count(mediaTable.id)));
 
-      const totalCount = ranked.length;
-      const page = ranked.slice(offset, offset + input.limit);
-      const profileIds = page.map((r) => r.profileId!);
+      // `isNotNull` filters in SQL but does not narrow the selected column.
+      const rankedIds = ranked.flatMap((r) =>
+        r.profileId === null ? [] : [r.profileId],
+      );
+      const totalCount = rankedIds.length;
+      const profileIds = rankedIds.slice(offset, offset + input.limit);
 
       if (profileIds.length === 0) {
         return { profiles: [], totalCount, page: input.page, totalPages: 0 };
@@ -672,12 +675,12 @@ export const adminRouter = {
       );
 
       // Restore ranking order with normalized shape
-      const profiles = page
-        .map((r) => {
-          const p = profileMap.get(r.profileId!);
+      const profiles = profileIds
+        .map((profileId) => {
+          const p = profileMap.get(profileId);
           if (!p) return null;
           return {
-            profileId: r.profileId!,
+            profileId,
             platform: input.platform,
             genderStr: p.genderStr,
             ageAtUpload: p.ageAtUpload,
