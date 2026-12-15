@@ -19,12 +19,12 @@ import {
 } from "../insights/tinder/[tinderId]/_components/InsightsSummary";
 import { ProfileOverview } from "../insights/tinder/[tinderId]/_components/ProfileOverview";
 
-/** Made-up person, generated for the demo; faces blurred like real uploads. */
+/** The founder's own photos, faces blurred with the same service real uploads use. */
 const DEMO_PHOTOS = [
-  "/demo/demo-photo-3.jpg",
-  "/demo/demo-photo-1.jpg",
-  "/demo/demo-photo-2.jpg",
-  "/demo/demo-photo-4.jpg",
+  "/demo/profile-photo-3.jpg",
+  "/demo/profile-photo-1.jpg",
+  "/demo/profile-photo-2.jpg",
+  "/demo/profile-photo-4.jpg",
 ];
 
 const NAV = [

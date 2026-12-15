@@ -8,15 +8,18 @@ import { marketingButton } from "./marketing-ui";
 // Demo man's photos, faces already blurred in the files.
 const PHOTOS = {
   sunset: {
-    src: "/demo/demo-photo-1.jpg",
+    src: "/demo/profile-photo-1.jpg",
     alt: "At sunset by the water, face blurred",
   },
-  hike: { src: "/demo/demo-photo-2.jpg", alt: "On a hike, face blurred" },
-  coffee: {
-    src: "/demo/demo-photo-3.jpg",
-    alt: "Portrait holding a coffee, face blurred",
+  marina: {
+    src: "/demo/profile-photo-2.jpg",
+    alt: "At a marina, face blurred",
   },
-  dog: { src: "/demo/demo-photo-4.jpg", alt: "With a dog, face blurred" },
+  portrait: {
+    src: "/demo/profile-photo-3.jpg",
+    alt: "Portrait in New York, face blurred",
+  },
+  dog: { src: "/demo/profile-photo-4.jpg", alt: "With a dog, face blurred" },
 } as const;
 
 type Photo = (typeof PHOTOS)[keyof typeof PHOTOS];
@@ -26,7 +29,7 @@ const VERSIONS = [
     tag: "A · today",
     active: false,
     position: "min-[1180px]:left-[270px]",
-    photos: [PHOTOS.sunset, PHOTOS.hike, PHOTOS.dog, PHOTOS.coffee],
+    photos: [PHOTOS.sunset, PHOTOS.marina, PHOTOS.dog, PHOTOS.portrait],
     prompt: "I'm looking for",
     answer: "Someone who is up for anything.",
   },
@@ -34,7 +37,7 @@ const VERSIONS = [
     tag: "B · new draft",
     active: true,
     position: "min-[1180px]:left-[590px]",
-    photos: [PHOTOS.coffee, PHOTOS.sunset, PHOTOS.hike, PHOTOS.dog],
+    photos: [PHOTOS.portrait, PHOTOS.sunset, PHOTOS.marina, PHOTOS.dog],
     prompt: "Together we could",
     answer: "Find the best cinnamon bun in Oslo. Fourteen tried so far.",
   },
