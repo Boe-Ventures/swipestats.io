@@ -163,31 +163,34 @@ const cited = [
 function Cited() {
   return (
     <section className="border-border border-y">
-      <div className="ss-wrap flex flex-wrap items-center gap-x-12 gap-y-4 py-7">
-        <p className="ss-label">Cited and covered</p>
-        {cited.map(({ label, href }) => {
-          const external = href.startsWith("http");
-          return (
-            <a
-              key={label}
-              href={href}
-              {...(external
-                ? { target: "_blank", rel: "noopener noreferrer" }
-                : {})}
-              className="hover:text-primary text-[17px] font-bold tracking-[-0.02em] underline-offset-4 transition-colors hover:underline"
-            >
-              {label}
-              {external && (
-                <span
-                  aria-hidden
-                  className="text-muted-foreground ml-1 text-[13px]"
+      <div className="ss-wrap flex flex-col gap-4 py-7 xl:flex-row xl:items-center xl:gap-12">
+        <p className="ss-label flex-none">Cited and covered</p>
+        <ul className="grid flex-1 gap-x-8 gap-y-3 sm:grid-cols-2 lg:grid-cols-4 xl:flex xl:justify-between">
+          {cited.map(({ label, href }) => {
+            const external = href.startsWith("http");
+            return (
+              <li key={label}>
+                <a
+                  href={href}
+                  {...(external
+                    ? { target: "_blank", rel: "noopener noreferrer" }
+                    : {})}
+                  className="hover:text-primary text-[17px] font-bold tracking-[-0.02em] underline-offset-4 transition-colors hover:underline"
                 >
-                  ↗
-                </span>
-              )}
-            </a>
-          );
-        })}
+                  {label}
+                  {external && (
+                    <span
+                      aria-hidden
+                      className="text-muted-foreground ml-1 text-[13px]"
+                    >
+                      ↗
+                    </span>
+                  )}
+                </a>
+              </li>
+            );
+          })}
+        </ul>
       </div>
     </section>
   );

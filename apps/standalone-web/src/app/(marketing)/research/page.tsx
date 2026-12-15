@@ -160,7 +160,7 @@ const stats = [
   { label: "Profiles", value: PROFILES },
   { label: "Swipes", value: "294M" },
   { label: "Messages", value: "1.1M" },
-  { label: "YouTube views from our data", value: "965k+", accent: true },
+  { label: "YouTube views from our data", value: "1.2M+", accent: true },
 ];
 
 function Stats() {
