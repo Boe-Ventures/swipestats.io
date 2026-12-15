@@ -7,7 +7,7 @@ import { useTinderProfile } from "../TinderProfileProvider";
 const n = (v: number) => v.toLocaleString("en-US");
 const pct = (v: number) => `${(v * 100).toFixed(1)}%`;
 
-/** Headline, the five numbers and the period, from the precomputed meta. */
+/** Headline, the four numbers and the period, from the precomputed meta. */
 export function InsightsSummary({
   actions,
   compact = false,
@@ -52,11 +52,6 @@ export function InsightsSummary({
       value: n(meta.conversationsWithMessages),
       note: `${Math.round(chatShare * 100)}% of matches`,
     },
-    {
-      label: "Days swiping",
-      value: n(meta.daysActive),
-      note: `${meta.swipesPerDay.toFixed(1)} swipes a day`,
-    },
   ];
 
   return (
@@ -87,11 +82,11 @@ export function InsightsSummary({
           {actions}
         </div>
       )}
-      <div className="ss-cells grid-cols-2 sm:grid-cols-3 lg:grid-cols-5">
+      <div className="ss-cells grid-cols-2 lg:grid-cols-4">
         {cells.map((c) => (
           <div
             key={c.label}
-            className={`flex flex-col gap-2 max-sm:last:col-span-2 ${compact ? "px-4 py-3.5" : "px-5 py-4 sm:px-6 sm:py-5"}`}
+            className={`flex flex-col gap-2 ${compact ? "px-4 py-3.5" : "px-5 py-4 sm:px-6 sm:py-5"}`}
           >
             <p className="ss-label text-[11px]">{c.label}</p>
             <p

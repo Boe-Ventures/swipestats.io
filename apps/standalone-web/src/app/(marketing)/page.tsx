@@ -145,25 +145,50 @@ function Hero() {
 
 /* ----------------------------------------------------------------- cited */
 
+const cited = [
+  { label: "University of Chicago", href: "/research" },
+  {
+    label: "APA · peer-reviewed",
+    href: "https://psycnet.apa.org/record/2025-41529-001",
+  },
+  {
+    label: "1.2M+ YouTube views",
+    href: "https://www.youtube.com/watch?v=02Ss76rFInw",
+  },
+  {
+    label: "Open source on GitHub",
+    href: "https://github.com/Boe-Ventures/swipestats.io",
+  },
+];
+
 function Cited() {
-  const items = [
-    "University of Chicago",
-    "APA · peer-reviewed",
-    "965k+ YouTube views",
-    "Open source on GitHub",
-  ];
   return (
     <section className="border-border border-y">
       <div className="ss-wrap flex flex-wrap items-center gap-x-12 gap-y-4 py-7">
         <p className="ss-label">Cited and covered</p>
-        {items.map((label) => (
-          <span
-            key={label}
-            className="text-[17px] font-bold tracking-[-0.02em]"
-          >
-            {label}
-          </span>
-        ))}
+        {cited.map(({ label, href }) => {
+          const external = href.startsWith("http");
+          return (
+            <a
+              key={label}
+              href={href}
+              {...(external
+                ? { target: "_blank", rel: "noopener noreferrer" }
+                : {})}
+              className="hover:text-primary text-[17px] font-bold tracking-[-0.02em] underline-offset-4 transition-colors hover:underline"
+            >
+              {label}
+              {external && (
+                <span
+                  aria-hidden
+                  className="text-muted-foreground ml-1 text-[13px]"
+                >
+                  ↗
+                </span>
+              )}
+            </a>
+          );
+        })}
       </div>
     </section>
   );
@@ -204,7 +229,7 @@ function HowItWorks() {
             are stripped in your browser before anything is uploaded.
           </p>
         </div>
-        <div className="ss-cells grid-cols-[repeat(auto-fit,minmax(240px,1fr))]">
+        <div className="ss-cells grid-cols-1 sm:grid-cols-2 lg:grid-cols-4">
           {steps.map((step, i) => (
             <div key={step.title} className="flex min-h-60 flex-col gap-4 p-8">
               <p className="ss-mono text-primary m-0 text-[44px] font-medium">

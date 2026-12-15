@@ -35,9 +35,33 @@ const NAV = [
   { label: "Love Stories", icon: Heart },
 ];
 
+function DemoPhotos() {
+  return (
+    <div className="flex flex-col gap-3">
+      <div className="flex items-center justify-between gap-2">
+        <p className="ss-label text-[11px]">Photos</p>
+        <p className="ss-mono text-muted-foreground text-[11px]">
+          {DEMO_PHOTOS.length} · faces blurred
+        </p>
+      </div>
+      <div className="grid grid-cols-4 gap-2">
+        {DEMO_PHOTOS.map((src, i) => (
+          // eslint-disable-next-line @next/next/no-img-element -- static demo asset
+          <img
+            key={src}
+            src={src}
+            alt={`Demo photo ${i + 1}, face blurred`}
+            className={`aspect-4/5 w-full rounded-lg object-cover ${i === 0 ? "ring-primary ring-offset-card ring-2 ring-offset-2" : ""}`}
+          />
+        ))}
+      </div>
+    </div>
+  );
+}
+
 /**
  * The home hero's live demo: the real dashboard components in a browser
- * window, filled from the demo profile, with a phone showing its photos.
+ * window, filled from the demo profile, its photos in the profile card.
  */
 export function HeroDashboard() {
   const { demoData, containerRef } = useDemoProfile();
@@ -92,7 +116,11 @@ export function HeroDashboard() {
                 <MasterActivityChart />
                 <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
                   <MatchStallCard />
-                  <ProfileOverview className="w-full" />
+                  <ProfileOverview
+                    className="w-full"
+                    showStats={false}
+                    photos={<DemoPhotos />}
+                  />
                 </div>
               </TinderProfileProvider>
             ) : (
@@ -104,42 +132,6 @@ export function HeroDashboard() {
             )}
           </div>
         </div>
-      </div>
-
-      <div
-        role="img"
-        aria-label="Four demo profile photos on a phone, faces blurred"
-        className="absolute top-72 z-10 hidden w-[222px] rounded-[38px] bg-[#0c0c10] p-2 shadow-[inset_0_0_0_1px_oklch(1_0_0/0.08),0_30px_70px_-20px_oklch(0_0_0/0.45)] xl:-right-10 xl:block 2xl:-right-28"
-      >
-        <div className="bg-background text-foreground flex h-[430px] flex-col overflow-hidden rounded-[30px]">
-          <div className="ss-mono flex items-center justify-between px-5 pt-3 pb-1 text-[11px] font-semibold">
-            <span>9:41</span>
-            <i className="h-[17px] w-[58px] rounded-full bg-[#0c0c10]" />
-            <span>5G</span>
-          </div>
-          <div className="flex min-h-0 flex-1 flex-col gap-1.5 px-2.5 pt-1.5 pb-3">
-            {/* eslint-disable-next-line @next/next/no-img-element -- static demo asset */}
-            <img
-              src={DEMO_PHOTOS[0]}
-              alt=""
-              className="block min-h-0 w-full flex-1 rounded-[14px] object-cover"
-            />
-            <div className="grid grid-cols-4 gap-1">
-              {DEMO_PHOTOS.map((src, i) => (
-                // eslint-disable-next-line @next/next/no-img-element -- static demo asset
-                <img
-                  key={src}
-                  src={src}
-                  alt=""
-                  className={`aspect-4/5 w-full rounded-md object-cover ${i === 0 ? "ring-primary ring-offset-background ring-[1.5px] ring-offset-2" : ""}`}
-                />
-              ))}
-            </div>
-          </div>
-        </div>
-        <p className="ss-mono text-muted-foreground bg-background absolute -bottom-8 left-1/2 w-max -translate-x-1/2 rounded-full border px-2.5 py-1 text-[11px]">
-          4 photos · faces blurred
-        </p>
       </div>
     </div>
   );
