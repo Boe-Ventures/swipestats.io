@@ -486,4 +486,38 @@
   --animate-pulse-speak: pulse-speak 1.2s ease-in-out infinite;
   --animate-pulse-think: pulse-think 2s ease-in-out infinite;
   --animate-spin-slow: spin-slow 3s linear infinite;
+
+  /* Home hero aurora: slow, out-of-phase drifts. */
+  @keyframes aurora-a {
+    0%,
+    100% {
+      transform: translate3d(0, 0, 0) scale(1);
+    }
+    50% {
+      transform: translate3d(90px, 40px, 0) scale(1.12);
+    }
+  }
+  @keyframes aurora-b {
+    0%,
+    100% {
+      transform: translate3d(0, 0, 0) scale(1.05);
+    }
+    50% {
+      transform: translate3d(-110px, 60px, 0) scale(0.95);
+    }
+  }
+  @keyframes aurora-c {
+    0%,
+    100% {
+      opacity: 0.85;
+      transform: translate3d(0, 0, 0) scaleX(1);
+    }
+    50% {
+      opacity: 1;
+      transform: translate3d(0, -24px, 0) scaleX(1.06);
+    }
+  }
+  --animate-aurora-a: aurora-a 18s ease-in-out infinite;
+  --animate-aurora-b: aurora-b 22s ease-in-out infinite;
+  --animate-aurora-c: aurora-c 26s ease-in-out infinite;
 }

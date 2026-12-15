@@ -46,27 +46,20 @@ const navigation = {
 };
 
 interface HeaderProps {
-  container?: boolean;
   showBanner?: boolean;
 }
 
-export default function Header({
-  container = false,
-  showBanner = false,
-}: HeaderProps) {
+export default function Header({ showBanner = false }: HeaderProps) {
   return (
     <header
       className={cn(
-        "bg-background/10 border-border/20 sticky inset-x-0 z-30 border-b backdrop-blur-sm transition-[top] duration-200 motion-reduce:transition-none",
+        "bg-background/80 supports-[backdrop-filter]:bg-background/70 border-border/60 sticky inset-x-0 z-30 border-b backdrop-blur-md transition-[top] duration-200 motion-reduce:transition-none",
         showBanner ? "top-16 sm:top-11" : "top-0",
       )}
     >
       <nav
         aria-label="Global"
-        className={cn(
-          "flex items-center justify-between p-6 lg:px-8",
-          container ? "mx-auto max-w-7xl" : "mx-auto max-w-7xl",
-        )}
+        className="ss-wrap flex items-center justify-between py-5"
       >
         {/* Logo Section */}
         <div className="flex lg:flex-1">

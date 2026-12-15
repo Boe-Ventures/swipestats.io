@@ -86,7 +86,7 @@ export function HeroDashboard() {
         <div className="flex min-h-[640px]">
           <aside className="hidden w-[212px] flex-none flex-col gap-5 border-r px-3 py-4 md:flex">
             <span className="flex items-center gap-2 px-1.5">
-              <SwipeStatsMark className="size-6" />
+              <SwipeStatsMark tile className="size-6" />
               <span className="text-base font-extrabold tracking-tight">
                 SwipeStats
               </span>

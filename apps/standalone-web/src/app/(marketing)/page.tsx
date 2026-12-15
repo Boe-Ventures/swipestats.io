@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { withInternalUtm } from "@/lib/cta-links";
-import { Check, Upload } from "lucide-react";
+import { ArrowRight, Check, Upload } from "lucide-react";
 import { cn } from "@/components/ui/lib/utils";
 import { GridBg, marketingButton } from "./_components/marketing-ui";
 import { FaqList } from "./_components/FaqList";
+import { HeroAurora } from "./_components/HeroAurora";
 import { HeroDashboard } from "./_components/HeroDashboard";
 import { ProfileCompareBand } from "./_components/ProfileCompareBand";
 import { HomeFunnel } from "./_components/HomeFunnel";
@@ -48,34 +49,32 @@ export const metadata: Metadata = {
 
 const HOW_TO = "/how-to-request-your-data";
 const UPLOAD = "/upload?provider=tinder";
-/** Soft rose radial glow. The warm accent from the original home, dialed down. */
-function RoseGlow({ className }: { className?: string }) {
-  return (
-    <div
-      aria-hidden
-      className={cn(
-        "pointer-events-none absolute -z-10 rounded-full blur-3xl [background:radial-gradient(circle,oklch(0.72_0.17_15/0.16),transparent_70%)]",
-        className,
-      )}
-    />
-  );
-}
-
 /* ----------------------------------------------------------------- hero */
 
 function Hero() {
   return (
     <section className="relative overflow-x-clip pt-16 pb-12 sm:pt-[88px]">
+      <HeroAurora />
       <GridBg />
-      <RoseGlow className="top-[-160px] left-1/2 h-[560px] w-[680px] -translate-x-1/2" />
       <div className="mx-auto max-w-[1280px] px-5 md:px-8">
         <div className="mx-auto flex max-w-[980px] flex-col items-center gap-7 text-center">
           <Link
             href="/leaderboard"
-            className="ss-chip ss-mono text-muted-foreground hover:text-foreground text-xs"
+            className="group bg-background/70 hover:shadow-primary/10 inline-flex items-center gap-2.5 rounded-full border border-transparent [background-image:linear-gradient(var(--background),var(--background)),linear-gradient(90deg,oklch(0.74_0.17_5/0.7),oklch(0.7_0.14_285/0.7))] [background-clip:padding-box,border-box] [background-origin:border-box] py-1 pr-3.5 pl-1 text-[13px] shadow-sm backdrop-blur-sm transition-shadow hover:shadow-md"
           >
-            <i className="bg-primary size-1.5 rounded-full" aria-hidden />
-            12,000+ anonymous profiles to compare against
+            <span className="ss-mono bg-primary/10 text-primary rounded-full px-2.5 py-1 text-[11px] font-medium tracking-[0.06em] uppercase">
+              SwipeRank
+            </span>
+            <span className="text-muted-foreground group-hover:text-foreground transition-colors">
+              <span className="hidden sm:inline">
+                See where you rank among 12,000+ profiles
+              </span>
+              <span className="sm:hidden">Rank among 12,000+ profiles</span>
+            </span>
+            <ArrowRight
+              className="text-muted-foreground group-hover:text-foreground size-3.5 transition-transform group-hover:translate-x-0.5 motion-reduce:transition-none"
+              aria-hidden
+            />
           </Link>
           {/* Backup: render <HeroHeadlineRotating /> here for the rotating
               Tinder/Hinge/Bumble typewriter variant (_components/HeroHeadlineRotating). */}
