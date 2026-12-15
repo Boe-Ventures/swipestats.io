@@ -330,6 +330,10 @@ const quotes = [
     body: "Comparing my stats to the benchmarks helped me set realistic goals. Now I can see where I stand and what to improve.",
     who: "Male, 31 · Tirana",
   },
+  {
+    body: "Love the profile comparison feature. I tested different photo orders across apps and could see which setup got more matches.",
+    who: "Female, 25 · Cape Town",
+  },
 ];
 
 function Testimonials() {
@@ -342,13 +346,13 @@ function Testimonials() {
             What people changed after seeing the numbers.
           </h2>
         </div>
-        <div className="grid grid-cols-[repeat(auto-fit,minmax(300px,1fr))] gap-10">
+        <div className="grid grid-cols-1 gap-10 sm:grid-cols-2 lg:grid-cols-4 lg:gap-8">
           {quotes.map((q) => (
             <figure
               key={q.who}
               className="border-foreground m-0 flex flex-col gap-5 border-t-2 pt-6"
             >
-              <blockquote className="m-0 text-[20px] leading-[1.45] font-medium tracking-[-0.01em]">
+              <blockquote className="m-0 text-[20px] leading-[1.45] font-medium tracking-[-0.01em] lg:text-[18px]">
                 &ldquo;{q.body}&rdquo;
               </blockquote>
               <figcaption className="ss-mono text-muted-foreground text-[13px]">
