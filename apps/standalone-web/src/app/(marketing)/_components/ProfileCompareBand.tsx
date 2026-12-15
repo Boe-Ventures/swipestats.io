@@ -153,8 +153,8 @@ export function ProfileCompareBand() {
         aria-hidden="true"
         className="absolute inset-0 bg-[radial-gradient(var(--border)_1px,transparent_1px)] [mask-image:linear-gradient(to_bottom,transparent,black_25%,black_75%,transparent)] bg-[size:24px_24px]"
       />
-      <div className="ss-wrap relative flex flex-col items-center gap-14">
-        <div className="flex max-w-[780px] flex-col items-center gap-5 text-center">
+      <div className="ss-wrap relative flex flex-col gap-14">
+        <div className="flex max-w-[780px] flex-col items-start gap-5">
           <p className="ss-label ss-label-rose">Profile Compare</p>
           <h2 className="ss-title">
             Same photos. A different first impression.
@@ -176,7 +176,7 @@ export function ProfileCompareBand() {
           </Link>
         </div>
 
-        <div className="relative grid w-full max-w-[720px] grid-cols-1 gap-14 min-[1180px]:block min-[1180px]:h-[660px] min-[1180px]:w-[1120px] min-[1180px]:max-w-none sm:grid-cols-2 sm:gap-8">
+        <div className="relative mx-auto grid w-full max-w-[720px] grid-cols-1 gap-14 min-[1180px]:block min-[1180px]:h-[660px] min-[1180px]:w-[1120px] min-[1180px]:max-w-none sm:grid-cols-2 sm:gap-8">
           <svg
             aria-hidden="true"
             viewBox="0 0 1120 660"
@@ -234,7 +234,7 @@ export function ProfileCompareBand() {
           ))}
         </div>
 
-        <p className="text-muted-foreground text-center font-mono text-xs">
+        <p className="text-muted-foreground font-mono text-xs">
           Illustration. Profile roasts come with SwipeStats Plus or Elite, and
           no note can promise how anyone will respond.
         </p>

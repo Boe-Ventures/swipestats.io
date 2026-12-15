@@ -466,8 +466,8 @@ function FinalCta() {
   return (
     <section className="pb-28 max-[720px]:pb-16">
       <div className="ss-wrap">
-        <div className="ss-ink dark flex flex-wrap items-end justify-between gap-12 rounded-[28px] p-[clamp(40px,6vw,88px)]">
-          <div className="flex max-w-[560px] min-w-0 flex-[1_1_480px] flex-col gap-5">
+        <div className="ss-ink dark grid gap-10 rounded-[28px] p-[clamp(32px,6vw,88px)] lg:grid-cols-[minmax(0,1fr)_360px] lg:items-end lg:gap-16">
+          <div className="flex max-w-[600px] min-w-0 flex-col gap-5">
             <p className="ss-label">Start today</p>
             <h2 className="ss-display text-[clamp(44px,5.6vw,80px)]">
               Your export is one email away.
@@ -477,7 +477,7 @@ function FinalCta() {
               anonymous and open source.
             </p>
           </div>
-          <div className="flex min-w-0 flex-[0_1_360px] flex-col gap-4">
+          <div className="flex w-full max-w-[600px] min-w-0 flex-col gap-4 lg:max-w-none">
             <Link
               href={withInternalUtm(UPLOAD, {
                 medium: "homepage_final",
