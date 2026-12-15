@@ -74,7 +74,7 @@ export function Banner({
       </div>
       <div
         className={cn(
-          "flex min-w-0 flex-1 flex-col items-start gap-2 sm:flex-none sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-4",
+          "flex min-w-0 flex-1 flex-col items-start gap-2 sm:flex-initial sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-4",
           compactMobile && "gap-0.5",
         )}
       >
