@@ -6,9 +6,9 @@ import { cn } from "@/components/ui/lib/utils";
 import { GridBg, marketingButton } from "./_components/marketing-ui";
 import { FaqList } from "./_components/FaqList";
 import { HeroDashboard } from "./_components/HeroDashboard";
+import { ProfileCompareBand } from "./_components/ProfileCompareBand";
 import { HomeFunnel } from "./_components/HomeFunnel";
 import { NewsletterSignup } from "./_components/NewsletterSignup";
-import { ProfileComparePreview } from "./profile-compare/ProfileComparePreview";
 import { ResearchBanner } from "./ResearchBanner";
 import homepageOg from "@/lib/generated/homepage-og.png";
 import { SWIPESTATS_ORGANIZATION_JSON_LD } from "@/lib/agent-metadata";
@@ -279,41 +279,6 @@ function Funnel() {
 }
 
 /* ----------------------------------------------------------------- profile compare */
-
-function ProfileCompareBand() {
-  return (
-    <section className="ss-ink py-28 max-[720px]:py-16">
-      <div className="ss-wrap flex flex-wrap items-center gap-14">
-        <div className="flex max-w-[460px] flex-[1_1_340px] flex-col gap-6">
-          <p className="ss-label text-primary!">Profile Compare</p>
-          <h2 className="ss-title">
-            See your profile before someone else does.
-          </h2>
-          <p className="ss-body">
-            Put two versions of your profile side by side: the opening photo,
-            the bio, the prompts. Decide what feels like you before you swipe
-            again.
-          </p>
-          <div>
-            <Link
-              href={withInternalUtm("/profile-compare", {
-                medium: "homepage_profile_compare",
-                campaign: "profile_compare",
-                content: "compare",
-              })}
-              className={marketingButton({ variant: "primary", size: "lg" })}
-            >
-              Compare profiles
-            </Link>
-          </div>
-        </div>
-        <div className="text-foreground min-w-0 flex-[2_1_560px]">
-          <ProfileComparePreview />
-        </div>
-      </div>
-    </section>
-  );
-}
 
 /* ----------------------------------------------------------------- testimonials */
 
