@@ -1,25 +1,12 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import {
-  ArrowDown,
-  ArrowRight,
-  Check,
-  Images,
-  Layers2,
-  LockKeyhole,
-  MessageSquareText,
-  Sparkles,
-} from "lucide-react";
+import { ArrowRight, Check } from "lucide-react";
 
+import { cn } from "@/components/ui/lib/utils";
 import { marketingOgImage } from "@/lib/og-images";
-import { CtaBand } from "../_components/CtaBand";
-import {
-  Eyebrow,
-  GridBg,
-  SectionHead,
-  marketingButton,
-} from "../_components/marketing-ui";
-import { ProfileComparePreview } from "./ProfileComparePreview";
+import { FaqList } from "../_components/FaqList";
+import { marketingButton } from "../_components/marketing-ui";
+import { ProfileCompareIllustration } from "./ProfileCompareIllustration";
 
 const START_HREF = "/try?source=profile_compare_landing";
 const description =
@@ -57,17 +44,17 @@ export const metadata: Metadata = {
 
 const features = [
   {
-    icon: Images,
+    label: "Photos",
     title: "Find your opening photo",
     body: "Put your photos in a different order and see how the whole profile reads. Keep the adventure shot, try a clearer portrait first.",
   },
   {
-    icon: MessageSquareText,
+    label: "Words",
     title: "Give your words a second draft",
     body: "Compare a new bio or prompt answer with your original. See which version gives someone a better place to start a conversation.",
   },
   {
-    icon: Layers2,
+    label: "Versions",
     title: "Keep your options side by side",
     body: "Build variants for Tinder and Hinge, or try different versions for the same app. Your photos stay together in one library.",
   },
@@ -100,18 +87,50 @@ const faqs = [
   },
 ];
 
+const steps = [
+  {
+    title: "Bring your photos",
+    body: "Open a guest workspace and add photos to your library. No waiting for a dating-app export.",
+  },
+  {
+    title: "Build a few versions",
+    body: "Choose an app, arrange your photos, and add your prompts and bio. Try another order or another angle.",
+  },
+  {
+    title: "Choose what to change",
+    body: "Compare the versions, get an optional AI second opinion, then update your dating app when you are ready.",
+  },
+];
+
+const roastPoints = [
+  {
+    title: "A role for every photo",
+    body: "Keep, maybe, or cut suggestions, with an explanation of what each photo adds.",
+  },
+  {
+    title: "Words you can work with",
+    body: "Alternative prompt answers and bio rewrites to help you get past the blank page.",
+  },
+  {
+    title: "A place to start",
+    body: "Prioritized changes to consider, rather than a pile of disconnected opinions.",
+  },
+];
+
 function StartLink({
   children = "Build my profile",
   placement,
+  className,
 }: {
   children?: React.ReactNode;
   placement: string;
+  className?: string;
 }) {
   return (
     <Link
       href={`${START_HREF}&placement=${placement}`}
       prefetch={false}
-      className={marketingButton({ size: "lg" })}
+      className={cn(marketingButton({ size: "lg" }), className)}
     >
       {children}
       <ArrowRight className="size-4" aria-hidden />
@@ -119,214 +138,227 @@ function StartLink({
   );
 }
 
-export default function ProfileComparePage() {
+function Hero() {
   return (
-    <>
-      <section className="relative isolate py-14 sm:py-20 lg:py-24">
-        <GridBg />
-        <div className="mx-auto grid max-w-7xl items-center gap-12 px-6 lg:grid-cols-[1fr_1fr] lg:gap-16 lg:px-8">
-          <div className="min-w-0">
-            <Eyebrow>SwipeStats / Profile Compare</Eyebrow>
-            <h1 className="mt-5 max-w-xl text-[clamp(42px,5vw,68px)] leading-[1.02] font-bold tracking-[-0.045em] text-balance">
-              See your profile before someone else does.
-            </h1>
-            <p className="text-muted-foreground mt-6 max-w-lg text-lg leading-relaxed">
-              The right photos. A bio that sounds like you. A better opening
-              line. Put your dating profiles side by side and decide what feels
-              right.
-            </p>
-            <div className="mt-8 flex flex-wrap items-center gap-5">
-              <StartLink placement="hero" />
-              <a
-                href="#how-it-works"
-                className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold hover:text-rose-600"
-              >
-                See how it works <ArrowDown className="size-4" aria-hidden />
-              </a>
-            </div>
-            <ul className="text-muted-foreground mt-6 flex flex-wrap gap-x-5 gap-y-2 text-xs">
-              {[
-                "Start free",
-                "No data export needed",
-                "Private until you publish",
-              ].map((item) => (
-                <li key={item} className="flex items-center gap-1.5">
-                  <Check className="size-3.5 text-rose-600" aria-hidden />
-                  {item}
-                </li>
-              ))}
-            </ul>
+    <section className="pt-[72px] pb-24 max-[720px]:pt-12 max-[720px]:pb-16">
+      <div className="ss-wrap flex flex-wrap items-center gap-14">
+        <div className="flex max-w-[560px] min-w-0 flex-[1_1_420px] flex-col gap-7">
+          <p className="ss-label ss-label-rose">Profile Compare</p>
+          <h1 className="ss-display text-[clamp(48px,5.8vw,84px)]">
+            See your profile before someone else does.
+          </h1>
+          <p className="ss-lede">
+            The right photos. A bio that sounds like you. A better opening line.
+            Put your dating profiles side by side and decide what feels right.
+          </p>
+          <div className="flex flex-wrap gap-3">
+            <StartLink placement="hero" />
+            <a
+              href="#how-it-works"
+              className={marketingButton({ variant: "ghost", size: "lg" })}
+            >
+              See how it works
+            </a>
           </div>
-          <ProfileComparePreview />
-        </div>
-      </section>
-
-      <section className="border-border bg-muted/30 border-y py-16 sm:py-20">
-        <div className="mx-auto max-w-7xl px-6 lg:px-8">
-          <SectionHead
-            eyebrow="Small changes. A different impression."
-            title="Make the whole profile work together."
-            lead="An excellent photo can still be the wrong opener. A good prompt can get lost in the mix. See the full story before you change it."
-          />
-          <div className="mt-12 grid gap-10 md:grid-cols-3">
-            {features.map(({ icon: Icon, title, body }) => (
-              <article key={title}>
-                <Icon
-                  className="size-7 text-rose-600"
-                  strokeWidth={1.5}
-                  aria-hidden
-                />
-                <h3 className="mt-5 text-xl font-semibold tracking-tight">
-                  {title}
-                </h3>
-                <p className="text-muted-foreground mt-3 text-base leading-relaxed">
-                  {body}
-                </p>
-              </article>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      <section id="how-it-works" className="scroll-mt-24 py-16 sm:py-24">
-        <div className="mx-auto max-w-7xl px-6 lg:px-8">
-          <SectionHead
-            eyebrow="From camera roll to a clearer choice"
-            title="Start with the photos you already have."
-          />
-          <ol className="mt-12 grid gap-8 md:grid-cols-3">
+          <ul className="ss-mono text-muted-foreground m-0 flex list-none flex-wrap gap-x-5 gap-y-2 p-0 text-[13px]">
             {[
-              [
-                "Bring your photos",
-                "Open a guest workspace and add photos to your library. No waiting for a dating-app export.",
-              ],
-              [
-                "Build a few versions",
-                "Choose an app, arrange your photos, and add your prompts and bio. Try another order or another angle.",
-              ],
-              [
-                "Choose what to change",
-                "Compare the versions, get an optional AI second opinion, then update your dating app when you are ready.",
-              ],
-            ].map(([title, body], index) => (
-              <li key={title} className="border-border border-t pt-5">
-                <span className="font-mono text-sm text-rose-600">
-                  0{index + 1}
-                </span>
-                <h3 className="mt-4 text-xl font-semibold">{title}</h3>
-                <p className="text-muted-foreground mt-3 leading-relaxed">
-                  {body}
-                </p>
-              </li>
-            ))}
-          </ol>
-        </div>
-      </section>
-
-      <section className="bg-gray-950 py-16 text-white sm:py-20">
-        <div className="mx-auto grid max-w-7xl items-start gap-10 px-6 lg:grid-cols-2 lg:gap-20 lg:px-8">
-          <div>
-            <span className="inline-flex items-center gap-2 font-mono text-xs tracking-wider text-rose-300 uppercase">
-              <Sparkles className="size-4" aria-hidden />
-              Optional AI feedback · Plus &amp; Elite
-            </span>
-            <h2 className="mt-5 text-[clamp(32px,4vw,46px)] leading-[1.08] font-bold tracking-tight text-balance">
-              A second opinion with something to say.
-            </h2>
-            <p className="mt-5 text-lg leading-relaxed text-gray-300">
-              Get an AI profile roast that looks at your photos, prompts, and
-              bio together. Use the suggestions that sound like you. Leave the
-              rest.
-            </p>
-            <div className="mt-7">
-              <StartLink placement="ai">Start with my profile</StartLink>
-            </div>
-            <p className="mt-4 text-sm text-gray-400">
-              Comparison is free to start. AI feedback is a paid feature.
-            </p>
-          </div>
-          <ul className="divide-y divide-white/15">
-            {[
-              [
-                "A role for every photo",
-                "Keep, maybe, or cut suggestions, with an explanation of what each photo adds.",
-              ],
-              [
-                "Words you can work with",
-                "Alternative prompt answers and bio rewrites to help you get past the blank page.",
-              ],
-              [
-                "A place to start",
-                "Prioritized changes to consider, rather than a pile of disconnected opinions.",
-              ],
-            ].map(([title, body]) => (
-              <li key={title} className="py-6 first:pt-0">
-                <h3 className="text-xl font-semibold">{title}</h3>
-                <p className="mt-2 leading-relaxed text-gray-300">{body}</p>
+              "Start free",
+              "No data export needed",
+              "Private until you publish",
+            ].map((item) => (
+              <li key={item} className="flex items-center gap-1.5">
+                <Check className="size-3.5" aria-hidden />
+                {item}
               </li>
             ))}
           </ul>
         </div>
-      </section>
+        <div className="min-w-0 flex-[1_1_520px]">
+          <ProfileCompareIllustration />
+        </div>
+      </div>
+    </section>
+  );
+}
 
-      <section className="py-16 sm:py-20">
-        <div className="mx-auto grid max-w-7xl gap-8 px-6 md:grid-cols-[auto_1fr] lg:px-8">
-          <LockKeyhole
-            className="size-9 text-rose-600"
-            strokeWidth={1.5}
-            aria-hidden
-          />
-          <div className="max-w-3xl">
-            <h2 className="text-3xl font-bold tracking-tight">
-              Your work in progress stays yours.
-            </h2>
-            <p className="text-muted-foreground mt-4 text-lg leading-relaxed">
-              Comparisons start private. You choose whether to publish a
-              comparison or share a roast. Nothing changes on Tinder or Hinge
-              until you make the change there yourself.
+function Features() {
+  return (
+    <section className="border-border border-t py-24 max-[720px]:py-16">
+      <div className="ss-wrap flex flex-col gap-12">
+        <div className="flex flex-wrap items-end justify-between gap-x-16 gap-y-6">
+          <div className="flex max-w-[720px] flex-col gap-5">
+            <p className="ss-label ss-label-rose">
+              Small changes. A different impression.
             </p>
-            <Link
-              href="/privacy"
-              className="mt-4 inline-block text-sm font-semibold text-rose-600 underline underline-offset-4 dark:text-rose-400"
+            <h2 className="ss-title">Make the whole profile work together.</h2>
+          </div>
+          <p className="ss-body max-w-[400px]">
+            An excellent photo can still be the wrong opener. A good prompt can
+            get lost in the mix. See the full story before you change it.
+          </p>
+        </div>
+        <div className="ss-cells grid-cols-1 md:grid-cols-3">
+          {features.map((feature) => (
+            <div
+              key={feature.title}
+              className="flex flex-col gap-3.5 p-9 max-[720px]:p-7"
             >
-              How SwipeStats handles your data
-            </Link>
-          </div>
+              <p className="ss-mono text-primary m-0 text-[13px]">
+                {feature.label}
+              </p>
+              <h3 className="ss-heading">{feature.title}</h3>
+              <p className="ss-body">{feature.body}</p>
+            </div>
+          ))}
         </div>
-      </section>
+      </div>
+    </section>
+  );
+}
 
-      <section className="border-border bg-muted/30 border-t py-16 sm:py-20">
-        <div className="mx-auto max-w-3xl px-6">
-          <SectionHead
-            eyebrow="A few things to know"
-            title="Before you start."
-          />
-          <div className="divide-border mt-8 divide-y">
-            {faqs.map((faq) => (
-              <details key={faq.q} className="group py-5">
-                <summary className="cursor-pointer text-base leading-relaxed font-semibold marker:text-rose-600">
-                  {faq.q}
-                </summary>
-                <p className="text-muted-foreground mt-3 leading-relaxed">
-                  {faq.a}
-                </p>
-              </details>
-            ))}
-          </div>
+function HowItWorks() {
+  return (
+    <section id="how-it-works" className="scroll-mt-24 pb-28 max-[720px]:pb-16">
+      <div className="ss-wrap flex flex-wrap gap-x-24 gap-y-12">
+        <div className="flex max-w-[400px] flex-[1_1_300px] flex-col gap-5">
+          <p className="ss-label ss-label-rose">How it works</p>
+          <h2 className="ss-title">Start with the photos you already have.</h2>
         </div>
-      </section>
+        <ol className="m-0 flex min-w-0 flex-[2_1_520px] list-none flex-col p-0">
+          {steps.map((step, i) => (
+            <li
+              key={step.title}
+              className="border-border flex gap-8 border-t py-7 last:border-b max-[720px]:gap-5"
+            >
+              <span className="ss-mono text-primary w-14 shrink-0 text-[32px] leading-none max-[720px]:w-10 max-[720px]:text-[24px]">
+                {String(i + 1).padStart(2, "0")}
+              </span>
+              <div className="flex flex-col gap-2">
+                <h3 className="ss-heading">{step.title}</h3>
+                <p className="ss-body">{step.body}</p>
+              </div>
+            </li>
+          ))}
+        </ol>
+      </div>
+    </section>
+  );
+}
 
-      <section className="mx-auto max-w-7xl px-6 py-16 lg:px-8">
-        <CtaBand
-          center
-          eyebrow="Your next first impression"
-          title="Make a profile that feels like you."
-          lead="Bring your photos. Try a few versions. Take the next step when it feels right."
-          actions={
-            <StartLink placement="footer">Build my profile for free</StartLink>
-          }
-        />
-      </section>
+function AiFeedback() {
+  return (
+    <section className="ss-ink dark py-28 max-[720px]:py-16">
+      <div className="ss-wrap flex flex-wrap gap-x-24 gap-y-14">
+        <div className="flex max-w-[520px] min-w-0 flex-[1_1_380px] flex-col gap-6">
+          <p className="ss-label text-primary!">
+            Optional AI feedback · Plus &amp; Elite
+          </p>
+          <h2 className="ss-title">A second opinion with something to say.</h2>
+          <p className="ss-body">
+            Get an AI profile roast that looks at your photos, prompts, and bio
+            together. Use the suggestions that sound like you. Leave the rest.
+          </p>
+          <div>
+            <StartLink placement="ai">Start with my profile</StartLink>
+          </div>
+          <p className="ss-mono m-0 text-xs text-(--ink-muted-foreground)">
+            Comparison is free to start. AI feedback is a paid feature.
+          </p>
+        </div>
+        <div className="ss-cells min-w-0 flex-[1_1_420px] grid-cols-1">
+          {roastPoints.map((point) => (
+            <div key={point.title} className="flex flex-col gap-2 px-8 py-7">
+              <h3 className="ss-heading text-[19px]">{point.title}</h3>
+              <p className="ss-body">{point.body}</p>
+            </div>
+          ))}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function Privacy() {
+  return (
+    <section className="py-28 max-[720px]:py-16">
+      <div className="ss-wrap flex flex-wrap items-baseline gap-x-24 gap-y-8">
+        <h2 className="ss-title max-w-[520px] flex-[1_1_380px]">
+          Your work in progress stays yours.
+        </h2>
+        <div className="flex min-w-0 flex-[1_1_420px] flex-col gap-4">
+          <p className="ss-lede">
+            Comparisons start private. You choose whether to publish a
+            comparison or share a roast. Nothing changes on Tinder or Hinge
+            until you make the change there yourself.
+          </p>
+          <Link href="/privacy" className="ss-link">
+            How SwipeStats handles your data →
+          </Link>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function Faq() {
+  return (
+    <section
+      id="faq"
+      className="border-border border-t py-24 max-[720px]:py-16"
+    >
+      <div className="ss-wrap flex flex-wrap gap-x-24 gap-y-12">
+        <div className="flex max-w-[380px] flex-[1_1_300px] flex-col gap-5">
+          <p className="ss-label ss-label-rose">FAQ</p>
+          <h2 className="ss-title">Before you start.</h2>
+        </div>
+        <div className="min-w-0 flex-[2_1_520px]">
+          <FaqList items={faqs} />
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function FinalCta() {
+  return (
+    <section className="pb-28 max-[720px]:pb-16">
+      <div className="ss-wrap">
+        <div className="bg-primary text-primary-foreground flex flex-wrap items-end justify-between gap-8 rounded-[28px] p-[clamp(32px,6vw,88px)]">
+          <div className="flex max-w-[680px] min-w-0 flex-col gap-4">
+            <p className="ss-label text-inherit opacity-80">
+              Your next first impression
+            </p>
+            <h2 className="ss-display text-[clamp(40px,5vw,72px)]">
+              Make a profile that feels like you.
+            </h2>
+          </div>
+          <Link
+            href={`${START_HREF}&placement=footer`}
+            prefetch={false}
+            className={cn(
+              marketingButton({ size: "lg" }),
+              "h-[52px] bg-white text-gray-950 shadow-none hover:bg-gray-100 max-[480px]:w-full",
+            )}
+          >
+            Build my profile for free
+            <ArrowRight className="size-4" aria-hidden />
+          </Link>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+export default function ProfileComparePage() {
+  return (
+    <>
+      <Hero />
+      <Features />
+      <HowItWorks />
+      <AiFeedback />
+      <Privacy />
+      <Faq />
+      <FinalCta />
     </>
   );
 }

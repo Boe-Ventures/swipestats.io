@@ -3,6 +3,7 @@
 import type { ComponentProps } from "react";
 import Link from "next/link";
 
+import { cn } from "@/components/ui/lib/utils";
 import { useAnalytics } from "@/contexts/AnalyticsProvider";
 import { NewsletterSignup } from "../_components/NewsletterSignup";
 import { marketingButton } from "../_components/marketing-ui";
@@ -42,12 +43,16 @@ export function TrackedDataRequestLink({
   );
 }
 
-export function DataRequestReminderSignup() {
+export function DataRequestReminderSignup({
+  className,
+}: {
+  className?: string;
+}) {
   const { trackEvent } = useAnalytics();
 
   return (
     <div
-      className="relative z-[2]"
+      className={className}
       onSubmitCapture={() =>
         trackEvent("data_request_reminder_clicked", {
           source: "reminder_form",
@@ -59,15 +64,15 @@ export function DataRequestReminderSignup() {
         source="data_request_reminder"
         autoFetch={false}
         buttonLabel="Remind me"
-        placeholder="you@email.com"
-        formClassName="flex flex-col gap-2.5 sm:flex-row sm:items-center"
-        groupClassName="flex flex-col gap-2 sm:flex-row sm:items-center"
-        inputClassName="min-w-[220px] rounded-[10px] border border-white/[0.18] bg-white/[0.07] px-4 py-3 text-[14.5px] text-white placeholder:text-gray-500 focus:border-rose-600 focus:outline-none dark:placeholder:text-muted-foreground"
-        buttonClassName={marketingButton({
-          variant: "primary",
-          size: "lg",
-        })}
-        successClassName="flex items-center gap-3 rounded-[10px] border border-white/15 bg-white/[0.07] px-4 py-3 text-[14.5px] font-semibold text-white"
+        placeholder="you@example.com"
+        groupClassName="flex gap-2"
+        inputClassName="h-12 min-w-0 flex-1 rounded-[10px] border border-(--ink-border) bg-white/[0.06] px-4 text-[15px] text-(--ink-foreground) placeholder:text-(--ink-muted-foreground) focus:border-rose-500 focus:outline-none"
+        buttonClassName={cn(
+          marketingButton({ variant: "primary" }),
+          "h-12 flex-none py-0",
+        )}
+        errorClassName="mt-2 text-[13px] text-rose-300"
+        successClassName="rounded-[10px] border border-(--ink-border) bg-white/[0.06] px-4 py-3 text-[15px] font-semibold text-(--ink-foreground)"
         successLabel="You're on the list. We'll nudge you when it's time to upload."
       />
     </div>

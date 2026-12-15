@@ -6,7 +6,7 @@ import { cn } from "@/components/ui/lib/utils";
 import { useDomain } from "@/domain/react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useAnalytics } from "@/contexts/AnalyticsProvider";
-import { SectionHead, marketingButton } from "../_components/marketing-ui";
+import { marketingButton } from "../_components/marketing-ui";
 
 type Tier = {
   name: string;
@@ -16,16 +16,16 @@ type Tier = {
   quantity?: number;
   description: string;
   features: string[];
-  badge?: { label: string; variant: "rose" | "gray" | "pill" };
+  /** Short qualifier shown after the name in the card label. */
+  badge?: string;
   popular?: boolean;
   dark?: boolean;
   cta: string;
-  twoCol?: boolean;
 };
 
 const tiers: Tier[] = [
   {
-    name: "Starter Pack",
+    name: "Starter",
     id: "starter",
     apiTier: "STARTER",
     price: "$15",
@@ -44,7 +44,7 @@ const tiers: Tier[] = [
     apiTier: "STANDARD",
     price: "$50",
     description: "The go-to for creators and researchers.",
-    badge: { label: "Best value", variant: "rose" },
+    badge: "Best value",
     features: [
       "1,000 profiles",
       "Commercial use",
@@ -59,7 +59,7 @@ const tiers: Tier[] = [
     apiTier: "FRESH",
     price: "$150",
     description: "The most recent data available.",
-    badge: { label: "Most popular", variant: "pill" },
+    badge: "Most popular",
     popular: true,
     features: [
       "1,000 newest profiles",
@@ -75,8 +75,6 @@ const tiers: Tier[] = [
     apiTier: "PREMIUM",
     price: "$300",
     description: "Serious research with statistical significance.",
-    badge: { label: "3,000 profiles", variant: "gray" },
-    twoCol: true,
     features: [
       "3,000 newest profiles",
       "Priority support",
@@ -86,14 +84,13 @@ const tiers: Tier[] = [
     cta: "Buy dataset",
   },
   {
-    name: "Academic Research",
+    name: "Academic",
     id: "academic",
     apiTier: null,
     price: "From $1,500",
     description: "A dataset scoped to your study, prepared with our team.",
-    badge: { label: "Institutions", variant: "gray" },
+    badge: "Institutions",
     dark: true,
-    twoCol: true,
     features: [
       "5,000+ profiles",
       "Dated read-only database snapshot",
@@ -104,25 +101,17 @@ const tiers: Tier[] = [
   },
 ];
 
-function Badge({ badge }: { badge: NonNullable<Tier["badge"]> }) {
-  if (badge.variant === "pill") {
-    return (
-      <span className="inline-flex items-center gap-2 rounded-full border border-rose-600/20 bg-rose-50 px-3 py-1.5 text-[13px] leading-none font-semibold text-rose-700 dark:bg-rose-950/40 dark:text-rose-400">
-        {badge.label}
-      </span>
-    );
-  }
+function Price({ price }: { price: string }) {
+  const from = price.startsWith("From ");
   return (
-    <span
-      className={cn(
-        "rounded-md border px-2 py-1 font-mono text-[11px] font-medium tracking-[0.04em] whitespace-nowrap uppercase",
-        badge.variant === "rose"
-          ? "border-rose-600/20 bg-rose-50 text-rose-700 dark:bg-rose-950/40 dark:text-rose-400"
-          : "dark:border-border dark:bg-muted dark:text-muted-foreground border-gray-200 bg-gray-100 text-gray-600",
+    <p className="ss-num m-0 text-[44px]">
+      {from && (
+        <span className="mr-1.5 align-middle text-[16px] font-semibold tracking-normal">
+          From
+        </span>
       )}
-    >
-      {badge.label}
-    </span>
+      {from ? price.slice(5) : price}
+    </p>
   );
 }
 
@@ -130,11 +119,13 @@ function TierCard({
   tier,
   loadingTier,
   onCheckout,
+  className,
   children,
 }: {
   tier: Tier;
   loadingTier: string | null;
   onCheckout: (tier: Tier) => void;
+  className?: string;
   children?: ReactNode;
 }) {
   const isLoading = loadingTier === tier.id;
@@ -142,76 +133,55 @@ function TierCard({
   return (
     <div
       className={cn(
-        "flex flex-col rounded-3xl border p-7",
-        tier.popular
-          ? "border-2 border-rose-600 shadow-[0_2px_6px_oklch(0.2_0.02_286/0.05),0_12px_28px_oklch(0.2_0.02_286/0.08)]"
-          : "dark:border-border border-gray-200",
+        "flex min-w-0 flex-col gap-5 rounded-[18px] p-7",
         tier.dark
-          ? "border-gray-950 bg-gray-950 text-white"
-          : "dark:bg-card dark:text-foreground bg-white text-gray-900",
+          ? "ss-ink dark"
+          : tier.popular
+            ? "border-primary border-2 p-[27px]"
+            : "border-border border",
+        className,
       )}
     >
-      <div className="flex items-center justify-between gap-2.5">
-        <span
-          className={cn(
-            "text-[17px] font-bold",
-            tier.popular && "text-rose-600 dark:text-rose-400",
-          )}
-        >
+      <div className="flex flex-col gap-2">
+        <p className={cn("ss-label", tier.popular && "ss-label-rose")}>
           {tier.name}
-        </span>
-        {tier.badge ? <Badge badge={tier.badge} /> : null}
+          {tier.badge && ` · ${tier.badge}`}
+        </p>
+        <Price price={tier.price} />
+        <p className="ss-body text-[14px] leading-[22px]">{tier.description}</p>
       </div>
-
-      <p
-        className={cn(
-          "mt-2 min-h-[38px] text-[13.5px]",
-          tier.dark
-            ? "dark:text-muted-foreground text-gray-400"
-            : "dark:text-muted-foreground text-gray-500",
-        )}
-      >
-        {tier.description}
-      </p>
 
       {children}
 
-      <div className="mt-[18px] text-[38px] font-bold tracking-[-0.03em] tabular-nums">
-        {tier.price}
-      </div>
-
-      <ul
-        className={cn(
-          "mt-5 flex-1",
-          tier.twoCol
-            ? "grid grid-cols-2 gap-[11px]"
-            : "flex flex-col gap-[11px]",
-        )}
-      >
+      <ul className="m-0 flex flex-1 list-none flex-col gap-2 p-0">
         {tier.features.map((feature) => (
           <li
             key={feature}
-            className={cn(
-              "flex gap-2.5 text-[14px]",
-              tier.dark
-                ? "text-gray-300"
-                : "dark:text-muted-foreground text-gray-700",
-            )}
+            className="ss-body flex gap-2 text-[14px] leading-[22px]"
           >
-            <Check className="mt-px h-[18px] w-[18px] flex-none text-rose-600 dark:text-rose-400" />
+            <Check
+              className="text-primary mt-[3px] size-4 flex-none"
+              aria-hidden
+            />
             {feature}
           </li>
         ))}
       </ul>
 
       <button
+        type="button"
         onClick={() => onCheckout(tier)}
         disabled={isLoading}
         className={cn(
-          "mt-6 w-full",
-          marketingButton({
-            variant: tier.popular ? "primary" : tier.dark ? "white" : "ghost",
-          }),
+          "w-full",
+          tier.dark
+            ? cn(
+                marketingButton({ variant: "bare" }),
+                "bg-foreground text-background hover:opacity-90",
+              )
+            : marketingButton({
+                variant: tier.popular ? "primary" : "ghost",
+              }),
           isLoading && "cursor-wait opacity-50",
         )}
       >
@@ -268,7 +238,8 @@ export function ResearchPricingSection() {
     });
   };
 
-  const topTiers = tiers.slice(0, 3).map((tier) =>
+  const maxQuantity = availability.data?.maxQuantity ?? 1;
+  const shownTiers = tiers.map((tier) =>
     tier.id === "standard"
       ? {
           ...tier,
@@ -281,57 +252,44 @@ export function ResearchPricingSection() {
         }
       : tier,
   );
-  const bottomTiers = tiers.slice(3);
 
   return (
-    <section id="pricing" className="py-[88px] max-[720px]:py-[60px]">
-      <div className="mx-auto max-w-[1216px] px-6 lg:px-8">
-        <SectionHead
-          center
-          eyebrow="Pricing"
-          title="Choose your dataset"
-          lead="Buy a fixed-size download, or work with us on a larger academic dataset."
-        />
-
-        <div className="dark:bg-background mt-8 grid gap-6 rounded-2xl bg-gray-50 p-6 sm:grid-cols-2">
-          <div>
-            <h3 className="dark:text-foreground font-semibold text-gray-900">
-              Purchased datasets
-            </h3>
-            <p className="dark:text-muted-foreground mt-2 text-sm leading-6 text-gray-600">
-              Choose Starter, Standard, Fresh, or Premium. After checkout, use
-              your emailed license key to download the JSONL file once it is
-              ready. Each package contains a fixed number of profiles.
-            </p>
+    <section
+      id="pricing"
+      className="scroll-mt-20 pt-28 pb-16 max-[720px]:pt-16"
+    >
+      <div className="ss-wrap flex flex-col gap-12">
+        <div className="flex flex-wrap items-end justify-between gap-x-16 gap-y-6">
+          <div className="flex max-w-[640px] flex-col gap-5">
+            <p className="ss-label ss-label-rose">Pricing</p>
+            <h2 className="ss-title">Choose your dataset.</h2>
           </div>
-          <div>
-            <h3 className="dark:text-foreground font-semibold text-gray-900">
-              Academic research packages
-            </h3>
-            <p className="dark:text-muted-foreground mt-2 text-sm leading-6 text-gray-600">
-              For larger studies, we agree on the profile count, fields, and
-              delivery date with you. We can prepare a dated database snapshot
-              with read-only access. Message-level data and later refreshes are
-              agreed as part of your package.
-            </p>
-          </div>
+          <p className="ss-body max-w-[420px]">
+            Buy a fixed-size download, or work with us on a larger academic
+            dataset. Not sure? Start with the free sample profile.
+          </p>
         </div>
 
-        <div className="mt-12 grid grid-cols-1 gap-5 max-[900px]:mx-auto max-[900px]:max-w-[420px] lg:grid-cols-3">
-          {topTiers.map((tier) => (
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
+          {shownTiers.map((tier) => (
             <TierCard
               key={tier.id}
               tier={tier}
               loadingTier={loadingTier}
               onCheckout={handleCheckout}
+              className={
+                tier.id === "academic"
+                  ? "sm:col-span-2 xl:col-span-1"
+                  : undefined
+              }
             >
               {tier.id === "standard" && (
-                <div className="mt-4 flex flex-col gap-2">
+                <div className="flex flex-col gap-2">
                   <label
                     htmlFor="standard-quantity"
-                    className="text-sm font-semibold"
+                    className="ss-label text-foreground"
                   >
-                    Standard dataset size
+                    Dataset size
                   </label>
                   <select
                     id="standard-quantity"
@@ -339,27 +297,25 @@ export function ResearchPricingSection() {
                     onChange={(event) =>
                       setStandardQuantity(Number(event.target.value))
                     }
-                    className="dark:border-border dark:bg-card w-full rounded-xl border border-gray-300 bg-white px-4 py-3 text-base"
+                    className="border-border bg-background text-foreground focus-visible:ring-primary/40 h-10 w-full min-w-0 rounded-[10px] border px-3 text-[14px] focus-visible:ring-2 focus-visible:outline-none"
                   >
                     {Array.from({ length: 12 }, (_, index) => index + 1).map(
                       (quantity) => (
                         <option
                           key={quantity}
                           value={quantity}
-                          disabled={
-                            quantity > (availability.data?.maxQuantity ?? 1)
-                          }
+                          disabled={quantity > maxQuantity}
                         >
                           {(quantity * 1000).toLocaleString("en-US")} profiles ·
                           ${quantity * 50}
-                          {quantity > (availability.data?.maxQuantity ?? 1)
+                          {quantity > maxQuantity
                             ? " (currently unavailable)"
                             : ""}
                         </option>
                       ),
                     )}
                   </select>
-                  <p className="dark:text-muted-foreground text-sm text-gray-500">
+                  <p className="ss-body text-[13px] leading-5">
                     Up to 12,000 Tinder profiles in one download, subject to
                     availability. Drawn from across our upload history at $0.05
                     per profile.
@@ -370,15 +326,28 @@ export function ResearchPricingSection() {
           ))}
         </div>
 
-        <div className="mt-5 grid grid-cols-1 gap-5 max-[900px]:mx-auto max-[900px]:max-w-[420px] lg:grid-cols-2">
-          {bottomTiers.map((tier) => (
-            <TierCard
-              key={tier.id}
-              tier={tier}
-              loadingTier={loadingTier}
-              onCheckout={handleCheckout}
-            />
-          ))}
+        <div className="ss-cells grid-cols-1 md:grid-cols-2">
+          <div className="flex flex-col gap-3 p-8 max-[720px]:p-6">
+            <h3 className="ss-heading text-[19px] leading-7">
+              Purchased datasets
+            </h3>
+            <p className="ss-body text-[15px] leading-6">
+              Choose Starter, Standard, Fresh, or Premium. After checkout, use
+              your emailed license key to download the JSONL file once it is
+              ready. Each package contains a fixed number of profiles.
+            </p>
+          </div>
+          <div className="flex flex-col gap-3 p-8 max-[720px]:p-6">
+            <h3 className="ss-heading text-[19px] leading-7">
+              Academic research packages
+            </h3>
+            <p className="ss-body text-[15px] leading-6">
+              For larger studies, we agree on the profile count, fields, and
+              delivery date with you. We can prepare a dated database snapshot
+              with read-only access. Message-level data and later refreshes are
+              agreed as part of your package.
+            </p>
+          </div>
         </div>
       </div>
     </section>
