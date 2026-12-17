@@ -5,6 +5,7 @@ import { GridBg, marketingButton } from "../_components/marketing-ui";
 import { FaqList } from "../_components/FaqList";
 import { InsightsShowcase } from "../InsightsShowcase";
 import { PublishedWorkGrid } from "./PublishedWork";
+import { ResearchFinalCta } from "./ResearchFinalCta";
 import { ResearchPricingSection } from "./ResearchPricingSection";
 import { SAMPLE_DOWNLOAD } from "./sample";
 import { marketingOgImage } from "@/lib/og-images";
@@ -466,6 +467,7 @@ export default function ResearchPage() {
       <UseCases />
       <ResearchPricingSection />
       <Faq />
+      <ResearchFinalCta />
     </>
   );
 }

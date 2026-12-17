@@ -472,52 +472,125 @@ function Faq() {
 
 /* ----------------------------------------------------------------- final cta */
 
+const exportSteps = [
+  { label: "Request your data in the app", time: "Today" },
+  { label: "The export lands in your inbox", time: "1 to 2 days" },
+  { label: "Upload it to SwipeStats", time: "2 min" },
+];
+
+const insightTags = [
+  "Match rate",
+  "Swipe activity",
+  "Response times",
+  "Ghosting",
+  "Your cohort",
+  "SwipeRank",
+  "Life events",
+  "Match funnel",
+  "Opening messages",
+  "Best month",
+];
+
 function FinalCta() {
   return (
     <section className="pb-28 max-[720px]:pb-16">
       <div className="ss-wrap">
-        <div className="ss-ink dark grid gap-10 rounded-[28px] p-[clamp(32px,6vw,88px)] lg:grid-cols-[minmax(0,1fr)_360px] lg:items-end lg:gap-16">
-          <div className="flex max-w-[600px] min-w-0 flex-col gap-5">
-            <p className="ss-label">Start today</p>
-            <h2 className="ss-display text-[clamp(44px,5.6vw,80px)]">
-              Your export is one email away.
-            </h2>
-            <p className="ss-lede">
-              Request it from the app now and upload when it lands. Free,
-              anonymous and open source.
-            </p>
-          </div>
-          <div className="flex w-full max-w-[600px] min-w-0 flex-col gap-4 lg:max-w-none">
-            <Link
-              href={withInternalUtm(UPLOAD, {
-                medium: "homepage_final",
-                campaign: "upload_data",
-                content: "upload",
-              })}
-              className={cn(
-                marketingButton({ variant: "primary", size: "lg" }),
-                "h-[52px] w-full",
-              )}
+        <div className="ss-ink dark overflow-hidden rounded-[28px]">
+          <div className="grid gap-12 p-[clamp(32px,6vw,80px)] lg:grid-cols-[minmax(0,1fr)_400px] lg:items-center lg:gap-16">
+            <div className="flex max-w-[600px] min-w-0 flex-col gap-6">
+              <p className="ss-label">Start today</p>
+              <h2 className="ss-display text-[clamp(40px,5vw,72px)]">
+                Your export is one email away.
+              </h2>
+              <p className="ss-lede">
+                Request it from the app now and upload when it lands. Free,
+                anonymous and open source.
+              </p>
+              <div className="flex flex-col gap-3">
+                <Link
+                  href={withInternalUtm(UPLOAD, {
+                    medium: "homepage_final",
+                    campaign: "upload_data",
+                    content: "upload",
+                  })}
+                  className={cn(
+                    marketingButton({ variant: "primary", size: "lg" }),
+                    "h-[52px] w-full sm:w-fit",
+                  )}
+                >
+                  <Upload className="h-4 w-4" aria-hidden />
+                  Upload your data
+                </Link>
+                <div className="max-w-[440px]">
+                  <NewsletterSignup
+                    topic="newsletter-general"
+                    source="data_request_reminder"
+                    autoFetch={false}
+                    buttonLabel="Remind me"
+                    placeholder="Still waiting? Get a reminder"
+                    groupClassName="flex gap-2"
+                    inputClassName="h-11 min-w-0 flex-1 rounded-[10px] border border-white/20 bg-white/[0.07] px-4 text-[14.5px] text-white placeholder:text-white/40 focus:border-rose-500 focus:outline-none"
+                    buttonClassName="h-11 flex-none rounded-[10px] bg-white px-4 text-[14.5px] font-semibold text-gray-950 transition hover:bg-gray-100"
+                    errorClassName="mt-2 text-[13px] text-rose-300"
+                    successClassName="rounded-[10px] border border-white/15 bg-white/[0.07] px-4 py-3 text-[14.5px] font-semibold text-white"
+                    successLabel="You're on the list. We'll nudge you when it's time to upload."
+                  />
+                </div>
+              </div>
+            </div>
+
+            <ol
+              className="m-0 flex list-none flex-col gap-3 p-0"
+              aria-label="How long it takes"
             >
-              <Upload className="h-4 w-4" aria-hidden />
-              Upload your data
-            </Link>
-            <NewsletterSignup
-              topic="newsletter-general"
-              source="data_request_reminder"
-              autoFetch={false}
-              buttonLabel="Remind me"
-              placeholder="you@example.com"
-              groupClassName="flex gap-2"
-              inputClassName="h-11 min-w-0 flex-1 rounded-[10px] border border-white/20 bg-white/[0.07] px-4 text-[14.5px] text-white placeholder:text-white/40 focus:border-rose-500 focus:outline-none"
-              buttonClassName="h-11 flex-none rounded-[10px] bg-white px-4 text-[14.5px] font-semibold text-gray-950 transition hover:bg-gray-100"
-              errorClassName="mt-2 text-[13px] text-rose-300"
-              successClassName="rounded-[10px] border border-white/15 bg-white/[0.07] px-4 py-3 text-[14.5px] font-semibold text-white"
-              successLabel="You're on the list. We'll nudge you when it's time to upload."
-            />
-            <p className="ss-mono m-0 text-[12px] text-(--ink-muted-foreground)">
-              Still waiting on the email? We&apos;ll remind you in three days.
-            </p>
+              {exportSteps.map((step, i) => (
+                <li
+                  key={step.label}
+                  className={cn(
+                    "flex items-center gap-4 rounded-2xl border border-white/10 bg-white/[0.04] px-5 py-4",
+                    ["lg:ms-6", "lg:ms-3", "lg:ms-0"][i],
+                  )}
+                >
+                  <span className="ss-mono flex size-8 flex-none items-center justify-center rounded-full bg-white/10 text-[12px] text-white">
+                    {i + 1}
+                  </span>
+                  <span className="min-w-0 flex-1 text-[14.5px] text-white">
+                    {step.label}
+                  </span>
+                  <span className="ss-mono flex-none text-[12px] text-(--ink-muted-foreground)">
+                    {step.time}
+                  </span>
+                </li>
+              ))}
+              <li className="flex items-center justify-between gap-4 rounded-2xl border border-white/15 bg-white/[0.08] px-5 py-4">
+                <span className="text-[14.5px] font-semibold text-white">
+                  Your insights are ready
+                </span>
+                <span className="flex items-center gap-2 text-[13px] text-white">
+                  <span className="bg-primary size-2 rounded-full" />
+                  Free
+                </span>
+              </li>
+            </ol>
+          </div>
+
+          <div
+            className="relative overflow-hidden border-t border-white/10 py-5"
+            aria-hidden
+          >
+            <div className="animate-marquee flex w-max gap-3 motion-reduce:animate-none">
+              {[...insightTags, ...insightTags].map((tag, i) => (
+                <span
+                  key={`${tag}-${i}`}
+                  className="flex flex-none items-center gap-2 rounded-full border border-white/10 bg-white/[0.04] px-4 py-2 text-[13.5px] text-white/80"
+                >
+                  <span className="size-1.5 rounded-full bg-white/40" />
+                  {tag}
+                </span>
+              ))}
+            </div>
+            <div className="pointer-events-none absolute inset-y-0 left-0 w-24 bg-gradient-to-r from-(--ink) to-transparent" />
+            <div className="pointer-events-none absolute inset-y-0 right-0 w-24 bg-gradient-to-l from-(--ink) to-transparent" />
           </div>
         </div>
       </div>

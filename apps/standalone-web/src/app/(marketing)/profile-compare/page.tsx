@@ -390,30 +390,117 @@ function Faq() {
   );
 }
 
+type RollCard =
+  | { kind: "photo"; src: string; alt: string }
+  | { kind: "prompt"; prompt: string; answer: string };
+
+/** Demo photos have faces blurred in the files themselves. */
+const cameraRoll: RollCard[] = [
+  {
+    kind: "photo",
+    src: "/demo/profile-photo-3.jpg",
+    alt: "Portrait in New York, face blurred",
+  },
+  {
+    kind: "prompt",
+    prompt: "Together we could",
+    answer: "Find the best cinnamon bun in Oslo.",
+  },
+  {
+    kind: "photo",
+    src: "/demo/profile-photo-1.jpg",
+    alt: "At sunset by the water, face blurred",
+  },
+  {
+    kind: "photo",
+    src: "/demo/profile-photo-4.jpg",
+    alt: "With a dog, face blurred",
+  },
+  {
+    kind: "prompt",
+    prompt: "A shower thought I recently had",
+    answer: "Fourteen tries is a reasonable number of cinnamon buns.",
+  },
+  {
+    kind: "photo",
+    src: "/demo/profile-photo-2.jpg",
+    alt: "At a marina, face blurred",
+  },
+  {
+    kind: "prompt",
+    prompt: "I'm looking for",
+    answer: "Someone who is up for anything.",
+  },
+  {
+    kind: "photo",
+    src: "/demo/profile-photo-5.jpg",
+    alt: "A group of friends on a beach, faces blurred",
+  },
+];
+
+function RollItem({ card, offset }: { card: RollCard; offset: boolean }) {
+  return (
+    <div
+      className={cn(
+        "border-border bg-background h-[220px] w-[168px] flex-none overflow-hidden rounded-2xl border shadow-sm max-sm:h-[180px] max-sm:w-[136px]",
+        offset && "translate-y-8",
+      )}
+    >
+      {card.kind === "photo" ? (
+        <Image
+          src={card.src}
+          alt={card.alt}
+          width={336}
+          height={440}
+          loading="eager"
+          className="size-full object-cover"
+        />
+      ) : (
+        <div className="flex size-full flex-col justify-end gap-2 p-4">
+          <p className="ss-label m-0 text-[10.5px]">{card.prompt}</p>
+          <p className="ss-heading m-0 text-[16px] leading-[22px]">
+            {card.answer}
+          </p>
+        </div>
+      )}
+    </div>
+  );
+}
+
 function FinalCta() {
   return (
     <section className="pb-28 max-[720px]:pb-16">
       <div className="ss-wrap">
-        <div className="bg-primary text-primary-foreground flex flex-wrap items-end justify-between gap-8 rounded-[28px] p-[clamp(32px,6vw,88px)]">
-          <div className="flex max-w-[680px] min-w-0 flex-col gap-4">
-            <p className="ss-label text-inherit opacity-80">
-              Your next first impression
-            </p>
+        <div className="bg-primary/[0.06] border-primary/15 overflow-hidden rounded-[28px] border">
+          <div className="mx-auto flex max-w-[720px] flex-col items-center gap-6 px-6 pt-[clamp(48px,7vw,96px)] text-center">
+            <p className="ss-label ss-label-rose">Your next first impression</p>
             <h2 className="ss-display text-[clamp(40px,5vw,72px)]">
               Make a profile that feels like you.
             </h2>
+            <p className="ss-lede max-w-[520px]">
+              Start with the photos you already have. Try another order, rewrite
+              a prompt, and keep the version you like.
+            </p>
+            <Link
+              href={`${START_HREF}&placement=footer`}
+              prefetch={false}
+              className={cn(
+                marketingButton({ variant: "primary", size: "lg" }),
+                "h-[52px] max-[480px]:w-full",
+              )}
+            >
+              Build my profile for free
+              <ArrowRight className="size-4" aria-hidden />
+            </Link>
           </div>
-          <Link
-            href={`${START_HREF}&placement=footer`}
-            prefetch={false}
-            className={cn(
-              marketingButton({ size: "lg" }),
-              "h-[52px] bg-white text-gray-950 shadow-none hover:bg-gray-100 max-[480px]:w-full",
-            )}
-          >
-            Build my profile for free
-            <ArrowRight className="size-4" aria-hidden />
-          </Link>
+
+          <div className="relative mt-14 overflow-hidden pb-16" aria-hidden>
+            <div className="animate-marquee flex w-max gap-4 [animation-duration:60s] motion-reduce:animate-none">
+              {[...cameraRoll, ...cameraRoll].map((card, i) => (
+                <RollItem key={i} card={card} offset={i % 2 === 1} />
+              ))}
+            </div>
+          </div>
         </div>
       </div>
     </section>

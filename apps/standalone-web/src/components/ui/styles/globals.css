@@ -395,6 +395,16 @@
     Consolas, "Liberation Mono", "Courier New", monospace;
 
   /* Animation keyframes and animations */
+  /* Scrolls a row of two identical copies by one copy, so it loops. */
+  @keyframes marquee {
+    from {
+      transform: translateX(0);
+    }
+    to {
+      transform: translateX(-50%);
+    }
+  }
+
   @keyframes accordion-down {
     from {
       height: 0;
@@ -486,6 +496,7 @@
   --animate-pulse-speak: pulse-speak 1.2s ease-in-out infinite;
   --animate-pulse-think: pulse-think 2s ease-in-out infinite;
   --animate-spin-slow: spin-slow 3s linear infinite;
+  --animate-marquee: marquee 40s linear infinite;
 
   /* Home hero aurora: slow, out-of-phase drifts. */
   @keyframes aurora-a {
