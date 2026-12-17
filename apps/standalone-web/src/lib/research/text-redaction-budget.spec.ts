@@ -1,6 +1,6 @@
 /* eslint-disable @typescript-eslint/await-thenable -- Bun promise matchers are awaited at runtime. */
 import { expect, test } from "bun:test";
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import {
@@ -155,6 +155,36 @@ test("one cursor spending total survives restart and concurrent reservations res
     await expect(
       budget.settle(JEV_REQUEST_RESERVE_USD, 999999),
     ).rejects.toThrow("reserved charge retained");
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test("first cursor inherits settled and outstanding legacy charges only once", async () => {
+  const dir = await mkdtemp(path.join(tmpdir(), "legacy-jev-"));
+  const filename = path.join(dir, "cursor.json");
+  const ledger = path.join(dir, "jev-usage.jsonl");
+  try {
+    const reserved = JEV_REQUEST_RESERVE_USD;
+    const entries = [
+      { id: "a", charge: reserved },
+      { id: "b", charge: reserved },
+      { id: "a", charge: reserved / 2 },
+    ];
+    await writeFile(ledger, entries.map((e) => JSON.stringify(e)).join("\n"));
+    const cursor = await loadCursor(filename, "cohort");
+    expect(cursor.jevChargedOrReservedUsd).toBeCloseTo(1.5 * reserved, 10);
+    const budget = new JevBudget(cursor.jevChargedOrReservedUsd, 2 * reserved);
+    await expect(budget.reserve()).rejects.toThrow("cap reached");
+    await writeFile(ledger, "truncated");
+    await expect(loadCursor(filename, "cohort")).rejects.toThrow();
+    await saveCursor(filename, {
+      ...cursor,
+      jevChargedOrReservedUsd: 2 * reserved,
+    });
+    expect((await loadCursor(filename, "cohort")).jevChargedOrReservedUsd).toBe(
+      2 * reserved,
+    );
   } finally {
     await rm(dir, { recursive: true, force: true });
   }

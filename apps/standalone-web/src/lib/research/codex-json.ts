@@ -77,6 +77,8 @@ export async function runCodexJson({
       "--skip-git-repo-check",
       "--sandbox",
       "read-only",
+      "--disable",
+      "shell_tool",
       "--color",
       "never",
       "--json",

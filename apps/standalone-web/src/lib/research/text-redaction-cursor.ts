@@ -1,5 +1,7 @@
 import { isErrnoException } from "@/lib/utils/guards";
-import { readFile, rename, writeFile } from "node:fs/promises";
+import path from "node:path";
+import { createInterface } from "node:readline";
+import { open, readFile, rename, writeFile } from "node:fs/promises";
 import { z } from "zod";
 
 export const cursorSchema = z.object({
@@ -25,6 +27,39 @@ export const cursorSchema = z.object({
 });
 export type TextCursor = z.infer<typeof cursorSchema>;
 
+// The old ledger appended reservations and then settlements under the same ID.
+// Import the last charge for each request once, including unsettled reservations.
+async function legacyJevSpend(directory: string) {
+  const file = await open(path.join(directory, "jev-usage.jsonl"), "r").catch(
+    (error: unknown) => {
+      if (isErrnoException(error) && error.code === "ENOENT") return null;
+      throw error;
+    },
+  );
+  if (!file) return 0;
+  const charges = new Map<string, number>();
+  const entry = z.object({
+    id: z.string().min(1),
+    charge: z.number().nonnegative(),
+  });
+  try {
+    const lines = createInterface({
+      input: file.createReadStream({ autoClose: false }),
+      crlfDelay: Infinity,
+    });
+    for await (const line of lines) {
+      if (!line) continue;
+      const { id, charge } = entry.parse(JSON.parse(line));
+      charges.set(id, charge);
+    }
+  } finally {
+    await file.close();
+  }
+  let total = 0;
+  for (const amount of charges.values()) total += amount;
+  return total;
+}
+
 export async function loadCursor(
   filename: string,
   binding: string,
@@ -43,6 +78,7 @@ export async function loadCursor(
       memberIndex: 0,
       after: "",
       visited: 0,
+      jevChargedOrReservedUsd: await legacyJevSpend(path.dirname(filename)),
     });
   }
 }
