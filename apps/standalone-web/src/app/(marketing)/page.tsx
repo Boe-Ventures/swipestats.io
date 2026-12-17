@@ -285,22 +285,24 @@ function Funnel() {
 
 /* ----------------------------------------------------------------- testimonials */
 
+// PLACEHOLDER: invented quotes to preview the layout. Replace with real
+// user quotes before this ships; invented testimonials can't go live.
 const quotes = [
   {
-    body: "The detailed activity charts show exactly when I get the most matches. I adjusted my active hours based on the data and saw immediate improvement.",
-    who: "Male, 26 · Sydney",
+    body: "Turns out I'm not unlucky. I just swipe right on everyone.",
+    who: "Male, 27 · Oslo",
   },
   {
-    body: "The profile comparison tool is brilliant. I can see my Tinder and Hinge profiles side by side and track which one performs better.",
-    who: "Male, 29 · London",
+    body: "1,200 matches and 40 real conversations. I might be the problem.",
+    who: "Male, 31 · London",
   },
   {
-    body: "Comparing my stats to the benchmarks helped me set realistic goals. Now I can see where I stand and what to improve.",
+    body: "Seeing where I stand against the benchmarks made my goals a lot more realistic.",
     who: "Male, 31 · Tirana",
   },
   {
-    body: "Love the profile comparison feature. I tested different photo orders across apps and could see which setup got more matches.",
-    who: "Female, 25 · Cape Town",
+    body: "Showed my friends my 2am swipe spike. Huge mistake.",
+    who: "Female, 26 · Sydney",
   },
 ];
 
@@ -311,7 +313,7 @@ function Testimonials() {
         <div className="flex max-w-[720px] flex-col gap-5">
           <p className="ss-label ss-label-rose">From people who uploaded</p>
           <h2 className="ss-title">
-            What people changed after seeing the numbers.
+            What people said when they saw their numbers.
           </h2>
         </div>
         <div className="grid grid-cols-1 gap-10 sm:grid-cols-2 lg:grid-cols-4 lg:gap-8">
