@@ -38,6 +38,10 @@ import type {
   CatalogSubmissionData,
 } from "@/lib/catalog";
 import type { InquiryData, InquiryKind } from "@/lib/inquiries";
+import type {
+  MatchConversationEstimate,
+  RealConversationsStatus,
+} from "@/lib/real-conversations/contract";
 import type { RoastTone } from "@/server/services/roast-tone";
 import type { TopicKey } from "@/server/clients/resend.constants";
 import type { PhotoAnalysis } from "@/lib/photo-analysis";
@@ -867,6 +871,9 @@ export const matchTable = pgTable(
     longestGapHours: t.integer(),
     didMatchReply: t.boolean(),
     lastMessageFrom: t.text(), // 'USER' or 'MATCH'
+    // AI-estimated "real conversation" receipt (server-only; never returned to
+    // public viewers). See src/lib/real-conversations/contract.ts.
+    conversationEstimate: t.jsonb().$type<MatchConversationEstimate>(),
     tinderMatchId: t.text(),
     tinderProfileId: t
       .text()
@@ -1031,6 +1038,20 @@ export const profileMetaTable = pgTable(
     averageMessagesPerConversation: t.doublePrecision(),
     medianMessagesPerConversation: t.integer(), // Robust to outlier conversations
 
+    // "Real conversations": messaged matches whose outgoing thread shows the
+    // other person took part. AI-estimated because exports omit replies.
+    // Every insert starts PENDING (app-side default, so rows that predate the
+    // column stay NULL until the explicit backfill requests them). Each
+    // profile_meta recompute inserts a fresh row, which resets the estimate.
+    // NULL until the owner asks for an estimate from the insights page.
+    realConversationsStatus: t.text().$type<RealConversationsStatus>(),
+    realConversationsCount: t.integer(),
+    realConversationsUnclearCount: t.integer(),
+    realConversationsAttempts: t.integer().default(0).notNull(),
+    realConversationsClaimedAt: t.timestamp(),
+    realConversationsVersion: t.text(),
+    realConversationsComputedAt: t.timestamp(),
+
     computedAt: t.timestamp().notNull(),
   }),
   (table) => [
@@ -1055,6 +1076,14 @@ export const profileMetaTable = pgTable(
     check(
       "profile_meta_conversation_counts",
       sql`${table.conversationCount} >= 0 AND ${table.conversationsWithMessages} >= 0 AND ${table.conversationsWithMessages} <= ${table.conversationCount} AND ${table.ghostedCount} = ${table.conversationCount} - ${table.conversationsWithMessages}`,
+    ),
+    check(
+      "profile_meta_real_conversations",
+      sql`(${table.realConversationsStatus} IS NULL OR ${table.realConversationsStatus} IN ('PENDING', 'RUNNING', 'READY', 'FAILED')) AND (${table.realConversationsStatus} IS DISTINCT FROM 'READY' OR ${table.realConversationsCount} IS NOT NULL) AND (${table.realConversationsCount} IS NULL OR (${table.realConversationsCount} >= 0 AND coalesce(${table.realConversationsUnclearCount}, 0) >= 0 AND ${table.realConversationsCount} + coalesce(${table.realConversationsUnclearCount}, 0) <= ${table.conversationsWithMessages}))`,
+    ),
+    index("profile_meta_real_conversations_queue_idx").on(
+      table.realConversationsStatus,
+      table.computedAt,
     ),
     // Historical imports can contain negative response intervals. Add a check
     // only after those rows and the source calculation have been normalized.

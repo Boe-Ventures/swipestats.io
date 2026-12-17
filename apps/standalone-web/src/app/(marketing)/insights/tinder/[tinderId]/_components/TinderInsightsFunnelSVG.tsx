@@ -19,6 +19,8 @@ interface StageData {
   prevStageHalfWidth?: number; // Half-width of previous stage for path calculation
   isDropout?: boolean; // Dropout stages have lower opacity
   dropoutSide?: "left" | "right"; // Which side the dropout text appears
+  approximate?: boolean; // Estimated values render with a leading "≈"
+  note?: string; // Small caption under the label (e.g. estimate provenance)
 }
 
 interface GlobalMeta {
@@ -27,6 +29,8 @@ interface GlobalMeta {
   swipeLikesTotal: number;
   matchesTotal: number;
   conversationsWithMessages: number;
+  /** AI-estimated two-way conversations; null until the estimate is ready. */
+  realConversations: number | null;
 }
 
 interface CustomData {
@@ -75,6 +79,16 @@ export function TinderInsightsFunnelSVG({
       (globalMeta.conversationsWithMessages ?? 0),
     0,
   );
+  const realConversations = globalMeta.realConversations;
+  const hasRealConversations = realConversations !== null;
+  const notRealConversationTotal = hasRealConversations
+    ? Math.max(
+        (globalMeta.conversationsWithMessages ?? 0) - realConversations,
+        0,
+      )
+    : 0;
+  // Rows below "messaged records" shift down one step when the estimate exists.
+  const rowShift = hasRealConversations ? stageSpacing : 0;
   const maxValue = combinedSwipesTotal || 1; // Avoid division by zero
 
   useLayoutEffect(() => {
@@ -107,6 +121,7 @@ export function TinderInsightsFunnelSVG({
     globalMeta.swipeLikesTotal,
     globalMeta.matchesTotal,
     globalMeta.conversationsWithMessages,
+    realConversations,
     hasCustomData,
     customData?.dateAttended,
     customData?.sleptWithEventually,
@@ -118,16 +133,21 @@ export function TinderInsightsFunnelSVG({
   // For neutral variant: tighter bounds around actual content
   const getViewBoxParams = () => {
     if (variant === "shareable") {
-      return { startY: 0, height: 2000 };
+      return { startY: 0, height: 2000 + rowShift };
     }
     // For neutral variant, crop top and bottom whitespace
     const startY = 220; // Start just above first bubble at Y=300
+    // The estimate row carries a two-line caption, so it needs extra room
+    // when it is the last row.
     if (hasCustomData) {
       // Last row at Y=1580, plus bubble (56) + label (40) + padding (80)
-      return { startY, height: 1756 - startY };
+      return { startY, height: 1756 + rowShift - startY };
     }
-    // Without custom data, last row at Y=1068
-    return { startY, height: 1244 - startY };
+    // Without custom data, last row at Y=1068 (or the estimate row below it)
+    return {
+      startY,
+      height: (hasRealConversations ? 1324 + 210 : 1244) - startY,
+    };
   };
   const { startY: viewBoxStartY, height: viewBoxHeight } = getViewBoxParams();
 
@@ -274,9 +294,51 @@ export function TinderInsightsFunnelSVG({
     });
   }
 
+  // Row 4 (Y=1324): AI-estimated two-way conversations. Exports contain only
+  // the uploader's messages, so this is inferred, never observed, and is
+  // labelled as an estimate wherever it appears.
+  const realConversationsX = 320;
+  const realConversationsWidth = calculateStageWidth(
+    realConversations ?? 0,
+    maxValue,
+    maxWidth,
+  );
+  if (hasRealConversations) {
+    const row4Y = 1324;
+    stages.push({
+      id: "real-conversations",
+      value: realConversations,
+      label: "real conversations",
+      labelPosition: "left",
+      x: realConversationsX,
+      y: row4Y,
+      showPath: true,
+      prevStageX: chatsX,
+      prevStageHalfWidth: chatsWidth / 2,
+      approximate: true,
+      note: "AI estimate from your messages",
+    });
+    if (notRealConversationTotal > 0) {
+      stages.push({
+        id: "not-real-conversation",
+        value: notRealConversationTotal,
+        label: "one-sided or unclear",
+        labelPosition: "right",
+        x: 600,
+        y: row4Y,
+        showPath: true,
+        prevStageX: chatsX,
+        prevStageHalfWidth: chatsWidth / 2,
+        isDropout: true,
+        dropoutSide: "right",
+        approximate: true,
+      });
+    }
+  }
+
   // Self-reported outcome counts can overlap (for example, a relationship can
   // also be a sexual encounter), so they are displayed without residuals.
-  // Row 4 (Y=1324): reported dates - only if custom data exists
+  // Next row: reported dates - only if custom data exists
   if (hasCustomData && customData) {
     const datesWidth = calculateStageWidth(
       customData.dateAttended ?? 0,
@@ -284,7 +346,7 @@ export function TinderInsightsFunnelSVG({
       maxWidth,
     );
     const datesX = 300;
-    const row4Y = 1324;
+    const datesY = 1324 + rowShift;
 
     stages.push({
       id: "dates",
@@ -292,10 +354,12 @@ export function TinderInsightsFunnelSVG({
       label: "dates",
       labelPosition: "left",
       x: datesX,
-      y: row4Y,
+      y: datesY,
       showPath: true,
-      prevStageX: chatsX,
-      prevStageHalfWidth: chatsWidth / 2,
+      prevStageX: hasRealConversations ? realConversationsX : chatsX,
+      prevStageHalfWidth: hasRealConversations
+        ? realConversationsWidth / 2
+        : chatsWidth / 2,
     });
 
     // Row 5 (Y=1580): independently reported outcomes
@@ -303,7 +367,7 @@ export function TinderInsightsFunnelSVG({
     const sexualEncountersValue = customData.sleptWithEventually ?? 0;
     const relationshipsX = 200;
     const sexualEncountersX = 450;
-    const row5Y = 1580;
+    const row5Y = 1580 + rowShift;
 
     stages.push({
       id: "relationships",
@@ -345,6 +409,9 @@ export function TinderInsightsFunnelSVG({
           {combinedSwipesTotal.toLocaleString()} total swipes through match and
           message records. Off-path totals show aggregate records absent from
           the next exported stage.
+          {hasRealConversations
+            ? ` About ${realConversations.toLocaleString()} messaged matches look like two-way conversations. This is an AI estimate from your own messages, because exports do not include replies.`
+            : ""}
         </desc>
 
         <defs>
@@ -439,7 +506,7 @@ export function TinderInsightsFunnelSVG({
             maxValue,
             maxWidth,
           );
-          const numberText = stage.value.toLocaleString();
+          const numberText = `${stage.approximate ? "≈" : ""}${stage.value.toLocaleString()}`;
           const estimatedTextWidth =
             (isTopBubble ? `You swiped ${numberText} times` : numberText)
               .length * 19;
@@ -488,6 +555,7 @@ export function TinderInsightsFunnelSVG({
                         textAnchor="middle"
                         opacity={colors.textDropoutOpacity}
                       >
+                        {stage.approximate ? "≈" : ""}
                         {(stage.value ?? 0).toLocaleString()}
                       </text>
                       <text
@@ -545,7 +613,7 @@ export function TinderInsightsFunnelSVG({
                       fontWeight="bold"
                       textAnchor="middle"
                     >
-                      {(stage.value ?? 0).toLocaleString()}
+                      {numberText}
                     </text>
                   )}
 
@@ -560,6 +628,19 @@ export function TinderInsightsFunnelSVG({
                       opacity={colors.textLabelOpacity}
                     >
                       {stage.label}
+                    </text>
+                  )}
+
+                  {stage.note && (
+                    <text
+                      x={labelBelow ? 0 : bubble.x - 20}
+                      y={labelBelow ? 124 : 74}
+                      fill={colors.textLabel}
+                      fontSize="22"
+                      textAnchor={labelBelow ? "middle" : "end"}
+                      opacity={colors.textLabelOpacity}
+                    >
+                      {stage.note}
                     </text>
                   )}
 
@@ -610,7 +691,7 @@ export function TinderInsightsFunnelSVG({
         {variant === "shareable" && (
           <text
             x="970"
-            y="1970"
+            y={1970 + rowShift}
             fill={colors.textFooter}
             fontSize="14"
             textAnchor="end"
