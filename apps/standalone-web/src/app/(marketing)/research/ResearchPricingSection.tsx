@@ -1,10 +1,10 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useState } from "react";
 import { ArrowRight, Check, ChevronDown, Minus } from "lucide-react";
 import { cn } from "@/components/ui/lib/utils";
 import { useDomain } from "@/domain/react";
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useMutation } from "@tanstack/react-query";
 import { useAnalytics } from "@/contexts/AnalyticsProvider";
 import { marketingButton } from "../_components/marketing-ui";
 
@@ -13,7 +13,6 @@ type Tier = {
   id: string;
   apiTier: "STARTER" | "STANDARD" | "FRESH" | "PREMIUM" | null;
   price: string;
-  quantity?: number;
   description: string;
   features: string[];
   /** Short qualifier shown after the name in the card label. */
@@ -154,12 +153,10 @@ function PlanColumn({
   tier,
   loadingTier,
   onCheckout,
-  children,
 }: {
   tier: Tier;
   loadingTier: string | null;
   onCheckout: (tier: Tier) => void;
-  children?: ReactNode;
 }) {
   return (
     <div className="relative flex min-w-0 flex-col gap-5 p-7 max-sm:p-6">
@@ -177,7 +174,6 @@ function PlanColumn({
         <Price price={tier.price} />
         <p className="ss-body text-[14px] leading-[22px]">{tier.description}</p>
       </div>
-      {children}
       <ul className="m-0 flex flex-1 list-none flex-col gap-2 p-0">
         {tier.features.map((feature) => (
           <li
@@ -265,11 +261,11 @@ const planGroups: { title: string; rows: PlanRow[] }[] = [
     rows: [
       {
         label: "Price",
-        cells: ["$0", "$15", "$50–$600", "$150", "$300", "$1,500+"],
+        cells: ["$0", "$15", "$50", "$150", "$300", "$1,500+"],
       },
       {
         label: "Profiles",
-        cells: ["1", "10", "1,000–12,000", "1,000", "3,000", "5,000+"],
+        cells: ["1", "10", "1,000", "1,000", "3,000", "5,000+"],
       },
       {
         label: "Price / profile",
@@ -406,11 +402,9 @@ function Comparison() {
 }
 
 export function ResearchPricingSection() {
-  const [standardQuantity, setStandardQuantity] = useState(1);
   const [loadingTier, setLoadingTier] = useState<string | null>(null);
   const domain = useDomain();
   const { trackEvent } = useAnalytics();
-  const availability = useQuery(domain.research.availability.queryOptions());
   const createCheckout = useMutation(
     domain.research.createCheckout.mutationOptions({
       onSuccess: (data) => {
@@ -446,28 +440,13 @@ export function ResearchPricingSection() {
     });
     createCheckout.mutate({
       tier: tier.apiTier,
-      quantity: tier.quantity ?? 1,
+      quantity: 1,
       surface: "research_pricing",
     });
   };
 
-  const maxQuantity = availability.data?.maxQuantity ?? 1;
-  const shownTiers = tiers.map((tier) =>
-    tier.id === "standard"
-      ? {
-          ...tier,
-          quantity: standardQuantity,
-          price: `$${50 * standardQuantity}`,
-          features: [
-            `${(1000 * standardQuantity).toLocaleString("en-US")} profiles`,
-            ...tier.features.slice(1),
-          ],
-        }
-      : tier,
-  );
-
-  const plans = shownTiers.filter((tier) => !tier.dark);
-  const academic = shownTiers.find((tier) => tier.dark);
+  const plans = tiers.filter((tier) => !tier.dark);
+  const academic = tiers.find((tier) => tier.dark);
 
   return (
     <section
@@ -494,42 +473,7 @@ export function ResearchPricingSection() {
                 tier={tier}
                 loadingTier={loadingTier}
                 onCheckout={handleCheckout}
-              >
-                {tier.id === "standard" && (
-                  <div className="flex flex-col gap-2">
-                    <label htmlFor="standard-quantity" className="sr-only">
-                      Dataset size
-                    </label>
-                    <select
-                      id="standard-quantity"
-                      value={standardQuantity}
-                      onChange={(event) =>
-                        setStandardQuantity(Number(event.target.value))
-                      }
-                      className="border-border bg-background text-foreground focus-visible:ring-primary/40 h-10 w-full min-w-0 rounded-[10px] border px-3 text-[14px] focus-visible:ring-2 focus-visible:outline-none"
-                    >
-                      {Array.from({ length: 12 }, (_, index) => index + 1).map(
-                        (quantity) => (
-                          <option
-                            key={quantity}
-                            value={quantity}
-                            disabled={quantity > maxQuantity}
-                          >
-                            {(quantity * 1000).toLocaleString("en-US")} profiles
-                            · ${quantity * 50}
-                            {quantity > maxQuantity
-                              ? " (currently unavailable)"
-                              : ""}
-                          </option>
-                        ),
-                      )}
-                    </select>
-                    <p className="ss-body text-[13px] leading-5">
-                      Up to 12,000 profiles from across our upload history.
-                    </p>
-                  </div>
-                )}
-              </PlanColumn>
+              />
             ))}
           </div>
 
