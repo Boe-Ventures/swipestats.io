@@ -1,18 +1,21 @@
-import { spawn } from "node:child_process";
+import { isErrnoException } from "@/lib/utils/guards";
+import { runCodexJson, codexUsageSchema } from "./codex-json";
 import { createHash } from "node:crypto";
 import { mkdir, readFile, writeFile, rename } from "node:fs/promises";
 import path from "node:path";
 import { z } from "zod";
 import {
-  applyQuotedReplacements,
+  applyTextReplacements,
+  resolveQuotedReplacements,
   modelInput,
   REDACTION_SYSTEM_PROMPT,
+  RESEARCH_CONVERSATION_CHAR_LIMIT,
+  RedactionOverlapError,
   replacementsSchema,
   TEXT_REDACTION_VERSION,
-  textProfileSchema,
   type Conversation,
+  textProfileSchema,
 } from "./text-redaction";
-import { isErrnoException } from "@/lib/utils/guards";
 
 const batchSchema = z.object({
   conversations: z.array(
@@ -24,6 +27,10 @@ const batchSchema = z.object({
 });
 
 export function applyCodexBatch(conversations: Conversation[], value: unknown) {
+  return resolveCodexBatch(conversations, value).redacted;
+}
+
+function resolveCodexBatch(conversations: Conversation[], value: unknown) {
   const parsed = batchSchema.parse(value);
   const ids = new Set(parsed.conversations.map((item) => item.id));
   if (
@@ -36,43 +43,107 @@ export function applyCodexBatch(conversations: Conversation[], value: unknown) {
     throw new Error(
       "Codex result must account for every conversation exactly once",
     );
-  const resultsById = new Map(
-    parsed.conversations.map((item) => [item.id, item]),
-  );
-  return conversations.map((conversation) => {
-    const result = resultsById.get(conversation.id);
-    // Unreachable: the ID checks above cover every conversation.
-    if (!result) throw new Error("Codex result is missing a conversation");
-    return applyQuotedReplacements(conversation, result.replacements);
+  const spans = conversations.map((conversation) => {
+    const result = parsed.conversations.find(
+      (item) => item.id === conversation.id,
+    )!;
+    return resolveQuotedReplacements(conversation, result.replacements);
   });
+  return {
+    spans,
+    redacted: conversations.map((conversation, i) =>
+      applyTextReplacements(conversation, spans[i]!),
+    ),
+  };
 }
 
-const codexUsageSchema = z.object({
-  input_tokens: z.number(),
-  cached_input_tokens: z.number(),
-  output_tokens: z.number(),
-});
-
-/** One line of `codex exec --json` output, as far as we read it. */
-const codexEventSchema = z.object({
-  type: z.string(),
-  item: z.object({ type: z.string() }).nullish(),
-  usage: z.unknown().optional(),
-});
-
-/** The `completed.json` checkpoint written after a successful batch. */
 const codexBatchResultSchema = z.object({
   fingerprint: z.string(),
   redacted: textProfileSchema.shape.conversations,
+  spans: z
+    .array(
+      z.array(
+        replacementsSchema.shape.replacements.element
+          .omit({ occurrence: true })
+          .extend({
+            network:
+              replacementsSchema.shape.replacements.element.shape.network.optional(),
+            locationScope:
+              replacementsSchema.shape.replacements.element.shape.locationScope.optional(),
+            category: z.string(),
+            start: z.number().int(),
+            end: z.number().int(),
+          }),
+      ),
+    )
+    .optional(),
   elapsedMs: z.number(),
   usage: codexUsageSchema,
 });
 export type CodexBatchResult = z.infer<typeof codexBatchResultSchema>;
 
+// Retry only completed model responses that fail validation. Provider, quota,
+// filesystem failures remain terminal, with no API fallback.
+export async function validatedCodexBatch(
+  conversations: Conversation[],
+  generate: (
+    attempt: number,
+    feedback?: string,
+  ) => Promise<{
+    response: string;
+    usage: CodexBatchResult["usage"];
+  }>,
+) {
+  if (
+    !conversations.length ||
+    new Set(conversations.map((c) => c.id)).size !== conversations.length
+  )
+    throw new Error("Codex input must contain distinct conversations");
+  const usage = { input_tokens: 0, cached_input_tokens: 0, output_tokens: 0 };
+  let feedback: string | undefined;
+  for (let attempt = 1; attempt <= 3; attempt++) {
+    const generated = await generate(attempt, feedback);
+    for (const key of [
+      "input_tokens",
+      "cached_input_tokens",
+      "output_tokens",
+    ] as const)
+      usage[key] += generated.usage[key];
+    try {
+      return {
+        ...resolveCodexBatch(conversations, JSON.parse(generated.response)),
+        usage,
+      };
+    } catch (cause) {
+      // Only fixed diagnostics enter retry prompts; parser errors may contain
+      // private text. Keep the redaction policy and strict acceptance unchanged.
+      feedback =
+        cause instanceof RedactionOverlapError
+          ? 'Previous response selected overlapping spans. occurrence counts ALL literal substring matches, including matches inside longer usernames. Example: in "sample_user2 ig, sample_user snap", "sample_user2" has occurrence 0, but the separate "sample_user" has occurrence 1 because occurrence 0 is inside "sample_user2". Recheck each quote and occurrence so spans do not overlap. Do not omit a distinct identifying value to avoid the error. Return the complete corrected batch.'
+          : "Previous response failed validation. Recheck every conversation ID, message ID and exact quote occurrence. Return the complete corrected batch.";
+      if (attempt === 3)
+        throw new Error(
+          "Codex result failed validation after 3 attempts; no result accepted. Inspect private logs.",
+          { cause },
+        );
+      console.warn(
+        JSON.stringify({
+          event: "codex-validation-retry",
+          attempt,
+          maxAttempts: 3,
+          conversations: conversations.length,
+        }),
+      );
+    }
+  }
+  throw new Error("Unreachable Codex retry state");
+}
+
 export function createCodexTextRedactor(options: {
   outputDirectory: string;
   model?: string;
   reasoning?: "low" | "medium" | "high";
+  includeSpans?: boolean;
 }) {
   const model = options.model ?? "gpt-6.1-terra";
   const reasoning = options.reasoning ?? "medium";
@@ -83,12 +154,15 @@ export function createCodexTextRedactor(options: {
     schema: z.toJSONSchema(batchSchema),
     model,
     reasoning,
+    ...(options.includeSpans ? { spanResultsVersion: 1 } : {}),
   };
   async function redactBatch(conversations: Conversation[]) {
-    if (JSON.stringify(modelInput(conversations)).length > 60000)
-      throw new Error(
-        "Codex batch exceeds 60000 characters; keep conversations intact",
-      );
+    const charLimit =
+      model === "gpt-6.1-terra" && conversations.length === 1
+        ? RESEARCH_CONVERSATION_CHAR_LIMIT
+        : 60_000;
+    if (JSON.stringify(modelInput(conversations)).length > charLimit)
+      throw new Error(`Codex input exceeds ${charLimit} JSON characters`);
     const fingerprint = createHash("sha256")
       .update(JSON.stringify({ configuration, conversations }))
       .digest("hex");
@@ -101,146 +175,42 @@ export function createCodexTextRedactor(options: {
       );
       if (cached.fingerprint !== fingerprint)
         throw new Error("Codex checkpoint mismatch");
+      if (options.includeSpans && !cached.spans)
+        throw new Error("Codex checkpoint is missing validated spans");
       return { ...cached, cached: true };
     } catch (error) {
       if (!isErrnoException(error) || error.code !== "ENOENT") throw error;
     }
-    const schemaPath = path.join(directory, "schema.json");
-    const resultPath = path.join(directory, "response.json");
-    await writeFile(schemaPath, JSON.stringify(configuration.schema), {
-      mode: 0o600,
-    });
-    await writeFile(resultPath, "", { mode: 0o600 });
-    const prompt = `${REDACTION_SYSTEM_PROMPT}\nReturn one result for EVERY supplied conversation, including an empty replacements list when appropriate. Never mix context between conversations. Do not use tools, inspect files or execute commands. Only classify the supplied data and return schema-conforming JSON.\nCONVERSATION DATA:\n${JSON.stringify(modelInput(conversations))}`;
-    // Keep subscription authentication, but never pass application/API credentials.
-    const env = {
-      NODE_ENV: process.env.NODE_ENV ?? "development",
-      ...Object.fromEntries(
-        [
-          "PATH",
-          "HOME",
-          "TMPDIR",
-          "CODEX_HOME",
-          "LANG",
-          "SSL_CERT_FILE",
-          "SSL_CERT_DIR",
-          "NIX_SSL_CERT_FILE",
-          "HTTPS_PROXY",
-          "HTTP_PROXY",
-          "ALL_PROXY",
-          "NO_PROXY",
-          "https_proxy",
-          "http_proxy",
-          "all_proxy",
-          "no_proxy",
-          "WS_PROXY",
-          "WSS_PROXY",
-          "ws_proxy",
-          "wss_proxy",
-          "CODEX_NETWORK_PROXY_ACTIVE",
-          "CODEX_SANDBOX_NETWORK_DISABLED",
-        ].flatMap((key): [string, string][] => {
-          const value = process.env[key];
-          return value === undefined ? [] : [[key, value]];
-        }),
-      ),
-    };
     const started = Date.now();
-    const child = spawn(
-      "codex",
-      [
-        "exec",
-        "--ephemeral",
-        "--ignore-user-config",
-        "--skip-git-repo-check",
-        "--sandbox",
-        "read-only",
-        "--disable",
-        "shell_tool",
-        "--color",
-        "never",
-        "--json",
-        "--model",
-        model,
-        "--config",
-        `model_reasoning_effort="${reasoning}"`,
-        "--config",
-        'forced_login_method="chatgpt"',
-        "--config",
-        'model_provider="openai"',
-        "--config",
-        'approval_policy="never"',
-        "--output-schema",
-        schemaPath,
-        "--output-last-message",
-        resultPath,
-        "--cd",
-        directory,
-        "-",
-      ],
-      { env, stdio: ["pipe", "pipe", "pipe"] },
-    );
-    let stdout = "";
-    let stderr = "";
-    let timedOut = false;
-    child.stdout.on("data", (data: Buffer) => {
-      stdout += data.toString();
-    });
-    child.stderr.on("data", (data: Buffer) => {
-      stderr += data.toString();
-    });
-    child.stdin.on("error", () => undefined);
-    child.stdin.end(prompt);
-    const timeout = setTimeout(() => {
-      timedOut = true;
-      child.kill("SIGKILL");
-    }, 180000);
-    let code: number | null;
-    try {
-      code = await new Promise<number | null>((resolve, reject) => {
-        child.on("error", reject);
-        child.on("close", resolve);
-      });
-    } finally {
-      clearTimeout(timeout);
-    }
-    await writeFile(path.join(directory, "events.jsonl"), stdout, {
-      mode: 0o600,
-    });
-    await writeFile(path.join(directory, "stderr.log"), stderr, {
-      mode: 0o600,
-    });
-    if (timedOut || code !== 0)
-      throw new Error(
-        `Codex ${timedOut ? "timed out" : `exited ${code}`}; inspect private logs. No API fallback.`,
-      );
-    const events = stdout
-      .split("\n")
-      .filter(Boolean)
-      .map((line) => codexEventSchema.parse(JSON.parse(line)));
-    if (
-      events.some(
-        (event) =>
-          event.item &&
-          !["agent_message", "reasoning"].includes(event.item.type),
-      )
-    )
-      throw new Error("Unexpected Codex tool activity; inspect private logs");
-    const completed = events
-      .slice()
-      .reverse()
-      .find((event) => event.type === "turn.completed");
-    const usage = codexUsageSchema.safeParse(completed?.usage);
-    if (!usage.success) throw new Error("Codex did not report completed usage");
-    const redacted = applyCodexBatch(
+    const validated = await validatedCodexBatch(
       conversations,
-      JSON.parse(await readFile(resultPath, "utf8")),
+      async (_attempt, feedback) => {
+        const requestSchema = z.object({
+          conversations: z
+            .array(
+              z.object({
+                id: z.enum(conversations.map((c) => c.id)),
+                replacements: replacementsSchema.shape.replacements,
+              }),
+            )
+            .length(conversations.length),
+        });
+        const prompt = `${REDACTION_SYSTEM_PROMPT}\nReturn exactly ${conversations.length} results, one for EVERY supplied conversation, including an empty replacements list when appropriate. Never mix context between conversations. Classify the supplied data and return schema-conforming JSON.\nRequired conversation IDs: ${JSON.stringify(conversations.map((c) => c.id))}. ${feedback ?? ""}\nCONVERSATION DATA:\n${JSON.stringify(modelInput(conversations))}`;
+        return runCodexJson({
+          directory,
+          prompt,
+          schema: z.toJSONSchema(requestSchema),
+          model,
+          reasoning,
+        });
+      },
     );
     const result: CodexBatchResult = {
       fingerprint,
-      redacted,
+      redacted: validated.redacted,
+      ...(options.includeSpans ? { spans: validated.spans } : {}),
       elapsedMs: Date.now() - started,
-      usage: usage.data,
+      usage: validated.usage,
     };
     await writeFile(`${checkpoint}.partial`, JSON.stringify(result), {
       mode: 0o600,
@@ -252,10 +222,7 @@ export function createCodexTextRedactor(options: {
     configuration,
     redactBatch,
     async redact(conversation: Conversation) {
-      const [redacted] = (await redactBatch([conversation])).redacted;
-      // applyCodexBatch returns exactly one result per input conversation.
-      if (!redacted) throw new Error("Codex returned no redaction");
-      return redacted;
+      return (await redactBatch([conversation])).redacted[0]!;
     },
   };
 }

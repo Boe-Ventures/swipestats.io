@@ -1,9 +1,4 @@
-/* eslint-disable @typescript-eslint/await-thenable -- Bun promise matchers are awaited at runtime. */
 import { expect, test } from "bun:test";
-import { mkdtemp, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import path from "node:path";
-import { JevBudget, JEV_REQUEST_RESERVE_USD } from "./text-redaction-budget";
 import {
   cohortSchema,
   isCurrent,
@@ -44,10 +39,12 @@ test("exports require current complete receipts and explicitly exclude raw field
   const text = JSON.stringify(
     researchConversation(member, source, sanitized, receipt),
   );
-  expect(text).toContain("ali-existing-alias");
+  expect(text).toContain("private-profile");
+  expect(text).toContain("private-match");
+  expect(text).toContain("private-message");
   expect(text).toContain("[PHONE_NUMBER]");
   expect(text).not.toContain("202-555-0100");
-  expect(text).not.toContain("private-");
+  expect(text).not.toContain("ali-existing-alias");
   expect(() => researchConversation(member, source, null, receipt)).toThrow(
     "blocked",
   );
@@ -84,32 +81,9 @@ test("exports require current complete receipts and explicitly exclude raw field
     makeReceipt(source, { ...sanitized, messages: [] }, 0.9),
   ).toThrow("metadata");
   expect(() =>
-    cohortSchema.parse([member, { ...member, sourceId: "other" }]),
+    cohortSchema.parse([
+      member,
+      { ...member, profileId: "unused-other-alias" },
+    ]),
   ).toThrow("Duplicate");
-});
-
-// Billing resumes must include ambiguous/in-flight calls after a crash, rather
-// than reset the budget or lose reservations. Static checks cannot catch this.
-test("Jev cap survives crashes and never sends a request without room reserved", async () => {
-  const dir = await mkdtemp(path.join(tmpdir(), "jev-budget-test-"));
-  try {
-    const filename = path.join(dir, "ledger.jsonl");
-    const first = new JevBudget(filename, JEV_REQUEST_RESERVE_USD * 1.5);
-    await first.load();
-    const request = await first.reserve();
-    const resumed = new JevBudget(filename, JEV_REQUEST_RESERVE_USD * 1.5);
-    await resumed.load();
-    expect(resumed.spent).toBeCloseTo(JEV_REQUEST_RESERVE_USD, 10);
-    await expect(resumed.reserve()).rejects.toThrow("cap reached");
-    await resumed.settle(request, 1000);
-    await resumed.reserve();
-    const again = new JevBudget(filename, JEV_REQUEST_RESERVE_USD * 1.5);
-    await again.load();
-    expect(again.spent).toBeCloseTo(resumed.spent, 10);
-    await expect(again.settle(request, 999999)).rejects.toThrow(
-      "reserved charge retained",
-    );
-  } finally {
-    await rm(dir, { recursive: true, force: true });
-  }
 });

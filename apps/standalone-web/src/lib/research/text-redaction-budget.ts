@@ -1,83 +1,73 @@
-import { open, readFile } from "node:fs/promises";
-import { z } from "zod";
 import { isErrnoException } from "@/lib/utils/guards";
+import { HINT_INSTRUCTIONS, type ReviewHints } from "./text-review-hints";
+import { z } from "zod";
 import {
+  COMPACT_JEV_SCREEN_CHAR_THRESHOLD,
   JEV_INPUT_USD_PER_MILLION,
   JEV_SCREENING_POLICY,
   modelInput,
   type Conversation,
 } from "./text-redaction";
-import { digest, TEXT_PIPELINE } from "./text-redaction-state";
+import { TEXT_PIPELINE } from "./text-redaction-state";
 
 // A single Noul request has a documented 32k per-question context limit.
 // Reserve the whole limit before sending, including ambiguous failures. Never
 // enable long context here without updating this bound and the budget tests.
 export const JEV_REQUEST_RESERVE_USD =
   (32768 * JEV_INPUT_USD_PER_MILLION) / 1e6;
-type Event = { id: string; charge: number };
+// One cumulative number, persisted by the caller in cursor.json. No ledger.
 export class JevBudget {
-  private charges = new Map<string, number>();
-  private total = 0;
+  private changes = Promise.resolve();
   constructor(
-    private file: string,
+    private total: number,
     readonly cap = 30,
+    private save: (total: number) => Promise<void> = async () => undefined,
   ) {
-    if (!Number.isFinite(cap) || cap <= 0 || cap > 30)
-      throw new Error("Jev cap must be greater than zero and at most $30");
-  }
-  async load() {
-    this.charges.clear();
-    this.total = 0;
-    try {
-      const lines = (await readFile(this.file, "utf8"))
-        .split("\n")
-        .filter(Boolean);
-      for (const line of lines) {
-        const entry = z
-          .object({ id: z.string(), charge: z.number().nonnegative() })
-          .parse(JSON.parse(line));
-        this.total += entry.charge - (this.charges.get(entry.id) ?? 0);
-        this.charges.set(entry.id, entry.charge);
-      }
-    } catch (error) {
-      if (!isErrnoException(error) || error.code !== "ENOENT") throw error;
-    }
+    if (
+      !Number.isFinite(total) ||
+      total < 0 ||
+      !Number.isFinite(cap) ||
+      cap <= 0 ||
+      cap > 30
+    )
+      throw new Error("Invalid Jev total or cap");
   }
   get spent() {
     return this.total;
   }
-  private async record(event: Event) {
-    const file = await open(this.file, "a", 0o600);
-    try {
-      await file.writeFile(JSON.stringify(event) + "\n");
-      await file.sync();
-    } finally {
-      await file.close();
-    }
-    this.total += event.charge - (this.charges.get(event.id) ?? 0);
-    this.charges.set(event.id, event.charge);
+  private change(delta: number) {
+    const next = this.changes.then(async () => {
+      const total = Math.max(0, this.total + delta);
+      if (total > this.cap) throw new Error("Jev budget cap reached");
+      await this.save(total);
+      this.total = total;
+    });
+    this.changes = next.catch(() => undefined);
+    return next;
   }
   async reserve() {
-    if (this.spent + JEV_REQUEST_RESERVE_USD > this.cap)
-      throw new Error(
-        "Jev budget cap reached; resume after reviewing the usage ledger",
-      );
-    const id = crypto.randomUUID();
-    await this.record({ id, charge: JEV_REQUEST_RESERVE_USD });
-    return id;
+    // Persist the maximum charge before sending, then refund the difference on
+    // success. A crash keeps the small conservative charge in the same cursor.
+    await this.change(JEV_REQUEST_RESERVE_USD);
+    return JEV_REQUEST_RESERVE_USD;
   }
-  async settle(id: string, inputTokens: number) {
+  async settle(reserved: number, inputTokens: number) {
     if (
-      !this.charges.has(id) ||
+      reserved !== JEV_REQUEST_RESERVE_USD ||
       !Number.isInteger(inputTokens) ||
       inputTokens < 0 ||
       inputTokens > 32768
     )
       throw new Error("Unexpected Jev usage; reserved charge retained");
-    await this.record({
-      id,
-      charge: (inputTokens * JEV_INPUT_USD_PER_MILLION) / 1e6,
-    });
+    await this.change(
+      (inputTokens * JEV_INPUT_USD_PER_MILLION) / 1e6 - reserved,
+    );
+  }
+}
+
+export class JevContextLimitError extends Error {
+  constructor() {
+    super("Jev context limit exceeded; reserved charge retained");
   }
 }
 
@@ -91,7 +81,7 @@ function isTransient(error: unknown): boolean {
   if (error instanceof JevHttpError)
     return [408, 429, 500, 502, 503, 504].includes(error.status);
   if (!(error instanceof Error)) return false;
-  const code = (error as NodeJS.ErrnoException).code;
+  const code = isErrnoException(error) ? error.code : undefined;
   return (
     error.name === "TimeoutError" ||
     [
@@ -121,6 +111,7 @@ export async function screenWithBudget(
   apiKey: string,
   dependencies: {
     fetch?: (...args: Parameters<typeof fetch>) => ReturnType<typeof fetch>;
+    hints?: ReviewHints;
     sleep?: (milliseconds: number) => Promise<void>;
   } = {},
 ) {
@@ -128,6 +119,20 @@ export async function screenWithBudget(
   const sleep =
     dependencies.sleep ??
     ((ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)));
+  const input = modelInput([conversation], dependencies.hints);
+  const state =
+    JSON.stringify(input).length > COMPACT_JEV_SCREEN_CHAR_THRESHOLD
+      ? {
+          messages: input[0]!.messages.map(
+            ({ content, messageType, reviewHint }) =>
+              reviewHint
+                ? { content, messageType, reviewHint }
+                : messageType === "TEXT"
+                  ? content
+                  : [messageType, content],
+          ),
+        }
+      : input;
   for (let attempt = 0; attempt < 5; attempt++) {
     // Each retry may have reached the provider. Retain failed reservations and
     // reserve separately before another request, including after a restart.
@@ -142,18 +147,26 @@ export async function screenWithBudget(
         },
         body: JSON.stringify({
           model: TEXT_PIPELINE.jev,
-          state: modelInput([conversation]),
+          state,
           questions: {
             contains_identifiers: {
               type: "noul",
-              instructions: JEV_SCREENING_POLICY,
+              instructions: dependencies.hints
+                ? JEV_SCREENING_POLICY + "\n" + HINT_INSTRUCTIONS
+                : JEV_SCREENING_POLICY,
             },
           },
         }),
         signal: AbortSignal.timeout(60000),
       });
       if (!response.ok) {
-        await response.body?.cancel().catch(() => undefined);
+        if (response.status === 400) {
+          const body = await response.text().catch(() => "");
+          if (body.includes("max_tokens_exceeded"))
+            throw new JevContextLimitError();
+        } else {
+          await response.body?.cancel().catch(() => undefined);
+        }
         throw new JevHttpError(response.status);
       }
       value = screenResponse.parse(await response.json());
@@ -176,12 +189,9 @@ export async function screenWithBudget(
       await sleep(delayMs);
       continue;
     }
-    // Ledger/validation failures must stop the worker, not trigger another call.
+    // Accounting/validation failures stop the worker, rather than repeat a call.
     await budget.settle(id, value.usage.input_tokens);
-    return {
-      inputDigest: digest(conversation),
-      score: value.answers.contains_identifiers.noul,
-    };
+    return value.answers.contains_identifiers.noul;
   }
   throw new Error("Jev retry limit reached");
 }
