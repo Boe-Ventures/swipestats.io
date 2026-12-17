@@ -59,7 +59,7 @@ await mock.module("@/server/db", () => ({
 const dir = mkdtempSync(join(tmpdir(), "research-manual-test-"));
 try {
   const { exportProfiles } =
-    await import("@/scripts/llm-analysis/export-research-dataset");
+    await import("@/scripts/research/experiments/private-export");
   const output = join(dir, "test.jsonl");
   await exportProfiles(["stable-profile"], output);
   const text = readFileSync(output, "utf8");
@@ -72,7 +72,7 @@ try {
   };
   expect(record.profile.tinderId).toBe("stable-profile");
   expect(record.profile.bio).toBe("Research bio");
-  // Same shape consumed by anonymizeProfile; raw input does not require DB redaction.
+  // Private research input retains the original messages.
   const conversations = record.matches.filter((m) => m.messages.length > 0);
   expect(conversations[0]?.match.id).toBe("stable-match");
   expect(conversations[0]?.messages[0]?.content).toBe("Research message");
