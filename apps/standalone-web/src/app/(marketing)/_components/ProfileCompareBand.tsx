@@ -20,6 +20,10 @@ const PHOTOS = {
     alt: "Portrait in New York, face blurred",
   },
   dog: { src: "/demo/profile-photo-4.jpg", alt: "With a dog, face blurred" },
+  group: {
+    src: "/demo/profile-photo-5.jpg",
+    alt: "A group of six friends on a beach, faces blurred",
+  },
 } as const;
 
 type Photo = (typeof PHOTOS)[keyof typeof PHOTOS];
@@ -29,7 +33,7 @@ const VERSIONS = [
     tag: "A · today",
     active: false,
     position: "min-[1180px]:left-[270px]",
-    photos: [PHOTOS.sunset, PHOTOS.marina, PHOTOS.dog, PHOTOS.portrait],
+    photos: [PHOTOS.group, PHOTOS.sunset, PHOTOS.marina, PHOTOS.portrait],
     prompt: "I'm looking for",
     answer: "Someone who is up for anything.",
   },
@@ -46,8 +50,8 @@ const VERSIONS = [
 const NOTES = [
   {
     key: "A · 01",
-    title: "The opener hides your face.",
-    body: "Backlit and far away. A match can't tell who you are.",
+    title: "Don't open with a group.",
+    body: "Six people, one of them you. A match has to guess which.",
     position:
       "min-[1180px]:left-[10px] min-[1180px]:top-[120px] min-[1180px]:text-right",
   },

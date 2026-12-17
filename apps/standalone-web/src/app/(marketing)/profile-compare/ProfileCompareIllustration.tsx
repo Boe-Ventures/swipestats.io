@@ -31,6 +31,10 @@ const PHOTOS = {
     alt: "Portrait in New York, face blurred",
   },
   dog: { src: "/demo/profile-photo-4.jpg", alt: "With a dog, face blurred" },
+  group: {
+    src: "/demo/profile-photo-5.jpg",
+    alt: "A group of six friends on a beach, faces blurred",
+  },
 } as const;
 
 type Photo = (typeof PHOTOS)[keyof typeof PHOTOS];
@@ -40,7 +44,7 @@ const VERSIONS = [
     name: "Version A",
     note: "Today",
     active: false,
-    photos: [PHOTOS.sunset, PHOTOS.marina, PHOTOS.dog, PHOTOS.portrait],
+    photos: [PHOTOS.group, PHOTOS.sunset, PHOTOS.marina, PHOTOS.portrait],
     prompt: "I'm looking for",
     answer: "Someone who is up for anything.",
   },
