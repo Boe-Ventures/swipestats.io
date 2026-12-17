@@ -55,8 +55,8 @@ export const REAL_CONVERSATIONS_STATUSES = [
 ] as const;
 /**
  * Lifecycle of the profile-level estimate on `profile_meta`.
- * NULL means "never requested" (rows that predate the feature); only the
- * explicit backfill moves those rows to PENDING.
+ * NULL means "never requested". Only the owner's request from the insights
+ * page (or the explicit operator backfill) moves a row to PENDING.
  */
 export type RealConversationsStatus =
   (typeof REAL_CONVERSATIONS_STATUSES)[number];

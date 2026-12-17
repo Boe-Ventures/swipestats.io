@@ -1043,10 +1043,8 @@ export const profileMetaTable = pgTable(
     // Every insert starts PENDING (app-side default, so rows that predate the
     // column stay NULL until the explicit backfill requests them). Each
     // profile_meta recompute inserts a fresh row, which resets the estimate.
-    realConversationsStatus: t
-      .text()
-      .$type<RealConversationsStatus>()
-      .$defaultFn(() => "PENDING"),
+    // NULL until the owner asks for an estimate from the insights page.
+    realConversationsStatus: t.text().$type<RealConversationsStatus>(),
     realConversationsCount: t.integer(),
     realConversationsUnclearCount: t.integer(),
     realConversationsAttempts: t.integer().default(0).notNull(),

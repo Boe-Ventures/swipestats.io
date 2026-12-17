@@ -16,6 +16,7 @@ import { Label } from "@/components/ui/label";
 import { toast } from "@/components/ui/toast";
 import { useTheme } from "@/components/ui/theme";
 import { useTinderProfile } from "../TinderProfileProvider";
+import { RealConversationsPrompt } from "../../../_shared/RealConversationsPrompt";
 import { useDomain } from "@/domain/react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { type FunnelVariant } from "./funnel-colors";
@@ -27,7 +28,7 @@ export function TinderInsightsFunnel({
 }: {
   variant?: FunnelVariant;
 } = {}) {
-  const { profile, meta, tinderId, readonly } = useTinderProfile();
+  const { profile, meta, tinderId, readonly, isOwner } = useTinderProfile();
   const domain = useDomain();
   const { resolvedTheme } = useTheme();
 
@@ -99,9 +100,6 @@ export function TinderInsightsFunnel({
     combinedSwipesTotal,
     realConversations: readyRealConversationsCount(meta),
   };
-  const estimatingRealConversations =
-    meta.realConversationsStatus === "PENDING" ||
-    meta.realConversationsStatus === "RUNNING";
 
   const customData = customDataQuery.data;
   const hasCustomData = customData && (customData.dateAttended ?? 0) > 0;
@@ -158,11 +156,14 @@ export function TinderInsightsFunnel({
               matches where your messages suggest the other person replied,
               estimated by AI from your own messages.
             </p>
-          ) : estimatingRealConversations ? (
-            <p className="text-muted-foreground mx-6 mt-4 text-center text-xs">
-              Estimating real conversations from your messages. This can take a
-              few minutes after an upload.
-            </p>
+          ) : isOwner ? (
+            <RealConversationsPrompt
+              provider="TINDER"
+              profileId={tinderId}
+              status={meta.realConversationsStatus}
+              conversationsWithMessages={meta.conversationsWithMessages}
+              className="mx-6 mt-4"
+            />
           ) : null}
 
           {!hasCustomData && (

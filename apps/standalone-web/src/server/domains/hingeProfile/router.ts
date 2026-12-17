@@ -2,7 +2,6 @@ import {
   uploadLocation,
   captureUploadLocation,
 } from "@/server/services/user/location.service";
-import { scheduleRealConversationEstimate } from "@/server/services/real-conversations/real-conversations.service";
 import { getHingeComparisonProfile } from "@/server/services/hinge/hinge-comparison.service";
 import { summarizeHingeCsvActivity } from "@/lib/hinge/csv-activity";
 import { DomainError } from "@/server/domains/error";
@@ -283,10 +282,6 @@ const hingeProfileProcedures = {
           sessionId: ctx.session.session.id,
         });
         if (preparedUpload.committedProfile) {
-          scheduleRealConversationEstimate(
-            "HINGE",
-            preparedUpload.committedProfile.hingeId,
-          );
           await captureUploadLocation(
             ctx.session.user.id,
             detectedLocation,
@@ -375,7 +370,6 @@ const hingeProfileProcedures = {
           );
         }
 
-        scheduleRealConversationEstimate("HINGE", result.profile.hingeId);
         await captureUploadLocation(
           ctx.session.user.id,
           detectedLocation,
@@ -429,10 +423,6 @@ const hingeProfileProcedures = {
           sessionId: ctx.session.session.id,
         });
         if (preparedUpload.committedProfile) {
-          scheduleRealConversationEstimate(
-            "HINGE",
-            preparedUpload.committedProfile.hingeId,
-          );
           await captureUploadLocation(
             ctx.session.user.id,
             detectedLocation,
@@ -507,7 +497,6 @@ const hingeProfileProcedures = {
           });
         }
 
-        scheduleRealConversationEstimate("HINGE", result.profile.hingeId);
         await captureUploadLocation(
           ctx.session.user.id,
           detectedLocation,
@@ -562,10 +551,6 @@ const hingeProfileProcedures = {
           sessionId: ctx.session.session.id,
         });
         if (preparedUpload.committedProfile) {
-          scheduleRealConversationEstimate(
-            "HINGE",
-            preparedUpload.committedProfile.hingeId,
-          );
           await captureUploadLocation(
             ctx.session.user.id,
             detectedLocation,
@@ -647,7 +632,6 @@ const hingeProfileProcedures = {
             });
           }
 
-          scheduleRealConversationEstimate("HINGE", result.profile.hingeId);
           await captureUploadLocation(
             ctx.session.user.id,
             detectedLocation,
@@ -700,7 +684,6 @@ const hingeProfileProcedures = {
           consentWork: input.consentWork ?? true,
         });
 
-        scheduleRealConversationEstimate("HINGE", result.profile.hingeId);
         await captureUploadLocation(
           ctx.session.user.id,
           detectedLocation,

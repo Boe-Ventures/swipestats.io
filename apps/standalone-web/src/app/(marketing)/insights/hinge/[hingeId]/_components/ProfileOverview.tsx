@@ -7,6 +7,7 @@ import {
   BadgeCheck,
 } from "lucide-react";
 import { useHingeInsights } from "../HingeInsightsProvider";
+import { RealConversationsPrompt } from "../../../_shared/RealConversationsPrompt";
 import { getWeMetStats } from "@/lib/types/hinge-profile";
 import { readyRealConversationsCount } from "@/lib/real-conversations/contract";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
@@ -43,7 +44,7 @@ function StatItem({
 }
 
 export function ProfileOverview({ className }: { className?: string }) {
-  const { profile, meta, hingeId } = useHingeInsights();
+  const { profile, meta, hingeId, isOwner } = useHingeInsights();
 
   if (!profile) {
     return <div>Loading...</div>;
@@ -123,6 +124,15 @@ export function ProfileOverview({ className }: { className?: string }) {
           />
           <StatItem label="We Met" value={weMetStats.yes.toString()} />
         </div>
+
+        {isOwner && meta && (
+          <RealConversationsPrompt
+            provider="HINGE"
+            profileId={hingeId}
+            status={meta.realConversationsStatus}
+            conversationsWithMessages={meta.conversationsWithMessages}
+          />
+        )}
 
         {/* Profile Period - Compact */}
         {meta && (

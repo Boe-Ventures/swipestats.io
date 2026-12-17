@@ -5,6 +5,7 @@ import { env } from "@/env";
 import {
   REAL_CONVERSATION_VERSION,
   type MatchConversationEstimate,
+  type RealConversationsStatus,
 } from "@/lib/real-conversations/contract";
 import { db } from "@/server/db";
 import { matchTable, messageTable, profileMetaTable } from "@/server/db/schema";
@@ -336,28 +337,67 @@ async function findMetaId(
   return row?.id ?? null;
 }
 
-/**
- * Kick off the estimate after an upload without delaying the response. The
- * hourly cron picks up anything this misses (cold kill, missing key, errors).
- */
-export function scheduleRealConversationEstimate(
+export type RealConversationsState = {
+  status: RealConversationsStatus | null;
+  count: number | null;
+  unclear: number | null;
+  conversationsWithMessages: number;
+};
+
+/** The estimate state for one profile, or null when it has no profile_meta. */
+export async function readRealConversationsState(
   provider: RealConversationProvider,
   profileId: string,
-) {
-  // Without a key the estimate cannot run; the row stays PENDING for the cron.
-  if (!env.ANTHROPIC_API_KEY) return;
-  const job = (async () => {
-    const metaId = await findMetaId(provider, profileId);
-    if (!metaId) return;
-    await estimateRealConversationsForMeta({ metaId, budgetMs: 600_000 });
-  })().catch((error: unknown) => {
-    console.error("[real-conversations] scheduled estimate crashed", error);
-  });
-  try {
-    waitUntil(job);
-  } catch {
-    // Outside a Vercel request context the promise simply runs detached.
+): Promise<RealConversationsState | null> {
+  const column =
+    provider === "TINDER"
+      ? profileMetaTable.tinderProfileId
+      : profileMetaTable.hingeProfileId;
+  const [row] = await db
+    .select({
+      status: profileMetaTable.realConversationsStatus,
+      count: profileMetaTable.realConversationsCount,
+      unclear: profileMetaTable.realConversationsUnclearCount,
+      conversationsWithMessages: profileMetaTable.conversationsWithMessages,
+    })
+    .from(profileMetaTable)
+    .where(eq(column, profileId))
+    .limit(1);
+  return row ?? null;
+}
+
+export function realConversationsAvailable() {
+  return Boolean(env.ANTHROPIC_API_KEY);
+}
+
+/**
+ * The owner asked for an estimate: mark it PENDING and run it after the
+ * response. Callers must have checked ownership. A READY or in-flight estimate
+ * is left alone, so repeated clicks never pay twice. The hourly cron picks up
+ * a job that dies before it finishes.
+ */
+export async function requestRealConversationEstimate(
+  provider: RealConversationProvider,
+  profileId: string,
+): Promise<RealConversationsState | null> {
+  const metaId = await findMetaId(provider, profileId);
+  if (!metaId) return null;
+  await requestRealConversationEstimates([metaId]);
+  const state = await readRealConversationsState(provider, profileId);
+  if (state?.status === "PENDING") {
+    const job = estimateRealConversationsForMeta({
+      metaId,
+      budgetMs: 600_000,
+    }).catch((error: unknown) => {
+      console.error("[real-conversations] requested estimate crashed", error);
+    });
+    try {
+      waitUntil(job);
+    } catch {
+      // Outside a Vercel request context the promise simply runs detached.
+    }
   }
+  return state;
 }
 
 /** Profiles waiting for an estimate, oldest recompute first. */
@@ -401,7 +441,7 @@ export async function processPendingRealConversations(input: {
   return { requested: metaIds.length, ...counts };
 }
 
-/** Backfill helper: request estimates for rows that predate the feature. */
+/** Mark rows as requested (unrequested or failed only); used by the owner request and the backfill. */
 export async function requestRealConversationEstimates(metaIds: string[]) {
   if (metaIds.length === 0) return 0;
   const updated = await db

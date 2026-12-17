@@ -24,6 +24,7 @@ import { consentRouter } from "./consent/router";
 import { catalogRouter } from "./catalog/router";
 import { inquiryRouter } from "./inquiry/router";
 import { swipeRankRouter } from "./swipeRank/router";
+import { realConversationsRouter } from "./realConversations/router";
 import type { RouterClient } from "@orpc/server";
 
 /**
@@ -58,6 +59,7 @@ export const domainRouter = {
   catalog: catalogRouter,
   inquiry: inquiryRouter,
   swipeRank: swipeRankRouter,
+  realConversations: realConversationsRouter,
 };
 
 export type DomainRouter = typeof domainRouter;

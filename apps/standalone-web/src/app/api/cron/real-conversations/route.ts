@@ -6,10 +6,10 @@ export const dynamic = "force-dynamic";
 export const maxDuration = 800;
 
 /**
- * Safety net for the post-upload estimate: finishes profiles whose
- * waitUntil job was cut short, failed, or ran without an API key. Only
- * PENDING rows are processed, so profiles that predate the feature (NULL
- * status) are never estimated without the explicit backfill.
+ * Safety net for owner-requested estimates: finishes profiles whose waitUntil
+ * job was cut short or failed. Only PENDING rows (or stale RUNNING claims) are
+ * processed, so a profile is never estimated unless its owner asked (or an
+ * operator ran the explicit backfill).
  */
 export async function GET(request: Request) {
   const cronSecret = process.env.CRON_SECRET;
