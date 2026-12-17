@@ -1,8 +1,15 @@
 import type { Metadata } from "next";
+import Image from "next/image";
 import Link from "next/link";
 import { ArrowRight, Check } from "lucide-react";
 
 import { cn } from "@/components/ui/lib/utils";
+import { SwipeStatsMark } from "@/components/ui/SwipeStatsMark";
+import {
+  PROFILE_ROAST_LENS_KEYS,
+  PROFILE_ROAST_LENSES,
+  type ProfileRoastLensKey,
+} from "@/lib/ai/profile-roast-lenses";
 import { marketingOgImage } from "@/lib/og-images";
 import { FaqList } from "../_components/FaqList";
 import { marketingButton } from "../_components/marketing-ui";
@@ -71,19 +78,11 @@ const faqs = [
   },
   {
     q: "What is free, and what is paid?",
-    a: "You can start a comparison and arrange profile variants for free. AI profile roasts and feedback require SwipeStats Plus or Elite; the editor shows the upgrade options before you generate them.",
+    a: "You can start a comparison and arrange profile variants for free. AI profile roasts and feedback require SwipeStats Plus or Elite.",
   },
   {
     q: "Will my profile be public?",
-    a: "Your comparison starts private. Publishing a comparison or sharing an AI roast is a separate choice. Review what you are sharing before you publish a link.",
-  },
-  {
-    q: "Does this update my dating apps?",
-    a: "No. This is a workspace for planning and reviewing your profile. You decide which changes to make, then apply them in the dating app yourself.",
-  },
-  {
-    q: "Does this tell me which version will get more matches?",
-    a: "No. Comparing layouts and getting AI feedback can help you make a more informed choice, but neither measures how people will respond. There is no guaranteed match increase or live A/B test on your dating apps.",
+    a: "Your comparison starts private. Publishing a comparison or sharing an AI roast is a separate choice.",
   },
 ];
 
@@ -98,7 +97,7 @@ const steps = [
   },
   {
     title: "Choose what to change",
-    body: "Compare the versions, get an optional AI second opinion, then update your dating app when you are ready.",
+    body: "Compare the versions, get roasted if you dare, and keep the one that feels like you.",
   },
 ];
 
@@ -245,27 +244,100 @@ function HowItWorks() {
   );
 }
 
+// The verdict line each lens opens with, in the format its rubric asks for.
+const LENS_VERDICTS: Partial<Record<ProfileRoastLensKey, string>> = {
+  buildwithareum: "Areum Checklist: 6/10",
+  datingbyblaine: "Blaine Lens: dateable but vague",
+  kelseywonderlin: "Kelsey Lens: secure but vague",
+  davidmeessen: "David Lens: polished but cold",
+  jamiedate: "Jamie Lens: car selfie tax",
+};
+
+const creatorLenses = PROFILE_ROAST_LENS_KEYS.flatMap((key) => {
+  const lens = PROFILE_ROAST_LENSES[key];
+  const verdict = LENS_VERDICTS[key];
+  return lens.imageSrc && verdict ? [{ key, lens, verdict }] : [];
+});
+
+const lensCard =
+  "flex min-w-0 flex-col gap-4 rounded-[18px] border border-white/10 bg-white/[0.04] p-6";
+
 function AiFeedback() {
   return (
     <section className="ss-ink dark py-28 max-[720px]:py-16">
-      <div className="ss-wrap flex flex-wrap gap-x-24 gap-y-14">
-        <div className="flex max-w-[520px] min-w-0 flex-[1_1_380px] flex-col gap-6">
-          <p className="ss-label text-primary!">
-            Optional AI feedback · Plus &amp; Elite
-          </p>
-          <h2 className="ss-title">A second opinion with something to say.</h2>
+      <div className="ss-wrap flex flex-col gap-14">
+        <div className="flex max-w-[640px] flex-col gap-6">
+          <p className="ss-label text-primary!">AI roasts · Plus &amp; Elite</p>
+          <h2 className="ss-title">Pick who roasts your profile.</h2>
           <p className="ss-body">
-            Get an AI profile roast that looks at your photos, prompts, and bio
-            together. Use the suggestions that sound like you. Leave the rest.
+            Run your photos, prompts and bio through a dating creator&apos;s own
+            rubric, or let the SwipeStats roast choose the heat. Keep what
+            sounds like you.
           </p>
           <div>
-            <StartLink placement="ai">Start with my profile</StartLink>
+            <StartLink placement="ai">Roast my profile</StartLink>
           </div>
-          <p className="ss-mono m-0 text-xs text-(--ink-muted-foreground)">
-            Comparison is free to start. AI feedback is a paid feature.
-          </p>
         </div>
-        <div className="ss-cells min-w-0 flex-[1_1_420px] grid-cols-1">
+
+        <ul className="m-0 grid list-none grid-cols-1 gap-3 p-0 sm:grid-cols-2 lg:grid-cols-3">
+          <li className={lensCard}>
+            <div className="flex items-center gap-3">
+              <SwipeStatsMark tile className="size-12 shrink-0" />
+              <div className="min-w-0">
+                <p className="m-0 font-semibold">SwipeStats Roast</p>
+                <p className="ss-mono m-0 text-xs text-(--ink-muted-foreground)">
+                  Pick your heat
+                </p>
+              </div>
+            </div>
+            <p className="ss-body m-0">
+              A read across your photos, prompts and bio, as kind or as brutal
+              as you ask for.
+            </p>
+            <div className="mt-auto flex flex-wrap gap-2">
+              {["Helpful", "Mild", "Spicy"].map((heat) => (
+                <span
+                  key={heat}
+                  className={cn(
+                    "ss-mono rounded-full border px-2.5 py-1 text-[11px] uppercase",
+                    heat === "Spicy"
+                      ? "border-primary/40 bg-primary/15 text-primary"
+                      : "border-white/15 text-(--ink-muted-foreground)",
+                  )}
+                >
+                  {heat}
+                </span>
+              ))}
+            </div>
+          </li>
+          {creatorLenses.map(({ key, lens, verdict }) => (
+            <li key={key} className={lensCard}>
+              <div className="flex items-center gap-3">
+                <Image
+                  src={lens.imageSrc!}
+                  alt={lens.creatorName}
+                  width={48}
+                  height={48}
+                  className="size-12 shrink-0 rounded-full object-cover ring-1 ring-white/15"
+                />
+                <div className="min-w-0">
+                  <p className="m-0 truncate font-semibold">
+                    {lens.creatorName}
+                  </p>
+                  <p className="ss-mono m-0 truncate text-xs text-(--ink-muted-foreground)">
+                    {lens.handle}
+                  </p>
+                </div>
+              </div>
+              <p className="ss-body m-0">{lens.blurb}</p>
+              <p className="ss-mono mt-auto self-start rounded-md border border-white/10 bg-black/30 px-2.5 py-1.5 text-[12px] text-white">
+                {verdict}
+              </p>
+            </li>
+          ))}
+        </ul>
+
+        <div className="ss-cells min-w-0 grid-cols-1 md:grid-cols-3">
           {roastPoints.map((point) => (
             <div key={point.title} className="flex flex-col gap-2 px-8 py-7">
               <h3 className="ss-heading text-[19px]">{point.title}</h3>
@@ -288,8 +360,7 @@ function Privacy() {
         <div className="flex min-w-0 flex-[1_1_420px] flex-col gap-4">
           <p className="ss-lede">
             Comparisons start private. You choose whether to publish a
-            comparison or share a roast. Nothing changes on Tinder or Hinge
-            until you make the change there yourself.
+            comparison or share a roast.
           </p>
           <Link href="/privacy" className="ss-link">
             How SwipeStats handles your data →

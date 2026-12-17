@@ -86,7 +86,7 @@ export default function Footer() {
         <hr className="ss-rule" />
         <div className="flex flex-wrap items-center justify-between gap-x-8 gap-y-4">
           <p className="ss-mono text-ink-muted-foreground m-0 text-[13px]">
-            © 2026 Boe Ventures AS · Made in Norway by{" "}
+            © 2026 Boe Ventures AS · Made with 🔥 in Norway by{" "}
             <Link
               href="https://instagram.com/kristianeboe"
               target="_blank"

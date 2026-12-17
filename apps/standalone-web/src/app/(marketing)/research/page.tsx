@@ -314,9 +314,8 @@ function Demo() {
             <h2 className="ss-title">A glimpse of what&apos;s inside.</h2>
           </div>
           <p className="ss-body max-w-[440px]">
-            Explore analytics for an example profile. Purchased datasets contain
-            the fields listed above; this interface shows analyses you can build
-            from dating-app exports.
+            Explore analytics for an example profile, built from the same fields
+            that ship in every dataset.
           </p>
         </div>
         {/* the real, data-driven insights (same charts that ship) */}
@@ -589,7 +588,7 @@ const faqs = [
   },
   {
     q: "Can I use this for commercial projects?",
-    a: "Yes. The Standard tier and above include full commercial-use rights. Blog posts, YouTube videos, paid research, or any commercial purpose are covered. Check your tier for specifics.",
+    a: "Yes. The Standard tier and above include full commercial-use rights. Blog posts, YouTube videos, paid research, or any commercial purpose are covered.",
   },
   {
     q: "Can I publish research using this data?",
