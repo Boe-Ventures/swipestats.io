@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowRight, Check, Download, Minus } from "lucide-react";
-import { cn } from "@/components/ui/lib/utils";
+import { ArrowRight, Download } from "lucide-react";
 import { GridBg, marketingButton } from "../_components/marketing-ui";
 import { FaqList } from "../_components/FaqList";
 import { InsightsShowcase } from "../InsightsShowcase";
@@ -433,136 +432,6 @@ function UseCases() {
   );
 }
 
-/* ---------------------------------------------------------------- comparison */
-
-const planCols = [
-  "Free sample",
-  "Starter",
-  "Standard",
-  "Fresh",
-  "Premium",
-  "Academic",
-];
-const POPULAR_COL = 3;
-
-const planRows: { label: string; cells: (string | boolean)[] }[] = [
-  {
-    label: "Price",
-    cells: ["$0", "$15", "$50–$600", "$150", "$300", "$1,500+"],
-  },
-  {
-    label: "Profiles",
-    cells: ["1", "10", "1,000–12,000", "1,000", "3,000", "5,000+"],
-  },
-  {
-    label: "Price / profile",
-    cells: ["$0", "$1.50", "$0.05", "$0.15", "$0.10", "$0.30"],
-  },
-  {
-    label: "Data recency",
-    cells: ["Sample", "Mixed", "Mixed", "Newest", "Newest", "By request"],
-  },
-  {
-    label: "Support",
-    cells: [false, "Email", "Email", "Priority", "Priority", "Priority"],
-  },
-  {
-    label: "Commercial use",
-    cells: [false, false, true, true, true, true],
-  },
-  {
-    label: "Publication rights",
-    cells: [false, false, true, true, true, true],
-  },
-  {
-    label: "Student distribution",
-    cells: [false, false, false, false, false, true],
-  },
-];
-
-function PlanCell({ value }: { value: string | boolean }) {
-  if (value === true)
-    return (
-      <>
-        <Check className="text-primary mx-auto size-4" aria-hidden />
-        <span className="sr-only">Included</span>
-      </>
-    );
-  if (value === false)
-    return (
-      <>
-        <Minus
-          className="text-muted-foreground/60 mx-auto size-4"
-          aria-hidden
-        />
-        <span className="sr-only">Not included</span>
-      </>
-    );
-  return (
-    <span className={cn(value === "Priority" && "text-primary font-semibold")}>
-      {value}
-    </span>
-  );
-}
-
-function Comparison() {
-  return (
-    <section className="pb-28 max-[720px]:pb-16">
-      <div className="ss-wrap flex flex-col gap-6">
-        <h3 className="ss-heading">Every plan, side by side</h3>
-        <div
-          className="border-border relative overflow-x-auto rounded-2xl border"
-          role="region"
-          aria-label="Plan comparison"
-          tabIndex={0}
-        >
-          <table className="w-full min-w-[760px] border-collapse text-[14px]">
-            <thead>
-              <tr>
-                <th className="bg-muted border-border sticky left-0 z-[1] border-b px-[18px] py-3.5 text-left">
-                  <span className="sr-only">Feature</span>
-                </th>
-                {planCols.map((c, i) => (
-                  <th
-                    key={c}
-                    scope="col"
-                    className={cn(
-                      "bg-muted border-border border-b px-[18px] py-3.5 text-center text-[13px] font-semibold whitespace-nowrap",
-                      i === POPULAR_COL && "text-primary",
-                    )}
-                  >
-                    {c}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {planRows.map((r) => (
-                <tr key={r.label} className="group">
-                  <th
-                    scope="row"
-                    className="bg-background group-hover:bg-muted border-border sticky left-0 z-[1] border-b px-[18px] py-3.5 text-left font-semibold whitespace-nowrap group-last:border-b-0"
-                  >
-                    {r.label}
-                  </th>
-                  {r.cells.map((c, i) => (
-                    <td
-                      key={i}
-                      className="ss-mono group-hover:bg-muted text-muted-foreground border-border border-b px-[18px] py-3.5 text-center text-[13px] whitespace-nowrap group-last:border-b-0"
-                    >
-                      <PlanCell value={c} />
-                    </td>
-                  ))}
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </div>
-    </section>
-  );
-}
-
 /* ---------------------------------------------------------------- faq */
 
 const faqs = [
@@ -632,7 +501,6 @@ export default function ResearchPage() {
       <Demo />
       <UseCases />
       <ResearchPricingSection />
-      <Comparison />
       <Faq />
     </>
   );
