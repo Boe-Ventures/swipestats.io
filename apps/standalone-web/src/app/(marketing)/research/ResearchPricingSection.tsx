@@ -30,8 +30,6 @@ const tiers: Tier[] = [
     apiTier: "STANDARD",
     price: "$99",
     description: "The go-to for creators, journalists and researchers.",
-    badge: "Most popular",
-    popular: true,
     features: [
       "1,000 profiles from every year",
       "Commercial use",
@@ -46,7 +44,8 @@ const tiers: Tier[] = [
     apiTier: "PREMIUM",
     price: "$499",
     description: "The newest data, at a size that holds up statistically.",
-    badge: "Newest data",
+    badge: "Recommended",
+    popular: true,
     features: [
       "3,000 newest profiles",
       "Commercial use",
@@ -217,7 +216,7 @@ function AcademicBand({
 /* --------------------------------------------------------- comparison */
 
 const planCols = ["Free sample", "Standard", "Premium", "Academic"];
-const POPULAR_COL = 1;
+const POPULAR_COL = 2;
 
 type PlanRow = { label: string; cells: (string | boolean)[] };
 
