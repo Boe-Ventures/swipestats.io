@@ -457,7 +457,7 @@ const faqs = [
   },
   {
     q: "How recent is the data?",
-    a: "Starter and Standard mix timeframes. Fresh and Premium ship the most recent profiles available. Academic packages can request specific periods. A delivered snapshot stays fixed for reproducible analysis; later refreshes are arranged separately. New profiles continue to arrive in SwipeStats.",
+    a: "Standard mixes profiles from every year. Premium ships the newest profiles available. Academic packages can request specific periods. A delivered snapshot stays fixed for reproducible analysis; later refreshes are arranged separately. New profiles continue to arrive in SwipeStats.",
   },
   {
     q: "How do I cite this in research?",

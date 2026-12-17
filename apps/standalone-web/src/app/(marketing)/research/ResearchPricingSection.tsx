@@ -7,11 +7,12 @@ import { useDomain } from "@/domain/react";
 import { useMutation } from "@tanstack/react-query";
 import { useAnalytics } from "@/contexts/AnalyticsProvider";
 import { marketingButton } from "../_components/marketing-ui";
+import type { PURCHASABLE_DATASET_TIERS } from "@/lib/validators";
 
 type Tier = {
   name: string;
   id: string;
-  apiTier: "STARTER" | "STANDARD" | "FRESH" | "PREMIUM" | null;
+  apiTier: (typeof PURCHASABLE_DATASET_TIERS)[number] | null;
   price: string;
   description: string;
   features: string[];
@@ -24,47 +25,18 @@ type Tier = {
 
 const tiers: Tier[] = [
   {
-    name: "Starter",
-    id: "starter",
-    apiTier: "STARTER",
-    price: "$15",
-    description: "Test your hypothesis with real data.",
-    features: [
-      "10 profiles",
-      "Email support",
-      "Personal use",
-      "Great for small projects",
-    ],
-    cta: "Buy dataset",
-  },
-  {
     name: "Standard",
     id: "standard",
     apiTier: "STANDARD",
-    price: "$50",
-    description: "The go-to for creators and researchers.",
-    badge: "Best value",
-    features: [
-      "1,000 profiles",
-      "Commercial use",
-      "Publication rights",
-      "$0.05 / profile",
-    ],
-    cta: "Buy dataset",
-  },
-  {
-    name: "Fresh",
-    id: "fresh",
-    apiTier: "FRESH",
-    price: "$150",
-    description: "The most recent data available.",
+    price: "$99",
+    description: "The go-to for creators, journalists and researchers.",
     badge: "Most popular",
     popular: true,
     features: [
-      "1,000 newest profiles",
-      "Priority support",
-      "Commercial + publication",
-      "Latest dating trends",
+      "1,000 profiles from every year",
+      "Commercial use",
+      "Publication rights",
+      "Email support",
     ],
     cta: "Buy dataset",
   },
@@ -72,13 +44,14 @@ const tiers: Tier[] = [
     name: "Premium",
     id: "premium",
     apiTier: "PREMIUM",
-    price: "$300",
-    description: "Serious research with statistical significance.",
+    price: "$499",
+    description: "The newest data, at a size that holds up statistically.",
+    badge: "Newest data",
     features: [
       "3,000 newest profiles",
+      "Commercial use",
+      "Publication rights",
       "Priority support",
-      "Deep market analysis",
-      "Commercial + publication",
     ],
     cta: "Buy dataset",
   },
@@ -86,14 +59,14 @@ const tiers: Tier[] = [
     name: "Academic",
     id: "academic",
     apiTier: null,
-    price: "From $1,500",
-    description: "A dataset scoped to your study, prepared with our team.",
+    price: "From $1,999",
+    description: "The full dataset for your study, prepared with our team.",
     badge: "Institutions",
     dark: true,
     features: [
-      "5,000+ profiles",
+      "The full dataset, 12,000+ profiles",
       "Dated read-only database snapshot",
-      "Custom fields and time periods",
+      "Distribution to your students",
       "Help working with the data",
     ],
     cta: "Discuss your study",
@@ -243,15 +216,8 @@ function AcademicBand({
 
 /* --------------------------------------------------------- comparison */
 
-const planCols = [
-  "Free sample",
-  "Starter",
-  "Standard",
-  "Fresh",
-  "Premium",
-  "Academic",
-];
-const POPULAR_COL = 3;
+const planCols = ["Free sample", "Standard", "Premium", "Academic"];
+const POPULAR_COL = 1;
 
 type PlanRow = { label: string; cells: (string | boolean)[] };
 
@@ -259,43 +225,25 @@ const planGroups: { title: string; rows: PlanRow[] }[] = [
   {
     title: "The data",
     rows: [
-      {
-        label: "Price",
-        cells: ["$0", "$15", "$50", "$150", "$300", "$1,500+"],
-      },
-      {
-        label: "Profiles",
-        cells: ["1", "10", "1,000", "1,000", "3,000", "5,000+"],
-      },
-      {
-        label: "Price / profile",
-        cells: ["$0", "$1.50", "$0.05", "$0.15", "$0.10", "$0.30"],
-      },
+      { label: "Price", cells: ["$0", "$99", "$499", "$1,999+"] },
+      { label: "Profiles", cells: ["1", "1,000", "3,000", "12,000+"] },
       {
         label: "Data recency",
-        cells: ["Sample", "Mixed", "Mixed", "Newest", "Newest", "By request"],
+        cells: ["Sample", "Every year", "Newest", "Full history"],
+      },
+      {
+        label: "Database snapshot",
+        cells: [false, false, false, true],
       },
     ],
   },
   {
     title: "License and support",
     rows: [
-      {
-        label: "Commercial use",
-        cells: [false, false, true, true, true, true],
-      },
-      {
-        label: "Publication rights",
-        cells: [false, false, true, true, true, true],
-      },
-      {
-        label: "Student distribution",
-        cells: [false, false, false, false, false, true],
-      },
-      {
-        label: "Support",
-        cells: [false, "Email", "Email", "Priority", "Priority", "Priority"],
-      },
+      { label: "Commercial use", cells: [false, true, true, true] },
+      { label: "Publication rights", cells: [false, true, true, true] },
+      { label: "Student distribution", cells: [false, false, false, true] },
+      { label: "Support", cells: [false, "Email", "Priority", "Priority"] },
     ],
   },
 ];
@@ -341,7 +289,7 @@ function Comparison() {
         aria-label="Plan comparison"
         tabIndex={0}
       >
-        <table className="w-full min-w-[760px] border-collapse text-[14px]">
+        <table className="w-full min-w-[560px] border-collapse text-[14px]">
           <thead>
             <tr>
               <th className="bg-muted border-border sticky left-0 z-[1] border-b px-[18px] py-3.5 text-left">
@@ -440,7 +388,6 @@ export function ResearchPricingSection() {
     });
     createCheckout.mutate({
       tier: tier.apiTier,
-      quantity: 1,
       surface: "research_pricing",
     });
   };
@@ -466,7 +413,7 @@ export function ResearchPricingSection() {
         </div>
 
         <div className="flex flex-col gap-4">
-          <div className="ss-cells grid-cols-1 sm:grid-cols-2 xl:grid-cols-4">
+          <div className="ss-cells grid-cols-1 md:grid-cols-2">
             {plans.map((tier) => (
               <PlanColumn
                 key={tier.id}

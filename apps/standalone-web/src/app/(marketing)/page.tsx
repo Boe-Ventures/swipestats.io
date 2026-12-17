@@ -340,19 +340,19 @@ function Testimonials() {
 
 const tiers = [
   {
-    label: "Starter",
-    price: "$15",
-    body: "10 profiles to test the data model.",
-  },
-  {
-    label: "Standard · best value",
-    price: "$50",
+    label: "Standard",
+    price: "$99",
     body: "1,000 profiles with commercial and publication rights.",
   },
   {
+    label: "Premium",
+    price: "$499",
+    body: "The 3,000 newest profiles, ready to publish.",
+  },
+  {
     label: "Academic",
-    price: "$1,500",
-    body: "5,000+ profiles, scoped to your study.",
+    price: "$1,999",
+    body: "The full dataset, scoped to your study.",
   },
 ];
 

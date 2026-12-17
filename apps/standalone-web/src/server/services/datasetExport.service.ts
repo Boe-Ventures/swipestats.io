@@ -1,4 +1,4 @@
-import { and, desc, eq, sql, gte, inArray } from "drizzle-orm";
+import { and, desc, eq, sql, inArray } from "drizzle-orm";
 import { put } from "@vercel/blob";
 import { createGzip } from "node:zlib";
 import { PassThrough, Readable, Transform } from "node:stream";
@@ -334,54 +334,26 @@ export async function* streamDatasetJsonl({
  * Get random profiles for dataset export
  */
 async function getRandomProfiles(count: number, recency: "MIXED" | "RECENT") {
-  const whereCondition =
-    recency === "RECENT"
-      ? gte(
-          tinderProfileTable.createdAt,
-          new Date(Date.now() - 6 * 30 * 24 * 60 * 60 * 1000),
-        )
-      : undefined;
-
+  // RECENT means the newest uploads, however far back that reaches.
   return db
     .select()
     .from(tinderProfileTable)
-    .where(and(eq(tinderProfileTable.computed, false), whereCondition))
+    .where(eq(tinderProfileTable.computed, false))
     .orderBy(
       recency === "RECENT" ? desc(tinderProfileTable.createdAt) : sql`RANDOM()`,
     )
     .limit(count);
 }
 
-export async function assertDatasetAvailability(
-  tier: DatasetTier,
-  quantity: number,
-) {
+export async function assertDatasetAvailability(tier: DatasetTier) {
   const product = DATASET_PRODUCTS[tier];
   const [row] = await db
     .select({ count: sql<number>`count(*)::int` })
     .from(tinderProfileTable)
-    .where(
-      and(
-        eq(tinderProfileTable.computed, false),
-        product.recency === "RECENT"
-          ? gte(
-              tinderProfileTable.createdAt,
-              new Date(Date.now() - 6 * 30 * 24 * 60 * 60 * 1000),
-            )
-          : undefined,
-      ),
-    );
-  if ((row?.count ?? 0) < product.profileCount * quantity) {
+    .where(eq(tinderProfileTable.computed, false));
+  if ((row?.count ?? 0) < product.profileCount) {
     throw new Error(
       "This dataset size is currently unavailable. Please choose a smaller package or contact support.",
     );
   }
-}
-
-export async function getStandardDatasetAvailability() {
-  const [row] = await db
-    .select({ count: sql<number>`count(*)::int` })
-    .from(tinderProfileTable)
-    .where(eq(tinderProfileTable.computed, false));
-  return { maxQuantity: Math.min(12, Math.floor((row?.count ?? 0) / 1000)) };
 }
