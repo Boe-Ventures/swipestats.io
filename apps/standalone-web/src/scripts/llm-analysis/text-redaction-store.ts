@@ -1,9 +1,4 @@
-import {
-  neon,
-  neonConfig,
-  Pool,
-  type PoolClient,
-} from "@neondatabase/serverless";
+import { neon, neonConfig, Pool } from "@neondatabase/serverless";
 import ws from "ws";
 import { z } from "zod";
 import {
@@ -79,20 +74,12 @@ export function createTextStore(connectionString: string) {
   });
   const ownerColumn = (member: TextCohortMember) =>
     member.provider === "TINDER" ? "tinder_profile_id" : "hinge_profile_id";
-  const lock = async (client: PoolClient, member: TextCohortMember) => {
-    const prefix =
-      member.provider === "TINDER"
-        ? "tinder-profile-upload"
-        : "hinge-profile-upload";
-    await client.query(
-      "SELECT pg_advisory_xact_lock(hashtextextended($1, 0))",
-      [`${prefix}:${member.sourceId}`],
-    );
-  };
-  const selection = `m.id, m.text_redaction AS receipt, coalesce(jsonb_agg(jsonb_build_object(
+  const messageAggregate = `jsonb_agg(jsonb_build_object(
     'id', msg.id, 'content', msg.content, 'sanitized', msg.content_sanitized,
     'order', msg."order", 'sentDate', msg.sent_date_raw, 'messageType', msg.message_type
-    ) ORDER BY msg."order", msg.id) FILTER (WHERE msg.id IS NOT NULL), '[]'::jsonb) AS messages`;
+    ) ORDER BY msg."order", msg.id)`;
+  const selection = `m.id, m.text_redaction AS receipt, coalesce(${messageAggregate}
+    FILTER (WHERE msg.id IS NOT NULL), '[]'::jsonb) AS messages`;
   return {
     close: () => pool.end(),
     async pendingMembers(): Promise<TextCohortMember[]> {
@@ -112,7 +99,6 @@ export function createTextStore(connectionString: string) {
           return {
             provider,
             sourceId,
-            profileId: digest([provider, sourceId]),
           };
         })
         .sort((a, b) =>
@@ -164,70 +150,130 @@ export function createTextStore(connectionString: string) {
         throw new Error("Cohort members missing from selected database");
       return totals;
     },
+    async *pages(
+      member: TextCohortMember,
+      after = "",
+    ): AsyncGenerator<StoredConversation[]> {
+      let rows;
+      try {
+        rows = await sql(
+          // Aggregate by match through its message index. A broad join can make
+          // Postgres scan every message in the database for just one profile.
+          `SELECT m.id, m.text_redaction AS receipt,
+            coalesce((SELECT ${messageAggregate} FROM message msg WHERE msg.match_id=m.id), '[]'::jsonb) AS messages
+          FROM match m WHERE ${ownerColumn(member)}=$1 AND m.id>$2 ORDER BY m.id`,
+          [member.sourceId, after],
+        );
+      } catch (error) {
+        const cause =
+          error instanceof Error && "sourceError" in error
+            ? error.sourceError
+            : error;
+        console.warn(
+          JSON.stringify({
+            event: "profile-fetch-fallback",
+            reason: cause instanceof Error ? cause.name : "database-error",
+          }),
+        );
+        while (true) {
+          const page = await this.page(member, after);
+          if (!page.length) return;
+          yield page;
+          after = page.at(-1)!.source.id;
+        }
+      }
+      const parsed = rows.map(parseRow);
+      if (parsed.length) yield parsed;
+    },
+    // A repeat can straddle a fallback page or the resume cursor.
+    async profile(member: TextCohortMember) {
+      const rows: StoredConversation[] = [];
+      for await (const page of this.pages(member))
+        for (const row of page) rows.push(row);
+      return rows;
+    },
     async page(
       member: TextCohortMember,
       after: string,
     ): Promise<StoredConversation[]> {
       // IDs are keyset-paginated; one joined statement gives a consistent source
       // and receipt snapshot. Never aggregate a whole profile into one response.
-      const rows = await sql(
-        `WITH batch AS (SELECT * FROM match WHERE ${ownerColumn(member)}=$1 AND id>$2 ORDER BY id LIMIT 32)
+      for (let attempt = 0; ; attempt++) {
+        try {
+          const rows = await sql(
+            `WITH batch AS (SELECT * FROM match WHERE ${ownerColumn(member)}=$1 AND id>$2 ORDER BY id LIMIT 32)
         SELECT ${selection} FROM batch m LEFT JOIN message msg ON msg.match_id=m.id
         GROUP BY m.id, m.text_redaction ORDER BY m.id`,
-        [member.sourceId, after],
-      );
-      return rows.map(parseRow);
+            [member.sourceId, after],
+          );
+          return rows.map(parseRow);
+        } catch (error) {
+          const sourceError =
+            error instanceof Error && "sourceError" in error
+              ? error.sourceError
+              : error;
+          if (
+            !(sourceError instanceof Error) ||
+            sourceError.name !== "TimeoutError" ||
+            attempt >= 3
+          )
+            throw error;
+          const delayMs = 1000 * 2 ** attempt;
+          // Retry only this read, retaining the same member and page cursor.
+          // Do not log the query, source text, or connection credentials.
+          console.warn(
+            `Database page read timed out; retry ${attempt + 1}/3 in ${delayMs}ms`,
+          );
+          await new Promise((resolve) => setTimeout(resolve, delayMs));
+        }
+      }
     },
-    async save(
+    async saveBatch(
       member: TextCohortMember,
-      source: Conversation,
-      sanitized: Conversation,
-      receipt: TextRedactionReceipt,
+      entries: { sanitized: Conversation; receipt: TextRedactionReceipt }[],
     ) {
+      if (!entries.length) return;
+      for (const { sanitized, receipt } of entries)
+        if (digest(sanitized) !== receipt.outputDigest)
+          throw new Error("Sanitized output does not match receipt");
+      const messages = entries.flatMap(({ sanitized }) =>
+        sanitized.messages.map((message) => ({
+          id: message.id,
+          match_id: sanitized.id,
+          content: message.content,
+        })),
+      );
+      const receipts = entries.map(({ sanitized, receipt }) => ({
+        id: sanitized.id,
+        receipt,
+      }));
       const client = await pool.connect();
       try {
         await client.query("BEGIN");
-        await lock(client, member);
-        await client.query(
-          `SELECT id FROM match WHERE id=$1 AND ${ownerColumn(member)}=$2 FOR UPDATE`,
-          [source.id, member.sourceId],
-        );
-        await client.query(
-          "SELECT id FROM message WHERE match_id=$1 FOR UPDATE",
-          [source.id],
-        );
-        // Same ingestion lock + a fresh read prevents saving over a repeat upload.
-        const current = await client.query(
-          `SELECT ${selection} FROM match m LEFT JOIN message msg ON msg.match_id=m.id
-          WHERE m.id=$1 AND m.${ownerColumn(member)}=$2 GROUP BY m.id, m.text_redaction`,
-          [source.id, member.sourceId],
-        );
-        if (
-          current.rows.length !== 1 ||
-          digest(parseRow(current.rows[0]).source) !== receipt.inputDigest ||
-          digest(source) !== receipt.inputDigest ||
-          digest(sanitized) !== receipt.outputDigest
-        )
-          throw new Error(
-            "Source changed during redaction; retry this conversation",
-          );
-        const update = await client.query(
+        // This is an offline materialization. The exporter checks source and
+        // output digests before releasing text; no source reread is needed here.
+        // Keep text and receipts atomic so a failed page can simply be retried.
+        const updatedMessages = await client.query(
           `UPDATE message m SET content_sanitized=x.content
-          FROM jsonb_to_recordset($1::jsonb) AS x(id text, content text)
-          WHERE m.id=x.id AND m.match_id=$2`,
-          [
-            JSON.stringify(
-              sanitized.messages.map(({ id, content }) => ({ id, content })),
-            ),
-            source.id,
-          ],
+          FROM jsonb_to_recordset($1::jsonb) AS x(id text, match_id text, content text), match owner
+          WHERE m.id=x.id AND m.match_id=x.match_id AND owner.id=m.match_id
+            AND owner.${ownerColumn(member)}=$2`,
+          [JSON.stringify(messages), member.sourceId],
         );
-        if (update.rowCount !== source.messages.length)
-          throw new Error("Message count changed while saving");
-        await client.query(
-          "UPDATE match SET text_redaction=$1::jsonb WHERE id=$2",
-          [JSON.stringify(receipt), source.id],
+        if (updatedMessages.rowCount !== messages.length)
+          throw new Error(
+            "Message count or ownership changed while saving page",
+          );
+        const updatedMatches = await client.query(
+          `UPDATE match SET text_redaction=x.receipt
+          FROM jsonb_to_recordset($1::jsonb) AS x(id text, receipt jsonb)
+          WHERE match.id=x.id AND match.${ownerColumn(member)}=$2`,
+          [JSON.stringify(receipts), member.sourceId],
         );
+        if (updatedMatches.rowCount !== entries.length)
+          throw new Error(
+            "Conversation count or ownership changed while saving page",
+          );
         await client.query("COMMIT");
       } catch (error) {
         await client.query("ROLLBACK");

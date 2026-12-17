@@ -63,6 +63,7 @@
     "test:hinge:postgres": "bun scripts/test-hinge-ownership-postgres.ts",
     "test:love-stories:postgres": "bun scripts/test-love-stories-postgres.ts",
     "privacy:benchmark-text-codex": "bun run src/scripts/llm-analysis/benchmark-text-codex.ts",
+    "privacy:audit-research-text": "bun run src/scripts/llm-analysis/audit-research-text.ts",
     "privacy:research-text": "bun run src/scripts/llm-analysis/process-research-text.ts",
     "dev:local": "node scripts/local-dev.mjs local",
     "dev:shared": "node scripts/local-dev.mjs shared",

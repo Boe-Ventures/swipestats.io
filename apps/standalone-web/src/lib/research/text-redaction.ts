@@ -1,3 +1,4 @@
+import type { ReviewHints } from "./text-review-hints";
 import { createHash } from "node:crypto";
 import { generateText, Output } from "ai";
 import { anthropic } from "@ai-sdk/anthropic";
@@ -89,7 +90,7 @@ type QuoteReplacement = Omit<ModelReplacement, "locationScope" | "network"> & {
   locationScope?: ModelReplacement["locationScope"];
   network?: ModelReplacement["network"];
 };
-type Replacement = Omit<QuoteReplacement, "occurrence" | "category"> & {
+export type Replacement = Omit<QuoteReplacement, "occurrence" | "category"> & {
   category: string;
   start: number;
   end: number;
@@ -105,15 +106,26 @@ export function textInputDigest(profile: TextProfile) {
   return createHash("sha256").update(JSON.stringify(profile)).digest("hex");
 }
 
-export function modelInput(conversations: Conversation[]) {
+export const COMPACT_JEV_SCREEN_CHAR_THRESHOLD = 60_000;
+export const RESEARCH_CONVERSATION_CHAR_LIMIT = 120_000;
+
+export function modelInput(conversations: Conversation[], hints?: ReviewHints) {
   return conversations.map((conversation) => ({
     id: conversation.id,
     messages: conversation.messages.map(({ id, content, messageType }) => ({
       id,
       content,
       messageType,
+      ...(hints?.has(id) ? { reviewHint: hints.get(id) } : {}),
     })),
   }));
+}
+
+export class RedactionOverlapError extends Error {
+  constructor() {
+    super("Redaction spans overlap in source text");
+    this.name = "RedactionOverlapError";
+  }
 }
 
 export function applyTextReplacements(
@@ -147,8 +159,8 @@ export function applyTextReplacements(
       let cursor = 0;
       let content = "";
       for (const edit of edits) {
+        if (edit.start < cursor) throw new RedactionOverlapError();
         if (
-          edit.start < cursor ||
           edit.end <= edit.start ||
           edit.end > message.content.length ||
           message.content.slice(edit.start, edit.end) !== edit.original
@@ -218,6 +230,16 @@ export function applyQuotedReplacements(
   conversation: Conversation,
   replacements: QuoteReplacement[],
 ): Conversation {
+  return applyTextReplacements(
+    conversation,
+    resolveQuotedReplacements(conversation, replacements),
+  );
+}
+
+export function resolveQuotedReplacements(
+  conversation: Conversation,
+  replacements: QuoteReplacement[],
+): Replacement[] {
   const spans: Replacement[] = [];
   for (const edit of replacements) {
     const message = conversation.messages.find(
@@ -284,7 +306,7 @@ export function applyQuotedReplacements(
     )
       spans.push(span);
   }
-  return applyTextReplacements(conversation, spans);
+  return spans;
 }
 
 export const REDACTION_SYSTEM_PROMPT = `${REDACTION_POLICY}\nReturn exact quotes to replace, never character offsets. original must be copied verbatim from the decoded message content, including punctuation and whitespace. occurrence is the zero-based occurrence of that exact quote within that message (usually 0). Use the ID of the exact message containing the quoted value, not the ID of a nearby message providing context. For example, if message A asks for Instagram and message B contains the username, use message B's ID. Verify that original occurs verbatim inside that specific message before returning it. Never return duplicate or overlapping quotes. Choose the complete identifying span, not both a whole phone number and its pieces. Return an empty list when nothing qualifies.
