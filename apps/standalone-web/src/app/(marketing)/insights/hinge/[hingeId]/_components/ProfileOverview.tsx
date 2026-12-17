@@ -8,6 +8,7 @@ import {
 } from "lucide-react";
 import { useHingeInsights } from "../HingeInsightsProvider";
 import { getWeMetStats } from "@/lib/types/hinge-profile";
+import { readyRealConversationsCount } from "@/lib/real-conversations/contract";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { ButtonLink } from "@/components/ui/button";
 import { format, intervalToDuration, formatDuration } from "date-fns";
@@ -23,11 +24,20 @@ function getGenderDisplay(gender: string | null) {
   }
 }
 
-function StatItem({ label, value }: { label: string; value: string }) {
+function StatItem({
+  label,
+  value,
+  hint,
+}: {
+  label: string;
+  value: string;
+  hint?: string;
+}) {
   return (
     <div>
       <p className="text-muted-foreground text-sm font-medium">{label}</p>
       <p className="text-2xl font-bold tabular-nums">{value}</p>
+      {hint && <p className="text-muted-foreground text-xs">{hint}</p>}
     </div>
   );
 }
@@ -44,6 +54,7 @@ export function ProfileOverview({ className }: { className?: string }) {
   const age = profile.ageAtUpload;
 
   const totalMessages = meta?.messagesSentTotal ?? 0;
+  const realConversations = readyRealConversationsCount(meta);
 
   return (
     <Card
@@ -104,6 +115,11 @@ export function ProfileOverview({ className }: { className?: string }) {
           <StatItem
             label="Conversations"
             value={meta?.conversationsWithMessages?.toLocaleString() ?? "N/A"}
+            hint={
+              realConversations === null
+                ? undefined
+                : `≈${realConversations.toLocaleString()} real, AI estimate from your messages`
+            }
           />
           <StatItem label="We Met" value={weMetStats.yes.toString()} />
         </div>

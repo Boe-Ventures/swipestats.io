@@ -20,6 +20,7 @@ import { useDomain } from "@/domain/react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { type FunnelVariant } from "./funnel-colors";
 import { TinderInsightsFunnelSVG } from "./TinderInsightsFunnelSVG";
+import { readyRealConversationsCount } from "@/lib/real-conversations/contract";
 
 export function TinderInsightsFunnel({
   variant = "neutral",
@@ -96,7 +97,11 @@ export function TinderInsightsFunnel({
   const globalMeta = {
     ...meta,
     combinedSwipesTotal,
+    realConversations: readyRealConversationsCount(meta),
   };
+  const estimatingRealConversations =
+    meta.realConversationsStatus === "PENDING" ||
+    meta.realConversationsStatus === "RUNNING";
 
   const customData = customDataQuery.data;
   const hasCustomData = customData && (customData.dateAttended ?? 0) > 0;
@@ -146,6 +151,19 @@ export function TinderInsightsFunnel({
             variant={variant}
             theme={resolvedTheme}
           />
+
+          {globalMeta.realConversations !== null ? (
+            <p className="text-muted-foreground mx-6 mt-4 text-center text-xs">
+              Exports include only the messages you sent. Real conversations are
+              matches where your messages suggest the other person replied,
+              estimated by AI from your own messages.
+            </p>
+          ) : estimatingRealConversations ? (
+            <p className="text-muted-foreground mx-6 mt-4 text-center text-xs">
+              Estimating real conversations from your messages. This can take a
+              few minutes after an upload.
+            </p>
+          ) : null}
 
           {!hasCustomData && (
             <div className="bg-muted/50 m-6 rounded-lg border border-dashed p-4">

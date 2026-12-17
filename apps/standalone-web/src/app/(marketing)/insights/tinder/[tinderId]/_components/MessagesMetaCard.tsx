@@ -19,6 +19,7 @@ import {
   Trophy,
 } from "lucide-react";
 import { useRouter } from "next/navigation";
+import { readyRealConversationsCount } from "@/lib/real-conversations/contract";
 import {
   formatMessageAverage,
   formatSendingGap,
@@ -58,6 +59,7 @@ export function MessagesMetaCard() {
   if (!meta) return null;
 
   const globalMeta = meta;
+  const realConversations = readyRealConversationsCount(globalMeta);
 
   const handleAnalyze = () => {
     router.push(`/insights/tinder/${tinderId}/messages`);
@@ -114,6 +116,14 @@ export function MessagesMetaCard() {
             value={globalMeta.conversationsWithMessages}
             description="Entries with an exported message from you"
           />
+          {realConversations !== null && (
+            <MetricRow
+              icon={MessagesSquare}
+              label="Real conversations"
+              value={`≈${realConversations.toLocaleString()}`}
+              description="AI estimate from your messages of chats where the other person replied"
+            />
+          )}
           <MetricRow
             icon={Send}
             label="Usage messages sent"

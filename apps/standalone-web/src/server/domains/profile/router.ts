@@ -1,4 +1,5 @@
 import { DomainError } from "@/server/domains/error";
+import { scheduleRealConversationEstimate } from "@/server/services/real-conversations/real-conversations.service";
 import { z } from "zod";
 
 import { eq } from "drizzle-orm";
@@ -245,6 +246,10 @@ export const profileRouter = {
           sessionId: ctx.session.session.id,
         });
         if (preparedUpload.committedProfile) {
+          scheduleRealConversationEstimate(
+            "TINDER",
+            preparedUpload.committedProfile.tinderId,
+          );
           await captureUploadLocation(
             ctx.session.user.id,
             detectedLocation,
@@ -329,6 +334,7 @@ export const profileRouter = {
           consentWork: input.consentWork ?? true,
         });
 
+        scheduleRealConversationEstimate("TINDER", result.profile.tinderId);
         await captureUploadLocation(
           ctx.session.user.id,
           detectedLocation,
@@ -381,6 +387,10 @@ export const profileRouter = {
           sessionId: ctx.session.session.id,
         });
         if (preparedUpload.committedProfile) {
+          scheduleRealConversationEstimate(
+            "TINDER",
+            preparedUpload.committedProfile.tinderId,
+          );
           await captureUploadLocation(
             ctx.session.user.id,
             detectedLocation,
@@ -450,6 +460,7 @@ export const profileRouter = {
           consentWork: input.consentWork ?? true,
         });
 
+        scheduleRealConversationEstimate("TINDER", result.profile.tinderId);
         await captureUploadLocation(
           ctx.session.user.id,
           detectedLocation,
@@ -503,6 +514,10 @@ export const profileRouter = {
           sessionId: ctx.session.session.id,
         });
         if (preparedUpload.committedProfile) {
+          scheduleRealConversationEstimate(
+            "TINDER",
+            preparedUpload.committedProfile.tinderId,
+          );
           await captureUploadLocation(
             ctx.session.user.id,
             detectedLocation,
@@ -587,6 +602,7 @@ export const profileRouter = {
             consentPhotos: input.consentPhotos ?? true,
             consentWork: input.consentWork ?? true,
           });
+          scheduleRealConversationEstimate("TINDER", result.profile.tinderId);
           await captureUploadLocation(
             ctx.session.user.id,
             detectedLocation,
@@ -654,6 +670,7 @@ export const profileRouter = {
           consentWork: input.consentWork ?? true,
         });
 
+        scheduleRealConversationEstimate("TINDER", result.profile.tinderId);
         await captureUploadLocation(
           ctx.session.user.id,
           detectedLocation,
@@ -704,6 +721,10 @@ export const profileRouter = {
         sessionId: ctx.session.session.id,
       });
       if (preparedUpload.committedProfile) {
+        scheduleRealConversationEstimate(
+          "TINDER",
+          preparedUpload.committedProfile.tinderId,
+        );
         await captureUploadLocation(
           ctx.session.user.id,
           detectedLocation,
@@ -743,6 +764,7 @@ export const profileRouter = {
         country: detectedLocation.country ?? undefined,
         transientUpload: preparedUpload.binding,
       });
+      scheduleRealConversationEstimate("TINDER", result.profile.tinderId);
       await captureUploadLocation(
         ctx.session.user.id,
         detectedLocation,

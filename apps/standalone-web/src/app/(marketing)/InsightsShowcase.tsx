@@ -119,6 +119,15 @@ function reviveDemoData({ profile, events }: DemoJson): DemoData {
         computedAt: toDate(m.computedAt),
         from: toDate(m.from),
         to: toDate(m.to),
+        // The demo export ships no message text, so it has no
+        // real-conversation estimate.
+        realConversationsStatus: null,
+        realConversationsCount: null,
+        realConversationsUnclearCount: null,
+        realConversationsAttempts: 0,
+        realConversationsClaimedAt: null,
+        realConversationsVersion: null,
+        realConversationsComputedAt: null,
       })),
     },
     events: events.map((e) => ({

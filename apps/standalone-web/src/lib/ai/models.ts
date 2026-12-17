@@ -12,6 +12,8 @@ export const AI_MODELS = {
   sonnet5: "claude-sonnet-5",
   /** Haiku: cheap text-only work (prompt suggestions). */
   haiku: "claude-haiku-4-5-20251001",
+  /** Haiku 5.5: cheapest current model, for bulk batched classification. */
+  haiku5_5: "claude-haiku-5-5",
 } as const;
 
 export type AiModelId = (typeof AI_MODELS)[keyof typeof AI_MODELS];
