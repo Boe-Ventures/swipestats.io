@@ -46,7 +46,7 @@ export function CalloutBox({ type, children }: CalloutBoxProps) {
           className={`mt-1.5 h-5 w-5 flex-shrink-0 ${config.iconClassName}`}
         />
         <div className="flex-1">
-          <div className="prose prose-sm lg:prose-lg max-w-none [&>*:first-child]:mt-0 [&>*:last-child]:mb-0">
+          <div className="prose prose-sm dark:prose-invert lg:prose-lg max-w-none [&>*:first-child]:mt-0 [&>*:last-child]:mb-0">
             {children}
           </div>
         </div>
