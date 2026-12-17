@@ -1,3 +1,4 @@
+import { ArrowRight } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 
@@ -241,10 +242,35 @@ export function ProfileCompareBand() {
           ))}
         </div>
 
-        <p className="text-muted-foreground font-mono text-xs">
-          Illustration. Profile roasts come with SwipeStats Plus or Elite, and
-          no note can promise how anyone will respond.
-        </p>
+        <div className="border-border bg-card/80 flex flex-col gap-5 rounded-[20px] border p-6 backdrop-blur-sm sm:p-8 md:flex-row md:items-center md:justify-between md:gap-10">
+          <div className="flex max-w-[640px] flex-col items-start gap-3">
+            <span className="ss-mono bg-primary/10 text-primary rounded-full px-2.5 py-1 text-[11px] uppercase">
+              SwipeRank
+            </span>
+            <h3 className="text-[22px] leading-tight font-semibold tracking-[-0.02em]">
+              Or learn from the top 1%.
+            </h3>
+            <p className="ss-body">
+              SwipeRank ranks 12,000+ profiles by match rate. Open the ones at
+              the top and see which photo they lead with and what their prompts
+              say, faces blurred.
+            </p>
+          </div>
+          <Link
+            href={withInternalUtm("/leaderboard", {
+              medium: "homepage_profile_compare",
+              campaign: "swipe_rank",
+              content: "top_profiles",
+            })}
+            className={cn(
+              marketingButton({ variant: "ghost", size: "lg" }),
+              "self-start md:self-auto",
+            )}
+          >
+            See the top 1%
+            <ArrowRight className="size-4" aria-hidden="true" />
+          </Link>
+        </div>
       </div>
     </section>
   );
