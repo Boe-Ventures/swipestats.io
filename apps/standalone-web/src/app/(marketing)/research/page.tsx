@@ -160,25 +160,17 @@ const stats = [
   { label: "Profiles", value: PROFILES },
   { label: "Swipes", value: "294M" },
   { label: "Messages", value: "1.1M" },
-  { label: "YouTube views from our data", value: "1.2M+", accent: true },
 ];
 
 function Stats() {
   return (
     <section className="pb-24 max-[720px]:pb-16">
       <div className="ss-wrap">
-        <div className="ss-cells grid-cols-1 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="ss-cells grid-cols-1 sm:grid-cols-3">
           {stats.map((s) => (
             <div key={s.label} className="flex flex-col gap-3 p-7 max-sm:p-6">
               <p className="ss-label">{s.label}</p>
-              <p
-                className={cn(
-                  "ss-num m-0 text-[44px] sm:text-[52px]",
-                  s.accent && "text-primary",
-                )}
-              >
-                {s.value}
-              </p>
+              <p className="ss-num m-0 text-[44px] sm:text-[52px]">{s.value}</p>
             </div>
           ))}
         </div>
@@ -196,15 +188,11 @@ const valueProps = [
   },
   {
     title: "Anonymized and consent-based",
-    body: "Profiles are voluntarily uploaded by their owners. Purchased exports omit account links, original bios, photos, and raw conversation text.",
+    body: "Profiles are voluntarily uploaded by their owners. Exports omit account links, original bios and photos, and message text is redacted.",
   },
   {
     title: "Rich, computed data model",
     body: "Profile fields, computed statistics, daily usage records, and match counts in one JSONL record per profile.",
-  },
-  {
-    title: "Continuously refreshed",
-    body: "New profiles arrive every week as users upload their exports. Fresh tiers ship the most recent activity available.",
   },
 ];
 
@@ -223,7 +211,7 @@ function Why() {
             GDPR exports: the ground truth of how people swipe, match, and talk.
           </p>
         </div>
-        <div className="ss-cells grid-cols-1 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="ss-cells grid-cols-1 md:grid-cols-3">
           {valueProps.map((p) => (
             <div key={p.title} className="flex flex-col gap-3 p-8 max-sm:p-6">
               <h3 className="ss-heading text-[19px] leading-7">{p.title}</h3>
@@ -255,6 +243,11 @@ const schemaKeys = [
     body: "One record per active day: swipes, matches, messages. 2.4M daily records across the dataset.",
   },
   {
+    name: "messages[]",
+    count: "Redacted",
+    body: "The uploader's sent messages for each match, in order with timestamps. Names, numbers, handles and places are redacted before export.",
+  },
+  {
     name: "matchCount",
     count: "Total",
     body: "Number of retained match records for the profile.",
@@ -274,8 +267,7 @@ function Schema() {
             Python, R and pandas.
           </p>
           <p className="ss-body">
-            Raw conversations and photos are excluded from purchased downloads.
-            Custom conversation datasets require a separate agreement.
+            Photos and unredacted message text never leave SwipeStats.
           </p>
           <Link href={SAMPLE_DOWNLOAD} target="_blank" className="ss-link">
             Download the free sample →
@@ -576,15 +568,15 @@ function Comparison() {
 const faqs = [
   {
     q: "Where does the data come from?",
-    a: "Users voluntarily upload their Tinder exports. Purchased research downloads include profile fields, calculated statistics, daily usage, and match counts. Account links, original bios, photos, and raw conversation text are excluded. Check the license terms for your intended use.",
+    a: "Users voluntarily upload their Tinder exports. Purchased research downloads include profile fields, calculated statistics, daily usage, match counts and redacted messages. Account links, original bios and photos are excluded.",
   },
   {
     q: "What format is the data in?",
     a: "Purchased datasets use JSONL: one JSON object per line, one line per profile. You can load it into Python or R. Academic packages can use a dated, read-only Postgres snapshot, with the included tables and fields agreed before delivery.",
   },
   {
-    q: "Can I get a larger dataset or message-level data?",
-    a: "Contact us about an academic research package. We will confirm the available profile count and the fields you need, including whether message-level data is part of your package. Database access is prepared individually, and we agree on delivery timing with you.",
+    q: "Can I get a larger or custom dataset?",
+    a: "Contact us about an academic research package. We confirm the profile count and fields you need, then agree on delivery timing with you.",
   },
   {
     q: "Can I use this for commercial projects?",

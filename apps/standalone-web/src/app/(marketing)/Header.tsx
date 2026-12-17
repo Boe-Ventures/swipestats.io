@@ -40,7 +40,6 @@ const navigation = {
     { name: "SwipeRank", href: "/leaderboard" },
     { name: "Research", href: "/research" },
     { name: "Blog", href: "/blog" },
-    { name: "FAQ", href: "/#faq" },
     { name: "Contact", href: "/contact", action: "contact" as const },
   ],
 };

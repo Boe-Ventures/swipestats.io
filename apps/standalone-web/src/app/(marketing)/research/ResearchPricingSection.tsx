@@ -94,7 +94,7 @@ const tiers: Tier[] = [
     features: [
       "5,000+ profiles",
       "Dated read-only database snapshot",
-      "Message data by agreement",
+      "Custom fields and time periods",
       "Help working with the data",
     ],
     cta: "Discuss your study",
@@ -344,8 +344,8 @@ export function ResearchPricingSection() {
             <p className="ss-body text-[15px] leading-6">
               For larger studies, we agree on the profile count, fields, and
               delivery date with you. We can prepare a dated database snapshot
-              with read-only access. Message-level data and later refreshes are
-              agreed as part of your package.
+              with read-only access. Later refreshes are agreed as part of your
+              package.
             </p>
           </div>
         </div>
