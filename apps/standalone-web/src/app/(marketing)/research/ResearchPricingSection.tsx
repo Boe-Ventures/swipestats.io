@@ -436,15 +436,10 @@ export function ResearchPricingSection() {
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
             <FreeSampleCard />
             <div className="border-border flex min-w-0 flex-col gap-7 rounded-[20px] border p-7 max-sm:p-6">
-              <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-                <span className="bg-foreground text-background rounded-full px-3 py-1 text-[14px] font-semibold">
-                  Datasets
-                </span>
-                <p className="ss-body text-[14px] leading-[22px]">
-                  One-off purchase. Commercial use and publication rights
-                  included.
-                </p>
-              </div>
+              <p className="ss-body text-[14px] leading-[22px]">
+                One-off purchase. Commercial use and publication rights
+                included.
+              </p>
               <div className="grid grid-cols-1 gap-10 sm:grid-cols-2 sm:gap-8">
                 {plans.map((tier) => (
                   <PaidPlan
