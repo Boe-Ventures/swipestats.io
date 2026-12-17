@@ -10,7 +10,8 @@ import { HeroDashboard } from "./_components/HeroDashboard";
 import { ProfileCompareBand } from "./_components/ProfileCompareBand";
 import { HomeFunnel } from "./_components/HomeFunnel";
 import { NewsletterSignup } from "./_components/NewsletterSignup";
-import { ResearchBanner } from "./ResearchBanner";
+// Research banner hidden for now: one announcement (the SwipeRank pill) is enough.
+// import { ResearchBanner } from "./ResearchBanner";
 import homepageOg from "@/lib/generated/homepage-og.png";
 import { SWIPESTATS_ORGANIZATION_JSON_LD } from "@/lib/agent-metadata";
 
@@ -524,7 +525,7 @@ export default function HomePage() {
           __html: JSON.stringify(SWIPESTATS_ORGANIZATION_JSON_LD),
         }}
       />
-      <ResearchBanner />
+      {/* <ResearchBanner /> */}
       <Hero />
       <Cited />
       <HowItWorks />
