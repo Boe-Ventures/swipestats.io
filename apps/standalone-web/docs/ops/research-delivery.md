@@ -31,9 +31,13 @@ Private storage configuration, migration tooling and source retirement are defer
 
 ## Manual export and anonymization
 
-`export-research-dataset.ts` produces private local input for `anonymize-research-dataset.ts`. It retains `profile`, allowlisted research geography under `user`, `meta`, `usage`, `matches`, and message text. The `user` object selects geography fields explicitly; it is not a serialized account record. Raw research text is needed as input to the offline redaction workflow, so no pre-populated `contentSanitized` column is required.
-
-The exporter writes a mode-0600 `.partial` file and renames it on completion. No model calls or backfills run as part of export. Run redaction only with the intended authorization, inspect errors and review the finished artifact before sharing it. The existing offline anonymizer can retain text after an analysis error; its output must not be treated as automatically approved for delivery.
+`src/scripts/research/experiments/private-export.ts` writes private research input to ignored `temp/research/raw/` when run from the web app.
+Its mode-0600 files can contain raw messages. Keep them out of Git and delivery.
+The previous file-based anonymizer has been retired. Use the
+[receipt-checked research export](research-message-dataset.md) for agreed
+outgoing messages and review the finished artifact before sharing it.
+Message review covers the outgoing message field only. Review other fields,
+including bios, separately.
 
 The public sample keeps its existing content and IDs. Its generator uses the same purchased-file profile exclusions. The separate marketing showcase at `/demo-profile.json` is outside the purchased export path.
 
