@@ -105,13 +105,13 @@ export function MessagesMetaCard() {
           <MetricRow
             icon={MessagesSquare}
             label="Conversation records"
-            value={globalMeta.conversationCount}
+            value={globalMeta.conversationCount.toLocaleString("en-US")}
             description="Conversation entries included in your export"
           />
           <MetricRow
             icon={MessageCircle}
             label="Records with messages"
-            value={globalMeta.conversationsWithMessages}
+            value={globalMeta.conversationsWithMessages.toLocaleString("en-US")}
             description="Entries with an exported message from you"
           />
           <MetricRow

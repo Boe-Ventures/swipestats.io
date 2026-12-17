@@ -351,7 +351,7 @@ const tiers = [
   },
   {
     label: "Academic",
-    price: "$1,999",
+    price: "From $1,999",
     body: "The full dataset, scoped to your study.",
   },
 ];
@@ -394,7 +394,14 @@ function Research() {
               className="hover:bg-muted flex flex-[1_1_220px] flex-col justify-between gap-3 p-10 transition-colors max-[720px]:p-8"
             >
               <p className="ss-label">{tier.label}</p>
-              <p className="ss-num m-0 text-[64px]">{tier.price}</p>
+              <p className="ss-num m-0 flex flex-col text-[64px]">
+                {tier.price.startsWith("From ") && (
+                  <span className="text-muted-foreground text-[14px] leading-none font-medium">
+                    From
+                  </span>
+                )}
+                {tier.price.replace(/^From /, "")}
+              </p>
               <p className="ss-body">{tier.body}</p>
             </Link>
           ))}

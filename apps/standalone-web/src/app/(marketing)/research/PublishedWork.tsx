@@ -81,7 +81,7 @@ const works: Work[] = [
     kind: "Video · YouTube",
     icon: Play,
     title: "Are dating apps really stacked against men?",
-    body: "Two creator videos built on the dataset, with nearly 1.5 million views between them.",
+    body: "Two creator videos built on the dataset, with more than 1.2 million views between them.",
     author: "Also: Are dating apps pay-to-win?",
     affiliation: "YouTube",
     mark: "YT",

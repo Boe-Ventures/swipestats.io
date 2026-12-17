@@ -229,7 +229,7 @@ const schemaKeys = [
   {
     name: "profile",
     count: "28 fields",
-    body: "Demographics, bio, interests, education, search filters.",
+    body: "Demographics, interests, education, search filters.",
   },
   {
     name: "meta",
@@ -331,7 +331,7 @@ const useCases = [
   {
     role: "Creators",
     title: "Content that actually resonates",
-    body: "One creator turned our dataset into two videos on dating-app trends. Nearly 1.5M combined views. The data is the hook.",
+    body: "One creator turned our dataset into two videos on dating-app trends. Over 1.2M combined views. The data is the hook.",
   },
   {
     role: "Researchers",

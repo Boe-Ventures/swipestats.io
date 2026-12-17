@@ -57,14 +57,14 @@ export function MessagesMetaSection() {
           <MessagesMetaCard
             title="Conversation records"
             icon={MessagesSquare}
-            stat={globalMeta.conversationCount.toString()}
+            stat={globalMeta.conversationCount.toLocaleString("en-US")}
             from="Conversation entries included in your export"
           />
 
           <MessagesMetaCard
             title="Records with messages"
             icon={MessageCircle}
-            stat={globalMeta.conversationsWithMessages.toString()}
+            stat={globalMeta.conversationsWithMessages.toLocaleString("en-US")}
             from={
               messageMetrics.messagedRecordRate === null
                 ? "Coverage unavailable; no conversation records"
@@ -93,7 +93,7 @@ export function MessagesMetaSection() {
           <MessagesMetaCard
             title="Not messaged"
             icon={MessageCircleOff}
-            stat={messageMetrics.recordsWithoutMessages.toString()}
+            stat={messageMetrics.recordsWithoutMessages.toLocaleString("en-US")}
             from="Conversation records with no exported message from you"
           />
 
