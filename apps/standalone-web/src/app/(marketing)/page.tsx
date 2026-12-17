@@ -289,7 +289,7 @@ function Funnel() {
 // user quotes before this ships; invented testimonials can't go live.
 const quotes = [
   {
-    body: "Turns out I'm not unlucky. I just swipe right on everyone.",
+    body: "38,000 swipes. I need to go outside.",
     who: "Male, 27 · Oslo",
   },
   {
@@ -301,7 +301,7 @@ const quotes = [
     who: "Male, 31 · Tirana",
   },
   {
-    body: "Showed my friends my 2am swipe spike. Huge mistake.",
+    body: "Way more fun than it had any right to be.",
     who: "Female, 26 · Sydney",
   },
 ];

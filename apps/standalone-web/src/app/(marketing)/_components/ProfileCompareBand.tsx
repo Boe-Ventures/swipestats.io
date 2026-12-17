@@ -123,7 +123,7 @@ function ProfilePhone({ version }: { version: (typeof VERSIONS)[number] }) {
           <div className="relative">
             <PhotoImg photo={opener} />
             <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/70 to-transparent px-4 pt-9 pb-3 text-white">
-              <p className="text-xl font-bold tracking-tight">Jonas, 33</p>
+              <p className="text-xl font-bold tracking-tight">Kristian, 33</p>
               <p className="mt-1 font-mono text-[11px] opacity-85">
                 Product designer · 4 km away
               </p>

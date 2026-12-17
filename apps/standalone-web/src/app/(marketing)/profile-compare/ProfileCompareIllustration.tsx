@@ -139,7 +139,7 @@ function VersionColumn({ version }: { version: Version }) {
         </div>
         <div className="absolute inset-x-0 bottom-0 bg-linear-to-t from-black/75 to-transparent px-3 pt-8 pb-2.5 text-white">
           <p className="text-base font-bold tracking-tight sm:text-lg">
-            Jonas, 33
+            Kristian, 33
           </p>
         </div>
       </div>
@@ -206,10 +206,6 @@ export function ProfileCompareIllustration() {
           ))}
         </div>
       </div>
-      <p className="ss-mono text-muted-foreground m-0 text-center text-xs">
-        Illustration. In the editor, each version is a column and tiles drag to
-        reorder.
-      </p>
     </div>
   );
 }
