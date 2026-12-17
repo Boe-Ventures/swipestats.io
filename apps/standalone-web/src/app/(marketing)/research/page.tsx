@@ -117,7 +117,7 @@ function Hero() {
       <div className="ss-wrap flex flex-wrap items-center gap-14">
         <div className="flex max-w-[640px] min-w-0 flex-[1_1_480px] flex-col gap-7">
           <p className="ss-label ss-label-rose">
-            Research datasets · University of Chicago · APA
+            Research datasets · 12,000+ real profiles
           </p>
           <h1 className="ss-display text-[clamp(44px,5.8vw,84px)]">
             The dating data that&apos;s almost impossible to get.
