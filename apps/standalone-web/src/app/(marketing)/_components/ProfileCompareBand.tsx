@@ -248,7 +248,7 @@ export function ProfileCompareBand() {
               SwipeRank
             </span>
             <h3 className="text-[22px] leading-tight font-semibold tracking-[-0.02em]">
-              Or learn from the top 1%.
+              Or learn from the top profiles.
             </h3>
             <p className="ss-body">
               SwipeRank ranks 12,000+ profiles by match rate. Open the ones at
@@ -267,7 +267,7 @@ export function ProfileCompareBand() {
               "self-start md:self-auto",
             )}
           >
-            See the top 1%
+            See top profiles
             <ArrowRight className="size-4" aria-hidden="true" />
           </Link>
         </div>
