@@ -4,6 +4,7 @@ import { ArrowRight, Download } from "lucide-react";
 import { GridBg, marketingButton } from "../_components/marketing-ui";
 import { FaqList } from "../_components/FaqList";
 import { InsightsShowcase } from "../InsightsShowcase";
+import { PublishedWork } from "./PublishedWork";
 import { ResearchPricingSection } from "./ResearchPricingSection";
 import { SAMPLE_DOWNLOAD } from "./sample";
 import { marketingOgImage } from "@/lib/og-images";
@@ -334,11 +335,11 @@ const useCases = [
     links: [
       {
         href: "https://www.youtube.com/watch?v=02Ss76rFInw",
-        label: "“The Truth About Dating Apps”",
+        label: "“Are dating apps pay-to-win?”",
       },
       {
         href: "https://www.youtube.com/watch?v=3pvkgUc9Zbc",
-        label: "“Dating App Data Analysis”",
+        label: "“Are dating apps really stacked against men?”",
       },
     ],
   },
@@ -499,6 +500,7 @@ export default function ResearchPage() {
       <Schema />
       <Demo />
       <UseCases />
+      <PublishedWork />
       <ResearchPricingSection />
       <Faq />
     </>
