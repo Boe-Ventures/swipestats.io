@@ -1,4 +1,5 @@
 import type { UIMessage } from "ai";
+import { isRecord } from "@/lib/utils/guards";
 import { and, eq, sql } from "drizzle-orm";
 import { withAdvisoryLockTransaction } from "@/server/db";
 import {
@@ -306,7 +307,7 @@ export async function finishAssistantTurn(
     const last = replayable.at(-1);
     if (last?.role === "assistant" && completedRun)
       last.metadata = {
-        ...(last.metadata as Record<string, unknown> | undefined),
+        ...(isRecord(last.metadata) ? last.metadata : {}),
         run: completedRun,
       };
     await tx

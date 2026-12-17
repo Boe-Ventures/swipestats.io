@@ -1,5 +1,5 @@
 "use client";
-import type { UIMessage } from "ai";
+import { isToolUIPart, type UIMessage } from "ai";
 import type { RouterOutputs } from "@/domain/react";
 import {
   ArrowRight,
@@ -82,10 +82,7 @@ export function Message({
                 </ReactMarkdown>
               </div>
             );
-          if (part.type.startsWith("tool-") || part.type === "dynamic-tool")
-            return (
-              <ToolActivity key={i} part={part as unknown as ActivityPart} />
-            );
+          if (isToolUIPart(part)) return <ToolActivity key={i} part={part} />;
           return null;
         })}
       </div>
@@ -182,13 +179,35 @@ function ToolActivity({ part }: { part: ActivityPart }) {
 
 type Insights = RouterOutputs["assistant"]["insights"];
 type Activity = RouterOutputs["assistant"]["activity"];
+type ToolOutputs = {
+  addTimelineEvent: RouterOutputs["assistant"]["addEvent"];
+  updateTimelineEvent: RouterOutputs["assistant"]["addEvent"];
+  listMyEvents: RouterOutputs["assistant"]["events"];
+  getOpeningLineAnalysis: RouterOutputs["assistant"]["openingLines"];
+  listMyProfiles: Profile[];
+  getProfileInsights: Insights;
+  getMonthlyActivity: Activity;
+};
+/**
+ * The chat transport drops tool output types. Every tool is generated from a
+ * registered assistant procedure, so its output was validated against that
+ * procedure's schema on the server before it was streamed here.
+ */
+function toolOutput<K extends keyof ToolOutputs>(
+  _name: K,
+  output: unknown,
+): ToolOutputs[K] {
+  // Sole cast: see above; the server already enforced this shape.
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion
+  return output as ToolOutputs[K];
+}
 function ToolResult({ name, output }: { name: string; output: unknown }) {
   if (
     (name === "addTimelineEvent" || name === "updateTimelineEvent") &&
     output &&
     typeof output === "object"
   ) {
-    const { event } = output as RouterOutputs["assistant"]["addEvent"];
+    const { event } = toolOutput("addTimelineEvent", output);
     const formatDate = (date: string) =>
       new Date(`${date}T00:00:00Z`).toLocaleDateString("en-US", {
         month: "short",
@@ -213,7 +232,7 @@ function ToolResult({ name, output }: { name: string; output: unknown }) {
     );
   }
   if (name === "listMyEvents" && output && typeof output === "object") {
-    const { events } = output as RouterOutputs["assistant"]["events"];
+    const { events } = toolOutput("listMyEvents", output);
     return (
       <div className="space-y-2 text-xs">
         {events.length ? (
@@ -241,7 +260,7 @@ function ToolResult({ name, output }: { name: string; output: unknown }) {
     output &&
     typeof output === "object"
   ) {
-    const result = output as RouterOutputs["assistant"]["openingLines"];
+    const result = toolOutput("getOpeningLineAnalysis", output);
     const recurring = result.recurringCandidates.length > 0;
     const candidates = recurring
       ? result.recurringCandidates.slice(0, 3)
@@ -301,7 +320,7 @@ function ToolResult({ name, output }: { name: string; output: unknown }) {
   if (name === "listMyProfiles" && Array.isArray(output))
     return (
       <div className="space-y-2">
-        {(output as Profile[]).map((p) => (
+        {toolOutput("listMyProfiles", output).map((p) => (
           <Link
             key={p.id}
             href={p.href}
@@ -320,7 +339,7 @@ function ToolResult({ name, output }: { name: string; output: unknown }) {
       </div>
     );
   if (name === "getProfileInsights" && output && typeof output === "object") {
-    const result = output as Insights;
+    const result = toolOutput("getProfileInsights", output);
     return (
       <div>
         {result.metrics ? (
@@ -364,7 +383,7 @@ function ToolResult({ name, output }: { name: string; output: unknown }) {
     );
   }
   if (name === "getMonthlyActivity" && output && typeof output === "object") {
-    const result = output as Activity;
+    const result = toolOutput("getMonthlyActivity", output);
     const max = Math.max(1, ...result.months.map((m) => m.matches ?? 0));
     return (
       <div className="space-y-3">

@@ -67,7 +67,10 @@ export function Composer({
       }}
       className="bg-card rounded-[22px] border p-3 shadow-[0_4px_24px_-12px_rgba(0,0,0,0.18)] transition-shadow focus-within:border-rose-300 focus-within:ring-2 focus-within:ring-rose-100 dark:focus-within:ring-rose-950"
       onClick={(event) => {
-        if (!(event.target as HTMLElement).closest("button,a"))
+        if (
+          !(event.target instanceof Element) ||
+          !event.target.closest("button,a")
+        )
           input.current?.focus();
       }}
     >
