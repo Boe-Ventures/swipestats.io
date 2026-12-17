@@ -5,6 +5,7 @@ import { GridBg, marketingButton } from "../_components/marketing-ui";
 import { FaqList } from "../_components/FaqList";
 import { InsightsShowcase } from "../InsightsShowcase";
 import { ResearchPricingSection } from "./ResearchPricingSection";
+import { SAMPLE_DOWNLOAD } from "./sample";
 import { marketingOgImage } from "@/lib/og-images";
 import { withInternalUtm } from "@/lib/cta-links";
 
@@ -46,8 +47,6 @@ export const metadata: Metadata = {
     images: [researchOgImage],
   },
 };
-
-const SAMPLE_DOWNLOAD = "/downloads/swipestats-demo-dataset.jsonl.zip";
 
 /* ---------------------------------------------------------------- hero */
 

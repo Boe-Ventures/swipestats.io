@@ -48,13 +48,11 @@ https://swipestats.io/research
 
 ## Need More Data?
 
-| Tier     | Profiles      | Price       |
-| -------- | ------------- | ----------- |
-| Starter  | 10            | $15         |
-| Standard | 1,000         | $50         |
-| Fresh    | 1,000 recent  | $150        |
-| Premium  | 3,000 recent  | $300        |
-| Academic | 5,000+ custom | From $1,500 |
+| Tier     | Profiles     | Price       |
+| -------- | ------------ | ----------- |
+| Standard | 1,000        | $99         |
+| Premium  | 3,000 newest | $499        |
+| Academic | Full dataset | From $1,999 |
 
 Visit https://swipestats.io/research to purchase
 

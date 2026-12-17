@@ -1,12 +1,13 @@
 "use client";
 
 import { useState } from "react";
-import { ArrowRight, Check, ChevronDown, Minus } from "lucide-react";
+import { ArrowRight, Check, ChevronDown, Download, Minus } from "lucide-react";
 import { cn } from "@/components/ui/lib/utils";
 import { useDomain } from "@/domain/react";
 import { useMutation } from "@tanstack/react-query";
 import { useAnalytics } from "@/contexts/AnalyticsProvider";
 import { marketingButton } from "../_components/marketing-ui";
+import { SAMPLE_DOWNLOAD } from "./sample";
 import type { PURCHASABLE_DATASET_TIERS } from "@/lib/validators";
 
 type Tier = {
@@ -30,12 +31,7 @@ const tiers: Tier[] = [
     apiTier: "STANDARD",
     price: "$99",
     description: "The go-to for creators, journalists and researchers.",
-    features: [
-      "1,000 profiles from every year",
-      "Commercial use",
-      "Publication rights",
-      "Email support",
-    ],
+    features: ["1,000 profiles", "Drawn from every year", "Email support"],
     cta: "Buy dataset",
   },
   {
@@ -46,12 +42,7 @@ const tiers: Tier[] = [
     description: "The newest data, at a size that holds up statistically.",
     badge: "Recommended",
     popular: true,
-    features: [
-      "3,000 newest profiles",
-      "Commercial use",
-      "Publication rights",
-      "Priority support",
-    ],
+    features: ["3,000 profiles", "The newest uploads", "Priority support"],
     cta: "Buy dataset",
   },
   {
@@ -120,8 +111,57 @@ function CheckoutButton({
   );
 }
 
-/** One cell of the joined plan panel. */
-function PlanColumn({
+function FeatureList({ features }: { features: string[] }) {
+  return (
+    <ul className="m-0 flex flex-1 list-none flex-col gap-2 p-0">
+      {features.map((feature) => (
+        <li
+          key={feature}
+          className="ss-body flex gap-2 text-[14px] leading-[22px]"
+        >
+          <Check
+            className="text-primary mt-[3px] size-4 flex-none"
+            aria-hidden
+          />
+          {feature}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** The free sample: one full profile record, downloadable without checkout. */
+function FreeSampleCard() {
+  return (
+    <div className="border-border flex min-w-0 flex-col gap-5 rounded-[20px] border p-7 max-sm:p-6">
+      <div className="flex flex-col gap-2">
+        <p className="ss-label">Free sample</p>
+        <Price price="$0" />
+        <p className="ss-body text-[14px] leading-[22px]">
+          One full profile record, in the same format as every dataset.
+        </p>
+      </div>
+      <FeatureList
+        features={[
+          "1 complete profile",
+          "Every field in the data model",
+          "README with the schema",
+        ]}
+      />
+      <a
+        href={SAMPLE_DOWNLOAD}
+        download
+        className={cn(marketingButton({ variant: "ghost" }), "w-full")}
+      >
+        <Download className="size-4" aria-hidden />
+        Download sample
+      </a>
+    </div>
+  );
+}
+
+/** One plan inside the paid card. */
+function PaidPlan({
   tier,
   loadingTier,
   onCheckout,
@@ -131,13 +171,7 @@ function PlanColumn({
   onCheckout: (tier: Tier) => void;
 }) {
   return (
-    <div className="relative flex min-w-0 flex-col gap-5 p-7 max-sm:p-6">
-      {tier.popular && (
-        <span
-          className="bg-primary absolute inset-x-0 top-0 h-[3px]"
-          aria-hidden
-        />
-      )}
+    <div className="flex min-w-0 flex-col gap-5">
       <div className="flex flex-col gap-2">
         <p className={cn("ss-label", tier.popular && "ss-label-rose")}>
           {tier.name}
@@ -146,20 +180,7 @@ function PlanColumn({
         <Price price={tier.price} />
         <p className="ss-body text-[14px] leading-[22px]">{tier.description}</p>
       </div>
-      <ul className="m-0 flex flex-1 list-none flex-col gap-2 p-0">
-        {tier.features.map((feature) => (
-          <li
-            key={feature}
-            className="ss-body flex gap-2 text-[14px] leading-[22px]"
-          >
-            <Check
-              className="text-primary mt-[3px] size-4 flex-none"
-              aria-hidden
-            />
-            {feature}
-          </li>
-        ))}
-      </ul>
+      <FeatureList features={tier.features} />
       <CheckoutButton
         tier={tier}
         loadingTier={loadingTier}
@@ -406,21 +427,35 @@ export function ResearchPricingSection() {
             <h2 className="ss-title">Choose your dataset.</h2>
           </div>
           <p className="ss-body max-w-[420px]">
-            One-off downloads, delivered as JSONL with a license key by email.
-            Not sure? Start with the free sample profile.
+            Datasets arrive as JSONL, with a license key by email. Start with
+            the free sample to see exactly what you get.
           </p>
         </div>
 
         <div className="flex flex-col gap-4">
-          <div className="ss-cells grid-cols-1 md:grid-cols-2">
-            {plans.map((tier) => (
-              <PlanColumn
-                key={tier.id}
-                tier={tier}
-                loadingTier={loadingTier}
-                onCheckout={handleCheckout}
-              />
-            ))}
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
+            <FreeSampleCard />
+            <div className="border-border flex min-w-0 flex-col gap-7 rounded-[20px] border p-7 max-sm:p-6">
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+                <span className="bg-foreground text-background rounded-full px-3 py-1 text-[14px] font-semibold">
+                  Datasets
+                </span>
+                <p className="ss-body text-[14px] leading-[22px]">
+                  One-off purchase. Commercial use and publication rights
+                  included.
+                </p>
+              </div>
+              <div className="grid grid-cols-1 gap-10 sm:grid-cols-2 sm:gap-8">
+                {plans.map((tier) => (
+                  <PaidPlan
+                    key={tier.id}
+                    tier={tier}
+                    loadingTier={loadingTier}
+                    onCheckout={handleCheckout}
+                  />
+                ))}
+              </div>
+            </div>
           </div>
 
           {academic && (
