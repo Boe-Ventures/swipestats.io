@@ -78,20 +78,10 @@ const works: Work[] = [
     href: "https://github.com/SrLozano/Tinder-Big-Data-Analysis",
   },
   {
-    kind: "Article · Towards Data Science",
-    icon: Newspaper,
-    title: "I analyzed hundreds of users' Tinder data",
-    body: "A data story across hundreds of real accounts, messages included.",
-    author: "Towards Data Science",
-    affiliation: "Medium",
-    mark: "TDS",
-    href: "https://medium.com/data-science/i-analyzed-hundreds-of-users-tinder-data-including-messages-so-you-dont-have-to-14c6dc4a5fdd",
-  },
-  {
     kind: "Video · YouTube",
     icon: Play,
     title: "Are dating apps really stacked against men?",
-    body: "Two creator videos built on the dataset, with more than a million views between them.",
+    body: "Two creator videos built on the dataset, with nearly 1.5 million views between them.",
     author: "Also: Are dating apps pay-to-win?",
     affiliation: "YouTube",
     mark: "YT",
@@ -156,26 +146,16 @@ function WorkCard({ work }: { work: Work }) {
   );
 }
 
-export function PublishedWork() {
+/** Six sourced cards in a masonry grid, placed under the use cases. */
+export function PublishedWorkGrid() {
   return (
-    <section className="py-28 max-[720px]:py-16">
-      <div className="ss-wrap flex flex-col gap-12">
-        <div className="flex flex-wrap items-end justify-between gap-x-16 gap-y-6">
-          <div className="flex max-w-[640px] flex-col gap-5">
-            <p className="ss-label ss-label-rose">Published with SwipeStats</p>
-            <h2 className="ss-title">Built on the data.</h2>
-          </div>
-          <p className="ss-body max-w-[420px]">
-            Papers, articles, studies and videos that used SwipeStats data.
-            Every card links to the original.
-          </p>
-        </div>
-        <div className="columns-1 gap-4 md:columns-2 lg:columns-3">
-          {works.map((work) => (
-            <WorkCard key={work.href} work={work} />
-          ))}
-        </div>
+    <div className="flex flex-col gap-6">
+      <p className="ss-label">Published with SwipeStats data</p>
+      <div className="columns-1 gap-4 md:columns-2 lg:columns-3">
+        {works.map((work) => (
+          <WorkCard key={work.href} work={work} />
+        ))}
       </div>
-    </section>
+    </div>
   );
 }

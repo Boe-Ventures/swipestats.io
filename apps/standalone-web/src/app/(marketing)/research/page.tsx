@@ -4,7 +4,7 @@ import { ArrowRight, Download } from "lucide-react";
 import { GridBg, marketingButton } from "../_components/marketing-ui";
 import { FaqList } from "../_components/FaqList";
 import { InsightsShowcase } from "../InsightsShowcase";
-import { PublishedWork } from "./PublishedWork";
+import { PublishedWorkGrid } from "./PublishedWork";
 import { ResearchPricingSection } from "./ResearchPricingSection";
 import { SAMPLE_DOWNLOAD } from "./sample";
 import { marketingOgImage } from "@/lib/og-images";
@@ -332,44 +332,21 @@ const useCases = [
     role: "Creators",
     title: "Content that actually resonates",
     body: "One creator turned our dataset into two videos on dating-app trends. Nearly 1.5M combined views. The data is the hook.",
-    links: [
-      {
-        href: "https://www.youtube.com/watch?v=02Ss76rFInw",
-        label: "“Are dating apps pay-to-win?”",
-      },
-      {
-        href: "https://www.youtube.com/watch?v=3pvkgUc9Zbc",
-        label: "“Are dating apps really stacked against men?”",
-      },
-    ],
   },
   {
     role: "Researchers",
     title: "Publish credible, real-world research",
     body: "The University of Chicago and others have used SwipeStats for studies on modern dating. Thousands of profiles, statistical power.",
-    links: [
-      {
-        href: "https://psycnet.apa.org/record/2025-41529-001",
-        label: "APA: “Shortcuts to insincerity”",
-      },
-    ],
   },
   {
     role: "Journalists",
     title: "Data-driven stories that get read",
     body: "Writers have analyzed hundreds of profiles, including messages, to surface patterns no survey could reveal.",
-    links: [
-      {
-        href: "https://medium.com/data-science/i-analyzed-hundreds-of-users-tinder-data-including-messages-so-you-dont-have-to-14c6dc4a5fdd",
-        label: "“I analyzed hundreds of users’ Tinder data”",
-      },
-    ],
   },
   {
     role: "Data scientists",
     title: "Build a portfolio on unique data",
     body: "Practice analysis and visualization on a domain everyone relates to, with a real, rich dataset.",
-    links: [{ href: SAMPLE_DOWNLOAD, label: "See the data structure" }],
   },
 ];
 
@@ -392,23 +369,10 @@ function UseCases() {
               <p className="ss-label">{c.role}</p>
               <h3 className="ss-heading text-[19px] leading-7">{c.title}</h3>
               <p className="ss-body flex-1">{c.body}</p>
-              <ul className="m-0 mt-2 flex list-none flex-col gap-2 p-0">
-                {c.links.map((l) => (
-                  <li key={l.href + l.label}>
-                    <a
-                      href={l.href}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="ss-link text-[14px]"
-                    >
-                      {l.label} →
-                    </a>
-                  </li>
-                ))}
-              </ul>
             </article>
           ))}
         </div>
+        <PublishedWorkGrid />
         <div className="flex flex-wrap gap-x-8 gap-y-3">
           <Link
             href={withInternalUtm("/ai-training-data", {
@@ -500,7 +464,6 @@ export default function ResearchPage() {
       <Schema />
       <Demo />
       <UseCases />
-      <PublishedWork />
       <ResearchPricingSection />
       <Faq />
     </>
