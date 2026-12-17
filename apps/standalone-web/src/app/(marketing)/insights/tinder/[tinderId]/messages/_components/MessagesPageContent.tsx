@@ -1,5 +1,7 @@
 "use client";
 
+import { InsightsChatTrigger } from "@/components/assistant/InsightsChatShell";
+
 import { useMessages } from "../MessagesProvider";
 import { MessagesMetaSection } from "./MessagesMetaSection";
 import { ConversationReplaySection } from "./ConversationReplaySection";
@@ -51,6 +53,7 @@ export function MessagesPageContent() {
             Explore the outgoing-message patterns retained in your Tinder
             export.
           </p>
+          <InsightsChatTrigger />
         </div>
 
         <ConversationReplaySection />

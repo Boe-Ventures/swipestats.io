@@ -5,6 +5,7 @@ import type { ReactNode } from "react";
 import { AUTH_RETURN_TO_HEADER, getSafeInternalPath } from "@/lib/auth-utils";
 import { getSession } from "@/server/better-auth/server";
 import { AppHeader } from "./AppHeader";
+import { AppMain } from "./AppMain";
 import { AnonymousUpgradeBanner } from "./dashboard/AnonymousUpgradeBanner";
 
 export default async function AppLayout({ children }: { children: ReactNode }) {
@@ -25,7 +26,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
     <div className="dark:bg-background min-h-screen bg-gray-50">
       <AppHeader session={session} />
       {isAnonymous && <AnonymousUpgradeBanner />}
-      <main className="mx-auto max-w-7xl px-6 py-12 lg:px-8">{children}</main>
+      <AppMain>{children}</AppMain>
     </div>
   );
 }

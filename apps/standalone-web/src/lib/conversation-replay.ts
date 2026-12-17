@@ -1,5 +1,12 @@
 const DAY_MS = 24 * 60 * 60 * 1000;
 
+export function isSustainedConversation(metric: {
+  messageCount: number;
+  activeDays: number;
+}) {
+  return metric.messageCount >= 5 || metric.activeDays >= 2;
+}
+
 export type ConversationReplayInput = {
   id: string;
   order: number;
@@ -130,9 +137,7 @@ export function buildConversationReplay(
     .map(buildMetric)
     .filter((metric): metric is ConversationMetric => metric !== null);
 
-  const sustained = metrics.filter(
-    (metric) => metric.messageCount >= 5 || metric.activeDays >= 2,
-  );
+  const sustained = metrics.filter(isSustainedConversation);
   const oneMessage = metrics.filter((metric) => metric.messageCount === 1);
 
   const mostMessages = [...metrics].sort(

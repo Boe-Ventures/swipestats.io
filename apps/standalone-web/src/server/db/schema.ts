@@ -1,3 +1,5 @@
+import type { AssistantRun } from "@/lib/assistant";
+import type { UIMessage } from "ai";
 import type {
   PersonFields as LovePersonFields,
   ProfileFields as LoveProfileFields,
@@ -51,6 +53,40 @@ import type { AnonymizedHingeDataJSON } from "@/lib/interfaces/HingeDataJSON";
 type TinderUserJson = Required<AnonymizedTinderUser>;
 
 // ---- ENUMS --------------------------------------------------------
+
+// Private assistant history. Account deletion removes conversations and usage.
+export const assistantThreadTable = pgTable(
+  "assistant_thread",
+  (t) => ({
+    id: t.uuid().primaryKey(),
+    userId: t
+      .text()
+      .notNull()
+      .references(() => userTable.id, { onDelete: "cascade" }),
+    title: t.text().notNull().default("New conversation"),
+    messages: t.jsonb().$type<UIMessage[]>().notNull().default([]),
+    version: t.integer().notNull().default(0),
+    activeTurnId: t.uuid(),
+    activeAt: t.timestamp({ withTimezone: true }),
+    lastRun: t.jsonb().$type<AssistantRun>(),
+    createdAt: t.timestamp({ withTimezone: true }).notNull().defaultNow(),
+    updatedAt: t.timestamp({ withTimezone: true }).notNull().defaultNow(),
+  }),
+  (t) => [index("assistant_thread_user_updated_idx").on(t.userId, t.updatedAt)],
+);
+
+export const assistantDailyUsageTable = pgTable(
+  "assistant_daily_usage",
+  (t) => ({
+    userId: t
+      .text()
+      .notNull()
+      .references(() => userTable.id, { onDelete: "cascade" }),
+    day: t.date().notNull(),
+    turns: t.integer().notNull().default(0),
+  }),
+  (t) => [primaryKey({ columns: [t.userId, t.day] })],
+);
 
 export const dataProviderEnum = pgEnum("DataProvider", [
   "TINDER",
@@ -311,6 +347,8 @@ export const userTable = pgTable("user", (t) => ({
   banned: t.boolean().default(false),
   banReason: t.text(),
   banExpires: t.timestamp(),
+  // One complimentary chat reply, independent of saved conversations.
+  assistantFreeReplyUsedAt: t.timestamp({ withTimezone: true }),
   // SwipeStats-specific fields
   activeOnTinder: t.boolean().default(false).notNull(),
   activeOnHinge: t.boolean().default(false).notNull(),

@@ -23,6 +23,11 @@ export function AppHeader({ session }: AppHeaderProps) {
             <span className="text-xl font-bold">SwipeStats</span>
           </Link>
           <div className="hidden items-center space-x-1 md:flex">
+            <Link href="/app/chat">
+              <Button variant="ghost" size="sm">
+                Ask SwipeStats
+              </Button>
+            </Link>
             <Link href="/app/dashboard">
               <Button variant="ghost" size="sm">
                 Dashboard
@@ -38,6 +43,12 @@ export function AppHeader({ session }: AppHeaderProps) {
 
         {/* Right side - User Dropdown */}
         <div className="flex items-center space-x-2">
+          <Link
+            href="/app/chat"
+            className="text-sm font-medium text-rose-600 md:hidden"
+          >
+            Ask AI
+          </Link>
           <UserDropdown user={session.user} />
         </div>
       </div>

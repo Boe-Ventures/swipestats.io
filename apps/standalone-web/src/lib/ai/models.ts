@@ -6,6 +6,8 @@
  * bump) in one place instead of scattered string literals that quietly drift.
  */
 export const AI_MODELS = {
+  /** Conversational analytics and account-owned timeline tools. */
+  assistant: "claude-sonnet-5-5",
   /** Sonnet: vision + sharper reasoning/comedy (roasts, photo analysis, compose). */
   sonnet: "claude-sonnet-4-6",
   /** Sonnet 5: higher-judgment internal review jobs. */

@@ -1,3 +1,4 @@
+import { assistantRouter } from "./assistant/router";
 import { loveStoriesRouter } from "./loveStories/router";
 import { apiKeysRouter } from "./apiKeys/router";
 import { connectionsRouter } from "./connections/router";
@@ -32,6 +33,7 @@ import type { RouterClient } from "@orpc/server";
  * All routers added in /api/routers should be manually added here.
  */
 export const domainRouter = {
+  assistant: assistantRouter,
   apiKeys: apiKeysRouter,
   loveStories: loveStoriesRouter,
   connections: connectionsRouter,

@@ -1,5 +1,7 @@
 "use client";
 
+import { InsightsChatTrigger } from "@/components/assistant/InsightsChatShell";
+
 import { ButtonLink } from "@/components/ui/button";
 
 import { HingeCsvInsights } from "./HingeCsvInsights";
@@ -26,7 +28,7 @@ export function MainHingeInsightsContent() {
     <main className="bg-background min-h-screen">
       <div className="mx-auto max-w-7xl space-y-6 px-4 py-6 sm:space-y-8 sm:px-6 sm:py-12 lg:px-8">
         {/* Page Header */}
-        <div className="flex items-start justify-between gap-4">
+        <div className="flex flex-col items-start justify-between gap-4 sm:flex-row sm:flex-wrap">
           <div className="space-y-2">
             <h1 className="text-3xl font-bold tracking-tight sm:text-4xl lg:text-5xl">
               Your Hinge Stats
@@ -37,7 +39,8 @@ export function MainHingeInsightsContent() {
           </div>
 
           {/* Action Buttons */}
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
+            <InsightsChatTrigger />
             <ButtonLink
               variant="outline"
               size="sm"

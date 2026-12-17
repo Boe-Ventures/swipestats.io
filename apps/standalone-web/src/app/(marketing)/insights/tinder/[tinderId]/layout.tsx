@@ -1,3 +1,4 @@
+import { InsightsChatScope } from "@/components/assistant/InsightsChatShell";
 import { notFound } from "next/navigation";
 import { eq } from "drizzle-orm";
 import type { Metadata } from "next";
@@ -99,6 +100,9 @@ export default async function TinderInsightsLayout({
       isOwner={isOwner}
       isAnonymous={isAnonymous}
     >
+      {isOwner && !isAnonymous && (
+        <InsightsChatScope provider="TINDER" profileId={tinderId} />
+      )}
       {children}
     </TinderProfileProvider>
   );

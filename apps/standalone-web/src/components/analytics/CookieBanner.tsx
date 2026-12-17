@@ -59,7 +59,7 @@ export const CookieBanner = ({
   return (
     <div
       className={cn(
-        "fixed right-0 bottom-0 left-0 z-50 w-full transition-all duration-700 sm:bottom-4 sm:left-4 sm:max-w-md",
+        "fixed right-0 bottom-0 left-0 z-40 w-full transition-all duration-700 sm:bottom-4 sm:left-4 sm:max-w-md",
         isAnimatingOut || !isOpen
           ? "translate-y-full opacity-0"
           : "translate-y-0 opacity-100",

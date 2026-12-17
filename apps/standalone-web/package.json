@@ -60,6 +60,7 @@
     "amplitude:sync-taxonomy": "bun src/scripts/sync-amplitude-taxonomy.ts",
     "data-layer:rekey-hinge-profiles": "bun run src/scripts/data-layer/rekey-hinge-profiles.ts",
     "test:tinder:postgres": "bun scripts/test-tinder-ownership-postgres.ts",
+    "test:assistant:postgres": "bun scripts/test-assistant-postgres.ts",
     "test:hinge:postgres": "bun scripts/test-hinge-ownership-postgres.ts",
     "test:love-stories:postgres": "bun scripts/test-love-stories-postgres.ts",
     "privacy:benchmark-text-codex": "bun run src/scripts/llm-analysis/benchmark-text-codex.ts",
