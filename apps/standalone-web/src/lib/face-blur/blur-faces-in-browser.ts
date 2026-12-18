@@ -92,16 +92,27 @@ async function detectWith(
   detector: Detector,
   input: HTMLCanvasElement,
 ): Promise<FaceBox[]> {
-  const faces = await detector.estimateFaces(input, { flipHorizontal: false });
-  return faces.map(({ box }) => ({
-    x: box.xMin,
-    y: box.yMin,
-    width: box.width,
-    height: box.height,
-  }));
+  // `detectFaces` keeps the confidence score that `estimateFaces` drops.
+  const detections = await detector.detectFaces(input, false);
+  return detections.flatMap(({ locationData, score }) => {
+    const box = locationData.relativeBoundingBox;
+    if (!box) return [];
+    return {
+      x: box.xMin * input.width,
+      y: box.yMin * input.height,
+      width: box.width * input.width,
+      height: box.height * input.height,
+      score: score?.[0],
+    };
+  });
 }
 
-/** Full and short range on the whole image, then on overlapping tiles. */
+/**
+ * Both models on the whole image, then the full-range model on overlapping
+ * tiles. The short-range model is left off the tiles: zoomed in, it fires on
+ * hands, watches, clothing and sky, and every face it finds there the
+ * full-range model finds too.
+ */
 async function detectFaces(detectors: Detectors, image: HTMLCanvasElement) {
   const faces = [
     ...(await detectWith(detectors.full, image)),
@@ -121,10 +132,7 @@ async function detectFaces(detectors: Detectors, image: HTMLCanvasElement) {
       tile.width,
       tile.height,
     );
-    const tileFaces = [
-      ...(await detectWith(detectors.short, tileCanvas)),
-      ...(await detectWith(detectors.full, tileCanvas)),
-    ];
+    const tileFaces = await detectWith(detectors.full, tileCanvas);
     faces.push(
       ...tileFaces.map((face) => ({
         ...face,

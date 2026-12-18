@@ -1,4 +1,4 @@
-import type { FaceDetector } from "@tensorflow-models/face-detection";
+import type { MediaPipeFaceDetectorTfjs } from "@tensorflow-models/face-detection/dist/tfjs/detector";
 import sharp from "sharp";
 
 import type { FaceBox } from "@/lib/face-blur/geometry";
@@ -38,7 +38,9 @@ interface ImageAnonymizationOptions {
   maxDimension?: number;
 }
 
-let detectorPromise: Map<"short" | "full", Promise<FaceDetector>> | undefined;
+let detectorPromise:
+  | Map<"short" | "full", Promise<MediaPipeFaceDetectorTfjs>>
+  | undefined;
 
 async function faceDetector(modelType: "short" | "full") {
   detectorPromise ??= new Map();
@@ -47,19 +49,14 @@ async function faceDetector(modelType: "short" | "full") {
     promise = (async () => {
       const tf = await import("@tensorflow/tfjs-core");
       await import("@tensorflow/tfjs-backend-cpu");
-      const faceDetection = await import("@tensorflow-models/face-detection");
+      // The tfjs detector itself, for `detectFaces`, which keeps the score.
+      const { load } =
+        await import("@tensorflow-models/face-detection/dist/tfjs/detector");
 
       await tf.setBackend("cpu");
       await tf.ready();
 
-      return faceDetection.createDetector(
-        faceDetection.SupportedModels.MediaPipeFaceDetector,
-        {
-          runtime: "tfjs",
-          modelType,
-          maxFaces: MAX_FACES,
-        },
-      );
+      return load({ runtime: "tfjs", modelType, maxFaces: MAX_FACES });
     })();
     detectorPromise.set(modelType, promise);
   }
@@ -78,16 +75,19 @@ async function detectImageFacesWithModel(
   const input = tf.tensor3d(rgb, [height, width, 3], "int32");
 
   try {
-    const faces = await detector.estimateFaces(input, {
-      flipHorizontal: false,
-    });
+    const detections = await detector.detectFaces(input, false);
 
-    return faces.map(({ box }) => ({
-      x: box.xMin,
-      y: box.yMin,
-      width: box.width,
-      height: box.height,
-    }));
+    return detections.flatMap(({ locationData, score }) => {
+      const box = locationData.relativeBoundingBox;
+      if (!box) return [];
+      return {
+        x: box.xMin * width,
+        y: box.yMin * height,
+        width: box.width * width,
+        height: box.height * height,
+        score: score?.[0],
+      };
+    });
   } finally {
     input.dispose();
   }
@@ -105,6 +105,7 @@ function mapRotatedFace(
       y: originalHeight - face.x - face.width,
       width: face.height,
       height: face.width,
+      score: face.score,
     };
   }
   if (angle === 180) {
@@ -113,6 +114,7 @@ function mapRotatedFace(
       y: originalHeight - face.y - face.height,
       width: face.width,
       height: face.height,
+      score: face.score,
     };
   }
   return {
@@ -120,6 +122,7 @@ function mapRotatedFace(
     y: face.x,
     width: face.height,
     height: face.width,
+    score: face.score,
   };
 }
 
@@ -152,15 +155,13 @@ async function tiledFaces(
       .extract({ left, top, width: tileWidth, height: tileHeight })
       .raw()
       .toBuffer();
-    const tileFaces = [
-      ...(await detectImageFacesWithModel(
-        tile,
-        tileWidth,
-        tileHeight,
-        "short",
-      )),
-      ...(await detectImageFacesWithModel(tile, tileWidth, tileHeight, "full")),
-    ];
+    // Full range only: see `imageDetectionTiles`.
+    const tileFaces = await detectImageFacesWithModel(
+      tile,
+      tileWidth,
+      tileHeight,
+      "full",
+    );
     faces.push(
       ...tileFaces.map((face) => ({
         ...face,
