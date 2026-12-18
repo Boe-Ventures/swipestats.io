@@ -111,12 +111,12 @@ export default function BlogPage() {
         dangerouslySetInnerHTML={{ __html: JSON.stringify(blogJsonLd) }}
       />
 
-      <section className="ss-ink pt-[88px] pb-[104px]">
+      <section className="pt-[88px]">
         <div className="ss-wrap flex flex-col gap-14">
           <div className="flex flex-wrap items-end justify-between gap-x-16 gap-y-6">
             <div className="flex max-w-[760px] flex-col gap-5">
               <p className="ss-label text-primary!">The SwipeStats blog</p>
-              <h1 className="ss-display text-ink-foreground text-[clamp(44px,5.4vw,80px)]">
+              <h1 className="ss-display text-[clamp(44px,5.4vw,80px)]">
                 Dating advice, tested against the data.
               </h1>
               <p className="ss-lede">
@@ -126,7 +126,7 @@ export default function BlogPage() {
             </div>
             <a
               href="#all-posts"
-              className="text-ink-foreground inline-flex items-center gap-2 text-[15px] font-semibold hover:underline hover:underline-offset-4"
+              className="text-foreground inline-flex items-center gap-2 text-[15px] font-semibold hover:underline hover:underline-offset-4"
             >
               Browse all {sortedPosts.length} posts
               <ArrowDown className="size-4" aria-hidden />
@@ -139,7 +139,7 @@ export default function BlogPage() {
                 href={`/blog/${post.slug}`}
                 className="group flex min-w-0 flex-col gap-[18px]"
               >
-                <div className="relative aspect-[4/5] overflow-hidden rounded-3xl bg-white/[0.06] max-md:aspect-[16/10]">
+                <div className="bg-muted relative aspect-[4/5] overflow-hidden rounded-3xl max-md:aspect-[16/10]">
                   {post.thumbnail && (
                     <Image
                       src={post.thumbnail}
@@ -160,13 +160,13 @@ export default function BlogPage() {
                   </span>
                 </div>
                 <div className="flex flex-col gap-2.5">
-                  <h3 className="text-ink-foreground text-[23px] leading-[1.25] font-[650] tracking-[-0.02em] text-balance group-hover:underline group-hover:decoration-1 group-hover:underline-offset-4">
+                  <h3 className="text-foreground text-[23px] leading-[1.25] font-[650] tracking-[-0.02em] text-balance group-hover:underline group-hover:decoration-1 group-hover:underline-offset-4">
                     {post.title}
                   </h3>
-                  <p className="text-ink-muted-foreground line-clamp-2 text-[15px] leading-[1.55]">
+                  <p className="text-muted-foreground line-clamp-2 text-[15px] leading-[1.55]">
                     {post.sub}
                   </p>
-                  <p className="ss-mono text-ink-muted-foreground text-xs tracking-[0.04em]">
+                  <p className="ss-mono text-muted-foreground text-xs tracking-[0.04em]">
                     {postMetaLine(post)}
                   </p>
                 </div>
