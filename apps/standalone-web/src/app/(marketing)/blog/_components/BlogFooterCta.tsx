@@ -50,7 +50,7 @@ export function BlogFooterCta() {
             className="pointer-events-none absolute -bottom-80 left-1/2 h-[640px] w-[1100px] -translate-x-1/2 rounded-full bg-[radial-gradient(closest-side,color-mix(in_oklch,var(--primary)_22%,transparent),transparent)]"
           />
           <div className="relative mx-auto flex max-w-[620px] flex-col items-center gap-4">
-            <p className="ss-label text-primary!">Your turn</p>
+            <p className="ss-label text-primary!">Free · about a minute</p>
             <h2 className="text-ink-foreground text-[clamp(32px,4vw,48px)] leading-[1.04] font-[750] tracking-[-0.035em] text-balance">
               That was everyone else. Now it&apos;s you.
             </h2>

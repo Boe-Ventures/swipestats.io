@@ -283,9 +283,7 @@ export default async function BlogPostPage({
             )}
           >
             {article}
-            {meta.enableAutoCtAs && (
-              <CtaInjector category={meta.category} tags={meta.tags} />
-            )}
+            {meta.enableAutoCtAs && <CtaInjector key={meta.slug} />}
             <AuthorRow author={authorInfo} meta={metaLine} />
           </div>
           {withRail && <ArticleRail />}

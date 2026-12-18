@@ -48,19 +48,11 @@ const CTA_INJECTION_RULES: CtaPosition[] = [
 ];
 
 /** Drops the sponsor slot when no campaign is running. */
-function getCtaInjectionRules(
-  _category?: string,
-  _tags?: string[],
-): CtaPosition[] {
+function getCtaInjectionRules(): CtaPosition[] {
   if (isSponsorCampaignActive(ACTIVE_SPONSOR_CAMPAIGN)) {
     return CTA_INJECTION_RULES;
   }
   return CTA_INJECTION_RULES.filter((rule) => rule.ctaType !== "sponsor");
-}
-
-interface CtaInjectorProps {
-  category?: string;
-  tags?: string[];
 }
 
 /**
@@ -71,7 +63,7 @@ interface CtaInjectorProps {
  *
  * Uses React portals to render CTAs into dynamically created DOM nodes.
  */
-export function CtaInjector({ category, tags }: CtaInjectorProps) {
+export function CtaInjector() {
   const [injectionPoints, setInjectionPoints] = useState<
     Array<{ element: HTMLElement; config: CtaPosition }>
   >([]);
@@ -88,7 +80,7 @@ export function CtaInjector({ category, tags }: CtaInjectorProps) {
       const headings = Array.from(
         proseContainer.querySelectorAll(":scope > h2"),
       );
-      const rules = getCtaInjectionRules(category, tags);
+      const rules = getCtaInjectionRules();
 
       const points: Array<{ element: HTMLElement; config: CtaPosition }> = [];
 
@@ -134,7 +126,9 @@ export function CtaInjector({ category, tags }: CtaInjectorProps) {
         .querySelectorAll(".cta-injection-point")
         .forEach((el) => el.remove());
     };
-  }, [category, tags]);
+    // Runs once per mounted post. Re-renders must not re-run it: every
+    // run removes and re-inserts the cards, which jumps the page.
+  }, []);
 
   // Render CTAs into their injection points using portals
   return (
