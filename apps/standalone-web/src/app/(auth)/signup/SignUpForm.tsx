@@ -1,7 +1,12 @@
 "use client";
+import { Controller } from "react-hook-form";
+import {
+  useCreateAccount,
+  type CreateAccount,
+} from "@/components/auth/account-forms";
 
 import { ClientAuthForm } from "../../../components/auth/ClientAuthForm";
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Loader2 } from "lucide-react";
@@ -22,11 +27,9 @@ export function SignUpForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const callbackURL = getCallbackURL(searchParams);
-  const [username, setUsername] = useState("");
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-  const [name, setName] = useState("");
-  const [termsAccepted, setTermsAccepted] = useState(false);
+  const form = useCreateAccount();
+  const username = form.watch("username");
+  const termsAccepted = form.watch("termsAccepted");
   const [showEmailField, setShowEmailField] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [isAnonymousLoading, setIsAnonymousLoading] = useState(false);
@@ -35,23 +38,15 @@ export function SignUpForm() {
   const { isAvailable: usernameAvailable, isChecking: checkingUsername } =
     useUsernameAvailability(username);
 
-  // Initialize with anonymous email
-  useEffect(() => {
-    if (!showEmailField) {
-      setEmail(generateUniqueAnonymousEmail());
-    }
-  }, [showEmailField]);
-
-  const handleSignUp = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleSignUp = async ({
+    username,
+    password,
+    name,
+    email: contact,
+  }: CreateAccount) => {
+    const email = contact || generateUniqueAnonymousEmail();
     setIsLoading(true);
     setError(null);
-
-    if (!termsAccepted) {
-      setError("You must accept the Terms of Service to continue");
-      setIsLoading(false);
-      return;
-    }
 
     try {
       const { data, error: signUpError } = await authClient.signUp.email({
@@ -119,10 +114,13 @@ export function SignUpForm() {
         </Alert>
       )}
 
-      <ClientAuthForm onSubmit={handleSignUp} className="flex flex-col gap-5">
+      <ClientAuthForm
+        noValidate
+        onSubmit={form.handleSubmit(handleSignUp)}
+        className="flex flex-col gap-5"
+      >
         <UsernameField
-          username={username}
-          onUsernameChange={setUsername}
+          form={form}
           disabled={isLoading}
           isChecking={checkingUsername}
           isAvailable={usernameAvailable}
@@ -134,13 +132,25 @@ export function SignUpForm() {
             id="password"
             type="password"
             autoComplete="new-password"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
+            {...form.register("password")}
+            aria-invalid={!!form.formState.errors.password}
+            aria-describedby={
+              form.formState.errors.password ? "password-error" : undefined
+            }
             required
             minLength={8}
             placeholder="At least 8 characters"
             disabled={isLoading}
-          />
+          />{" "}
+          {form.formState.errors.password && (
+            <span
+              id="password-error"
+              className="text-destructive text-sm"
+              role="alert"
+            >
+              {form.formState.errors.password.message}
+            </span>
+          )}
         </Field>
 
         <Field>
@@ -154,26 +164,45 @@ export function SignUpForm() {
             id="name"
             type="text"
             autoComplete="nickname"
-            value={name}
-            onChange={(e) => setName(e.target.value)}
+            {...form.register("name")}
+            aria-invalid={!!form.formState.errors.name}
+            aria-describedby={
+              form.formState.errors.name ? "name-error" : undefined
+            }
             placeholder="Your name"
             disabled={isLoading}
-          />
+          />{" "}
+          {form.formState.errors.name && (
+            <span
+              id="name-error"
+              className="text-destructive text-sm"
+              role="alert"
+            >
+              {form.formState.errors.name.message}
+            </span>
+          )}
         </Field>
 
         <CollapsibleEmailField
-          email={email}
-          onEmailChange={setEmail}
+          form={form}
           showEmailField={showEmailField}
           onShowEmailFieldChange={setShowEmailField}
           disabled={isLoading}
         />
 
         <label className="border-border has-[:checked]:border-primary flex cursor-pointer items-start gap-3 rounded-lg border p-4">
-          <Checkbox
-            checked={termsAccepted}
-            onCheckedChange={(checked) => setTermsAccepted(checked === true)}
-            className="mt-0.5 shrink-0"
+          <Controller
+            control={form.control}
+            name="termsAccepted"
+            render={({ field }) => (
+              <Checkbox
+                checked={field.value}
+                ref={field.ref}
+                onBlur={field.onBlur}
+                onCheckedChange={(checked) => field.onChange(checked === true)}
+                className="mt-0.5 shrink-0"
+              />
+            )}
           />
           <span className="flex flex-col gap-1">
             <span className="text-sm font-semibold">

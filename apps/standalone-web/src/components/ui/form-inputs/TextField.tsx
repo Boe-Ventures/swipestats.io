@@ -1,6 +1,6 @@
 "use client";
 
-import type * as React from "react";
+import * as React from "react";
 import type { Control, FieldPath, FieldValues } from "react-hook-form";
 
 import {
@@ -26,6 +26,8 @@ interface TextFieldProps<
   description?: string;
   type?: React.HTMLInputTypeAttribute;
   disabled?: boolean;
+  readOnly?: boolean;
+  autoComplete?: string;
   className?: string;
   required?: boolean;
   multiline?: boolean;
@@ -43,18 +45,26 @@ export function TextField<
   description,
   type = "text",
   disabled,
+  readOnly,
+  autoComplete,
   className,
   required,
   multiline = false,
   rows = 3,
 }: TextFieldProps<TFieldValues, TName>) {
+  const baseId = React.useId();
   return (
     <Controller
       control={control}
       name={name}
+      rules={
+        required
+          ? { required: `${label || "This field"} is required` }
+          : undefined
+      }
       render={({ field, fieldState }) => {
-        const ids = getFormFieldIds(field.name);
-        const controlA11y = getFieldControlA11yProps(field.name, {
+        const ids = getFormFieldIds(baseId);
+        const controlA11y = getFieldControlA11yProps(baseId, {
           hasDescription: Boolean(description),
           hasError: fieldState.invalid,
           "aria-invalid": fieldState.invalid,
@@ -73,7 +83,11 @@ export function TextField<
                 {...controlA11y}
                 rows={rows}
                 placeholder={placeholder}
-                disabled={disabled}
+                value={field.value ?? ""}
+                aria-required={required}
+                autoComplete={autoComplete}
+                readOnly={readOnly}
+                disabled={disabled || field.disabled}
               />
             ) : (
               <Input
@@ -81,7 +95,11 @@ export function TextField<
                 {...controlA11y}
                 type={type}
                 placeholder={placeholder}
-                disabled={disabled}
+                value={field.value ?? ""}
+                aria-required={required}
+                autoComplete={autoComplete}
+                readOnly={readOnly}
+                disabled={disabled || field.disabled}
               />
             )}
             {description && (

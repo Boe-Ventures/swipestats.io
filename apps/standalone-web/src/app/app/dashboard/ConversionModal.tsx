@@ -1,4 +1,12 @@
 "use client";
+import { Controller } from "react-hook-form";
+import {
+  useCreateAccount,
+  type CreateAccount,
+  useSignIn,
+  type SignIn,
+  accountDefaults,
+} from "@/components/auth/account-forms";
 
 import { ClientAuthForm } from "../../../components/auth/ClientAuthForm";
 import { useState } from "react";
@@ -78,31 +86,29 @@ export function ConversionModal({
   const [error, setError] = useState<string | null>(null);
 
   // Create account form fields
-  const [name, setName] = useState("");
-  const [email, setEmail] = useState(
-    initialEmail ?? generateUniqueAnonymousEmail(),
-  );
-  const [username, setUsername] = useState("");
-  const [password, setPassword] = useState("");
+  const form = useCreateAccount(initialEmail);
+  const username = form.watch("username");
+  const termsAccepted = form.watch("termsAccepted");
   const [showEmailField, setShowEmailField] = useState(!!initialEmail);
-  const [subscribeNewsletter, setSubscribeNewsletter] = useState(true);
-  const [termsAccepted, setTermsAccepted] = useState(false);
-
   const { isAvailable: usernameAvailable, isChecking: checkingUsername } =
     useUsernameAvailability(username);
 
   // Sign in form fields
-  const [signinUsername, setSigninUsername] = useState("");
-  const [signinPassword, setSigninPassword] = useState("");
-
+  const signIn = useSignIn();
   // Newsletter subscribe mutation
   const domain = useDomain();
   const newsletterSubscribeMutation = useMutation(
     domain.newsletter.subscribe.mutationOptions(),
   );
 
-  const handleCreateAccount = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleCreateAccount = async ({
+    username,
+    password,
+    name,
+    email: contact,
+    subscribeNewsletter,
+  }: CreateAccount) => {
+    const email = contact || generateUniqueAnonymousEmail();
     setIsLoading(true);
     setError(null);
 
@@ -150,8 +156,10 @@ export function ConversionModal({
     }
   };
 
-  const handleSignIn = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleSignIn = async ({
+    username: signinUsername,
+    password: signinPassword,
+  }: SignIn) => {
     setIsLoading(true);
     setError(null);
 
@@ -186,16 +194,12 @@ export function ConversionModal({
 
   const handleClose = () => {
     setError(null);
-    setName("");
-    setEmail(initialEmail ?? generateUniqueAnonymousEmail());
-    setUsername("");
-    setPassword("");
-    setSigninUsername("");
-    setSigninPassword("");
+    form.reset(accountDefaults(initialEmail));
+    signIn.reset();
     setActiveTab(initialTab);
-    setTermsAccepted(false);
+
     setShowEmailField(!!initialEmail);
-    setSubscribeNewsletter(true);
+
     onOpenChange(false);
   };
 
@@ -256,7 +260,8 @@ export function ConversionModal({
 
           {activeTab === "create" ? (
             <ClientAuthForm
-              onSubmit={handleCreateAccount}
+              noValidate
+              onSubmit={form.handleSubmit(handleCreateAccount)}
               className="flex flex-col gap-4"
             >
               <p className="ss-body text-[15px] leading-6">
@@ -264,8 +269,7 @@ export function ConversionModal({
                 to the new account, and you can sign in from any device.
               </p>
               <UsernameField
-                username={username}
-                onUsernameChange={setUsername}
+                form={form}
                 disabled={isLoading}
                 isChecking={checkingUsername}
                 isAvailable={usernameAvailable}
@@ -277,13 +281,27 @@ export function ConversionModal({
                   id="password"
                   type="password"
                   autoComplete="new-password"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
+                  {...form.register("password")}
+                  aria-invalid={!!form.formState.errors.password}
+                  aria-describedby={
+                    form.formState.errors.password
+                      ? "password-error"
+                      : undefined
+                  }
                   required
                   minLength={8}
                   placeholder="At least 8 characters"
                   disabled={isLoading}
-                />
+                />{" "}
+                {form.formState.errors.password && (
+                  <span
+                    id="password-error"
+                    className="text-destructive text-sm"
+                    role="alert"
+                  >
+                    {form.formState.errors.password.message}
+                  </span>
+                )}
               </Field>
 
               <Field>
@@ -297,26 +315,45 @@ export function ConversionModal({
                   id="name"
                   type="text"
                   autoComplete="nickname"
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
+                  {...form.register("name")}
+                  aria-invalid={!!form.formState.errors.name}
+                  aria-describedby={
+                    form.formState.errors.name ? "name-error" : undefined
+                  }
                   placeholder="Your name"
                   disabled={isLoading}
-                />
+                />{" "}
+                {form.formState.errors.name && (
+                  <span
+                    id="name-error"
+                    className="text-destructive text-sm"
+                    role="alert"
+                  >
+                    {form.formState.errors.name.message}
+                  </span>
+                )}
               </Field>
 
               <CollapsibleEmailField
-                email={email}
-                onEmailChange={setEmail}
+                form={form}
                 showEmailField={showEmailField}
                 onShowEmailFieldChange={setShowEmailField}
                 disabled={isLoading}
               >
                 <label className="flex items-center gap-2">
-                  <Checkbox
-                    checked={subscribeNewsletter}
-                    onCheckedChange={(checked) =>
-                      setSubscribeNewsletter(checked === true)
-                    }
+                  <Controller
+                    control={form.control}
+                    name="subscribeNewsletter"
+                    render={({ field }) => (
+                      <Checkbox
+                        checked={field.value}
+                        ref={field.ref}
+                        onBlur={field.onBlur}
+                        onCheckedChange={(checked) =>
+                          field.onChange(checked === true)
+                        }
+                      />
+                    )}
                   />
                   <span className="text-muted-foreground text-xs">
                     Subscribe to SwipeStats newsletter
@@ -325,12 +362,20 @@ export function ConversionModal({
               </CollapsibleEmailField>
 
               <label className="text-muted-foreground flex cursor-pointer items-start gap-2.5 text-[13px] leading-5">
-                <Checkbox
-                  checked={termsAccepted}
-                  onCheckedChange={(checked) =>
-                    setTermsAccepted(checked === true)
-                  }
-                  className="mt-0.5 shrink-0"
+                <Controller
+                  control={form.control}
+                  name="termsAccepted"
+                  render={({ field }) => (
+                    <Checkbox
+                      checked={field.value}
+                      ref={field.ref}
+                      onBlur={field.onBlur}
+                      onCheckedChange={(checked) =>
+                        field.onChange(checked === true)
+                      }
+                      className="mt-0.5 shrink-0"
+                    />
+                  )}
                 />
                 <span>
                   I agree to the{" "}
@@ -362,7 +407,8 @@ export function ConversionModal({
             </ClientAuthForm>
           ) : (
             <ClientAuthForm
-              onSubmit={handleSignIn}
+              noValidate
+              onSubmit={signIn.handleSubmit(handleSignIn)}
               className="flex flex-col gap-4"
             >
               <p className="ss-body text-[15px] leading-6">
@@ -375,12 +421,26 @@ export function ConversionModal({
                   id="signin-username"
                   type="text"
                   autoComplete="username"
-                  value={signinUsername}
-                  onChange={(e) => setSigninUsername(e.target.value)}
+                  {...signIn.register("username")}
+                  aria-invalid={!!signIn.formState.errors.username}
+                  aria-describedby={
+                    signIn.formState.errors.username
+                      ? "signinUsername-error"
+                      : undefined
+                  }
                   required
                   placeholder="your username"
                   disabled={isLoading}
-                />
+                />{" "}
+                {signIn.formState.errors.username && (
+                  <span
+                    id="signinUsername-error"
+                    className="text-destructive text-sm"
+                    role="alert"
+                  >
+                    {signIn.formState.errors.username.message}
+                  </span>
+                )}
               </Field>
 
               <Field>
@@ -389,11 +449,25 @@ export function ConversionModal({
                   id="signin-password"
                   type="password"
                   autoComplete="current-password"
-                  value={signinPassword}
-                  onChange={(e) => setSigninPassword(e.target.value)}
+                  {...signIn.register("password")}
+                  aria-invalid={!!signIn.formState.errors.password}
+                  aria-describedby={
+                    signIn.formState.errors.password
+                      ? "signinPassword-error"
+                      : undefined
+                  }
                   required
                   disabled={isLoading}
-                />
+                />{" "}
+                {signIn.formState.errors.password && (
+                  <span
+                    id="signinPassword-error"
+                    className="text-destructive text-sm"
+                    role="alert"
+                  >
+                    {signIn.formState.errors.password.message}
+                  </span>
+                )}
               </Field>
 
               <Button

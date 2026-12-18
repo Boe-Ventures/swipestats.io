@@ -2,7 +2,7 @@
 
 import type { Control, FieldPath, FieldValues } from "react-hook-form";
 import * as React from "react";
-import { useController } from "react-hook-form";
+import { useController, useWatch } from "react-hook-form";
 
 import {
   FieldDescription,
@@ -15,7 +15,7 @@ import {
 import { Label } from "../label";
 import { Switch } from "../switch";
 import { ToggleGroup, ToggleGroupItem } from "../toggle-group";
-import { NumberField } from "./NumberField";
+import { NumberInput } from "./NumberField";
 
 interface PresetOption {
   label: string;
@@ -66,6 +66,10 @@ export function PresetNumberField<
   defaultUseCustom = false,
   placeholder,
 }: PresetNumberFieldProps<TFieldValues, TName>) {
+  const baseId = React.useId();
+  // A cleared optional number must stay undefined. Controller alone can
+  // fall back to the original default when the user deletes a prefill.
+  const currentValue = useWatch({ control, name, exact: true });
   const { field, fieldState } = useController({
     name,
     control,
@@ -83,15 +87,14 @@ export function PresetNumberField<
   });
 
   // Check if current value matches any preset
-  const currentValue = field.value;
+
   const matchingPreset = presets.find(
     (preset) => preset.value === currentValue,
   );
 
   // Track whether user wants to use custom input
-  const [useCustom, setUseCustom] = React.useState(
-    defaultUseCustom || (!matchingPreset && currentValue !== undefined),
-  );
+  const [custom, setUseCustom] = React.useState(defaultUseCustom);
+  const useCustom = custom || (!matchingPreset && currentValue != null);
 
   // For toggle group, we need a string value
   const toggleValue = matchingPreset ? matchingPreset.value.toString() : "";
@@ -121,36 +124,35 @@ export function PresetNumberField<
     }
   };
 
+  const ids = getFormFieldIds(baseId);
+  const describedBy = mergeAriaDescribedBy(
+    description ? ids.descriptionId : undefined,
+    fieldState.invalid ? ids.errorId : undefined,
+  );
   return (
     <FieldSet
       className={className}
       data-invalid={fieldState.invalid}
-      aria-describedby={mergeAriaDescribedBy(
-        description ? getFormFieldIds(field.name).descriptionId : undefined,
-        fieldState.invalid ? getFormFieldIds(field.name).errorId : undefined,
-      )}
+      aria-describedby={describedBy}
     >
       {label && (
-        <FieldLegend
-          id={getFormFieldIds(field.name).labelId}
-          className="leading-none"
-        >
+        <FieldLegend id={ids.labelId} className="leading-none">
           {label}
         </FieldLegend>
       )}
       {label && (
         <div className="flex h-3.5 items-center space-x-2">
           <Label
-            htmlFor={`${name}-custom-switch`}
+            htmlFor={`${baseId}-custom-switch`}
             className="text-muted-foreground sr-only text-xs leading-none"
           >
-            custom
+            Use custom {label}
           </Label>
           <Switch
-            id={`${name}-custom-switch`}
+            id={`${baseId}-custom-switch`}
             checked={useCustom}
             onCheckedChange={handleCustomToggle}
-            disabled={disabled}
+            disabled={disabled || field.disabled}
             className="scale-75"
           />
         </div>
@@ -158,17 +160,21 @@ export function PresetNumberField<
       <div>
         {!useCustom ? (
           <ToggleGroup
-            id={getFormFieldIds(field.name).controlId}
+            id={ids.controlId}
             variant="outline"
             value={toggleValue ? [toggleValue] : []}
             onValueChange={(values) =>
               handleToggleChange(values[0]?.toString() ?? "")
             }
-            disabled={disabled}
+            disabled={disabled || field.disabled}
             className="justify-start"
           >
-            {presets.map((preset) => (
+            {presets.map((preset, index) => (
               <ToggleGroupItem
+                ref={index === 0 ? field.ref : undefined}
+                onBlur={field.onBlur}
+                aria-invalid={fieldState.invalid}
+                aria-describedby={describedBy}
                 key={preset.value}
                 value={preset.value.toString()}
                 className="data-pressed:bg-primary px-3 data-pressed:text-white"
@@ -178,9 +184,13 @@ export function PresetNumberField<
             ))}
           </ToggleGroup>
         ) : (
-          <NumberField
-            control={control}
-            name={name}
+          <NumberInput
+            field={{ ...field, value: currentValue }}
+            id={ids.controlId}
+            aria-labelledby={label ? ids.labelId : undefined}
+            aria-invalid={fieldState.invalid}
+            aria-required={required}
+            aria-describedby={describedBy}
             placeholder={placeholder}
             min={min}
             max={max}
@@ -188,21 +198,17 @@ export function PresetNumberField<
             allowDecimals={allowDecimals}
             currency={currency}
             thousandSeparator={thousandSeparator}
-            disabled={disabled}
-            className="mb-0"
+            disabled={disabled || field.disabled}
           />
         )}
       </div>
       {description && (
-        <FieldDescription id={getFormFieldIds(field.name).descriptionId}>
+        <FieldDescription id={ids.descriptionId}>
           {description}
         </FieldDescription>
       )}
       {fieldState.invalid && (
-        <FieldError
-          id={getFormFieldIds(field.name).errorId}
-          errors={[fieldState.error]}
-        />
+        <FieldError id={ids.errorId} errors={[fieldState.error]} />
       )}
     </FieldSet>
   );

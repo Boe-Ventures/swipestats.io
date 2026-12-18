@@ -1,4 +1,5 @@
 "use client";
+import { useSignIn, type SignIn } from "@/components/auth/account-forms";
 
 import { ClientAuthForm } from "../../../components/auth/ClientAuthForm";
 import { useState } from "react";
@@ -19,15 +20,13 @@ export function SignInForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const callbackURL = getCallbackURL(searchParams);
-  const [username, setUsername] = useState("");
-  const [password, setPassword] = useState("");
+  const form = useSignIn();
   const [isLoading, setIsLoading] = useState(false);
   const [isAnonymousLoading, setIsAnonymousLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [isForgotPasswordOpen, setIsForgotPasswordOpen] = useState(false);
 
-  const handleSignIn = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleSignIn = async ({ username, password }: SignIn) => {
     setIsLoading(true);
     setError(null);
 
@@ -111,19 +110,35 @@ export function SignInForm() {
           </Alert>
         )}
 
-        <ClientAuthForm onSubmit={handleSignIn} className="flex flex-col gap-6">
+        <ClientAuthForm
+          noValidate
+          onSubmit={form.handleSubmit(handleSignIn)}
+          className="flex flex-col gap-6"
+        >
           <Field>
             <FieldLabel htmlFor="username">Username</FieldLabel>
             <Input
               id="username"
               type="text"
               autoComplete="username"
-              value={username}
-              onChange={(e) => setUsername(e.target.value)}
               placeholder="your username"
               required
               disabled={isLoading}
+              {...form.register("username")}
+              aria-invalid={!!form.formState.errors.username}
+              aria-describedby={
+                form.formState.errors.username ? "username-error" : undefined
+              }
             />
+            {form.formState.errors.username && (
+              <span
+                role="alert"
+                className="text-destructive text-sm"
+                id="username-error"
+              >
+                {form.formState.errors.username.message}
+              </span>
+            )}
           </Field>
 
           <Field>
@@ -141,12 +156,24 @@ export function SignInForm() {
               id="password"
               type="password"
               autoComplete="current-password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
               required
               minLength={8}
               disabled={isLoading}
+              {...form.register("password")}
+              aria-invalid={!!form.formState.errors.password}
+              aria-describedby={
+                form.formState.errors.password ? "password-error" : undefined
+              }
             />
+            {form.formState.errors.password && (
+              <span
+                role="alert"
+                className="text-destructive text-sm"
+                id="password-error"
+              >
+                {form.formState.errors.password.message}
+              </span>
+            )}
           </Field>
 
           <Button
