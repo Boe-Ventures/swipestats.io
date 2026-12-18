@@ -2,7 +2,6 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { format } from "date-fns";
-import { ShieldCheck } from "lucide-react";
 
 import { BlurredPhoto } from "@/components/BlurredPhoto";
 import { useDomain } from "@/domain/react";
@@ -38,7 +37,7 @@ export function ProfilePhotosCard() {
           <div className="flex items-center justify-between gap-2">
             <p className="ss-label">Your photos</p>
             <p className="ss-mono text-muted-foreground text-xs">
-              {photos.length} · faces blurred
+              {photos.length}
             </p>
           </div>
           <div className="grid grid-cols-4 gap-2.5">
@@ -55,44 +54,42 @@ export function ProfilePhotosCard() {
         </div>
       )}
 
-      <div className="flex flex-col gap-4">
-        {effect ? (
-          <>
-            <p className="ss-label ss-label-rose">
-              {effect.eventType === "NEW_FIRST_PHOTO"
-                ? "After your new first photo"
-                : "After your new photos"}
-            </p>
-            <p className="flex items-baseline gap-3">
-              <span className="ss-num text-muted-foreground text-4xl sm:text-5xl">
-                {pct(effect.before.rate)}
-              </span>
-              <span className="ss-body">to</span>
-              <span className="ss-num text-primary text-4xl sm:text-5xl">
-                {pct(effect.after.rate)}
-              </span>
-            </p>
-            <p className="ss-body text-[15px] leading-6">
-              Match rate in the {effect.windowDays} days before and after{" "}
-              {format(effect.changedOn, "MMMM yyyy")}. Your export does not say
-              which photo a match saw, so this compares the periods, not the
-              photos.
-            </p>
-          </>
-        ) : showPrompt ? (
-          <>
-            <p className="ss-label">Which photo moved your numbers?</p>
-            <p className="ss-body text-[15px] leading-6">
-              Add a &ldquo;New first photo&rdquo; event on the chart above and
-              we compare your match rate before and after it.
-            </p>
-          </>
-        ) : null}
-        <p className="ss-mono text-muted-foreground flex items-center gap-1.5 text-xs">
-          <ShieldCheck className="size-3.5" aria-hidden />
-          Faces are blurred before photos are shown.
-        </p>
-      </div>
+      {(effect || showPrompt) && (
+        <div className="flex flex-col gap-4">
+          {effect ? (
+            <>
+              <p className="ss-label ss-label-rose">
+                {effect.eventType === "NEW_FIRST_PHOTO"
+                  ? "After your new first photo"
+                  : "After your new photos"}
+              </p>
+              <p className="flex items-baseline gap-3">
+                <span className="ss-num text-muted-foreground text-4xl sm:text-5xl">
+                  {pct(effect.before.rate)}
+                </span>
+                <span className="ss-body">to</span>
+                <span className="ss-num text-primary text-4xl sm:text-5xl">
+                  {pct(effect.after.rate)}
+                </span>
+              </p>
+              <p className="ss-body text-[15px] leading-6">
+                Match rate in the {effect.windowDays} days before and after{" "}
+                {format(effect.changedOn, "MMMM yyyy")}. Your export does not
+                say which photo a match saw, so this compares the periods, not
+                the photos.
+              </p>
+            </>
+          ) : (
+            <>
+              <p className="ss-label">Which photo moved your numbers?</p>
+              <p className="ss-body text-[15px] leading-6">
+                Add a &ldquo;New first photo&rdquo; event on the chart above and
+                we compare your match rate before and after it.
+              </p>
+            </>
+          )}
+        </div>
+      )}
     </section>
   );
 }

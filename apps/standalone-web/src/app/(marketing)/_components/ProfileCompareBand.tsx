@@ -253,7 +253,7 @@ export function ProfileCompareBand() {
             <p className="ss-body">
               SwipeRank ranks 12,000+ profiles by match rate. Open the ones at
               the top and see which photo they lead with and what their prompts
-              say, faces blurred.
+              say.
             </p>
           </div>
           <Link

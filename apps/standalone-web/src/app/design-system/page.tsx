@@ -8,7 +8,7 @@ import {
   SectionHead,
   marketingButton,
 } from "@/app/(marketing)/_components/marketing-ui";
-import { NewsletterSignup } from "@/app/(marketing)/_components/NewsletterSignup";
+import { ExportNewsletter } from "@/app/(marketing)/_components/NewsletterSignup";
 import { CtaBand } from "@/app/(marketing)/_components/CtaBand";
 import { FaqList } from "@/app/(marketing)/_components/FaqList";
 // shared shadcn foundation (the other ~85%, surfaced live)
@@ -476,7 +476,7 @@ export default function DesignSystemPage() {
                 label="NewsletterCTA block"
                 surface="marketing"
                 status="current"
-                note="The full home/blog block · now backed by <NewsletterSignup>."
+                note="The newsletter block used on articles and insights pages."
               >
                 <div className="w-full">
                   <NewsletterCTA />
@@ -486,43 +486,10 @@ export default function DesignSystemPage() {
                 label="Golden newsletter block"
                 surface="marketing"
                 status="golden"
-                note="The full golden band (eyebrow → heading → copy → shared NewsletterSignup) · the like-for-like replacement for the block on the left."
+                note="The shared newsletter signup on the home page and data request guide."
               >
-                <div className="relative w-full overflow-hidden rounded-3xl bg-gray-950 p-10 text-white max-[720px]:p-7">
-                  <div
-                    aria-hidden
-                    className="pointer-events-none absolute -top-[180px] -right-[120px] h-[600px] w-[600px] rounded-full blur-[10px] [background:radial-gradient(circle,oklch(0.586_0.253_17.585/0.5),transparent_65%)]"
-                  />
-                  <div className="relative grid grid-cols-1 items-center gap-7 md:grid-cols-[1fr_auto]">
-                    <div>
-                      <Eyebrow className="text-rose-500">
-                        Don&apos;t lose track
-                      </Eyebrow>
-                      <h3 className="mt-3 text-[24px] font-bold tracking-[-0.02em] text-white">
-                        Get a reminder when to upload
-                      </h3>
-                      <p className="dark:text-muted-foreground mt-2.5 max-w-[440px] text-[14.5px] text-gray-400">
-                        Data requests take a day or two. Leave your email and
-                        we&apos;ll nudge you when it&apos;s time to upload.
-                      </p>
-                    </div>
-                    <NewsletterSignup
-                      topic="newsletter-general"
-                      source="design_system"
-                      autoFetch={false}
-                      buttonLabel="Remind me"
-                      placeholder="you@email.com"
-                      formClassName="flex flex-col gap-2.5 sm:flex-row sm:items-center"
-                      groupClassName="flex flex-col gap-2 sm:flex-row sm:items-center"
-                      inputClassName="min-w-[220px] rounded-[10px] border border-white/[0.18] bg-white/[0.07] px-4 py-3 text-[14.5px] text-white placeholder:text-gray-500 focus:border-rose-600 focus:outline-none dark:placeholder:text-muted-foreground"
-                      buttonClassName={marketingButton({
-                        variant: "primary",
-                        size: "lg",
-                      })}
-                      successClassName="flex items-center gap-3 rounded-[10px] border border-white/15 bg-white/[0.07] px-4 py-3 text-[14.5px] font-semibold text-white"
-                      successLabel="You're on the list."
-                    />
-                  </div>
+                <div className="ss-ink dark w-full rounded-3xl p-7">
+                  <ExportNewsletter source="design_system" />
                 </div>
               </Specimen>
             </LayoutSwitch>

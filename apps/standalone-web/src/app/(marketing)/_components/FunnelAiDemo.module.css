@@ -1,0 +1,136 @@
+.demo {
+  /* The Insights viewBox ends 120 units below the messages bubble. */
+  position: relative;
+  margin-top: -12%;
+  scroll-margin-bottom: 16px;
+  padding-bottom: 8px;
+  overflow: hidden;
+  overflow-anchor: none;
+}
+
+.flow {
+  display: block;
+  width: 100%;
+  font-variant-numeric: tabular-nums;
+}
+
+.demo[data-expanded="false"] {
+  height: clamp(148px, 30cqw, 192px);
+  background: radial-gradient(
+    ellipse at 50% 110%,
+    color-mix(in oklch, var(--primary) 8%, transparent),
+    transparent 72%
+  );
+}
+
+.demo:not([data-phase="ready"]) .flow {
+  mask-image: linear-gradient(black, transparent 42%);
+}
+
+.demo:not([data-phase="ready"]) .outcome {
+  filter: blur(6px);
+  opacity: 0.36;
+}
+
+.demo[data-phase="loading"] .flow path {
+  fill: var(--primary);
+  animation: pulse 600ms ease-in-out infinite alternate;
+}
+
+.demo[data-phase="ready"] .flow {
+  mask-image: linear-gradient(black 42%, transparent 50%);
+  mask-size: 100% 240%;
+  mask-repeat: no-repeat;
+  animation: grow 1300ms linear both;
+}
+
+.demo[data-phase="ready"] .outcome {
+  animation: appear 260ms ease-out both;
+}
+.trigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 44px;
+  cursor: pointer;
+  white-space: nowrap;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--muted-foreground);
+  border-radius: 999px;
+}
+
+.trigger:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 4px;
+}
+
+.demo[data-expanded="false"] .trigger {
+  position: absolute;
+  inset: 50% auto auto 50%;
+  translate: -50% -50%;
+  min-width: min(250px, 94%);
+  min-height: 50px;
+  padding-inline: 18px;
+  font-size: 16px;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  background: var(--color-rose-600);
+  color: white;
+  box-shadow:
+    0 0 0 5px color-mix(in oklch, var(--primary) 8%, transparent),
+    0 8px 24px rgb(231 0 76 / 20%);
+  transition:
+    transform 200ms,
+    background 200ms;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .demo[data-phase="idle"] .trigger:hover {
+    transform: translateY(-2px);
+    background: var(--color-rose-700);
+  }
+}
+.trigger[aria-disabled="true"] {
+  cursor: progress;
+}
+
+.demo[data-phase="ready"] .trigger:hover {
+  color: var(--foreground);
+}
+@keyframes pulse {
+  from {
+    fill-opacity: 0.15;
+  }
+  to {
+    fill-opacity: 0.56;
+  }
+}
+
+@keyframes grow {
+  from {
+    mask-position: 0 86%;
+  }
+  to {
+    mask-position: 0 0;
+  }
+}
+
+@keyframes appear {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .demo .trigger,
+  .demo .flow,
+  .demo .outcome {
+    animation: none !important;
+    transition: none !important;
+  }
+}

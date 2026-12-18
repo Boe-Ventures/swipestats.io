@@ -270,7 +270,7 @@ const providers: Provider[] = [
         desc: (
           <>
             Processing can take <strong>up to 30 days</strong>. We recommend
-            setting a reminder so you don&apos;t forget about it.
+            setting a calendar reminder to check your inbox.
           </>
         ),
       },
@@ -289,7 +289,10 @@ const providers: Provider[] = [
       label: "Request from Bumble",
       href: "https://support.bumble.com/hc/en-us/requests/new",
     },
-    secondaryCta: { label: "Join the Bumble waitlist", href: "#reminder" },
+    secondaryCta: {
+      label: "Join the Bumble waitlist",
+      href: "/upload?provider=bumble",
+    },
     note: (
       <>
         <strong className="text-foreground">Note:</strong> if your Bumble
@@ -337,22 +340,17 @@ function ProviderPanel({ provider }: { provider: Provider }) {
           <Link
             href={withInternalUtm(provider.secondaryCta.href, {
               medium: "data_request_provider_guide",
-              campaign: "upload_data",
+              campaign:
+                provider.id === "bumble" ? "bumble_waitlist" : "upload_data",
               content: provider.id,
             })}
             onClick={() => {
-              if (provider.secondaryCta.href.startsWith(UPLOAD_HREF)) {
+              if (provider.id !== "bumble") {
                 trackEvent("data_request_upload_clicked", {
                   provider: provider.id,
                   source: "provider_guide",
                 });
-                return;
               }
-
-              trackEvent("data_request_reminder_clicked", {
-                provider: provider.id,
-                source: "provider_guide",
-              });
             }}
             className={marketingButton({ variant: "ghost" })}
           >

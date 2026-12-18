@@ -3,10 +3,8 @@ import Link from "next/link";
 import { withInternalUtm } from "@/lib/cta-links";
 import { FaqList } from "../_components/FaqList";
 import { ProviderGuides } from "./ProviderGuides";
-import {
-  DataRequestReminderSignup,
-  TrackedDataRequestLink,
-} from "./DataRequestAnalytics";
+import { TrackedDataRequestLink } from "./DataRequestAnalytics";
+import { ExportNewsletter } from "../_components/NewsletterSignup";
 
 export const metadata: Metadata = {
   title: "How to Request Your Dating Data",
@@ -63,7 +61,6 @@ function Hero() {
             </p>
             <div className="flex flex-col items-start gap-2.5">
               <TrackedDataRequestLink
-                event="upload"
                 source="hero_existing_export"
                 href={withInternalUtm(UPLOAD_HREF, {
                   medium: "data_request_hero",
@@ -74,14 +71,12 @@ function Hero() {
               >
                 Already have your file? Skip to upload →
               </TrackedDataRequestLink>
-              <TrackedDataRequestLink
-                event="reminder"
-                source="hero"
-                href="#reminder"
+              <Link
+                href="#newsletter"
                 className="text-muted-foreground hover:text-foreground text-[15px] font-medium underline-offset-4 hover:underline"
               >
-                Remind me when it arrives
-              </TrackedDataRequestLink>
+                Join the SwipeStats newsletter
+              </Link>
             </div>
           </div>
         </div>
@@ -206,7 +201,7 @@ function Unlocks() {
 const faqs: { q: string; a: React.ReactNode }[] = [
   {
     q: "How long does it take to get my data?",
-    a: "Tinder and Hinge usually email your export within 24–48 hours. Raya is handled manually and can take days or weeks, while Bumble can take up to 30 days. We recommend requesting it now and setting a reminder so you don't forget to come back.",
+    a: "Tinder and Hinge usually email your export within 24–48 hours. Raya is handled manually and can take days or weeks, while Bumble can take up to 30 days. You can set a calendar reminder to check your inbox.",
   },
   {
     q: "Is it safe to upload my data to SwipeStats?",
@@ -232,7 +227,7 @@ const faqs: { q: string; a: React.ReactNode }[] = [
   },
   {
     q: "Which apps does SwipeStats support?",
-    a: "Tinder, Hinge, and Raya are fully supported today. Bumble support is coming soon. Join the waitlist below and we'll notify you the moment it's ready. Want another app? Let us know and we'll prioritize it.",
+    a: "Tinder, Hinge, and Raya are fully supported today. Bumble support is coming soon. You can join the waitlist in the Bumble guide above. Want another app? Let us know and we'll prioritize it.",
   },
   {
     q: "Does it cost anything?",
@@ -276,37 +271,24 @@ function Faq() {
   );
 }
 
-/* ------------------------------------------------------------------ reminder */
-
-function Reminder() {
+function Newsletter() {
   return (
-    <section id="reminder" className="scroll-mt-20 pb-28 max-[720px]:pb-16">
+    <section className="pb-28 max-[720px]:pb-16">
       <div className="ss-wrap">
-        <div className="ss-ink dark flex flex-wrap items-end justify-between gap-x-12 gap-y-8 rounded-[28px] p-[clamp(40px,6vw,80px)] max-[720px]:p-7">
-          <div className="flex max-w-[620px] min-w-0 flex-[1_1_480px] flex-col gap-4">
-            <p className="ss-label">Don&apos;t lose track</p>
-            <h2 className="ss-display text-[clamp(40px,5vw,68px)]">
-              Waiting on the email? We&apos;ll nudge you.
-            </h2>
-            <p className="ss-lede">
-              Tinder and Hinge usually take a day or two. Raya and Bumble are
-              manual and may take longer. Leave your email and we&apos;ll remind
-              you when it&apos;s time to come back and upload.
-            </p>
-          </div>
-          <div className="flex min-w-0 flex-[0_1_420px] flex-col gap-4">
-            <DataRequestReminderSignup />
+        <div className="ss-ink dark rounded-[28px] px-5 py-9 sm:px-10 lg:px-16">
+          <ExportNewsletter />
+          <div className="mt-7 border-t border-white/10 pt-6 text-center">
             <TrackedDataRequestLink
-              event="upload"
               source="final_cta"
               href={withInternalUtm(UPLOAD_HREF, {
                 medium: "data_request_final",
                 campaign: "upload_data",
                 content: "upload",
               })}
-              className="ss-link text-[15px]"
+              className="text-[15px] font-medium text-white underline-offset-4 hover:underline"
             >
-              Already got it? Upload your data →
+              Got your file?{" "}
+              <span className="whitespace-nowrap">Upload your data →</span>
             </TrackedDataRequestLink>
           </div>
         </div>
@@ -323,7 +305,7 @@ export default function HowToRequestYourDataPage() {
       <Privacy />
       <Unlocks />
       <Faq />
-      <Reminder />
+      <Newsletter />
     </>
   );
 }

@@ -41,7 +41,7 @@ function DemoPhotos() {
       <div className="flex items-center justify-between gap-2">
         <p className="ss-label text-[11px]">Photos</p>
         <p className="ss-mono text-muted-foreground text-[11px]">
-          {DEMO_PHOTOS.length} · faces blurred
+          {DEMO_PHOTOS.length}
         </p>
       </div>
       <div className="grid grid-cols-4 gap-2">
