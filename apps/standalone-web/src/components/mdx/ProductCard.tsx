@@ -9,6 +9,7 @@ import {
   Globe2,
   LayoutGrid,
   Sparkles,
+  Trophy,
   type LucideIcon,
 } from "lucide-react";
 
@@ -228,6 +229,47 @@ function DirectoryVisual() {
   );
 }
 
+/** A slice of the SwipeRank board: the top rows, then your row pinned. */
+function SwipeRankVisual() {
+  const top = [
+    { rank: 1, who: "Woman, 27", rate: "61.4%" },
+    { rank: 2, who: "Woman, 31", rate: "55.2%" },
+    { rank: 3, who: "Man, 29", rate: "48.9%" },
+  ];
+  return (
+    <div className="border-border bg-background w-full overflow-hidden rounded-2xl border text-sm shadow-[0_16px_36px_oklch(0.2_0.02_286/0.1)]">
+      <div className="border-border text-muted-foreground flex justify-between border-b px-4 py-2.5 font-mono text-[10px] tracking-[0.08em] uppercase">
+        <span>November board</span>
+        <span>Match rate</span>
+      </div>
+      {top.map((row) => (
+        <div
+          key={row.rank}
+          className="border-border grid grid-cols-[28px_minmax(0,1fr)_auto] items-center gap-2 border-b px-4 py-2.5"
+        >
+          <span className="text-muted-foreground font-mono text-xs">
+            #{row.rank}
+          </span>
+          <span className="truncate">{row.who}</span>
+          <span className="font-mono text-xs">{row.rate}</span>
+        </div>
+      ))}
+      <div className="text-muted-foreground px-4 py-1 text-center font-mono text-xs">
+        ⋮
+      </div>
+      <div className="bg-primary/10 grid grid-cols-[28px_minmax(0,1fr)_auto] items-center gap-2 px-4 py-3">
+        <span className="text-primary font-mono text-xs font-semibold">
+          #96
+        </span>
+        <span className="font-semibold">You · Top 20%</span>
+        <span className="text-primary font-mono text-xs font-semibold">
+          21.4%
+        </span>
+      </div>
+    </div>
+  );
+}
+
 const PRODUCT_CONFIG: Record<BlogProductKey, ProductCardConfig> = {
   insights: {
     eyebrow: "Your real data",
@@ -244,7 +286,7 @@ const PRODUCT_CONFIG: Record<BlogProductKey, ProductCardConfig> = {
     visual: <InsightsVisual />,
   },
   "profile-compare": {
-    eyebrow: "Profile lab",
+    eyebrow: "Profile Compare",
     title: "Put two versions of your profile side by side",
     description:
       "Compare photos, prompts, bios, or entire app profiles before deciding what should go live.",
@@ -294,6 +336,19 @@ const PRODUCT_CONFIG: Record<BlogProductKey, ProductCardConfig> = {
     accent: "bg-muted",
     iconClassName: "bg-muted text-primary",
     visual: <DirectoryVisual />,
+  },
+  swiperank: {
+    eyebrow: "SwipeRank",
+    title: "See where your match rate ranks",
+    description:
+      "Upload your Tinder export and see your match rate next to everyone else's, for every month you swiped.",
+    buttonText: "Find my SwipeRank",
+    buttonHref: "/leaderboard",
+    badge: "New ranks on the 1st of every month",
+    icon: Trophy,
+    accent: "bg-muted",
+    iconClassName: "bg-muted text-primary",
+    visual: <SwipeRankVisual />,
   },
 };
 

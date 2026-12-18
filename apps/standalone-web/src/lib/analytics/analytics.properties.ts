@@ -602,6 +602,7 @@ export const CLIENT_EVENT_PROPERTIES: EventPropertyRegistry<ClientEventPropertie
           "profile-roast",
           "prompt-assistant",
           "directory",
+          "swiperank",
         ],
         description: "Product surface promoted by the card.",
       },
