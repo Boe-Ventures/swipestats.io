@@ -29,6 +29,7 @@ function HoverCardContent({
   return (
     <HoverCardPrimitive.Portal data-slot="hover-card-portal">
       <HoverCardPrimitive.Positioner
+        data-base-ui-swipe-ignore=""
         align={align}
         alignOffset={alignOffset}
         side={side}

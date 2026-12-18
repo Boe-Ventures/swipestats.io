@@ -43,6 +43,7 @@ function DropdownMenuContent({
   return (
     <DropdownMenuPrimitive.Portal keepMounted={keepMounted}>
       <DropdownMenuPrimitive.Positioner
+        data-base-ui-swipe-ignore=""
         className="isolate z-50 outline-none"
         align={align}
         alignOffset={alignOffset}

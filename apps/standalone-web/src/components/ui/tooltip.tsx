@@ -45,6 +45,7 @@ function TooltipContent({
   return (
     <TooltipPrimitive.Portal>
       <TooltipPrimitive.Positioner
+        data-base-ui-swipe-ignore=""
         align={align}
         alignOffset={alignOffset}
         side={side}

@@ -976,9 +976,9 @@ export default function DesignSystemPage() {
                   </SheetContent>
                 </Sheet>
                 <Drawer>
-                  <DrawerTrigger asChild>
-                    <Button variant="outline">Open drawer</Button>
-                  </DrawerTrigger>
+                  <DrawerTrigger
+                    render={<Button variant="outline">Open drawer</Button>}
+                  />
                   <DrawerContent>
                     <DrawerHeader>
                       <DrawerTitle>Quick actions</DrawerTitle>

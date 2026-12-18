@@ -206,10 +206,9 @@ export function ConversionModal({
     >
       <DialogContent
         size="xl"
-        scrollable
-        className="flex gap-0 overflow-hidden p-0 sm:max-w-[880px]"
+        className="gap-0 overflow-x-hidden p-0 sm:max-w-[880px] md:flex-row"
       >
-        <div className="flex min-w-0 flex-[1_1_400px] flex-col gap-5 px-6 pt-6 pb-7 sm:px-8 sm:pt-7">
+        <div className="flex min-w-0 flex-col gap-5 pt-6 pb-7 md:flex-[1_1_400px] md:px-8 md:pt-7">
           <div className="flex flex-col gap-2.5 pr-10">
             <p className="ss-label">Guest session · this browser only</p>
             <DialogTitle className="ss-heading justify-start text-left text-[28px] leading-[34px]">
