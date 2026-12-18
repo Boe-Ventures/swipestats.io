@@ -47,17 +47,16 @@ export function BlogFooterCta() {
         >
           <div
             aria-hidden
-            className="pointer-events-none absolute -bottom-80 left-1/2 h-[640px] w-[1100px] -translate-x-1/2 rounded-full bg-[radial-gradient(closest-side,color-mix(in_oklch,var(--primary)_45%,transparent),transparent)]"
+            className="pointer-events-none absolute -bottom-80 left-1/2 h-[640px] w-[1100px] -translate-x-1/2 rounded-full bg-[radial-gradient(closest-side,color-mix(in_oklch,var(--primary)_22%,transparent),transparent)]"
           />
           <div className="relative mx-auto flex max-w-[620px] flex-col items-center gap-4">
-            <p className="ss-label text-primary!">Your own numbers</p>
+            <p className="ss-label text-primary!">Your turn</p>
             <h2 className="text-ink-foreground text-[clamp(32px,4vw,48px)] leading-[1.04] font-[750] tracking-[-0.035em] text-balance">
-              Read the stats. Now see yours.
+              That was everyone else. Now it&apos;s you.
             </h2>
             <p className="text-ink-muted-foreground max-w-[500px] text-[17px] leading-[1.55]">
-              Request your data from Tinder or Hinge, then upload it here to see
-              your swipes, matches and conversations next to everyone
-              else&apos;s.
+              Upload your Tinder or Hinge export and see every swipe, match and
+              message as charts, next to 12,000+ real profiles.
             </p>
             <div className="mt-2.5 flex flex-wrap justify-center gap-3">
               <Link
@@ -83,7 +82,7 @@ export function BlogFooterCta() {
             </div>
           </div>
           <div
-            className="dark relative mx-auto mt-12 h-[300px] max-w-[1080px] overflow-hidden [mask-image:linear-gradient(to_bottom,black_55%,transparent)] pt-8 sm:h-[380px]"
+            className="dark relative mx-auto mt-12 h-[420px] max-w-[1080px] overflow-hidden [mask-image:linear-gradient(to_bottom,black_72%,transparent)] pt-8 sm:h-[720px]"
             aria-label="The SwipeStats dashboard with the demo profile"
           >
             {near && <HeroDashboard />}
