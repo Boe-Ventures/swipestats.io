@@ -174,13 +174,14 @@ export function ExportNewsletter({
           Waiting for your export?
         </h3>
         <p className="mt-1 text-[15px] text-balance text-(--ink-muted-foreground)">
-          Join the SwipeStats newsletter for dating tips and research.
+          We&apos;ll remind you to upload in 3 days, then send a data-backed
+          dating tip each week.
         </p>
       </div>
       <NewsletterSignup
         topic="newsletter-general"
         source={source}
-        buttonLabel="Subscribe"
+        buttonLabel="Remind me"
         placeholder="Your email"
         formClassName="w-full max-w-[400px]"
         groupClassName="flex justify-center gap-2 lg:justify-end"

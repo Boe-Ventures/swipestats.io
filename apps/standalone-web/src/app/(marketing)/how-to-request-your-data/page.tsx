@@ -4,7 +4,6 @@ import { withInternalUtm } from "@/lib/cta-links";
 import { FaqList } from "../_components/FaqList";
 import { ProviderGuides } from "./ProviderGuides";
 import { TrackedDataRequestLink } from "./DataRequestAnalytics";
-import { ExportNewsletter } from "../_components/NewsletterSignup";
 
 export const metadata: Metadata = {
   title: "How to Request Your Dating Data",
@@ -271,32 +270,6 @@ function Faq() {
   );
 }
 
-function Newsletter() {
-  return (
-    <section className="pb-28 max-[720px]:pb-16">
-      <div className="ss-wrap">
-        <div className="ss-ink dark rounded-[28px] px-5 py-9 sm:px-10 lg:px-16">
-          <ExportNewsletter />
-          <div className="mt-7 border-t border-white/10 pt-6 text-center">
-            <TrackedDataRequestLink
-              source="final_cta"
-              href={withInternalUtm(UPLOAD_HREF, {
-                medium: "data_request_final",
-                campaign: "upload_data",
-                content: "upload",
-              })}
-              className="text-[15px] font-medium text-white underline-offset-4 hover:underline"
-            >
-              Got your file?{" "}
-              <span className="whitespace-nowrap">Upload your data →</span>
-            </TrackedDataRequestLink>
-          </div>
-        </div>
-      </div>
-    </section>
-  );
-}
-
 export default function HowToRequestYourDataPage() {
   return (
     <>
@@ -305,7 +278,6 @@ export default function HowToRequestYourDataPage() {
       <Privacy />
       <Unlocks />
       <Faq />
-      <Newsletter />
     </>
   );
 }

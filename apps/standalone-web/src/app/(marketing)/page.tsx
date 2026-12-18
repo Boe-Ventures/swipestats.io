@@ -9,7 +9,6 @@ import { HeroAurora } from "./_components/HeroAurora";
 import { HeroDashboard } from "./_components/HeroDashboard";
 import { ProfileCompareBand } from "./_components/ProfileCompareBand";
 import { HomeFunnel } from "./_components/HomeFunnel";
-import { ExportNewsletter } from "./_components/NewsletterSignup";
 import { PlusPricingCard } from "./_components/PlusPricingCard";
 // Research banner hidden for now: one announcement (the SwipeRank pill) is enough.
 // import { ResearchBanner } from "./ResearchBanner";
@@ -510,9 +509,6 @@ function FinalCta() {
                 <ArrowRight className="size-4" aria-hidden />
               </Link>
             </div>
-          </div>
-          <div className="border-t border-white/10 px-5 py-7 sm:px-10 lg:px-16">
-            <ExportNewsletter />
           </div>
         </div>
       </div>

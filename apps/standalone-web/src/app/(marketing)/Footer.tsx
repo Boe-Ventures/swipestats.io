@@ -1,6 +1,9 @@
 import Link from "next/link";
 
 import { SwipeStatsMark } from "@/components/ui/SwipeStatsMark";
+import { withInternalUtm } from "@/lib/cta-links";
+
+import { ExportNewsletter } from "./_components/NewsletterSignup";
 
 const COLUMNS = [
   {
@@ -54,6 +57,20 @@ export default function Footer() {
   return (
     <footer className="ss-ink pt-20 pb-10">
       <div className="ss-wrap flex flex-col gap-16">
+        <div className="flex flex-col gap-5">
+          <ExportNewsletter />
+          <Link
+            href={withInternalUtm("/upload", {
+              medium: "footer",
+              campaign: "upload_data",
+              content: "upload",
+            })}
+            className="text-ink-muted-foreground hover:text-ink-foreground self-center text-sm underline-offset-4 hover:underline lg:self-start"
+          >
+            Got your file? Upload your data →
+          </Link>
+        </div>
+        <hr className="ss-rule" />
         <div className="flex flex-wrap justify-between gap-12">
           <div className="flex max-w-[360px] flex-[1_1_280px] flex-col gap-4">
             <Link href="/" className="flex items-center gap-2.5">

@@ -3,10 +3,8 @@
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { Check } from "lucide-react";
 
 import { marketingButton } from "@/app/(marketing)/_components/marketing-ui";
-import { NewsletterSignup } from "@/app/(marketing)/_components/NewsletterSignup";
 import { withInternalUtm } from "@/lib/cta-links";
 
 // The demo app shell pulls in the charts, so its code only loads when the
@@ -19,7 +17,7 @@ const HeroDashboard = dynamic(
   { ssr: false },
 );
 
-/** End of every blog page: upload or learn how to get your data, a reminder signup for people still waiting on their export, and the demo dashboard rising from the bottom edge. */
+/** End of every blog page: upload or learn how to get your data, with the demo dashboard rising from the bottom edge. The reminder signup lives in the site footer. */
 export function BlogFooterCta() {
   const ref = useRef<HTMLDivElement>(null);
   const [near, setNear] = useState(false);
@@ -45,7 +43,7 @@ export function BlogFooterCta() {
       <div className="ss-wrap">
         <div
           ref={ref}
-          className="ss-ink relative overflow-hidden rounded-[28px] px-5 pt-16 text-center sm:px-12 sm:pt-[72px]"
+          className="ss-ink relative overflow-hidden rounded-[28px] px-5 pt-14 text-center sm:px-12 sm:pt-16"
         >
           <div
             aria-hidden
@@ -83,52 +81,9 @@ export function BlogFooterCta() {
                 How to get your data
               </Link>
             </div>
-            <div className="border-ink-border mt-8 flex w-full flex-col items-center gap-3 border-t pt-8">
-              <p className="text-ink-foreground text-[15px] font-semibold">
-                Waiting on your export?
-              </p>
-              <p className="text-ink-muted-foreground max-w-[440px] text-[15px] leading-[1.55]">
-                It can take a few days to arrive. Leave your email and
-                we&apos;ll remind you in 3 days, plus a data-backed dating tip
-                each week.
-              </p>
-              <NewsletterSignup
-                topic="newsletter-general"
-                source="general_newsletter_cta"
-                buttonLabel="Remind me"
-                realButtonLabel="Remind me"
-                loadingLabel="…"
-                placeholder="you@example.com"
-                formClassName="mt-1 w-full max-w-[480px]"
-                groupClassName="flex flex-wrap justify-center gap-2.5"
-                inputClassName="border-ink-border text-ink-foreground placeholder:text-ink-muted-foreground focus-visible:outline-primary h-12 min-w-0 flex-[1_1_260px] rounded-full border bg-white/[0.06] px-5 text-[15px] outline-offset-2 focus-visible:outline-2"
-                buttonClassName={marketingButton({
-                  variant: "primary",
-                  size: "lg",
-                })}
-                realButtonClassName={marketingButton({
-                  variant: "primary",
-                  size: "lg",
-                })}
-                errorClassName="mt-2 text-sm text-rose-300"
-                renderSuccess={({ alreadySubscribed }) => (
-                  <div className="text-ink-foreground mt-1 flex min-h-12 items-center gap-2.5 text-[15px] font-semibold">
-                    <span className="bg-primary grid size-7 place-items-center rounded-full text-white">
-                      <Check className="size-4" strokeWidth={2.5} aria-hidden />
-                    </span>
-                    {alreadySubscribed
-                      ? "You're already on the list."
-                      : "You're on the list. Check your inbox to confirm."}
-                  </div>
-                )}
-              />
-              <p className="ss-mono text-ink-muted-foreground text-xs">
-                No spam. Unsubscribe in one click.
-              </p>
-            </div>
           </div>
           <div
-            className="dark relative mx-auto mt-14 h-[300px] max-w-[1080px] overflow-hidden [mask-image:linear-gradient(to_bottom,black_55%,transparent)] pt-8 sm:h-[380px]"
+            className="dark relative mx-auto mt-12 h-[300px] max-w-[1080px] overflow-hidden [mask-image:linear-gradient(to_bottom,black_55%,transparent)] pt-8 sm:h-[380px]"
             aria-label="The SwipeStats dashboard with the demo profile"
           >
             {near && <HeroDashboard />}

@@ -211,7 +211,8 @@ export default async function BlogPostPage({
           <div
             className={cn(
               "ss-wrap flex flex-col gap-[22px]",
-              withRail ? "max-w-[1144px]" : "max-w-[784px]",
+              "max-w-[784px]",
+              withRail && "xl:max-w-[1144px]",
             )}
           >
             <nav aria-label="Breadcrumb" className="ss-label flex gap-2">
@@ -275,7 +276,12 @@ export default async function BlogPostPage({
               "xl:grid xl:grid-cols-[minmax(0,720px)_280px] xl:items-start xl:justify-center xl:gap-20",
           )}
         >
-          <div className={cn("min-w-0", !withRail && "mx-auto max-w-[720px]")}>
+          <div
+            className={cn(
+              "mx-auto max-w-[720px] min-w-0",
+              withRail && "xl:mx-0 xl:max-w-none",
+            )}
+          >
             {article}
             {meta.enableAutoCtAs && (
               <CtaInjector category={meta.category} tags={meta.tags} />
