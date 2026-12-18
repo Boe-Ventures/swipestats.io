@@ -20,11 +20,10 @@ const meetings = 80;
 type Phase = "idle" | "loading" | "ready" | "replaying";
 type DemoProps = {
   messages: number;
-  swipes: number;
   theme: "light" | "dark";
 };
 
-export function FunnelAiDemo({ messages, swipes, theme }: DemoProps) {
+export function FunnelAiDemo({ messages, theme }: DemoProps) {
   const panel = useRef<HTMLDivElement>(null);
   const [phase, setPhase] = useState<Phase>("idle");
   const loading = phase === "loading" || phase === "replaying";
@@ -32,6 +31,8 @@ export function FunnelAiDemo({ messages, swipes, theme }: DemoProps) {
   const expanded = ready || phase === "replaying";
   const id = useId().replace(/:/g, "");
   const colors = getFunnelColors(theme);
+  // The AI layers stay a faint rose so estimates never read as export data.
+  const aiOpacity = theme === "dark" ? 0.32 : 0.2;
   const shadow = `shadow-${id}`;
   const fade = `fade-${id}`;
 
@@ -63,8 +64,11 @@ export function FunnelAiDemo({ messages, swipes, theme }: DemoProps) {
     setPhase(ready ? "replaying" : "loading");
   }
 
-  // Continue from the bottom of the messages bubble. Use the Insights chart's
-  // 256-unit rhythm and keep even the smallest streams visible on mobile.
+  // Continue from the bottom of the messages bubble, on the Insights chart's
+  // 256-unit rhythm. Below the divider the streams are sized against messages,
+  // not swipes, so the estimates are wide enough to read.
+  const divider = 36;
+  const scaleWidth = 160;
   const source = { x: 400, y: -56, value: messages };
   const conversations = {
     x: 350,
@@ -80,18 +84,18 @@ export function FunnelAiDemo({ messages, swipes, theme }: DemoProps) {
   };
   const contacts = { x: 395, y: 456, value: swaps, label: "swapped contacts" };
   const noSwap = {
-    x: 675,
+    x: 650,
     y: 456,
     value: chats - swaps,
-    label: "no swap seen",
+    label: "kept chatting",
   };
   const dates = { x: 500, y: 712, value: meetings, label: "met in person" };
   const outcomes = [conversations, unanswered, contacts, noSwap, dates];
 
   function ribbon(from: typeof source, to: typeof source) {
     const halfWidth = (value: number) =>
-      Math.max(2, calculateStageWidth(value, swipes, 320) / 2);
-    const start = from.y + (from === noSwap ? 84 : 56);
+      Math.max(2, calculateStageWidth(value, messages, scaleWidth) / 2);
+    const start = from === source ? divider : from.y + 56;
     const faded = to === unanswered;
     return (
       <path
@@ -103,14 +107,7 @@ export function FunnelAiDemo({ messages, swipes, theme }: DemoProps) {
           halfWidth(to.value),
           to.y - start,
         )}
-        fill={faded ? `url(#${fade})` : colors.pathMain}
-        opacity={
-          faded
-            ? colors.pathDropoutOpacity
-            : to === noSwap || from === noSwap
-              ? colors.pathMainOpacity * 0.6
-              : colors.pathMainOpacity
-        }
+        fill={faded ? `url(#${fade})` : "var(--primary)"}
       />
     );
   }
@@ -131,8 +128,8 @@ export function FunnelAiDemo({ messages, swipes, theme }: DemoProps) {
       >
         <defs>
           <linearGradient id={fade} x1="0%" y1="0%" x2="0%" y2="100%">
-            <stop offset="30%" stopColor={colors.pathDropoutGradientStart} />
-            <stop offset="100%" stopColor={colors.pathDropoutGradientEnd} />
+            <stop offset="20%" stopColor="var(--primary)" stopOpacity={0.6} />
+            <stop offset="100%" stopColor="var(--primary)" stopOpacity={0} />
           </linearGradient>
           <filter id={shadow} x="-50%" y="-50%" width="200%" height="200%">
             <feDropShadow
@@ -143,17 +140,41 @@ export function FunnelAiDemo({ messages, swipes, theme }: DemoProps) {
             />
           </filter>
         </defs>
-        {ribbon(source, unanswered)}
-        {ribbon(source, conversations)}
-        {ribbon(conversations, noSwap)}
-        {ribbon(conversations, contacts)}
-        {ribbon(contacts, dates)}
-        {ribbon(noSwap, dates)}
+        <line
+          x1="24"
+          x2="976"
+          y1={divider}
+          y2={divider}
+          stroke="var(--primary)"
+          strokeOpacity={0.35}
+          strokeWidth="2"
+          strokeDasharray="2 8"
+          strokeLinecap="round"
+        />
+        <text
+          x="24"
+          y={divider + 34}
+          textAnchor="start"
+          fontSize="22"
+          fill="var(--primary)"
+          className={styles.tag}
+        >
+          AI estimates
+        </text>
+        {/* One layer, so overlapping streams don't darken each other. */}
+        <g opacity={aiOpacity}>
+          {ribbon(source, unanswered)}
+          {ribbon(source, conversations)}
+          {ribbon(conversations, noSwap)}
+          {ribbon(conversations, contacts)}
+          {ribbon(contacts, dates)}
+          {ribbon(noSwap, dates)}
+        </g>
         {outcomes.map((node) => {
           const { x, y, value, label } = node;
           const number = `≈${value.toLocaleString()}`;
           const bubble = calculateBubbleDimensions(
-            calculateStageWidth(value, swipes, 320),
+            calculateStageWidth(value, messages, scaleWidth),
             false,
             number.length * 19,
           );
@@ -164,7 +185,7 @@ export function FunnelAiDemo({ messages, swipes, theme }: DemoProps) {
               className={styles.outcome}
               style={{ animationDelay: `${(y - 40) * 1.6}ms` }}
             >
-              {node === unanswered || node === noSwap ? (
+              {node === unanswered ? (
                 <g
                   fill={colors.textDropout}
                   opacity={colors.textDropoutOpacity}
@@ -172,7 +193,9 @@ export function FunnelAiDemo({ messages, swipes, theme }: DemoProps) {
                   <text y="40" fontWeight="bold">
                     {number}
                   </text>
-                  <text y="70">{label}</text>
+                  <text y="70" className={styles.label}>
+                    {label}
+                  </text>
                 </g>
               ) : (
                 <>
@@ -183,14 +206,22 @@ export function FunnelAiDemo({ messages, swipes, theme }: DemoProps) {
                     rx="28"
                     fill={colors.bubbleFill}
                     filter={`url(#${shadow})`}
+                    stroke="var(--primary)"
+                    strokeOpacity={0.3}
+                    strokeWidth="1.5"
                   />
                   <text y="40" fontWeight="bold" fill={colors.textNumber}>
                     {number}
                   </text>
                   <text
-                    x={bubble.x - 20}
+                    x={
+                      node === noSwap
+                        ? bubble.x + bubble.width + 20
+                        : bubble.x - 20
+                    }
                     y="40"
-                    textAnchor="end"
+                    textAnchor={node === noSwap ? "start" : "end"}
+                    className={styles.label}
                     fill={colors.textLabel}
                     opacity={colors.textLabelOpacity}
                   >

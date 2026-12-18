@@ -27,7 +27,6 @@ function DemoFunnel() {
       />
       <FunnelAiDemo
         messages={meta.conversationsWithMessages ?? 0}
-        swipes={combinedSwipesTotal}
         theme={resolvedTheme}
       />
     </>

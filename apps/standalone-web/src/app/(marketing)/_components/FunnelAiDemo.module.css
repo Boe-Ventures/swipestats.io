@@ -134,3 +134,14 @@
     transition: none !important;
   }
 }
+
+/* Inter's tabular figures also space out hyphens ("two - way"). */
+.label {
+  font-variant-numeric: normal;
+}
+
+.tag {
+  font-family: var(--font-mono);
+  letter-spacing: 0.04em;
+  font-variant-numeric: normal;
+}
