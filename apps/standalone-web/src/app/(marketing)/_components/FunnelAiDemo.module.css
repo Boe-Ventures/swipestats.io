@@ -139,9 +139,3 @@
 .label {
   font-variant-numeric: normal;
 }
-
-.tag {
-  font-family: var(--font-mono);
-  letter-spacing: 0.04em;
-  font-variant-numeric: normal;
-}
