@@ -132,7 +132,7 @@ export function FunnelAiDemo({ messages, swipes, theme }: DemoProps) {
       <svg
         aria-hidden
         className={styles.flow}
-        viewBox="0 0 1000 560"
+        viewBox="0 0 1000 740"
         fontSize="30"
         textAnchor="middle"
       >
@@ -217,6 +217,52 @@ export function FunnelAiDemo({ messages, swipes, theme }: DemoProps) {
             </g>
           );
         })}
+        {/* What happened next is the visitor's to add, so the chart only
+            hints at it: a dotted line to an empty stage. */}
+        <g
+          transform={`translate(${further.x} ${further.y + 56})`}
+          className={styles.outcome}
+          style={{ animationDelay: `${(further.y + 140) * 1.6}ms` }}
+        >
+          <line
+            y2="112"
+            stroke={colors.pathMain}
+            strokeWidth="4"
+            strokeDasharray="2 10"
+            strokeLinecap="round"
+            opacity={colors.pathMainOpacity}
+          />
+          <rect
+            x="-40"
+            y="120"
+            width="80"
+            height="56"
+            rx="28"
+            fill="none"
+            stroke={colors.textDropout}
+            strokeOpacity="0.5"
+            strokeWidth="2"
+            strokeDasharray="6 6"
+          />
+          <text
+            y="160"
+            fontWeight="bold"
+            fill={colors.textDropout}
+            opacity={colors.textDropoutOpacity}
+          >
+            ?
+          </text>
+          <text
+            x="60"
+            y="160"
+            textAnchor="start"
+            className={styles.label}
+            fill={colors.textLabel}
+            opacity={colors.textLabelOpacity}
+          >
+            what happened next?
+          </text>
+        </g>
       </svg>
       <div className="flex min-h-11 items-center justify-between px-4 sm:px-6">
         <button
@@ -252,7 +298,7 @@ export function FunnelAiDemo({ messages, swipes, theme }: DemoProps) {
             })}
             className="ss-link inline-flex min-h-11 items-center gap-1 text-[13px] sm:text-sm"
           >
-            Upload your data <ArrowRight className="size-4" aria-hidden />
+            Add yours in the app <ArrowRight className="size-4" aria-hidden />
           </Link>
         )}
       </div>
