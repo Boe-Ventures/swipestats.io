@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { withInternalUtm } from "@/lib/cta-links";
-import { ArrowRight, Check, Upload } from "lucide-react";
+import { ArrowRight, Check, Database, Upload } from "lucide-react";
 import { cn } from "@/components/ui/lib/utils";
 import { GridBg, marketingButton } from "./_components/marketing-ui";
 import { FaqList } from "./_components/FaqList";
@@ -10,6 +10,8 @@ import { HeroDashboard } from "./_components/HeroDashboard";
 import { ProfileCompareBand } from "./_components/ProfileCompareBand";
 import { HomeFunnel } from "./_components/HomeFunnel";
 import { ExportNewsletter } from "./_components/NewsletterSignup";
+import { PlusCheckoutButton } from "./_components/PlusCheckoutButton";
+import { SWIPESTATS_PRICING } from "@/lib/constants/pricing";
 // Research banner hidden for now: one announcement (the SwipeRank pill) is enough.
 // import { ResearchBanner } from "./ResearchBanner";
 import homepageOg from "@/lib/generated/homepage-og.png";
@@ -335,76 +337,168 @@ function Testimonials() {
   );
 }
 
-/* ----------------------------------------------------------------- research */
+/* ------------------------------------------------------------------ pricing */
 
-const tiers = [
-  {
-    label: "Standard",
-    price: "$99",
-    body: "1,000 profiles with commercial and publication rights.",
-  },
-  {
-    label: "Premium",
-    price: "$499",
-    body: "The 3,000 newest profiles, ready to publish.",
-  },
-  {
-    label: "Academic",
-    price: "From $1,999",
-    body: "The full dataset, scoped to your study.",
-  },
+const freeIncludes = [
+  "Upload Tinder, Hinge or Raya",
+  "Every chart from your export",
+  "Your funnel and activity",
+  "No account needed",
 ];
 
-function Research() {
+const plusIncludes = [
+  "All demographic comparisons",
+  "Advanced percentile rankings",
+  "AI profile review and roast",
+  "The Swipe Guide",
+];
+
+function Checklist({ items, columns }: { items: string[]; columns?: boolean }) {
   return (
-    <section className="pb-28 max-[720px]:pb-16">
-      <div className="ss-wrap">
-        <div className="ss-cells flex flex-wrap rounded-3xl">
-          <div className="flex flex-[2_1_440px] flex-col gap-6 p-12 max-[720px]:p-8">
-            <p className="ss-label ss-label-rose">
-              For researchers and creators
-            </p>
-            <h2 className="ss-title text-[clamp(32px,3.4vw,44px)]">
-              12,000+ anonymized profiles, ready to analyze.
+    <ul
+      className={cn(
+        "m-0 list-none p-0",
+        columns
+          ? "grid grid-cols-[repeat(auto-fit,minmax(220px,1fr))] gap-x-8 gap-y-2.5"
+          : "flex flex-col gap-2.5",
+      )}
+    >
+      {items.map((item) => (
+        <li key={item} className="flex gap-2.5 text-[14px] leading-normal">
+          <Check
+            aria-hidden
+            className="text-primary mt-[3px] size-[15px] flex-none"
+            strokeWidth={2.25}
+          />
+          {item}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+const plus = SWIPESTATS_PRICING.PLUS;
+
+function Pricing() {
+  return (
+    <section id="pricing" className="scroll-mt-24 pb-28 max-[720px]:pb-16">
+      <div className="ss-wrap flex flex-col gap-10">
+        <div className="flex flex-wrap items-end justify-between gap-x-16 gap-y-5">
+          <div className="flex max-w-[640px] flex-col gap-5">
+            <p className="ss-label ss-label-rose">Pricing</p>
+            <h2 className="ss-title">
+              Free to start. Plus when you want more.
             </h2>
-            <p className="ss-body">
-              Observed behavior, not survey answers. Swipes, matches and message
-              statistics in JSONL, ready for pandas or R.
-            </p>
+          </div>
+          <p className="ss-body max-w-[420px]">
+            Your upload and every chart are free, with no account. SwipeStats+
+            adds the comparisons, the rankings and an AI review of your profile.
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-stretch gap-4">
+          <div className="border-border bg-card flex flex-[1_1_300px] flex-col gap-6 rounded-3xl border p-8">
+            <div className="flex flex-col gap-2">
+              <p className="ss-label">Free</p>
+              <p className="ss-num m-0 text-[56px] leading-none">$0</p>
+              <p className="ss-body text-[14px]">
+                Everything you need to see your own data.
+              </p>
+            </div>
+            <Checklist items={freeIncludes} />
             <Link
-              href={withInternalUtm("/research", {
-                medium: "homepage_research",
-                campaign: "research_datasets",
-                content: "explore",
+              href={withInternalUtm("/upload", {
+                medium: "homepage_pricing",
+                campaign: "upload_data",
+                content: "free_plan",
               })}
-              className="ss-link"
+              className={cn(marketingButton({ variant: "ghost" }), "mt-auto")}
             >
-              Explore research data →
+              Upload your data
             </Link>
           </div>
-          {tiers.map((tier) => (
-            <Link
-              key={tier.label}
-              href={withInternalUtm("/research#pricing", {
-                medium: "homepage_research",
-                campaign: "research_datasets",
-                content: "pricing",
-              })}
-              className="hover:bg-muted flex flex-[1_1_220px] flex-col justify-between gap-3 p-10 transition-colors max-[720px]:p-8"
-            >
-              <p className="ss-label">{tier.label}</p>
-              <p className="ss-num m-0 flex flex-col text-[64px]">
-                {tier.price.startsWith("From ") && (
-                  <span className="text-muted-foreground text-[14px] leading-none font-medium">
-                    From
-                  </span>
-                )}
-                {tier.price.replace(/^From /, "")}
+
+          <div className="border-border bg-card flex flex-[2_1_600px] flex-col gap-7 rounded-3xl border p-8 max-[720px]:p-6">
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
+              <span className="bg-foreground text-background rounded-full px-3.5 py-1.5 text-[18px] font-bold tracking-[-0.02em]">
+                SwipeStats+
+              </span>
+              <p className="text-muted-foreground m-0 text-[14px]">
+                Everything in Free, plus how you compare and what to change.
               </p>
-              <p className="ss-body">{tier.body}</p>
-            </Link>
-          ))}
+            </div>
+            <div className="grid grid-cols-[repeat(auto-fit,minmax(220px,1fr))] gap-x-8 gap-y-6">
+              <div className="flex flex-col gap-2">
+                <p className="ss-label">Monthly</p>
+                <p className="m-0 flex items-baseline gap-1.5">
+                  <span className="ss-num text-[56px] leading-none">
+                    ${plus.monthly}
+                  </span>
+                  <span className="text-muted-foreground text-[15px]">
+                    / month
+                  </span>
+                </p>
+                <p className="ss-body text-[14px]">
+                  Try it for a month. Cancel any time.
+                </p>
+                <PlusCheckoutButton period="monthly">
+                  Start monthly
+                </PlusCheckoutButton>
+              </div>
+              <div className="flex flex-col gap-2">
+                <p className="ss-label ss-label-rose">
+                  Lifetime · launch price
+                </p>
+                <p className="m-0 flex items-baseline gap-2">
+                  <span className="ss-num text-[56px] leading-none">
+                    ${plus.lifetimeLaunchPrice}
+                  </span>
+                  <span className="text-muted-foreground text-[15px]">
+                    once
+                  </span>
+                  <s className="ss-mono text-muted-foreground text-[14px]">
+                    ${plus.lifetime}
+                  </s>
+                </p>
+                <p className="ss-body text-[14px]">
+                  Pay once, keep it for good.
+                </p>
+                <PlusCheckoutButton period="lifetime">
+                  Get lifetime
+                </PlusCheckoutButton>
+              </div>
+            </div>
+            <div className="border-border border-t pt-6">
+              <Checklist items={plusIncludes} columns />
+            </div>
+          </div>
         </div>
+
+        <Link
+          href={withInternalUtm("/research", {
+            medium: "homepage_pricing",
+            campaign: "research_datasets",
+            content: "researcher_row",
+          })}
+          className="group border-border bg-card hover:bg-muted flex flex-wrap items-center justify-between gap-x-8 gap-y-4 rounded-3xl border px-7 py-[22px] transition-colors"
+        >
+          <span className="flex items-center gap-4">
+            <span className="border-border text-muted-foreground grid size-10 flex-none place-items-center rounded-full border">
+              <Database aria-hidden className="size-[18px]" />
+            </span>
+            <span className="flex flex-col gap-0.5">
+              <span className="text-[17px] font-bold tracking-[-0.01em]">
+                Researcher or journalist?
+              </span>
+              <span className="text-muted-foreground text-[14px]">
+                12,000+ anonymized profiles as datasets, from $99.
+              </span>
+            </span>
+          </span>
+          <span className={marketingButton({ variant: "ghost" })}>
+            Explore research data
+          </span>
+        </Link>
       </div>
     </section>
   );
@@ -563,7 +657,7 @@ export default function HomePage() {
       <Funnel />
       <ProfileCompareBand />
       <Testimonials />
-      <Research />
+      <Pricing />
       <Faq />
       <FinalCta />
     </>
