@@ -49,15 +49,18 @@ function SelectContent({
   align = "center",
   alignOffset = 0,
   alignItemWithTrigger = false,
+  container,
   ...props
 }: SelectPrimitive.Popup.Props &
+  Pick<SelectPrimitive.Portal.Props, "container"> &
   Pick<
     SelectPrimitive.Positioner.Props,
     "align" | "alignOffset" | "side" | "sideOffset" | "alignItemWithTrigger"
   >) {
   return (
-    <SelectPrimitive.Portal>
+    <SelectPrimitive.Portal container={container}>
       <SelectPrimitive.Positioner
+        data-base-ui-swipe-ignore=""
         className="z-50"
         side={side}
         sideOffset={sideOffset}
@@ -68,7 +71,7 @@ function SelectContent({
         <SelectPrimitive.Popup
           data-slot="select-content"
           className={cn(
-            "bg-card text-foreground relative isolate z-50 max-h-(--available-height) min-w-[8rem] origin-(--transform-origin) overflow-x-hidden overflow-y-auto rounded-md border shadow-md transition-[opacity,transform] data-ending-style:scale-95 data-ending-style:opacity-0 data-starting-style:scale-95 data-starting-style:opacity-0",
+            "bg-card text-foreground relative isolate z-50 max-h-[min(20rem,var(--available-height))] max-w-[var(--available-width)] min-w-[min(var(--anchor-width),var(--available-width))] origin-(--transform-origin) overflow-x-hidden overflow-y-auto rounded-md border shadow-md transition-[opacity,transform] data-ending-style:scale-95 data-ending-style:opacity-0 data-starting-style:scale-95 data-starting-style:opacity-0",
             !alignItemWithTrigger &&
               "data-[side=bottom]:translate-y-1 data-[side=left]:-translate-x-1 data-[side=right]:translate-x-1 data-[side=top]:-translate-y-1",
             className,
@@ -77,11 +80,7 @@ function SelectContent({
         >
           <SelectScrollUpButton />
           <SelectPrimitive.List
-            className={cn(
-              "p-1",
-              !alignItemWithTrigger &&
-                "max-h-[min(20rem,var(--available-height))] w-full min-w-[var(--anchor-width)] scroll-my-1 overflow-y-auto",
-            )}
+            className={cn("p-1", !alignItemWithTrigger && "w-full scroll-my-1")}
           >
             {children}
           </SelectPrimitive.List>
@@ -114,12 +113,12 @@ function SelectItem({
     <SelectPrimitive.Item
       data-slot="select-item"
       className={cn(
-        "focus:bg-accent focus:text-accent-foreground [&_svg:not([class*='text-'])]:text-muted-foreground hover:bg-accent/50 hover:text-accent-foreground relative flex w-full cursor-pointer items-center gap-2 rounded-sm py-1.5 pr-8 pl-2 text-sm outline-hidden transition-colors select-none data-[disabled]:pointer-events-none data-[disabled]:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 *:[span]:last:flex *:[span]:last:items-center *:[span]:last:gap-2",
+        "data-highlighted:bg-muted data-highlighted:text-foreground hover:bg-muted/50 [&_svg:not([class*='text-'])]:text-muted-foreground hover:bg-accent/50 hover:text-accent-foreground relative flex w-full cursor-pointer items-center gap-2 rounded-sm py-1.5 pr-8 pl-2 text-sm outline-hidden transition-colors select-none data-[disabled]:pointer-events-none data-[disabled]:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 *:[span]:last:flex *:[span]:last:items-center *:[span]:last:gap-2",
         className,
       )}
       {...props}
     >
-      <SelectPrimitive.ItemText className="shrink-0 whitespace-nowrap">
+      <SelectPrimitive.ItemText className="min-w-0 break-words">
         {children}
       </SelectPrimitive.ItemText>
       <SelectPrimitive.ItemIndicator
@@ -195,57 +194,85 @@ export {
   SelectValue,
 };
 
-// SimpleSelect - A less verbose way to create selects
-type SimpleSelectOption<T extends string = string> = {
+type SelectOption<T extends string = string> = {
   value: T;
+  /** Shown in the list and, once chosen, in the closed control. */
   label: string;
   disabled?: boolean;
 };
 
 type SimpleSelectProps<T extends string = string> = {
-  options: SimpleSelectOption<T>[];
+  options: readonly SelectOption<T>[];
   value?: T;
+  defaultValue?: T;
   onValueChange?: (value: T) => void;
+  /** Custom content for an option in the list; the closed control shows its label. */
+  renderOption?: (option: SelectOption<T>) => React.ReactNode;
   placeholder?: string;
-  className?: string;
   size?: "sm" | "default";
   disabled?: boolean;
+  /** Submits the value with a surrounding form. */
+  name?: string;
+  required?: boolean;
+  /** Classes for the trigger. */
+  className?: string;
+  contentClassName?: string;
+  portalContainer?: SelectPrimitive.Portal.Props["container"];
+  id?: string;
+  ref?: SelectPrimitive.Trigger.Props["ref"];
+  onBlur?: SelectPrimitive.Trigger.Props["onBlur"];
   "aria-label"?: string;
+  "aria-labelledby"?: string;
+  "aria-describedby"?: string;
+  "aria-invalid"?: SelectPrimitive.Trigger.Props["aria-invalid"];
 };
 
 export function SimpleSelect<T extends string = string>({
   options,
   value,
+  defaultValue,
   onValueChange,
+  renderOption,
   placeholder = "Select an option",
-  className,
   size = "default",
   disabled = false,
-  "aria-label": ariaLabel,
+  name,
+  required,
+  className,
+  contentClassName,
+  portalContainer,
+  ...triggerProps
 }: SimpleSelectProps<T>) {
   return (
-    <Select
+    <SelectPrimitive.Root<T>
       value={value}
+      defaultValue={defaultValue}
+      name={name}
+      required={required}
       items={options}
       onValueChange={(nextValue) => {
-        if (typeof nextValue === "string") onValueChange?.(nextValue);
+        if (nextValue !== null) onValueChange?.(nextValue);
       }}
       disabled={disabled}
     >
-      <SelectTrigger className={className} size={size} aria-label={ariaLabel}>
-        <SelectValue placeholder={placeholder} />
+      <SelectTrigger className={className} size={size} {...triggerProps}>
+        <SelectValue placeholder={placeholder}>
+          {value === ""
+            ? options.find((option) => option.value === "")?.label
+            : undefined}
+        </SelectValue>
       </SelectTrigger>
-      <SelectContent>
+      <SelectContent container={portalContainer} className={contentClassName}>
         {options.map((option) => (
           <SelectItem
             key={option.value}
             value={option.value}
             disabled={option.disabled}
           >
-            {option.label}
+            {renderOption ? renderOption(option) : option.label}
           </SelectItem>
         ))}
       </SelectContent>
-    </Select>
+    </SelectPrimitive.Root>
   );
 }

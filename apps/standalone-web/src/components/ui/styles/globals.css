@@ -11,7 +11,7 @@
 @custom-variant auto (&:where(.auto, .auto *));
 
 /*
- * SwipeStats design system v2. 21 colours, defined once per theme; every other
+ * SwipeStats design system v2. colors, defined once per theme; every other
  * name below is an alias so shadcn components and older code keep resolving.
  * Source of truth: the SwipeStats design system artifact (tokens.json).
  */
@@ -26,6 +26,10 @@
   --muted-foreground: oklch(0.51 0.016 286); /* 5.8:1 on background */
   --border: oklch(0.92 0.004 286.32);
   --primary: oklch(0.586 0.253 17.585); /* rose-600 */
+  --brand-50: var(--color-rose-50);
+  --brand-100: var(--color-rose-100);
+  --brand-500: var(--color-rose-500);
+  --brand-700: var(--color-rose-700);
   --primary-foreground: oklch(1 0 0); /* white, 4.5:1 on primary */
   --destructive: oklch(0.505 0.213 27.518); /* red-700, never rose */
   --mark-red: #e7004c; /* logo tile only */
@@ -55,6 +59,9 @@
   --muted-foreground: oklch(0.705 0.015 286.067);
   --border: oklch(1 0 0 / 10%);
   --primary: oklch(0.712 0.194 13.428); /* rose-400 */
+  --brand-50: var(--color-rose-950);
+  --brand-100: var(--color-rose-900);
+  --brand-700: var(--color-rose-300);
   --primary-foreground: oklch(0.205 0.08 17.585);
   --destructive: oklch(0.704 0.191 22.216);
   --ink: oklch(0.21 0.006 285.885); /* one step above the page */
@@ -85,6 +92,12 @@
 }
 
 @theme inline {
+  --text-2xs: 0.6875rem;
+  --text-2xs--line-height: 1rem;
+  --color-brand-50: var(--brand-50);
+  --color-brand-100: var(--brand-100);
+  --color-brand-500: var(--brand-500);
+  --color-brand-700: var(--brand-700);
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
@@ -242,18 +255,6 @@
   .ss-cells > * {
     background: var(--background);
   }
-  .ss-chip {
-    display: inline-flex;
-    height: 28px;
-    align-items: center;
-    gap: 6px;
-    padding-inline: 12px;
-    border: 1px solid var(--border);
-    border-radius: 9999px;
-    font-size: 13px;
-    font-weight: 500;
-    white-space: nowrap;
-  }
   .ss-link {
     color: var(--primary);
     font-weight: 600;
@@ -274,8 +275,7 @@
   .ss-ink .ss-rule {
     border-top-color: var(--ink-border);
   }
-  .ss-ink .ss-cells,
-  .ss-ink .ss-chip {
+  .ss-ink .ss-cells {
     border-color: var(--ink-border);
   }
   .ss-ink .ss-cells {
