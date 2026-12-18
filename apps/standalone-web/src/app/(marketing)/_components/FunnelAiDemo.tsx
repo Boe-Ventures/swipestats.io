@@ -1,9 +1,7 @@
 "use client";
 
 import { useEffect, useId, useRef, useState } from "react";
-import Link from "next/link";
-import { ArrowRight, LoaderCircle, RotateCcw } from "lucide-react";
-import { withInternalUtm } from "@/lib/cta-links";
+import { LoaderCircle, RotateCcw } from "lucide-react";
 import { getFunnelColors } from "../insights/tinder/[tinderId]/_components/funnel-colors";
 import {
   calculateBubbleDimensions,
@@ -254,13 +252,15 @@ export function FunnelAiDemo({ messages, swipes, theme }: DemoProps) {
           </text>
           <text
             x="60"
-            y="160"
             textAnchor="start"
             className={styles.label}
             fill={colors.textLabel}
             opacity={colors.textLabelOpacity}
           >
-            what happened next?
+            <tspan y="144">what happened next?</tspan>
+            <tspan x="60" y="178" fontSize="24" opacity="0.75">
+              Add your numbers in the app.
+            </tspan>
           </text>
         </g>
       </svg>
@@ -289,18 +289,6 @@ export function FunnelAiDemo({ messages, swipes, theme }: DemoProps) {
             "Go further with AI"
           )}
         </button>
-        {expanded && (
-          <Link
-            href={withInternalUtm("/upload", {
-              medium: "homepage_funnel",
-              campaign: "upload_data",
-              content: "ai_conversation_estimates",
-            })}
-            className="ss-link inline-flex min-h-11 items-center gap-1 text-[13px] sm:text-sm"
-          >
-            Add yours in the app <ArrowRight className="size-4" aria-hidden />
-          </Link>
-        )}
       </div>
       <span role="status" className="sr-only">
         {loading && "Analyzing demo messages"}
