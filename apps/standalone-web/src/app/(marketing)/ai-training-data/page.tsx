@@ -225,7 +225,7 @@ function HeroSection() {
                 ["12,000+", "profiles"],
                 ["490M", "swipes"],
                 ["5.5M", "matches"],
-                ["1.1M", "messages"],
+                ["15M", "messages"],
               ].map(([value, label]) => (
                 <div key={label} className="dark:bg-card bg-white px-4 py-4">
                   <div className="dark:text-foreground text-[20px] font-bold tracking-[-0.02em] text-gray-950 tabular-nums">
