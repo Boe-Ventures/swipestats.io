@@ -12,10 +12,12 @@ import {
 } from "../insights/tinder/[tinderId]/_components/funnel-path-utils";
 import styles from "./FunnelAiDemo.module.css";
 
-// Rounded median estimates from three local runs on the 1,265-thread demo. No message data goes to the client.
+// Rounded estimates from local AI passes over the demo profile's 1,265
+// threads. Each real chat ends one way: a plan, a move to another app, or
+// fading out. No message data goes to the client.
 const chats = 560;
-const swaps = 100;
-const meetings = 80;
+const plans = 220;
+const movedOff = 40;
 
 type Phase = "idle" | "loading" | "ready" | "replaying";
 type DemoProps = {
@@ -67,33 +69,31 @@ export function FunnelAiDemo({ messages, swipes, theme }: DemoProps) {
   // scale and 256-unit rhythm, so the flow reads as one chart. A small floor
   // keeps the thinnest streams visible on phones.
   const source = { x: 400, y: -56, value: messages };
-  const conversations = {
-    x: 350,
-    y: 200,
-    value: chats,
-    label: "two-way chats",
-  };
+  const conversations = { x: 350, y: 200, value: chats, label: "real chats" };
   const unanswered = {
     x: 640,
     y: 200,
     value: messages - chats,
     label: "no clear reply",
   };
-  const contacts = { x: 395, y: 456, value: swaps, label: "swapped contacts" };
-  const noSwap = {
-    x: 650,
+  // Where each real chat ended. The export can't follow a chat off the app,
+  // so the funnel stops here instead of guessing at dates.
+  const planned = { x: 330, y: 456, value: plans, label: "made a plan" };
+  const moved = { x: 580, y: 456, value: movedOff, label: "moved off the app" };
+  const faded = {
+    x: 850,
     y: 456,
-    value: chats - swaps,
-    label: "kept chatting",
+    value: chats - plans - movedOff,
+    label: "faded out",
   };
-  const dates = { x: 500, y: 712, value: meetings, label: "met in person" };
-  const outcomes = [conversations, unanswered, contacts, noSwap, dates];
+  const dropouts = [unanswered, faded];
+  const outcomes = [conversations, unanswered, planned, moved, faded];
 
   function ribbon(from: typeof source, to: typeof source) {
     const halfWidth = (value: number) =>
       Math.max(3, calculateStageWidth(value, swipes, 320) / 2);
     const start = from.y + 56;
-    const faded = to === unanswered;
+    const fades = to === unanswered || to === faded;
     return (
       <path
         transform={`translate(${to.x} ${to.y})`}
@@ -104,8 +104,8 @@ export function FunnelAiDemo({ messages, swipes, theme }: DemoProps) {
           halfWidth(to.value),
           to.y - start,
         )}
-        fill={faded ? `url(#${fade})` : colors.pathMain}
-        opacity={faded ? colors.pathDropoutOpacity : undefined}
+        fill={fades ? `url(#${fade})` : colors.pathMain}
+        opacity={fades ? colors.pathDropoutOpacity : undefined}
       />
     );
   }
@@ -120,7 +120,7 @@ export function FunnelAiDemo({ messages, swipes, theme }: DemoProps) {
       <svg
         aria-hidden
         className={styles.flow}
-        viewBox="0 0 1000 812"
+        viewBox="0 0 1000 590"
         fontSize="30"
         textAnchor="middle"
       >
@@ -139,13 +139,12 @@ export function FunnelAiDemo({ messages, swipes, theme }: DemoProps) {
           </filter>
         </defs>
         {ribbon(source, unanswered)}
+        {ribbon(conversations, faded)}
         {/* One layer, so overlapping streams don't darken each other. */}
         <g opacity={colors.pathMainOpacity}>
           {ribbon(source, conversations)}
-          {ribbon(conversations, noSwap)}
-          {ribbon(conversations, contacts)}
-          {ribbon(contacts, dates)}
-          {ribbon(noSwap, dates)}
+          {ribbon(conversations, planned)}
+          {ribbon(conversations, moved)}
         </g>
         {outcomes.map((node) => {
           const { x, y, value, label } = node;
@@ -162,7 +161,7 @@ export function FunnelAiDemo({ messages, swipes, theme }: DemoProps) {
               className={styles.outcome}
               style={{ animationDelay: `${(y - 40) * 1.6}ms` }}
             >
-              {node === unanswered ? (
+              {dropouts.includes(node) ? (
                 <g
                   fill={colors.textDropout}
                   opacity={colors.textDropoutOpacity}
@@ -188,13 +187,9 @@ export function FunnelAiDemo({ messages, swipes, theme }: DemoProps) {
                     {number}
                   </text>
                   <text
-                    x={
-                      node === noSwap
-                        ? bubble.x + bubble.width + 20
-                        : bubble.x - 20
-                    }
-                    y="40"
-                    textAnchor={node === noSwap ? "start" : "end"}
+                    x={node === moved ? 0 : bubble.x - 20}
+                    y={node === moved ? 92 : 40}
+                    textAnchor={node === moved ? "middle" : "end"}
                     className={styles.label}
                     fill={colors.textLabel}
                     opacity={colors.textLabelOpacity}
