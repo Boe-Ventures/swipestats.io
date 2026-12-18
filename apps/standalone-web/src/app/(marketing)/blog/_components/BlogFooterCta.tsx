@@ -43,7 +43,7 @@ export function BlogFooterCta() {
       <div className="ss-wrap">
         <div
           ref={ref}
-          className="ss-ink relative overflow-hidden rounded-[28px] px-5 pt-14 text-center sm:px-12 sm:pt-16"
+          className="ss-ink relative overflow-clip rounded-[28px] px-5 pt-14 text-center sm:px-12 sm:pt-16"
         >
           <div
             aria-hidden
@@ -82,7 +82,7 @@ export function BlogFooterCta() {
             </div>
           </div>
           <div
-            className="dark relative mx-auto mt-12 h-[420px] max-w-[1080px] overflow-hidden [mask-image:linear-gradient(to_bottom,black_72%,transparent)] pt-8 sm:h-[720px]"
+            className="dark relative mx-auto mt-12 h-[420px] max-w-[1080px] overflow-clip [mask-image:linear-gradient(to_bottom,black_72%,transparent)] pt-8 sm:h-[720px]"
             aria-label="The SwipeStats dashboard with the demo profile"
           >
             {near && <HeroDashboard />}
