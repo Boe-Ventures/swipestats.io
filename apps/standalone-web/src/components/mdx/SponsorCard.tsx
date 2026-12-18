@@ -53,9 +53,11 @@ export function SponsorCard({
         <div className="flex flex-col gap-3.5 p-6 sm:p-8">
           <div className="flex items-center justify-between gap-3">
             <p className="ss-label text-primary!">{campaign.eyebrow}</p>
-            <span className="ss-mono border-ink-border text-ink-muted-foreground rounded-full border px-2.5 py-1 text-xs tracking-[0.04em]">
-              {isPaid ? "SPONSORED" : "PARTNER"}
-            </span>
+            {isPaid && (
+              <span className="ss-mono border-ink-border text-ink-muted-foreground rounded-full border px-2.5 py-1 text-xs tracking-[0.04em]">
+                SPONSORED
+              </span>
+            )}
           </div>
           <p className="text-ink-foreground text-[26px] leading-[1.1] font-[750] tracking-[-0.03em] text-balance sm:text-[28px]">
             {campaign.title}
@@ -86,11 +88,11 @@ export function SponsorCard({
                 {ctaContent}
               </button>
             )}
-            <span className="ss-mono text-ink-muted-foreground text-xs tracking-[0.04em]">
-              {isPaid
-                ? `Sponsored by ${campaign.sponsorName}`
-                : "Direct partnership"}
-            </span>
+            {isPaid && (
+              <span className="ss-mono text-ink-muted-foreground text-xs tracking-[0.04em]">
+                Sponsored by {campaign.sponsorName}
+              </span>
+            )}
           </div>
         </div>
         <div className="border-ink-border flex flex-col justify-center border-t bg-white/[0.03] sm:border-t-0 sm:border-l">
