@@ -96,9 +96,6 @@
   cursor: progress;
 }
 
-.demo[data-phase="ready"] .trigger:hover {
-  color: var(--foreground);
-}
 @keyframes pulse {
   from {
     fill-opacity: 0.15;

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useId, useRef, useState } from "react";
-import { LoaderCircle, RotateCcw } from "lucide-react";
+import { LoaderCircle } from "lucide-react";
 import { getFunnelColors } from "../insights/tinder/[tinderId]/_components/funnel-colors";
 import {
   calculateBubbleDimensions,
@@ -16,7 +16,7 @@ import styles from "./FunnelAiDemo.module.css";
 const chats = 560;
 const furthered = 260;
 
-type Phase = "idle" | "loading" | "ready" | "replaying";
+type Phase = "idle" | "loading" | "ready";
 type DemoProps = {
   messages: number;
   swipes: number;
@@ -26,9 +26,9 @@ type DemoProps = {
 export function FunnelAiDemo({ messages, swipes, theme }: DemoProps) {
   const panel = useRef<HTMLDivElement>(null);
   const [phase, setPhase] = useState<Phase>("idle");
-  const loading = phase === "loading" || phase === "replaying";
+  const loading = phase === "loading";
   const ready = phase === "ready";
-  const expanded = ready || phase === "replaying";
+  const expanded = ready;
   const id = useId().replace(/:/g, "");
   const colors = getFunnelColors(theme);
   const shadow = `shadow-${id}`;
@@ -53,12 +53,9 @@ export function FunnelAiDemo({ messages, swipes, theme }: DemoProps) {
   }, [ready]);
 
   function play() {
-    if (loading) return;
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      setPhase(ready ? "idle" : "ready");
-      return;
-    }
-    setPhase(ready ? "replaying" : "loading");
+    if (phase !== "idle") return;
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)");
+    setPhase(reduce.matches ? "ready" : "loading");
   }
 
   // Continue from the bottom of the messages bubble on the Insights chart's
@@ -264,32 +261,29 @@ export function FunnelAiDemo({ messages, swipes, theme }: DemoProps) {
           </text>
         </g>
       </svg>
-      <div className="flex min-h-11 items-center justify-between px-4 sm:px-6">
-        <button
-          type="button"
-          onClick={play}
-          aria-disabled={loading}
-          className={styles.trigger}
-        >
-          {ready ? (
-            <>
-              <RotateCcw aria-hidden className="size-3.5" />
-              <span className="motion-reduce:hidden">Replay demo</span>
-              <span className="motion-safe:hidden">Reset demo</span>
-            </>
-          ) : loading ? (
-            <>
-              <LoaderCircle
-                aria-hidden
-                className="size-4 motion-safe:animate-spin"
-              />
-              {expanded ? "Replaying…" : "Analyzing messages…"}
-            </>
-          ) : (
-            "Go further with AI"
-          )}
-        </button>
-      </div>
+      {/* The button only starts the demo; once it's revealed, it's gone. */}
+      {!ready && (
+        <div className="flex min-h-11 items-center px-4 sm:px-6">
+          <button
+            type="button"
+            onClick={play}
+            aria-disabled={loading}
+            className={styles.trigger}
+          >
+            {loading ? (
+              <>
+                <LoaderCircle
+                  aria-hidden
+                  className="size-4 motion-safe:animate-spin"
+                />
+                Analyzing messages…
+              </>
+            ) : (
+              "Go further with AI"
+            )}
+          </button>
+        </div>
+      )}
       <span role="status" className="sr-only">
         {loading && "Analyzing demo messages"}
         {ready &&
