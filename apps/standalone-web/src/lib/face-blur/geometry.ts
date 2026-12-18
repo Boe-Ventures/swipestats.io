@@ -9,6 +9,8 @@ export interface FaceBox {
   y: number;
   width: number;
   height: number;
+  /** Detector confidence, when known. Higher-scoring boxes win in `distinctFaces`. */
+  score?: number;
 }
 
 export interface PixelRegion {
@@ -180,11 +182,39 @@ function intersectionOverUnion(a: FaceBox, b: FaceBox) {
   return union > 0 ? intersection / union : 0;
 }
 
-/** Drop detections that mostly overlap an earlier one. */
-export function distinctFaces(faces: FaceBox[]) {
-  return faces.reduce<FaceBox[]>((result, face) => {
+function overlapOfSmaller(a: FaceBox, b: FaceBox) {
+  const intersectionWidth = Math.max(
+    0,
+    Math.min(a.x + a.width, b.x + b.width) - Math.max(a.x, b.x),
+  );
+  const intersectionHeight = Math.max(
+    0,
+    Math.min(a.y + a.height, b.y + b.height) - Math.max(a.y, b.y),
+  );
+  const smaller = Math.min(a.width * a.height, b.width * b.height);
+  return smaller > 0 ? (intersectionWidth * intersectionHeight) / smaller : 0;
+}
+
+/**
+ * One box per face. The detectors and tiles often find the same face twice
+ * with boxes of different sizes; blurring both makes a lopsided patch. Boxes
+ * are taken best score first, and a box is dropped when it overlaps a kept one
+ * (IoU above 0.35) or mostly sits inside it, or it inside the box.
+ */
+export function distinctFaces<T extends FaceBox>(faces: T[]) {
+  const byScore = faces
+    .map((face, index) => ({ face, index }))
+    .sort(
+      (a, b) => (b.face.score ?? 0) - (a.face.score ?? 0) || a.index - b.index,
+    )
+    .map(({ face }) => face);
+  return byScore.reduce<T[]>((result, face) => {
     if (
-      result.some((candidate) => intersectionOverUnion(candidate, face) > 0.35)
+      result.some(
+        (kept) =>
+          intersectionOverUnion(kept, face) > 0.35 ||
+          overlapOfSmaller(kept, face) > 0.5,
+      )
     ) {
       return result;
     }
@@ -193,32 +223,32 @@ export function distinctFaces(faces: FaceBox[]) {
   }, []);
 }
 
-/** A 4x4 grid of overlapping tiles so small faces are big enough to detect. */
+const TILE_GRID = 5;
+// Neighbouring tiles overlap by about a third, so a face on a seam is whole in one.
+const TILE_SHARE = 1.28 / TILE_GRID;
+const MIN_TILED_SIDE = 320;
+
+/**
+ * A 5x5 grid of overlapping tiles, each about a quarter of the image, so small
+ * faces are big enough to detect. Photos at Tinder size (640x800) are tiled
+ * too: their group shots have the smallest faces. Run only the full-range
+ * model on tiles; the short-range model fires on hands, watches and sky there.
+ */
 export function imageDetectionTiles(
   width: number,
   height: number,
 ): PixelRegion[] {
-  if (width < 768 || height < 768) return [];
+  if (width < MIN_TILED_SIDE || height < MIN_TILED_SIDE) return [];
 
-  const tileWidth = Math.ceil(width * 0.32);
-  const tileHeight = Math.ceil(height * 0.32);
-  const horizontalTravel = width - tileWidth;
-  const verticalTravel = height - tileHeight;
-  const leftOffsets = [
-    0,
-    Math.round(horizontalTravel / 3),
-    Math.round((horizontalTravel * 2) / 3),
-    horizontalTravel,
-  ];
-  const topOffsets = [
-    0,
-    Math.round(verticalTravel / 3),
-    Math.round((verticalTravel * 2) / 3),
-    verticalTravel,
-  ];
+  const tileWidth = Math.ceil(width * TILE_SHARE);
+  const tileHeight = Math.ceil(height * TILE_SHARE);
+  const offsets = (travel: number) =>
+    Array.from({ length: TILE_GRID }, (_, index) =>
+      Math.round((travel * index) / (TILE_GRID - 1)),
+    );
 
-  return topOffsets.flatMap((top) =>
-    leftOffsets.map((left) => ({
+  return offsets(height - tileHeight).flatMap((top) =>
+    offsets(width - tileWidth).map((left) => ({
       left,
       top,
       width: tileWidth,
