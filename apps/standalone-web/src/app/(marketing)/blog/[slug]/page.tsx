@@ -5,7 +5,6 @@ import { notFound } from "next/navigation";
 import { AUTHORS, type Author } from "@/lib/blog-authors";
 import { env } from "@/env";
 
-import { CtaInjector } from "@/components/mdx/CtaInjector";
 import { MDXContent } from "@/components/mdx/MDXContent";
 import { Prose } from "@/components/mdx/Prose";
 import { cn } from "@/components/ui/lib/utils";
@@ -199,7 +198,7 @@ export default async function BlogPostPage({
 
   const article = (
     <Prose>
-      <MDXContent code={content} />
+      <MDXContent code={content} autoCtas={meta.enableAutoCtAs} />
     </Prose>
   );
 
@@ -283,7 +282,6 @@ export default async function BlogPostPage({
             )}
           >
             {article}
-            {meta.enableAutoCtAs && <CtaInjector key={meta.slug} />}
             <AuthorRow author={authorInfo} meta={metaLine} />
           </div>
           {withRail && <ArticleRail />}

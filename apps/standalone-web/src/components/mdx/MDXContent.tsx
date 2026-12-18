@@ -6,6 +6,7 @@ import * as runtime from "react/jsx-runtime";
 import { CalloutBox } from "./CalloutBox";
 import { CTA } from "./CTA";
 import { CtaCard } from "./CtaCard";
+import { CtaSlot, NoCtaSlot } from "./CtaSlot";
 import { FeatureGrid } from "./FeatureGrid";
 import { NewsletterCard } from "./NewsletterCard";
 import { Quote } from "./Quote";
@@ -48,11 +49,21 @@ const useMDXComponent = (code: string) => {
 interface MDXProps {
   code: string;
   components?: Record<string, React.ComponentType>;
+  /** Show the in-article cards the build placed before every 2nd h2. */
+  autoCtas?: boolean;
 }
 
 // MDXContent component
-export function MDXContent({ code, components }: MDXProps) {
+export function MDXContent({ code, components, autoCtas = false }: MDXProps) {
   // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
   const Component = useMDXComponent(code);
-  return <Component components={{ ...sharedComponents, ...components }} />;
+  return (
+    <Component
+      components={{
+        ...sharedComponents,
+        CtaSlot: autoCtas ? CtaSlot : NoCtaSlot,
+        ...components,
+      }}
+    />
+  );
 }

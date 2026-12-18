@@ -617,7 +617,7 @@ export default function DesignSystemPage() {
                 label="CtaCard"
                 surface="blog"
                 status="golden"
-                note="src/components/mdx/CtaCard.tsx · in-article card (CtaInjector)"
+                note="src/components/mdx/CtaCard.tsx · in-article card (CtaSlot)"
               >
                 <div className="w-full max-w-xl">
                   <CtaCard />
