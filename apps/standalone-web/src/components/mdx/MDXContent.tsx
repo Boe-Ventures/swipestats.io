@@ -17,8 +17,10 @@ import { FAQ } from "./FAQ";
 import { ImageGrid } from "./ImageGrid";
 import { ProductCard } from "./ProductCard";
 import { SponsorCard } from "./SponsorCard";
+import { mdxElements } from "./elements";
 
 const sharedComponents = {
+  ...mdxElements,
   AffiliateDisclosure,
   FAQ,
   ImageGrid,

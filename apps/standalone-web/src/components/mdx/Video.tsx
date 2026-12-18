@@ -1,3 +1,8 @@
+"use client";
+
+import { useState } from "react";
+import { Play } from "lucide-react";
+
 interface VideoProps {
   url: string;
   title?: string;
@@ -25,49 +30,60 @@ function extractVideoId(
   return null;
 }
 
+/** Poster with a play button; the player loads only when clicked. */
 export function Video({ url, title }: VideoProps) {
+  const [playing, setPlaying] = useState(false);
   const videoInfo = extractVideoId(url);
-
-  if (!videoInfo) {
-    return (
-      <div className="my-8 rounded-lg border border-red-200 bg-red-50 p-4 dark:border-red-800 dark:bg-red-950/40">
-        <p className="text-sm text-red-800 dark:text-red-200">
-          Invalid video URL. Please provide a valid YouTube or Vimeo URL.
-        </p>
-      </div>
-    );
-  }
+  if (!videoInfo) return null;
 
   const { id, platform } = videoInfo;
+  const src =
+    platform === "youtube"
+      ? `https://www.youtube-nocookie.com/embed/${id}?autoplay=1`
+      : `https://player.vimeo.com/video/${id}?autoplay=1`;
+  const poster =
+    platform === "youtube"
+      ? `https://i.ytimg.com/vi/${id}/hqdefault.jpg`
+      : undefined;
+  const label = title || "Video";
 
-  if (platform === "youtube") {
-    return (
-      <div className="my-8">
-        <div className="relative aspect-video w-full overflow-hidden rounded-lg">
-          <iframe
-            src={`https://www.youtube.com/embed/${id}`}
-            title={title || "Video"}
-            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-            allowFullScreen
-            className="absolute inset-0 h-full w-full"
-          />
-        </div>
-      </div>
-    );
-  }
-
-  // Vimeo
   return (
-    <div className="my-8">
-      <div className="relative aspect-video w-full overflow-hidden rounded-lg">
-        <iframe
-          src={`https://player.vimeo.com/video/${id}`}
-          title={title || "Video"}
-          allow="autoplay; fullscreen; picture-in-picture"
-          allowFullScreen
-          className="absolute inset-0 h-full w-full"
-        />
+    <figure className="m-0 flex flex-col gap-3">
+      <div className="relative aspect-video w-full overflow-hidden rounded-[20px] bg-black">
+        {playing || !poster ? (
+          <iframe
+            src={src}
+            title={label}
+            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; fullscreen"
+            allowFullScreen
+            className="absolute inset-0 size-full"
+          />
+        ) : (
+          <button
+            type="button"
+            onClick={() => setPlaying(true)}
+            aria-label={`Play video: ${label}`}
+            className="group absolute inset-0 cursor-pointer"
+          >
+            {/* eslint-disable-next-line @next/next/no-img-element -- remote poster */}
+            <img
+              src={poster}
+              alt=""
+              loading="lazy"
+              className="size-full object-cover"
+            />
+            <span className="text-foreground absolute top-1/2 left-1/2 grid size-[72px] -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full bg-white shadow-[0_10px_30px_oklch(0_0_0/0.3)] transition group-hover:scale-105">
+              <Play className="ml-1 size-7 fill-current" aria-hidden />
+            </span>
+          </button>
+        )}
       </div>
-    </div>
+      {title && (
+        <figcaption className="text-muted-foreground text-sm">
+          <span className="ss-mono text-xs tracking-[0.04em]">VIDEO · </span>
+          <strong className="text-foreground">{title}</strong>
+        </figcaption>
+      )}
+    </figure>
   );
 }

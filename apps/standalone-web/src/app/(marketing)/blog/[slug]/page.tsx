@@ -1,8 +1,6 @@
 import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { format, parseISO } from "date-fns";
-import { ArrowLeft, Calendar, Clock, Instagram } from "lucide-react";
 
 import { AUTHORS, type Author } from "@/lib/blog-authors";
 import { env } from "@/env";
@@ -10,15 +8,13 @@ import { env } from "@/env";
 import { CtaInjector } from "@/components/mdx/CtaInjector";
 import { MDXContent } from "@/components/mdx/MDXContent";
 import { Prose } from "@/components/mdx/Prose";
-import { RelatedPosts } from "@/components/mdx/RelatedPosts";
-import { StickyCtaCard } from "@/components/mdx/StickyCtaCard";
+import { cn } from "@/components/ui/lib/utils";
 import { posts } from "@velite";
-import NewsletterCTA from "../../NewsletterCTA";
+import { ArticleRail } from "../_components/ArticleRail";
+import { BlogFooterCta } from "../_components/BlogFooterCta";
+import { PostCard, formatPostDate, toCardData } from "../_components/post-card";
 
 export const dynamic = "force-static";
-
-const homiLandingUrl =
-  "https://www.homi.so/?utm_source=swipestats&utm_medium=blog_author&utm_campaign=creator_crosspromo";
 
 export function generateStaticParams() {
   // Only generate static paths for published posts
@@ -33,37 +29,21 @@ function getPostBySlug(slug: string) {
   return posts.find((post) => post.slug === slug);
 }
 
-function BlogCover({ src, title }: { src: string; title: string }) {
-  return (
-    <figure className="dark:border-border dark:bg-muted mx-auto mt-10 max-w-5xl overflow-hidden rounded-3xl border border-gray-200 bg-gray-100 shadow-[0_18px_55px_rgba(15,23,42,0.12)]">
-      <Image
-        src={src}
-        alt={`Editorial illustration for ${title}`}
-        width={1536}
-        height={1024}
-        className="aspect-3/2 w-full object-cover"
-        priority
-      />
-    </figure>
-  );
-}
+/** Lists of prompts and lines read best as one column; long guides get the rail. */
+const SINGLE_COLUMN_CATEGORIES = new Set(["Prompts", "Texting"]);
 
-function BoeVenturesNote() {
-  return (
-    <p className="dark:text-muted-foreground mt-6 text-center text-sm/6 text-gray-600">
-      Also from Kristian:{" "}
-      <a
-        href={homiLandingUrl}
-        target="_blank"
-        rel="noopener noreferrer"
-        className="dark:text-foreground font-semibold text-gray-900 hover:text-rose-600 dark:hover:text-rose-400"
-      >
-        Homi
-      </a>{" "}
-      is Kristian&apos;s AI workspace for organizing home searches with your
-      partner, family, or agent.
-    </p>
-  );
+/** Same category first, then a shared tag, then the newest posts. */
+function keepReading(current: (typeof posts)[number]) {
+  const others = posts
+    .filter((p) => p.isPublished && p.slug !== current.slug)
+    .sort((a, b) => b.publishedAt.localeCompare(a.publishedAt));
+  const score = (p: (typeof posts)[number]) =>
+    (current.category && p.category === current.category ? 2 : 0) +
+    (p.tags.some((tag) => current.tags.includes(tag)) ? 1 : 0);
+  return [...others]
+    .sort((a, b) => score(b) - score(a))
+    .slice(0, 3)
+    .map(toCardData);
 }
 
 export async function generateMetadata({
@@ -137,9 +117,17 @@ export default async function BlogPostPage({
   }
 
   const { content, ...meta } = post;
-  const readingTime = meta.readingTime || 5;
+  const readingTime = meta.readingTime;
   const authorInfo: Author = AUTHORS[meta.author] ?? AUTHORS.paw;
-  const showStickyCTA = meta.showStickyCTA;
+  const withRail =
+    meta.showStickyCTA && !SINGLE_COLUMN_CATEGORIES.has(meta.category ?? "");
+  const updated = meta.updatedAt ?? meta.publishedAt;
+  const metaLine = [
+    `${meta.updatedAt && meta.updatedAt !== meta.publishedAt ? "Updated " : ""}${formatPostDate(updated)}`,
+    readingTime ? `${readingTime} min read` : null,
+  ]
+    .filter(Boolean)
+    .join(" · ");
 
   const baseUrl = env.NEXT_PUBLIC_BASE_URL;
 
@@ -209,307 +197,140 @@ export default async function BlogPostPage({
     </>
   );
 
-  // Simple layout without sticky CTA
-  if (!showStickyCTA) {
-    return (
-      <div className="dark:bg-card bg-white" lang={meta.language}>
-        {schemaScripts}
-        <div className="mx-auto max-w-4xl px-6 py-24 lg:px-8">
-          <div className="mt-8">
-            <h1 className="dark:text-foreground text-4xl font-semibold tracking-tight text-pretty text-gray-900 sm:text-5xl">
+  const article = (
+    <Prose>
+      <MDXContent code={content} />
+    </Prose>
+  );
+
+  return (
+    <div lang={meta.language}>
+      {schemaScripts}
+      <article>
+        <header className="pt-14 pb-12">
+          <div
+            className={cn(
+              "ss-wrap flex flex-col gap-[22px]",
+              withRail ? "max-w-[1144px]" : "max-w-[784px]",
+            )}
+          >
+            <nav aria-label="Breadcrumb" className="ss-label flex gap-2">
+              <Link href="/blog" className="hover:text-foreground">
+                Blog
+              </Link>
+              {meta.category && (
+                <>
+                  <span aria-hidden="true">/</span>
+                  <Link
+                    href={`/blog?category=${encodeURIComponent(meta.category)}`}
+                    className="text-primary"
+                  >
+                    {meta.category}
+                  </Link>
+                </>
+              )}
+            </nav>
+            <h1 className="ss-display max-w-[960px] text-[clamp(38px,4.6vw,64px)]">
               {meta.h1}
             </h1>
-
             {meta.h1Subtitle && (
-              <p className="dark:text-muted-foreground mt-6 text-xl leading-8 text-gray-700">
-                {meta.h1Subtitle}
-              </p>
+              <p className="ss-lede max-w-[720px]">{meta.h1Subtitle}</p>
+            )}
+            <div className="flex items-center gap-3.5">
+              <Image
+                src={authorInfo.image}
+                alt=""
+                width={44}
+                height={44}
+                className="size-11 rounded-full object-cover"
+              />
+              <div className="flex flex-col gap-0.5">
+                <span className="text-[15px] font-[650]">
+                  {authorInfo.name}
+                </span>
+                <span className="ss-mono text-muted-foreground text-xs tracking-[0.04em]">
+                  {metaLine}
+                </span>
+              </div>
+            </div>
+            {meta.thumbnail && (
+              <figure className="relative mt-[18px] aspect-video overflow-hidden rounded-[28px]">
+                <Image
+                  src={meta.thumbnail}
+                  alt=""
+                  fill
+                  priority
+                  sizes={withRail ? "1144px" : "784px"}
+                  className="object-cover"
+                />
+              </figure>
             )}
           </div>
+        </header>
 
-          {meta.thumbnail && <BlogCover src={meta.thumbnail} title={meta.h1} />}
-
-          {/* Article content */}
-          <div className="mt-16 max-w-none">
-            <Prose>
-              <MDXContent code={content} />
-              <RelatedPosts
-                posts={posts
-                  .filter((p) => p.slug !== meta.slug && p.isPublished)
-                  .filter(
-                    (p) =>
-                      (p.category &&
-                        meta.category &&
-                        p.category === meta.category) ||
-                      p.tags.some((tag) => meta.tags.includes(tag)),
-                  )}
-              />
-            </Prose>
+        <div
+          className={cn(
+            "ss-wrap pb-16",
+            withRail &&
+              "xl:grid xl:grid-cols-[minmax(0,720px)_280px] xl:items-start xl:justify-center xl:gap-20",
+          )}
+        >
+          <div className={cn("min-w-0", !withRail && "mx-auto max-w-[720px]")}>
+            {article}
             {meta.enableAutoCtAs && (
               <CtaInjector category={meta.category} tags={meta.tags} />
             )}
+            <AuthorRow author={authorInfo} meta={metaLine} />
+          </div>
+          {withRail && <ArticleRail />}
+        </div>
+      </article>
+
+      <section className="pt-[72px] pb-12">
+        <div className="ss-wrap flex flex-col gap-7">
+          <h2 className="ss-heading">Keep reading</h2>
+          <div className="grid gap-x-8 gap-y-12 sm:grid-cols-2 lg:grid-cols-3">
+            {keepReading(post).map((p) => (
+              <PostCard key={p.slug} post={p} />
+            ))}
           </div>
         </div>
+      </section>
 
-        {/* Author section */}
-        <div className="dark:bg-card bg-white py-16">
-          <div className="mx-auto max-w-4xl px-6 lg:px-8">
-            <h2 className="dark:text-foreground text-center text-3xl font-bold tracking-tight text-gray-900">
-              About the Author
-            </h2>
+      <BlogFooterCta />
+      <div className="pb-28" />
+    </div>
+  );
+}
 
-            <div className="mx-auto mt-10 max-w-2xl">
-              <div className="dark:border-border dark:bg-card flex flex-col items-center rounded-2xl border border-gray-200 bg-white p-8 shadow-lg">
-                <Image
-                  src={authorInfo.image}
-                  alt={authorInfo.name}
-                  width={96}
-                  height={96}
-                  className="h-24 w-24 rounded-full object-cover shadow-md"
-                />
-
-                <div className="mt-4 flex items-center gap-2">
-                  <h3 className="dark:text-foreground text-xl font-bold text-gray-900">
-                    {authorInfo.name}
-                  </h3>
-                  {authorInfo.instagram && (
-                    <a
-                      href={authorInfo.instagram}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="dark:text-muted-foreground text-gray-600 hover:text-rose-600 dark:hover:text-rose-400"
-                      aria-label="Instagram"
-                    >
-                      <Instagram className="h-5 w-5" />
-                    </a>
-                  )}
-                </div>
-
-                <p className="dark:text-muted-foreground mt-2 text-gray-600">
-                  {authorInfo.description}
-                </p>
-
-                {/* Meta info */}
-                <div className="dark:text-muted-foreground mt-6 flex flex-wrap items-center justify-center gap-x-6 gap-y-2 text-sm text-gray-500">
-                  <div className="flex items-center gap-x-2">
-                    <Calendar className="h-4 w-4" />
-                    <time dateTime={meta.updatedAt || meta.publishedAt}>
-                      {format(
-                        parseISO(meta.updatedAt || meta.publishedAt),
-                        "MMM dd, yyyy",
-                      )}
-                    </time>
-                  </div>
-                  <div className="flex items-center gap-x-2">
-                    <Clock className="h-4 w-4" />
-                    <span>{readingTime} min read</span>
-                  </div>
-                </div>
-
-                {meta.updatedAt && meta.updatedAt !== meta.publishedAt && (
-                  <div className="dark:text-muted-foreground mt-2 text-xs text-gray-400">
-                    First published{" "}
-                    {format(parseISO(meta.publishedAt), "MMM dd, yyyy")}
-                  </div>
-                )}
-
-                {/* Back to Blog */}
-                <div className="dark:border-border mt-8 w-full border-t border-gray-200 pt-6">
-                  <Link
-                    href="/blog"
-                    className="flex items-center justify-center gap-2 text-base font-semibold text-rose-600 hover:text-rose-700 dark:text-rose-400 dark:hover:text-rose-400"
-                  >
-                    <ArrowLeft className="h-4 w-4" />
-                    Back to Blog
-                  </Link>
-                </div>
-              </div>
-              <BoeVenturesNote />
-            </div>
-          </div>
-        </div>
-
-        {/* Newsletter CTA */}
-        <div className="mx-auto max-w-7xl px-6 lg:px-8">
-          <NewsletterCTA />
-        </div>
-      </div>
-    );
-  }
-
-  // Sticky CTA layout (default)
+function AuthorRow({ author, meta }: { author: Author; meta: string }) {
   return (
-    <div className="dark:bg-card mt-12 bg-white" lang={meta.language}>
-      {schemaScripts}
-      {/* Hero Section */}
-      <div className="relative isolate px-6 pt-14 lg:px-8">
-        {/* Background decoration */}
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-x-0 -top-40 -z-10 transform-gpu overflow-hidden blur-3xl sm:-top-80"
-        >
-          <div
-            style={{
-              clipPath:
-                "polygon(74.1% 44.1%, 100% 61.6%, 97.5% 26.9%, 85.5% 0.1%, 80.7% 2%, 72.5% 32.5%, 60.2% 62.4%, 52.4% 68.1%, 47.5% 58.3%, 45.2% 34.5%, 27.5% 76.7%, 0.1% 64.9%, 17.9% 100%, 27.6% 76.8%, 76.1% 97.7%, 74.1% 44.1%)",
-            }}
-            className="relative left-[calc(50%-11rem)] aspect-[1155/678] w-[36.125rem] -translate-x-1/2 rotate-[30deg] bg-linear-to-tr from-[#ff80b5] to-[#CF364C] opacity-30 sm:left-[calc(50%-30rem)] sm:w-[72.1875rem]"
-          />
-        </div>
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-x-0 top-[calc(100%-13rem)] -z-10 transform-gpu overflow-hidden blur-3xl sm:top-[calc(100%-30rem)]"
-        >
-          <div
-            style={{
-              clipPath:
-                "polygon(74.1% 44.1%, 100% 61.6%, 97.5% 26.9%, 85.5% 0.1%, 80.7% 2%, 72.5% 32.5%, 60.2% 62.4%, 52.4% 68.1%, 47.5% 58.3%, 45.2% 34.5%, 27.5% 76.7%, 0.1% 64.9%, 17.9% 100%, 27.6% 76.8%, 76.1% 97.7%, 74.1% 44.1%)",
-            }}
-            className="relative left-[calc(50%+3rem)] aspect-[1155/678] w-[36.125rem] -translate-x-1/2 bg-linear-to-tr from-[#ff80b5] to-[#9089fc] opacity-30 sm:left-[calc(50%+36rem)] sm:w-[72.1875rem]"
-          />
-        </div>
-
-        {/* Hero Content */}
-        <div className="mx-auto max-w-2xl py-16">
-          <div className="text-center">
-            <h1 className="dark:text-foreground text-4xl font-bold tracking-tight text-gray-900 sm:text-6xl">
-              {meta.h1}
-            </h1>
-            {meta.h1Subtitle && (
-              <p className="dark:text-muted-foreground mt-6 text-lg leading-8 text-gray-600">
-                {meta.h1Subtitle}
-              </p>
-            )}
-          </div>
-        </div>
-
-        {meta.thumbnail && <BlogCover src={meta.thumbnail} title={meta.h1} />}
+    <div className="border-border mt-12 grid grid-cols-[56px_minmax(0,1fr)] items-center gap-[18px] border-y py-6 sm:grid-cols-[64px_minmax(0,1fr)_auto]">
+      <Image
+        src={author.image}
+        alt={author.name}
+        width={64}
+        height={64}
+        className="size-14 rounded-full object-cover sm:size-16"
+      />
+      <div className="flex flex-col gap-1">
+        <p className="ss-label">Written by</p>
+        <p className="text-[19px] font-[750] tracking-[-0.02em]">
+          {author.name}{" "}
+          <span className="text-muted-foreground text-[15px] font-medium">
+            · {author.description}
+          </span>
+        </p>
+        <p className="ss-mono text-muted-foreground text-xs tracking-[0.04em] uppercase">
+          {meta}
+        </p>
       </div>
-
-      {/* Main Content with Sidebar */}
-      <div
-        className={`container mx-auto max-w-7xl px-6 lg:px-8 ${
-          meta.thumbnail ? "mt-12" : ""
-        }`}
+      <Link
+        href="/blog"
+        className="border-border hover:bg-muted col-span-2 inline-flex min-h-11 items-center justify-center rounded-full border px-4 text-sm font-medium sm:col-span-1"
       >
-        <div className="flex gap-8 pb-16">
-          {/* Main Content */}
-          <div className="mx-auto w-full max-w-3xl flex-1">
-            {/* Article content */}
-            <div className="max-w-none">
-              <Prose>
-                <MDXContent code={content} />
-                <RelatedPosts
-                  posts={posts
-                    .filter((p) => p.slug !== meta.slug && p.isPublished)
-                    .filter(
-                      (p) =>
-                        (p.category &&
-                          meta.category &&
-                          p.category === meta.category) ||
-                        p.tags.some((tag) => meta.tags.includes(tag)),
-                    )}
-                />
-              </Prose>
-              {meta.enableAutoCtAs && (
-                <CtaInjector category={meta.category} tags={meta.tags} />
-              )}
-            </div>
-          </div>
-
-          {/* Sticky CTA Sidebar - Desktop Only */}
-          <aside className="hidden w-80 shrink-0 2xl:block">
-            <div className="sticky top-24">
-              <StickyCtaCard />
-            </div>
-          </aside>
-        </div>
-      </div>
-
-      {/* Author section */}
-      <div className="dark:bg-card bg-white py-16">
-        <div className="mx-auto max-w-7xl px-6 lg:px-8">
-          <h2 className="dark:text-foreground text-center text-3xl font-bold tracking-tight text-gray-900">
-            About the Author
-          </h2>
-
-          <div className="mx-auto mt-10 max-w-2xl">
-            <div className="dark:border-border dark:bg-card flex flex-col items-center rounded-2xl border border-gray-200 bg-white p-8 shadow-lg">
-              <Image
-                src={authorInfo.image}
-                alt={authorInfo.name}
-                width={96}
-                height={96}
-                className="h-24 w-24 rounded-full object-cover shadow-md"
-              />
-
-              <div className="mt-4 flex items-center gap-2">
-                <h3 className="dark:text-foreground text-xl font-bold text-gray-900">
-                  {authorInfo.name}
-                </h3>
-                {authorInfo.instagram && (
-                  <a
-                    href={authorInfo.instagram}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="dark:text-muted-foreground text-gray-600 hover:text-rose-600 dark:hover:text-rose-400"
-                    aria-label="Instagram"
-                  >
-                    <Instagram className="h-5 w-5" />
-                  </a>
-                )}
-              </div>
-
-              <p className="dark:text-muted-foreground mt-2 text-gray-600">
-                {authorInfo.description}
-              </p>
-
-              {/* Meta info */}
-              <div className="dark:text-muted-foreground mt-6 flex flex-wrap items-center justify-center gap-x-6 gap-y-2 text-sm text-gray-500">
-                <div className="flex items-center gap-x-2">
-                  <Calendar className="h-4 w-4" />
-                  <time dateTime={meta.updatedAt || meta.publishedAt}>
-                    {format(
-                      parseISO(meta.updatedAt || meta.publishedAt),
-                      "MMM dd, yyyy",
-                    )}
-                  </time>
-                </div>
-                <div className="flex items-center gap-x-2">
-                  <Clock className="h-4 w-4" />
-                  <span>{readingTime} min read</span>
-                </div>
-              </div>
-
-              {meta.updatedAt && meta.updatedAt !== meta.publishedAt && (
-                <div className="dark:text-muted-foreground mt-2 text-xs text-gray-400">
-                  First published{" "}
-                  {format(parseISO(meta.publishedAt), "MMM dd, yyyy")}
-                </div>
-              )}
-
-              {/* Back to Blog */}
-              <div className="dark:border-border mt-8 w-full border-t border-gray-200 pt-6">
-                <Link
-                  href="/blog"
-                  className="flex items-center justify-center gap-2 text-base font-semibold text-rose-600 hover:text-rose-700 dark:text-rose-400 dark:hover:text-rose-400"
-                >
-                  <ArrowLeft className="h-4 w-4" />
-                  Back to Blog
-                </Link>
-              </div>
-            </div>
-            <BoeVenturesNote />
-          </div>
-        </div>
-      </div>
-
-      {/* Newsletter CTA */}
-      <div className="mx-auto max-w-7xl px-6 pt-16 lg:px-8">
-        <NewsletterCTA />
-      </div>
-
-      {/* Related posts */}
+        ← All posts
+      </Link>
     </div>
   );
 }

@@ -238,9 +238,9 @@ const PRODUCT_CONFIG: Record<BlogProductKey, ProductCardConfig> = {
     buttonHref: "/upload",
     badge: "Free · no account required",
     icon: BarChart3,
-    accent: "bg-rose-50/70 dark:bg-rose-950/70",
-    iconClassName:
-      "bg-rose-100 text-rose-700 dark:bg-rose-950/40 dark:text-rose-400",
+    accent:
+      "bg-[linear-gradient(140deg,oklch(0.985_0.012_15),oklch(0.95_0.04_12))] dark:bg-[linear-gradient(140deg,oklch(0.24_0.03_15),oklch(0.3_0.07_12))]",
+    iconClassName: "bg-muted text-primary",
     visual: <InsightsVisual />,
   },
   "profile-compare": {
@@ -252,9 +252,8 @@ const PRODUCT_CONFIG: Record<BlogProductKey, ProductCardConfig> = {
     buttonHref: "/try",
     badge: "Free · no signup",
     icon: LayoutGrid,
-    accent: "bg-violet-50/70 dark:bg-violet-950/70",
-    iconClassName:
-      "bg-violet-100 text-violet-700 dark:bg-violet-950/40 dark:text-violet-400",
+    accent: "bg-muted",
+    iconClassName: "bg-muted text-primary",
     visual: <ProfileCompareVisual />,
   },
   "profile-roast": {
@@ -266,9 +265,8 @@ const PRODUCT_CONFIG: Record<BlogProductKey, ProductCardConfig> = {
     buttonHref: "/try",
     badge: "AI feature · PLUS",
     icon: Flame,
-    accent: "bg-orange-50/70 dark:bg-orange-950/70",
-    iconClassName:
-      "bg-orange-100 text-orange-700 dark:bg-orange-950/40 dark:text-orange-400",
+    accent: "bg-muted",
+    iconClassName: "bg-muted text-primary",
     visual: <ProfileRoastVisual />,
   },
   "prompt-assistant": {
@@ -280,9 +278,8 @@ const PRODUCT_CONFIG: Record<BlogProductKey, ProductCardConfig> = {
     buttonHref: "/try",
     badge: "AI feature · PLUS",
     icon: Sparkles,
-    accent: "bg-amber-50/70 dark:bg-amber-950/70",
-    iconClassName:
-      "bg-amber-100 text-amber-700 dark:bg-amber-950/40 dark:text-amber-400",
+    accent: "bg-muted",
+    iconClassName: "bg-muted text-primary",
     visual: <PromptAssistantVisual />,
   },
   directory: {
@@ -294,9 +291,8 @@ const PRODUCT_CONFIG: Record<BlogProductKey, ProductCardConfig> = {
     buttonHref: "/directory",
     badge: "Explore real profiles",
     icon: Globe2,
-    accent: "bg-sky-50/70 dark:bg-sky-950/70",
-    iconClassName:
-      "bg-sky-100 text-sky-700 dark:bg-sky-950/40 dark:text-sky-400",
+    accent: "bg-muted",
+    iconClassName: "bg-muted text-primary",
     visual: <DirectoryVisual />,
   },
 };
@@ -331,59 +327,47 @@ export function ProductCard({
   return (
     <aside
       className={cn(
-        "not-prose dark:border-border dark:bg-card my-9 overflow-hidden rounded-3xl border border-gray-200 bg-white shadow-[0_1px_2px_oklch(0.2_0.02_286/0.04),0_18px_50px_oklch(0.2_0.02_286/0.08)]",
+        "border-border bg-background grid overflow-hidden rounded-3xl border sm:grid-cols-[minmax(0,1fr)_264px]",
         className,
       )}
       data-blog-product={product}
     >
-      <div className="grid lg:grid-cols-[minmax(0,1.08fr)_minmax(260px,0.92fr)]">
-        <div className="flex flex-col justify-center p-6 sm:p-8 lg:p-9">
-          <div className="dark:text-muted-foreground flex items-center gap-2.5 font-mono text-[11px] font-semibold tracking-[0.1em] text-gray-500 uppercase">
-            <span
-              className={cn(
-                "grid h-8 w-8 place-items-center rounded-[10px]",
-                config.iconClassName,
-              )}
-            >
-              <Icon className="h-4 w-4" />
-            </span>
-            {config.eyebrow}
-          </div>
-
-          <h2 className="dark:text-foreground mt-5 text-[clamp(26px,4vw,34px)] leading-[1.08] font-bold tracking-[-0.035em] text-balance text-gray-950">
-            {title ?? config.title}
-          </h2>
-          <p className="dark:text-muted-foreground mt-3.5 max-w-xl text-[16px] leading-7 text-gray-600">
-            {description ?? config.description}
-          </p>
-
-          <div className="mt-6 flex flex-wrap items-center gap-3.5">
-            <Link
-              href={destinationPath}
-              onClick={handleProductClick}
-              className={marketingButton({
-                variant: "primary",
-                size: "default",
-              })}
-            >
-              {buttonText ?? config.buttonText}
-              <ArrowRight className="h-4 w-4" />
-            </Link>
-            <span className="dark:text-muted-foreground text-[12.5px] font-medium text-gray-500">
-              {badge ?? config.badge}
-            </span>
-          </div>
+      <div className="flex flex-col justify-center gap-3.5 p-6 sm:p-8">
+        <div className="flex items-center gap-2.5">
+          <span
+            className={cn(
+              "grid size-8 place-items-center rounded-[10px]",
+              config.iconClassName,
+            )}
+          >
+            <Icon className="size-4" aria-hidden />
+          </span>
+          <p className="ss-label">{config.eyebrow}</p>
         </div>
-
-        <div
-          className={cn(
-            "dark:border-border relative flex min-h-64 items-center justify-center overflow-hidden border-t border-gray-200 p-6 sm:p-8 lg:border-t-0 lg:border-l",
-            config.accent,
-          )}
-        >
-          <div className="dark:bg-card/80 pointer-events-none absolute -top-16 -right-16 h-44 w-44 rounded-full bg-white/80 blur-3xl" />
-          <div className="relative w-full max-w-[310px]">{config.visual}</div>
+        <p className="text-[26px] leading-[1.1] font-[750] tracking-[-0.03em] text-balance">
+          {title ?? config.title}
+        </p>
+        <p className="text-muted-foreground text-[15px] leading-[1.6]">
+          {description ?? config.description}
+        </p>
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-3 pt-1.5">
+          <Link
+            href={destinationPath}
+            onClick={handleProductClick}
+            className={marketingButton({ variant: "primary", size: "lg" })}
+          >
+            {buttonText ?? config.buttonText}
+            <ArrowRight className="size-4" aria-hidden />
+          </Link>
+          <span className="ss-mono text-muted-foreground text-xs tracking-[0.04em]">
+            {badge ?? config.badge}
+          </span>
         </div>
+      </div>
+      <div
+        className={cn("flex items-center justify-center p-6", config.accent)}
+      >
+        <div className="w-full max-w-[310px]">{config.visual}</div>
       </div>
     </aside>
   );

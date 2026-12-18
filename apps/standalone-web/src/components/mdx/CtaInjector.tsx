@@ -109,13 +109,15 @@ export function CtaInjector({ category, tags }: CtaInjectorProps) {
   useEffect(() => {
     // Wait a tick for MDX to render
     const timer = setTimeout(() => {
-      const proseContainer = document.querySelector(".prose");
+      const proseContainer = document.querySelector("[data-article-body]");
       if (!proseContainer) {
-        console.warn("CtaInjector: Could not find .prose container");
+        console.warn("CtaInjector: Could not find the article body");
         return;
       }
 
-      const headings = Array.from(proseContainer.querySelectorAll("h2"));
+      const headings = Array.from(
+        proseContainer.querySelectorAll(":scope > h2"),
+      );
       const rules = getCtaInjectionRules(category, tags);
 
       const points: Array<{ element: HTMLElement; config: CtaPosition }> = [];
@@ -129,7 +131,7 @@ export function CtaInjector({ category, tags }: CtaInjectorProps) {
 
         // Create a wrapper div for the CTA
         const ctaContainer = document.createElement("div");
-        ctaContainer.className = "cta-injection-point not-prose";
+        ctaContainer.className = "cta-injection-point";
         ctaContainer.setAttribute("data-cta-type", rule.ctaType);
         ctaContainer.setAttribute("data-position", rule.position);
 
