@@ -223,8 +223,8 @@ function HeroSection() {
             <div className="dark:border-border dark:bg-accent mt-9 grid max-w-[610px] grid-cols-2 gap-px overflow-hidden rounded-2xl border border-gray-200 bg-gray-200 sm:grid-cols-4">
               {[
                 ["12,000+", "profiles"],
-                ["294M", "swipes"],
-                ["3.1M", "matches"],
+                ["490M", "swipes"],
+                ["5.5M", "matches"],
                 ["1.1M", "messages"],
               ].map(([value, label]) => (
                 <div key={label} className="dark:bg-card bg-white px-4 py-4">

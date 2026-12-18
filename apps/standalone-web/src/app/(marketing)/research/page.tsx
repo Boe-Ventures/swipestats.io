@@ -158,7 +158,7 @@ function Hero() {
 
 const stats = [
   { label: "Profiles", value: PROFILES },
-  { label: "Swipes", value: "294M" },
+  { label: "Swipes", value: "490M" },
   { label: "Messages", value: "1.1M" },
 ];
 
