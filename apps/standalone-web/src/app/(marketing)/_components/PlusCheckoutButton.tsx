@@ -13,7 +13,7 @@ import {
 } from "@/lib/constants/pricing";
 import { marketingButton } from "./marketing-ui";
 
-// Starts SwipeStats+ checkout straight from the home pricing cards. Checkout
+// Starts SwipeStats+ checkout straight from the home pricing card. Checkout
 // needs a session, so visitors without one sign up first and come back here.
 export function PlusCheckoutButton({
   period,
@@ -61,18 +61,12 @@ export function PlusCheckoutButton({
   }
 
   return (
-    <div className="mt-3 flex flex-col gap-2">
+    <div className="flex flex-col items-start gap-2">
       <button
         type="button"
         onClick={start}
         aria-disabled={busy}
-        className={cn(
-          marketingButton({
-            variant: period === "lifetime" ? "primary" : "ghost",
-          }),
-          "w-full",
-          busy && "cursor-progress",
-        )}
+        className={cn(marketingButton(), busy && "cursor-progress")}
       >
         {checkout.isPending || checkout.isSuccess
           ? "Opening checkout…"
