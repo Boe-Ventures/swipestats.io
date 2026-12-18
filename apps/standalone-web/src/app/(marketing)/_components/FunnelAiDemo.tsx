@@ -78,9 +78,9 @@ export function FunnelAiDemo({ messages, swipes, theme }: DemoProps) {
   // Where each real chat ended. The export can't follow a chat off the app,
   // so the funnel stops here instead of guessing at dates.
   const planned = { x: 330, y: 456, value: plans, label: "made a plan" };
-  const moved = { x: 580, y: 456, value: movedOff, label: "moved off the app" };
+  const moved = { x: 850, y: 456, value: movedOff, label: "moved off the app" };
   const faded = {
-    x: 850,
+    x: 600,
     y: 456,
     value: chats - plans - movedOff,
     label: "faded out",
@@ -96,6 +96,11 @@ export function FunnelAiDemo({ messages, swipes, theme }: DemoProps) {
         ? calculateStageWidth(value, swipes, 320) / 2
         : 1.25 + calculateStageWidth(value, swipes, 320) / 2;
     const start = from.y + 56;
+    // Widths are measured across, so a stream that leans looks thinner than
+    // its number. Widen the end by the curve's steepest lean (vertical
+    // tangents make that 1.5x the average) so every stream reads true.
+    const lean = (1.5 * Math.abs(to.x - from.x)) / (to.y - start);
+    const tilt = Math.sqrt(1 + lean * lean);
     const fades = to === unanswered || to === faded;
     return (
       <path
@@ -104,7 +109,7 @@ export function FunnelAiDemo({ messages, swipes, theme }: DemoProps) {
           from.x,
           halfWidth(from.value),
           to.x,
-          halfWidth(to.value),
+          halfWidth(to.value) * tilt,
           to.y - start,
         )}
         fill={colors.pathMain}
