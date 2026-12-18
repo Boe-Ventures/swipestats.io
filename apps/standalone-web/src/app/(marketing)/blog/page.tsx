@@ -121,7 +121,8 @@ export default function BlogPage() {
               </h1>
               <p className="ss-lede">
                 Statistics, app reviews, prompts and practical guides, written
-                from 7,079 real Tinder profiles and 294 million swipes.
+                from 12,000+ real Tinder profiles and nearly half a billion
+                swipes.
               </p>
             </div>
             <a
