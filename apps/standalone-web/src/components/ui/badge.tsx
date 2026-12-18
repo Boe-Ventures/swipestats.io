@@ -47,7 +47,7 @@ function Badge({
 }
 
 const countBadgeVariants = cva(
-  "text-2xs inline-flex min-w-5 items-center justify-center rounded-full px-2 py-0.5 font-semibold tabular-nums",
+  "text-2xs inline-flex min-w-5 items-center justify-center rounded-chip px-2 py-0.5 font-semibold tabular-nums",
   {
     variants: {
       tone: {

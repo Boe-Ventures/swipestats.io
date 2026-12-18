@@ -8,7 +8,7 @@ import { cn } from "./lib/utils";
 import { Spinner } from "./spinner";
 
 const buttonVariants = cva(
-  "focus-visible:border-ring focus-visible:ring-ring/50 aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 aria-invalid:border-destructive inline-flex shrink-0 cursor-pointer items-center justify-center gap-2 rounded-md text-sm font-medium whitespace-nowrap transition-all outline-none focus-visible:ring-[3px] disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+  "focus-visible:border-ring focus-visible:ring-ring/50 aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 aria-invalid:border-destructive inline-flex shrink-0 cursor-pointer items-center justify-center gap-2 rounded-control text-sm font-medium whitespace-nowrap transition-all outline-none focus-visible:ring-[3px] disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
   {
     variants: {
       variant: {
@@ -27,10 +27,10 @@ const buttonVariants = cva(
       },
       size: {
         default: "h-9 px-4 py-2 has-[>svg]:px-3",
-        xs: "h-7 gap-1 rounded-md px-2.5 text-xs has-[>svg]:px-2",
-        sm: "h-8 gap-1.5 rounded-md px-3 has-[>svg]:px-2.5",
-        lg: "h-10 rounded-md px-6 has-[>svg]:px-4",
-        xl: "h-12 rounded-md px-5 text-base font-semibold has-[>svg]:px-4",
+        xs: "h-7 gap-1 rounded-control px-2.5 text-xs has-[>svg]:px-2",
+        sm: "h-8 gap-1.5 rounded-control px-3 has-[>svg]:px-2.5",
+        lg: "h-10 rounded-control px-6 has-[>svg]:px-4",
+        xl: "h-12 rounded-control px-5 text-base font-semibold has-[>svg]:px-4",
         icon: "size-9",
         "icon-xs": "size-7",
         "icon-round": "size-9 rounded-full",

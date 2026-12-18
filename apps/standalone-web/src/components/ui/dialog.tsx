@@ -119,7 +119,7 @@ function DialogContentPrimitive({
       <DialogPrimitive.Popup
         data-slot="dialog-content"
         className={cn(
-          "bg-background fixed top-[50%] left-[50%] z-50 flex max-h-[calc(100dvh-4rem)] w-full max-w-[calc(100%-2rem)] translate-x-[-50%] translate-y-[-50%] flex-col gap-4 rounded-lg border p-(--dialog-gutter) shadow-lg transition-[opacity,transform] duration-200 [--dialog-gutter:--spacing(6)] data-ending-style:scale-95 data-ending-style:opacity-0 data-starting-style:scale-95 data-starting-style:opacity-0",
+          "bg-background rounded-panel fixed top-[50%] left-[50%] z-50 flex max-h-[calc(100dvh-4rem)] w-full max-w-[calc(100%-2rem)] translate-x-[-50%] translate-y-[-50%] flex-col gap-4 border p-(--dialog-gutter) shadow-lg transition-[opacity,transform] duration-200 [--dialog-gutter:--spacing(6)] data-ending-style:scale-95 data-ending-style:opacity-0 data-starting-style:scale-95 data-starting-style:opacity-0",
           SCROLL_WITHOUT_BODY,
           {
             "sm:max-w-lg": size === "default",

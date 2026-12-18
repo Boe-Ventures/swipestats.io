@@ -8,7 +8,7 @@ import { cva } from "class-variance-authority";
 import { cn } from "./lib/utils";
 
 const chipVariants = cva(
-  "inline-flex w-fit shrink-0 items-center gap-1 rounded-full text-xs font-medium whitespace-nowrap transition-colors [&>svg]:size-3.5",
+  "inline-flex w-fit shrink-0 items-center gap-1 rounded-chip text-xs font-medium whitespace-nowrap transition-colors [&>svg]:size-3.5",
   {
     variants: {
       variant: {

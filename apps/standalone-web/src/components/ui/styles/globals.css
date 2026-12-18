@@ -23,8 +23,9 @@
   --foreground: oklch(0.141 0.005 285.823);
   --card: oklch(1 0 0);
   --muted: oklch(0.967 0.001 286.375);
-  --muted-foreground: oklch(0.51 0.016 286); /* 5.8:1 on background */
+  --muted-foreground: oklch(0.442 0.017 285.8);
   --border: oklch(0.92 0.004 286.32);
+  --input: var(--border);
   --primary: oklch(0.586 0.253 17.585); /* rose-600 */
   --brand-50: var(--color-rose-50);
   --brand-100: var(--color-rose-100);
@@ -58,6 +59,7 @@
   --muted: oklch(0.274 0.006 286.033);
   --muted-foreground: oklch(0.705 0.015 286.067);
   --border: oklch(1 0 0 / 10%);
+  --input: oklch(1 0 0 / 15%);
   --primary: oklch(0.712 0.194 13.428); /* rose-400 */
   --brand-50: var(--color-rose-950);
   --brand-100: var(--color-rose-900);
@@ -79,7 +81,6 @@
   --accent: var(--muted);
   --accent-foreground: var(--foreground);
   --destructive-foreground: oklch(1 0 0);
-  --input: var(--border);
   --ring: var(--primary);
   --sidebar: var(--background);
   --sidebar-foreground: var(--foreground);
@@ -137,11 +138,14 @@
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-ring: var(--sidebar-ring);
-  /* 6 / 8 / 10 / 14: chips, controls, menus, cards */
+  /* 6 / 8 / 10 / 14: small details, controls, menus, panels */
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
   --radius-xl: calc(var(--radius) + 4px);
+  --radius-control: var(--radius-md);
+  --radius-panel: var(--radius-xl);
+  --radius-chip: calc(infinity * 1px);
 }
 
 @layer base {

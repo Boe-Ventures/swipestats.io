@@ -47,8 +47,8 @@ const tabsListVariants = cva(
   {
     variants: {
       variant: {
-        default: "bg-muted h-9 justify-center rounded-md p-[3px]",
-        nav: "bg-muted min-w-0 flex-initial snap-x snap-proximity scroll-p-1 justify-start gap-1 overflow-x-auto overscroll-x-contain rounded-md p-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden",
+        default: "bg-muted h-9 justify-center rounded-control p-[3px]",
+        nav: "bg-muted min-w-0 flex-initial snap-x snap-proximity scroll-p-1 justify-start gap-1 overflow-x-auto overscroll-x-contain rounded-control p-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden",
       },
     },
     defaultVariants: { variant: "default" },
@@ -85,7 +85,7 @@ function TabsList({
         data-slot="tabs-indicator"
         renderBeforeHydration
         className={cn(
-          "bg-background dark:border-input dark:bg-input/30 absolute top-0 left-0 -z-10 h-(--active-tab-height) w-(--active-tab-width) translate-x-(--active-tab-left) translate-y-(--active-tab-top) rounded-md border border-transparent shadow-sm transition-[translate,width,height] duration-200 ease-out in-data-[variant=nav]:rounded-sm motion-reduce:hidden",
+          "bg-background dark:border-input dark:bg-input/30 rounded-control absolute top-0 left-0 -z-10 h-(--active-tab-height) w-(--active-tab-width) translate-x-(--active-tab-left) translate-y-(--active-tab-top) border border-transparent shadow-sm transition-[translate,width,height] duration-200 ease-out in-data-[variant=nav]:rounded-sm motion-reduce:hidden",
         )}
       />
     </TabsPrimitive.List>
@@ -97,7 +97,7 @@ function TabsTrigger({ className, ...props }: TabsPrimitive.Tab.Props) {
     <TabsPrimitive.Tab
       data-slot="tabs-trigger"
       className={cn(
-        "dark:data-active:text-foreground focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:outline-ring motion-reduce:data-active:bg-background motion-reduce:dark:data-active:border-input motion-reduce:dark:data-active:bg-input/30 text-foreground dark:text-muted-foreground in-data-[variant=nav]:text-muted-foreground in-data-[variant=nav]:hover:text-foreground in-data-[variant=nav]:data-active:text-foreground inline-flex h-[calc(100%-1px)] flex-1 items-center justify-center gap-1.5 rounded-md border border-transparent px-2 py-1 text-sm font-medium whitespace-nowrap transition-[color,background-color,box-shadow] duration-200 focus-visible:ring-[3px] focus-visible:outline-1 disabled:pointer-events-none disabled:opacity-50 in-data-[variant=nav]:h-8 in-data-[variant=nav]:min-w-8 in-data-[variant=nav]:flex-none in-data-[variant=nav]:snap-start in-data-[variant=nav]:gap-2 in-data-[variant=nav]:rounded-sm in-data-[variant=nav]:px-3 aria-disabled:pointer-events-none aria-disabled:opacity-50 motion-reduce:data-active:shadow-sm [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+        "dark:data-active:text-foreground focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:outline-ring motion-reduce:data-active:bg-background motion-reduce:dark:data-active:border-input motion-reduce:dark:data-active:bg-input/30 text-foreground dark:text-muted-foreground in-data-[variant=nav]:text-muted-foreground in-data-[variant=nav]:hover:text-foreground in-data-[variant=nav]:data-active:text-foreground rounded-control inline-flex h-[calc(100%-1px)] flex-1 items-center justify-center gap-1.5 border border-transparent px-2 py-1 text-sm font-medium whitespace-nowrap transition-[color,background-color,box-shadow] duration-200 focus-visible:ring-[3px] focus-visible:outline-1 disabled:pointer-events-none disabled:opacity-50 in-data-[variant=nav]:h-8 in-data-[variant=nav]:min-w-8 in-data-[variant=nav]:flex-none in-data-[variant=nav]:snap-start in-data-[variant=nav]:gap-2 in-data-[variant=nav]:rounded-sm in-data-[variant=nav]:px-3 aria-disabled:pointer-events-none aria-disabled:opacity-50 motion-reduce:data-active:shadow-sm [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
         className,
       )}
       {...props}
