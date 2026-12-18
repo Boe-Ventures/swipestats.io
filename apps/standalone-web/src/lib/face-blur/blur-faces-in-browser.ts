@@ -1,9 +1,9 @@
 /**
  * Blurs faces in a photo in the browser, before it is uploaded, so the
- * unblurred image does not reach our servers. Mirrors the server anonymizer
- * (`@/server/services/image-anonymization.service`): same MediaPipe detectors,
- * same tiling, same blur geometry from `./geometry`, and a JPEG re-encode that
- * drops all metadata.
+ * unblurred image does not reach our servers. Shares detection (`./detect-faces`)
+ * and blur geometry (`./geometry`) with the server anonymizer
+ * (`@/server/services/image-anonymization.service`), and re-encodes to a JPEG
+ * that drops all metadata.
  *
  * Import this module with `await import(...)` so TensorFlow.js and the
  * detector stay out of the main bundle. Model weights load on first use from
@@ -13,13 +13,10 @@
 
 import type { MediaPipeFaceDetectorTfjs as Detector } from "@tensorflow-models/face-detection/dist/tfjs/detector";
 
-import type { FaceBlurPlan, FaceBox, SoftPatchMaskShape } from "./geometry";
-import {
-  distinctFaces,
-  faceBlurPlan,
-  imageDetectionTiles,
-  normalizedFaceBox,
-} from "./geometry";
+import type { RunFaceModel } from "./detect-faces";
+import { detectFaces, facesFromDetections } from "./detect-faces";
+import type { FaceBlurPlan, SoftPatchMaskShape } from "./geometry";
+import { faceBlurPlan, normalizedFaceBox } from "./geometry";
 
 const MAX_DIMENSION = 2048;
 const MAX_FACES = 20;
@@ -88,61 +85,30 @@ function context2d(canvas: HTMLCanvasElement) {
   return context;
 }
 
-async function detectWith(
-  detector: Detector,
-  input: HTMLCanvasElement,
-): Promise<FaceBox[]> {
-  // `detectFaces` keeps the confidence score that `estimateFaces` drops.
-  const detections = await detector.detectFaces(input, false);
-  return detections.flatMap(({ locationData, score }) => {
-    const box = locationData.relativeBoundingBox;
-    if (!box) return [];
-    return {
-      x: box.xMin * input.width,
-      y: box.yMin * input.height,
-      width: box.width * input.width,
-      height: box.height * input.height,
-      score: score?.[0],
-    };
-  });
-}
-
-/**
- * Both models on the whole image, then the full-range model on overlapping
- * tiles. The short-range model is left off the tiles: zoomed in, it fires on
- * hands, watches, clothing and sky, and every face it finds there the
- * full-range model finds too.
- */
-async function detectFaces(detectors: Detectors, image: HTMLCanvasElement) {
-  const faces = [
-    ...(await detectWith(detectors.full, image)),
-    ...(await detectWith(detectors.short, image)),
-  ];
-
-  for (const tile of imageDetectionTiles(image.width, image.height)) {
-    const tileCanvas = createCanvas(tile.width, tile.height);
-    context2d(tileCanvas).drawImage(
-      image,
-      tile.left,
-      tile.top,
-      tile.width,
-      tile.height,
-      0,
-      0,
-      tile.width,
-      tile.height,
-    );
-    const tileFaces = await detectWith(detectors.full, tileCanvas);
-    faces.push(
-      ...tileFaces.map((face) => ({
-        ...face,
-        x: face.x + tile.left,
-        y: face.y + tile.top,
-      })),
-    );
-  }
-
-  return distinctFaces(faces);
+/** Runs one model on the whole canvas, or on a tile of it drawn to its own canvas. */
+function canvasModelRunner(
+  detectors: Detectors,
+  image: HTMLCanvasElement,
+): RunFaceModel {
+  return async (model, region) => {
+    let input = image;
+    if (region) {
+      input = createCanvas(region.width, region.height);
+      context2d(input).drawImage(
+        image,
+        region.left,
+        region.top,
+        region.width,
+        region.height,
+        0,
+        0,
+        region.width,
+        region.height,
+      );
+    }
+    const detections = await detectors[model].detectFaces(input, false);
+    return facesFromDetections(detections, input.width, input.height);
+  };
 }
 
 /**
@@ -359,9 +325,9 @@ async function blurFacesNow(file: File): Promise<BrowserFaceBlurResult> {
   sourceContext.drawImage(bitmap, 0, 0, width, height);
   bitmap.close();
 
-  const faces = (await detectFaces(await detectors, source)).map((face) =>
-    normalizedFaceBox(face, width, height),
-  );
+  const faces = (
+    await detectFaces(width, height, canvasModelRunner(await detectors, source))
+  ).map((face) => normalizedFaceBox(face, width, height));
 
   const output = createCanvas(width, height);
   const outputContext = context2d(output);

@@ -1,11 +1,12 @@
 import type { MediaPipeFaceDetectorTfjs } from "@tensorflow-models/face-detection/dist/tfjs/detector";
 import sharp from "sharp";
 
+import type { FaceModel, RunFaceModel } from "@/lib/face-blur/detect-faces";
+import { detectFaces, facesFromDetections } from "@/lib/face-blur/detect-faces";
 import type { FaceBox } from "@/lib/face-blur/geometry";
 import {
   distinctFaces,
   faceBlurPlan,
-  imageDetectionTiles,
   normalizedFaceBox,
   softPatchMaskSvg,
 } from "@/lib/face-blur/geometry";
@@ -39,10 +40,10 @@ interface ImageAnonymizationOptions {
 }
 
 let detectorPromise:
-  | Map<"short" | "full", Promise<MediaPipeFaceDetectorTfjs>>
+  | Map<FaceModel, Promise<MediaPipeFaceDetectorTfjs>>
   | undefined;
 
-async function faceDetector(modelType: "short" | "full") {
+async function faceDetector(modelType: FaceModel) {
   detectorPromise ??= new Map();
   let promise = detectorPromise.get(modelType);
   if (!promise) {
@@ -64,33 +65,31 @@ async function faceDetector(modelType: "short" | "full") {
   return promise;
 }
 
-async function detectImageFacesWithModel(
+/** Runs one model on the whole RGB image, or on a region cut from it. */
+function rgbModelRunner(
   rgb: Uint8Array,
   width: number,
   height: number,
-  modelType: "short" | "full",
-): Promise<ImageFaceBox[]> {
-  const tf = await import("@tensorflow/tfjs-core");
-  const detector = await faceDetector(modelType);
-  const input = tf.tensor3d(rgb, [height, width, 3], "int32");
-
-  try {
-    const detections = await detector.detectFaces(input, false);
-
-    return detections.flatMap(({ locationData, score }) => {
-      const box = locationData.relativeBoundingBox;
-      if (!box) return [];
-      return {
-        x: box.xMin * width,
-        y: box.yMin * height,
-        width: box.width * width,
-        height: box.height * height,
-        score: score?.[0],
-      };
-    });
-  } finally {
-    input.dispose();
-  }
+): RunFaceModel {
+  return async (model, region) => {
+    const pixels = region
+      ? await sharp(rgb, { raw: { width, height, channels: 3 } })
+          .extract(region)
+          .raw()
+          .toBuffer()
+      : rgb;
+    const inputWidth = region?.width ?? width;
+    const inputHeight = region?.height ?? height;
+    const tf = await import("@tensorflow/tfjs-core");
+    const detector = await faceDetector(model);
+    const input = tf.tensor3d(pixels, [inputHeight, inputWidth, 3], "int32");
+    try {
+      const detections = await detector.detectFaces(input, false);
+      return facesFromDetections(detections, inputWidth, inputHeight);
+    } finally {
+      input.dispose();
+    }
+  };
 }
 
 function mapRotatedFace(
@@ -138,71 +137,29 @@ async function rotatedRgb(
     .toBuffer({ resolveWithObject: true });
 }
 
-async function tiledFaces(
-  rgb: Uint8Array,
-  width: number,
-  height: number,
-): Promise<ImageFaceBox[]> {
-  const tiles = imageDetectionTiles(width, height);
-  if (tiles.length === 0) return [];
-
-  const image = sharp(rgb, { raw: { width, height, channels: 3 } });
-  const faces: ImageFaceBox[] = [];
-
-  for (const { left, top, width: tileWidth, height: tileHeight } of tiles) {
-    const tile = await image
-      .clone()
-      .extract({ left, top, width: tileWidth, height: tileHeight })
-      .raw()
-      .toBuffer();
-    // Full range only: see `imageDetectionTiles`.
-    const tileFaces = await detectImageFacesWithModel(
-      tile,
-      tileWidth,
-      tileHeight,
-      "full",
-    );
-    faces.push(
-      ...tileFaces.map((face) => ({
-        ...face,
-        x: face.x + left,
-        y: face.y + top,
-      })),
-    );
-  }
-
-  return faces;
-}
-
 export async function detectImageFaces(
   rgb: Uint8Array,
   width: number,
   height: number,
 ): Promise<ImageFaceBox[]> {
-  const primaryFaces = distinctFaces([
-    ...(await detectImageFacesWithModel(rgb, width, height, "full")),
-    ...(await detectImageFacesWithModel(rgb, width, height, "short")),
-    ...(await tiledFaces(rgb, width, height)),
-  ]);
+  const primaryFaces = await detectFaces(
+    width,
+    height,
+    rgbModelRunner(rgb, width, height),
+  );
   if (primaryFaces.length > 0) return primaryFaces;
+
+  // Nothing found: try the photo turned on its side or upside down.
 
   const rotatedFaces: ImageFaceBox[] = [];
   for (const angle of [90, 180, 270] as const) {
     const rotated = await rotatedRgb(rgb, width, height, angle);
-    const faces = [
-      ...(await detectImageFacesWithModel(
-        rotated.data,
-        rotated.info.width,
-        rotated.info.height,
-        "full",
-      )),
-      ...(await detectImageFacesWithModel(
-        rotated.data,
-        rotated.info.width,
-        rotated.info.height,
-        "short",
-      )),
-    ];
+    const run = rgbModelRunner(
+      rotated.data,
+      rotated.info.width,
+      rotated.info.height,
+    );
+    const faces = [...(await run("full")), ...(await run("short"))];
     rotatedFaces.push(
       ...faces.map((face) => mapRotatedFace(face, angle, width, height)),
     );
