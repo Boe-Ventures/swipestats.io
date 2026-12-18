@@ -19,7 +19,6 @@ import {
   DrawerTitle as DrawerTitlePrimitive,
   DrawerTrigger as DrawerTriggerPrimitive,
 } from "./drawer";
-import { ScrollArea } from "./scroll-area";
 
 const DialogResponsiveContext = React.createContext<boolean | null>(null);
 
@@ -204,9 +203,16 @@ function Dialog({
 }: DialogProps) {
   const isDesktop = useMediaQuery("(min-width: 768px)");
 
+  // Render the same desktop tree on the server and during hydration.
+  const [mounted, setMounted] = React.useState(false);
+  React.useEffect(() => {
+    setMounted(true);
+  }, []);
+  const showDesktop = !mounted || isDesktop;
+
   return (
-    <DialogResponsiveContext.Provider value={isDesktop}>
-      {isDesktop ? (
+    <DialogResponsiveContext.Provider value={showDesktop}>
+      {showDesktop ? (
         <DialogRoot {...props} />
       ) : (
         <Drawer repositionInputs={repositionInputs} {...props} />
@@ -489,43 +495,5 @@ export function SimpleDialog({
         )}
       </DialogContent>
     </Dialog>
-  );
-}
-
-// ScrollableDialogContent - A wrapper that ensures proper scrolling in complex dialogs
-type ScrollableDialogContentProps = React.ComponentProps<
-  typeof DialogContent
-> & {
-  children: React.ReactNode;
-  footer?: React.ReactNode;
-};
-
-export function ScrollableDialogContent({
-  children,
-  footer,
-  className,
-  ...props
-}: ScrollableDialogContentProps) {
-  const isDesktop = useDialogIsDesktop();
-
-  return (
-    <DialogContent
-      className={cn(
-        className,
-        // Apply overflow styles only on desktop
-        isDesktop && "max-h-[90dvh] overflow-y-auto",
-      )}
-      scrollable={true}
-      {...props}
-    >
-      {isDesktop ? (
-        // Desktop: Direct content (original working approach)
-        children
-      ) : (
-        // Mobile: ScrollArea wrapped (for drawer compatibility)
-        <ScrollArea className="max-h-[85dvh]">{children}</ScrollArea>
-      )}
-      {footer && <DialogFooter>{footer}</DialogFooter>}
-    </DialogContent>
   );
 }

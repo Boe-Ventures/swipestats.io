@@ -532,3 +532,10 @@
   --animate-aurora-b: aurora-b 22s ease-in-out infinite;
   --animate-aurora-c: aurora-c 26s ease-in-out infinite;
 }
+
+/* Prevent focus zoom on touch screens, including tablets. */
+@media screen and (max-width: 63.999rem), screen and (pointer: coarse) {
+  :where(input, select, textarea):not([data-variant="hero"]) {
+    font-size: 16px;
+  }
+}
