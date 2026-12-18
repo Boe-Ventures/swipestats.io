@@ -76,7 +76,11 @@ export function NewsletterSignup({
     if (subscribedEmail && !email) setEmail(subscribedEmail);
   }, [subscribedEmail, email]);
 
-  const isRealUser = userState === "real";
+  // The server can't see the session, so render the guest form until mounted
+  // to keep the first client render identical to the server's.
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => setMounted(true), []);
+  const isRealUser = mounted && userState === "real";
   const alreadySubscribed = !isLoading && isSubscribedToTopic(topic);
   const showSuccess = justSubscribed || alreadySubscribed;
 

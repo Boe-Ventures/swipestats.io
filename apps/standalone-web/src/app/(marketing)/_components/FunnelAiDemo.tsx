@@ -13,11 +13,10 @@ import {
 import styles from "./FunnelAiDemo.module.css";
 
 // Rounded estimates from local AI passes over the demo profile's 1,265
-// threads. Each real chat ends one way: a plan, a move to another app, or
-// fading out. No message data goes to the client.
+// threads. Each real chat either went somewhere (a plan, or a move to
+// another app) or faded out. No message data goes to the client.
 const chats = 560;
-const plans = 220;
-const movedOff = 40;
+const furthered = 260;
 
 type Phase = "idle" | "loading" | "ready" | "replaying";
 type DemoProps = {
@@ -75,18 +74,22 @@ export function FunnelAiDemo({ messages, swipes, theme }: DemoProps) {
     value: messages - chats,
     label: "no clear reply",
   };
-  // Where each real chat ended. The export can't follow a chat off the app,
-  // so the funnel stops here instead of guessing at dates.
-  const planned = { x: 330, y: 456, value: plans, label: "made a plan" };
-  const moved = { x: 850, y: 456, value: movedOff, label: "moved off the app" };
-  const faded = {
-    x: 600,
+  // Where each real chat ended. A plan and a move to another app are the
+  // same result from the export's side: the chat went somewhere it can't see.
+  const further = {
+    x: 340,
     y: 456,
-    value: chats - plans - movedOff,
+    value: furthered,
+    label: "took it further",
+  };
+  const faded = {
+    x: 800,
+    y: 456,
+    value: chats - furthered,
     label: "faded out",
   };
   const dropouts = [unanswered, faded];
-  const outcomes = [conversations, unanswered, planned, moved, faded];
+  const outcomes = [conversations, unanswered, further, faded];
 
   function ribbon(from: typeof source, to: typeof source) {
     // A flat floor would draw every estimate at the same width. A small base
@@ -129,7 +132,7 @@ export function FunnelAiDemo({ messages, swipes, theme }: DemoProps) {
       <svg
         aria-hidden
         className={styles.flow}
-        viewBox="0 0 1000 590"
+        viewBox="0 0 1000 560"
         fontSize="30"
         textAnchor="middle"
       >
@@ -148,8 +151,7 @@ export function FunnelAiDemo({ messages, swipes, theme }: DemoProps) {
         {/* One layer, so overlapping streams don't darken each other. */}
         <g opacity={colors.pathMainOpacity}>
           {ribbon(source, conversations)}
-          {ribbon(conversations, planned)}
-          {ribbon(conversations, moved)}
+          {ribbon(conversations, further)}
         </g>
         {outcomes.map((node) => {
           const { x, y, value, label } = node;
@@ -192,9 +194,9 @@ export function FunnelAiDemo({ messages, swipes, theme }: DemoProps) {
                     {number}
                   </text>
                   <text
-                    x={node === moved ? 0 : bubble.x - 20}
-                    y={node === moved ? 92 : 40}
-                    textAnchor={node === moved ? "middle" : "end"}
+                    x={bubble.x - 20}
+                    y="40"
+                    textAnchor="end"
                     className={styles.label}
                     fill={colors.textLabel}
                     opacity={colors.textLabelOpacity}
