@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useRef, useState } from "react";
 import Link from "next/link";
-import { ArrowRight, LoaderCircle, RotateCcw, Sparkles } from "lucide-react";
+import { ArrowRight, LoaderCircle, RotateCcw } from "lucide-react";
 import { withInternalUtm } from "@/lib/cta-links";
 import { getFunnelColors } from "../insights/tinder/[tinderId]/_components/funnel-colors";
 import {
@@ -35,7 +35,6 @@ export function FunnelAiDemo({ messages, swipes, theme }: DemoProps) {
   const id = useId().replace(/:/g, "");
   const colors = getFunnelColors(theme);
   const shadow = `shadow-${id}`;
-  const fade = `fade-${id}`;
 
   useEffect(() => {
     if (!loading) return;
@@ -90,8 +89,12 @@ export function FunnelAiDemo({ messages, swipes, theme }: DemoProps) {
   const outcomes = [conversations, unanswered, planned, moved, faded];
 
   function ribbon(from: typeof source, to: typeof source) {
+    // A flat floor would draw every estimate at the same width. A small base
+    // plus the true share keeps them visible and in the right order.
     const halfWidth = (value: number) =>
-      Math.max(3, calculateStageWidth(value, swipes, 320) / 2);
+      value === messages
+        ? calculateStageWidth(value, swipes, 320) / 2
+        : 1.25 + calculateStageWidth(value, swipes, 320) / 2;
     const start = from.y + 56;
     const fades = to === unanswered || to === faded;
     return (
@@ -104,8 +107,9 @@ export function FunnelAiDemo({ messages, swipes, theme }: DemoProps) {
           halfWidth(to.value),
           to.y - start,
         )}
-        fill={fades ? `url(#${fade})` : colors.pathMain}
-        opacity={fades ? colors.pathDropoutOpacity : undefined}
+        fill={colors.pathMain}
+        // Dead ends stay solid but lighter, so their width still reads.
+        opacity={fades ? 0.45 : undefined}
       />
     );
   }
@@ -125,10 +129,6 @@ export function FunnelAiDemo({ messages, swipes, theme }: DemoProps) {
         textAnchor="middle"
       >
         <defs>
-          <linearGradient id={fade} x1="0%" y1="0%" x2="0%" y2="100%">
-            <stop offset="30%" stopColor={colors.pathDropoutGradientStart} />
-            <stop offset="100%" stopColor={colors.pathDropoutGradientEnd} />
-          </linearGradient>
           <filter id={shadow} x="-50%" y="-50%" width="200%" height="200%">
             <feDropShadow
               dx="0"
@@ -148,7 +148,7 @@ export function FunnelAiDemo({ messages, swipes, theme }: DemoProps) {
         </g>
         {outcomes.map((node) => {
           const { x, y, value, label } = node;
-          const number = `≈${value.toLocaleString()}`;
+          const number = value.toLocaleString();
           const bubble = calculateBubbleDimensions(
             calculateStageWidth(value, swipes, 320),
             false,
@@ -224,13 +224,7 @@ export function FunnelAiDemo({ messages, swipes, theme }: DemoProps) {
               {expanded ? "Replaying…" : "Analyzing messages…"}
             </>
           ) : (
-            <>
-              <Sparkles aria-hidden className="size-[18px]" />
-              Go further with AI
-              <span className="border-l border-white/30 pl-2.5 text-xs font-medium">
-                Demo
-              </span>
-            </>
+            "Go further with AI"
           )}
         </button>
         {expanded && (
