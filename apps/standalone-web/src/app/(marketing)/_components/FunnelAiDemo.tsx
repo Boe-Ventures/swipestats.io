@@ -80,7 +80,7 @@ export function FunnelAiDemo({ messages, swipes, theme }: DemoProps) {
     x: 340,
     y: 456,
     value: furthered,
-    label: "took it further",
+    label: "made plans\nor left the app",
   };
   const faded = {
     x: 800,
@@ -201,7 +201,16 @@ export function FunnelAiDemo({ messages, swipes, theme }: DemoProps) {
                     fill={colors.textLabel}
                     opacity={colors.textLabelOpacity}
                   >
-                    {label}
+                    {/* Long labels wrap, like "right swipes" up top. */}
+                    {label.split("\n").map((line, i, lines) => (
+                      <tspan
+                        key={line}
+                        x={bubble.x - 20}
+                        dy={i === 0 ? (1 - lines.length) * 16 : 32}
+                      >
+                        {line}
+                      </tspan>
+                    ))}
                   </text>
                 </>
               )}
@@ -250,7 +259,7 @@ export function FunnelAiDemo({ messages, swipes, theme }: DemoProps) {
       <span role="status" className="sr-only">
         {loading && "Analyzing demo messages"}
         {ready &&
-          `Demo AI estimates. ${outcomes.map(({ label, value }) => `${label}: about ${value}.`).join(" ")}`}
+          `Demo AI estimates. ${outcomes.map(({ label, value }) => `${label.replace("\n", " ")}: about ${value}.`).join(" ")}`}
       </span>
     </div>
   );
