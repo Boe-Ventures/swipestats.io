@@ -1,10 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import Link from "next/link";
-import { ArrowRight, Check } from "lucide-react";
+import { Check } from "lucide-react";
 import { cn } from "@/components/ui/lib/utils";
-import { withInternalUtm } from "@/lib/cta-links";
 import {
   SWIPESTATS_PRICING,
   type BillingPeriod,
@@ -156,20 +154,7 @@ export function PlusPricingCard() {
 
         <div className="bg-card grid flex-[2_1_560px] grid-cols-[repeat(auto-fit,minmax(240px,1fr))] gap-x-10 gap-y-8 p-10 max-[720px]:p-6">
           <div className="flex flex-col gap-5">
-            <div className="flex flex-wrap items-baseline justify-between gap-3">
-              <p className="m-0 text-[15px] font-semibold">Free, always</p>
-              <Link
-                href={withInternalUtm("/upload", {
-                  medium: "homepage_pricing",
-                  campaign: "upload_data",
-                  content: "free_plan",
-                })}
-                className="text-primary inline-flex items-center gap-1 text-[14px] font-semibold hover:underline"
-              >
-                Upload your data
-                <ArrowRight aria-hidden className="size-3.5" />
-              </Link>
-            </div>
+            <p className="m-0 text-[15px] font-semibold">Free, always</p>
             <FeatureList items={free} />
           </div>
           <div className="flex flex-col gap-5">

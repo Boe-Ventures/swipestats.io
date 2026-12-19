@@ -8,7 +8,6 @@ import {
   Sparkles,
 } from "lucide-react";
 
-import { Chip } from "@/components/ui/chip";
 import { cn } from "@/components/ui/lib/utils";
 
 /**
@@ -193,23 +192,10 @@ function VersionColumn({ version }: { version: Version }) {
 
 export function ProfileCompareIllustration() {
   return (
-    <div className="flex min-w-0 flex-col gap-3">
-      <div className="bg-muted/50 min-w-0 rounded-3xl border p-2.5 sm:p-4">
-        <div className="flex items-center justify-between gap-3 px-1 pb-3 sm:pb-4">
-          <p className="ss-label">Profile Compare</p>
-          <Chip
-            variant="static"
-            className="ss-mono bg-background text-foreground text-2xs h-6 border px-3"
-          >
-            2 versions
-          </Chip>
-        </div>
-        <div className="grid min-w-0 grid-cols-2 gap-2.5 sm:gap-4">
-          {VERSIONS.map((version) => (
-            <VersionColumn key={version.name} version={version} />
-          ))}
-        </div>
-      </div>
+    <div className="grid min-w-0 grid-cols-2 gap-2.5 sm:gap-4">
+      {VERSIONS.map((version) => (
+        <VersionColumn key={version.name} version={version} />
+      ))}
     </div>
   );
 }
