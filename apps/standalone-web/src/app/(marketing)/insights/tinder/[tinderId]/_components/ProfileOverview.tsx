@@ -1,10 +1,8 @@
 "use client";
 
-import { useRouter } from "next/navigation";
-import { MapPin, Calendar as CalendarIcon, Globe, Users } from "lucide-react";
+import { MapPin, Calendar as CalendarIcon } from "lucide-react";
 import { useTinderProfile } from "../TinderProfileProvider";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
-import { Button, ButtonLink } from "@/components/ui/button";
 import { format, intervalToDuration, formatDuration } from "date-fns";
 
 function getGenderDisplay(gender: string) {
@@ -31,12 +29,7 @@ export function ProfileOverview({
   showStats?: boolean;
   photos?: React.ReactNode;
 }) {
-  const { profile, meta, tinderId } = useTinderProfile();
-  const router = useRouter();
-
-  const handleCompare = () => {
-    router.push(`/insights/tinder/${tinderId}/compare`);
-  };
+  const { profile, meta } = useTinderProfile();
 
   if (!profile) {
     return <div>Loading...</div>;
@@ -56,26 +49,6 @@ export function ProfileOverview({
             <h2 className="text-xl font-bold">
               {genderDisplay.text}, {age}
             </h2>
-          </div>
-          <div className="flex gap-2">
-            <ButtonLink
-              variant="outline"
-              size="sm"
-              href={`/directory?view=map&focusProfile=${tinderId}`}
-              className="gap-2"
-            >
-              <Globe className="h-4 w-4" />
-              <span className="hidden sm:inline">View on Map</span>
-            </ButtonLink>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={handleCompare}
-              className="gap-2"
-            >
-              <Users className="h-4 w-4" />
-              <span className="hidden sm:inline">Compare</span>
-            </Button>
           </div>
         </div>
 
