@@ -425,7 +425,6 @@ export function AddEventDialog({
             : "Track important moments and milestones that shaped your dating journey"
         }
         size="lg"
-        scrollable={true}
       >
         <div className="space-y-6">
           {/* List View */}

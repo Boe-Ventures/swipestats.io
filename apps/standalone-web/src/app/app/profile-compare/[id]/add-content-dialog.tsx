@@ -594,7 +594,6 @@ export function AddContentDialog({
         open={open}
         onOpenChange={handleClose}
         size="lg"
-        scrollable
         subHeader={subHeader}
         footer={contentType === "image" ? imageFooter : promptFooter}
       >

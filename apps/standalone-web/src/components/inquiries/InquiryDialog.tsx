@@ -131,7 +131,6 @@ export function InquiryDialog({
       <DialogContent
         data-inquiry-dialog={kind.toLowerCase()}
         className="dark:border-border dark:bg-card rounded-2xl border-gray-200 bg-white sm:max-w-lg"
-        scrollable
       >
         {submitted ? (
           <div className="grid justify-items-center gap-4 py-8 text-center">

@@ -111,35 +111,37 @@ export function Combobox({
   return (
     <div className={className}>
       <Drawer open={open} onOpenChange={setOpen}>
-        <DrawerTrigger asChild>
-          <Button
-            {...triggerProps}
-            variant="outline"
-            className={cn(
-              "w-full justify-between",
-              triggerClassName,
-              triggerProps?.className,
-            )}
-            role="combobox"
-            aria-expanded={open}
-            disabled={disabled}
-          >
-            {selectedOption ? selectedOption.label : placeholder}
-            <svg
-              className="ml-2 h-4 w-4 shrink-0 opacity-50"
-              fill="none"
-              stroke="currentColor"
-              viewBox="0 0 24 24"
+        <DrawerTrigger
+          render={
+            <Button
+              {...triggerProps}
+              variant="outline"
+              className={cn(
+                "w-full justify-between",
+                triggerClassName,
+                triggerProps?.className,
+              )}
+              role="combobox"
+              aria-expanded={open}
+              disabled={disabled}
             >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth={2}
-                d="M8 9l4-4 4 4m0 6l-4 4-4-4"
-              />
-            </svg>
-          </Button>
-        </DrawerTrigger>
+              {selectedOption ? selectedOption.label : placeholder}
+              <svg
+                className="ml-2 h-4 w-4 shrink-0 opacity-50"
+                fill="none"
+                stroke="currentColor"
+                viewBox="0 0 24 24"
+              >
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  strokeWidth={2}
+                  d="M8 9l4-4 4 4m0 6l-4 4-4-4"
+                />
+              </svg>
+            </Button>
+          }
+        />
         <DrawerContent>
           <DrawerTitle className="sr-only">{placeholder}</DrawerTitle>
           <div className="mt-4 border-t">

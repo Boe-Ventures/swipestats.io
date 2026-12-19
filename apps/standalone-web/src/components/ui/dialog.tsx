@@ -14,12 +14,20 @@ import {
   DrawerDescription as DrawerDescriptionPrimitive,
   DrawerFooter as DrawerFooterPrimitive,
   DrawerHeader as DrawerHeaderPrimitive,
+  DrawerKeyboardAware,
   DrawerOverlay as DrawerOverlayPrimitive,
   DrawerPortal as DrawerPortalPrimitive,
   DrawerTitle as DrawerTitlePrimitive,
   DrawerTrigger as DrawerTriggerPrimitive,
 } from "./drawer";
-import { ScrollArea } from "./scroll-area";
+
+/**
+ * Every dialog and sheet is as tall as its content, up to the screen. Past
+ * that, only its middle scrolls: mark it with `DialogBody` and the title and
+ * buttons stay in view. A dialog without a `DialogBody` scrolls as a whole.
+ */
+const SCROLL_WITHOUT_BODY =
+  "[&:not(:has([data-slot=dialog-body]))]:overflow-y-auto";
 
 const DialogResponsiveContext = React.createContext<boolean | null>(null);
 
@@ -43,17 +51,26 @@ function DialogRoot({
 }
 
 function DialogTriggerPrimitive({
+  render,
+  nativeButton,
   ...props
 }: Omit<
   DialogPrimitive.Trigger.Props,
-  "children" | "className" | "style" | "render"
+  "children" | "className" | "style" | "render" | "handle"
 > & {
   children?: React.ReactNode;
   className?: string;
   style?: React.CSSProperties;
   render?: React.ReactElement;
 }) {
-  return <DialogPrimitive.Trigger data-slot="dialog-trigger" {...props} />;
+  return (
+    <DialogPrimitive.Trigger
+      data-slot="dialog-trigger"
+      render={render}
+      nativeButton={nativeButton}
+      {...props}
+    />
+  );
 }
 
 function DialogPortalPrimitive({ ...props }: DialogPrimitive.Portal.Props) {
@@ -86,12 +103,15 @@ function DialogContentPrimitive({
   showCloseButton = true,
   size = "default",
   ...props
-}: Omit<DialogPrimitive.Popup.Props, "children" | "className" | "style"> & {
+}: Omit<
+  DialogPrimitive.Popup.Props,
+  "children" | "className" | "style" | "render"
+> & {
   children?: React.ReactNode;
   className?: string;
   style?: React.CSSProperties;
   showCloseButton?: boolean;
-  size?: "default" | "sm" | "lg" | "xl" | "2xl" | "full";
+  size?: "default" | "sm" | "lg" | "xl" | "sheet" | "2xl" | "full";
 }) {
   return (
     <DialogPortalPrimitive data-slot="dialog-portal">
@@ -99,12 +119,15 @@ function DialogContentPrimitive({
       <DialogPrimitive.Popup
         data-slot="dialog-content"
         className={cn(
-          "bg-background fixed top-[50%] left-[50%] z-50 grid w-full max-w-[calc(100%-2rem)] translate-x-[-50%] translate-y-[-50%] gap-4 rounded-lg border p-6 shadow-lg transition-[opacity,transform] duration-200 data-ending-style:scale-95 data-ending-style:opacity-0 data-starting-style:scale-95 data-starting-style:opacity-0",
+          "bg-background rounded-panel fixed top-[50%] left-[50%] z-50 flex max-h-[calc(100dvh-4rem)] w-full max-w-[calc(100%-2rem)] translate-x-[-50%] translate-y-[-50%] flex-col gap-4 border p-(--dialog-gutter) shadow-lg transition-[opacity,transform] duration-200 [--dialog-gutter:--spacing(6)] data-ending-style:scale-95 data-ending-style:opacity-0 data-starting-style:scale-95 data-starting-style:opacity-0",
+          SCROLL_WITHOUT_BODY,
           {
             "sm:max-w-lg": size === "default",
             "sm:max-w-sm": size === "sm",
             "sm:max-w-2xl": size === "lg",
             "sm:max-w-4xl": size === "xl",
+            // 1040px: wide pickers, such as the city picker's four columns.
+            "sm:max-w-260": size === "sheet",
             "sm:max-w-6xl": size === "2xl",
             "sm:max-w-[calc(100vw-2rem)]": size === "full",
           },
@@ -116,7 +139,7 @@ function DialogContentPrimitive({
         {showCloseButton && (
           <DialogPrimitive.Close
             data-slot="dialog-close"
-            className="ring-offset-background focus:ring-ring bg-muted hover:bg-muted/80 absolute top-3 right-3 rounded-full p-2 opacity-80 transition-all hover:scale-105 hover:opacity-100 focus:ring-2 focus:ring-offset-2 focus:outline-hidden disabled:pointer-events-none [&_svg]:pointer-events-none [&_svg]:size-5 [&_svg]:shrink-0"
+            className="bg-muted hover:bg-muted/80 focus-visible:ring-ring/50 absolute top-3 right-3 rounded-full p-2 opacity-80 transition-all hover:scale-105 hover:opacity-100 focus-visible:ring-[3px] focus-visible:outline-hidden disabled:pointer-events-none [&_svg]:pointer-events-none [&_svg]:size-5 [&_svg]:shrink-0"
           >
             <XIcon />
             <span className="sr-only">Close</span>
@@ -147,7 +170,7 @@ function DialogFooterPrimitive({
   return (
     <div
       data-slot="dialog-footer"
-      className={cn("flex flex-row justify-end gap-3 px-1 py-4", className)}
+      className={cn("flex flex-row justify-end gap-3 py-4", className)}
       {...props}
     />
   );
@@ -186,30 +209,37 @@ function DialogDescriptionPrimitive({
 }
 
 // Responsive Dialog Components (Public API)
-
-// Root props both the desktop dialog (Base UI) and the mobile drawer (Vaul)
-// understand, so either can render them.
 type DialogProps = {
   open?: boolean;
   defaultOpen?: boolean;
   onOpenChange?: (open: boolean) => void;
   modal?: boolean;
   children?: React.ReactNode;
-  repositionInputs?: boolean;
 };
 
-function Dialog({
-  repositionInputs = false, // Default to false for better mobile keyboard handling (ironically)
-  ...props
-}: DialogProps) {
+function Dialog(props: DialogProps) {
   const isDesktop = useMediaQuery("(min-width: 768px)");
 
+  // The server can't know the width, so it renders the desktop dialog, and
+  // so does the first client render (hydration must match). A phone then
+  // switches to the bottom sheet. Both are Base UI, so the parts and props
+  // are the same; only the presentation changes.
+  const [mounted, setMounted] = React.useState(false);
+  React.useEffect(() => {
+    setMounted(true);
+  }, []);
+
+  const showDrawer = mounted && !isDesktop;
+
   return (
-    <DialogResponsiveContext.Provider value={isDesktop}>
-      {isDesktop ? (
-        <DialogRoot {...props} />
+    <DialogResponsiveContext.Provider value={!showDrawer}>
+      {showDrawer ? (
+        <Drawer {...props}>
+          {/* Fields in a sheet stay above the phone's keyboard. */}
+          <DrawerKeyboardAware>{props.children}</DrawerKeyboardAware>
+        </Drawer>
       ) : (
-        <Drawer repositionInputs={repositionInputs} {...props} />
+        <DialogRoot {...props} />
       )}
     </DialogResponsiveContext.Provider>
   );
@@ -222,52 +252,31 @@ function DialogTrigger({
 }: React.ComponentProps<typeof DialogTriggerPrimitive>) {
   const isDesktop = useDialogIsDesktop();
 
-  if (isDesktop) {
-    if (children === undefined) {
-      return <DialogTriggerPrimitive render={render} {...props} />;
-    }
-
-    return (
-      <DialogTriggerPrimitive render={render} {...props}>
-        {children}
-      </DialogTriggerPrimitive>
-    );
-  }
-
-  if (React.isValidElement<{ children?: React.ReactNode }>(render)) {
-    return (
-      <DrawerTriggerPrimitive asChild {...props}>
-        {React.cloneElement(
-          render,
-          undefined,
-          children ?? render.props.children,
-        )}
-      </DrawerTriggerPrimitive>
-    );
-  }
-
-  return <DrawerTriggerPrimitive {...props}>{children}</DrawerTriggerPrimitive>;
+  const Trigger = isDesktop ? DialogTriggerPrimitive : DrawerTriggerPrimitive;
+  const nativeButton =
+    props.nativeButton ??
+    (typeof render?.type === "string" ? render.type === "button" : undefined);
+  const triggerProps = { ...props, render, nativeButton };
+  return children === undefined ? (
+    <Trigger {...triggerProps} />
+  ) : (
+    <Trigger {...triggerProps}>{children}</Trigger>
+  );
 }
 
 function DialogContent({
   className,
   children,
-  scrollable = false,
   size = "default",
   ...props
 }: React.ComponentProps<typeof DialogContentPrimitive> & {
-  scrollable?: boolean;
-  size?: "default" | "sm" | "lg" | "xl" | "2xl" | "full";
+  size?: "default" | "sm" | "lg" | "xl" | "sheet" | "2xl" | "full";
 }) {
   const isDesktop = useDialogIsDesktop();
 
   if (isDesktop) {
     return (
-      <DialogContentPrimitive
-        className={cn(className, scrollable && "max-h-[90dvh] overflow-y-auto")}
-        size={size}
-        {...props}
-      >
+      <DialogContentPrimitive className={className} size={size} {...props}>
         {children}
       </DialogContentPrimitive>
     );
@@ -278,12 +287,48 @@ function DialogContent({
 
   return (
     <DrawerContentPrimitive
-      className={cn("px-4", className)}
-      scrollable={scrollable}
+      className={cn(
+        className,
+        // On a phone the sheet owns its shape. A dialog's className keeps its
+        // colours and inner layout (gap, flex); its desktop padding, width,
+        // height, corners and overflow give way to these.
+        "w-full max-w-none overflow-visible p-0 px-(--dialog-gutter) [--dialog-gutter:--spacing(4)] [--drawer-padding-bottom:--spacing(4)] sm:max-w-none sm:p-0 sm:px-(--dialog-gutter)",
+        size === "full"
+          ? // Photos and video: the whole screen, still swiped down to close.
+            "h-dvh max-h-dvh rounded-none sm:rounded-none"
+          : "h-auto max-h-[calc(100dvh-2.5rem)] rounded-t-xl rounded-b-none sm:rounded-t-xl sm:rounded-b-none",
+      )}
       {...drawerProps}
     >
-      {children}
+      {/* The sheet itself takes swipes; this column takes scrolls. It reaches
+          the sheet's edges, so a scrollbar runs along the edge. */}
+      <div
+        className={cn(
+          "-mx-(--dialog-gutter) flex min-h-0 flex-1 touch-auto flex-col overscroll-contain px-(--dialog-gutter)",
+          SCROLL_WITHOUT_BODY,
+        )}
+      >
+        {children}
+      </div>
     </DrawerContentPrimitive>
+  );
+}
+
+/**
+ * The scrolling part of a dialog or sheet. It reaches the panel's edges, so a
+ * scrollbar sits at the edge, and pads its content back to the same gutter as
+ * the header: every line in the panel starts at one x.
+ */
+function DialogBody({ className, ...props }: React.ComponentProps<"div">) {
+  return (
+    <div
+      data-slot="dialog-body"
+      className={cn(
+        "-mx-(--dialog-gutter) min-h-0 flex-1 touch-auto overflow-y-auto overscroll-contain px-(--dialog-gutter)",
+        className,
+      )}
+      {...props}
+    />
   );
 }
 
@@ -320,16 +365,12 @@ function DialogTitle({
   const isDesktop = useDialogIsDesktop();
 
   if (isDesktop) {
-    // Desktop: Keep original alignment (usually text-left)
     return <DialogTitlePrimitive className={className} {...props} />;
   }
 
-  // Mobile: Use flex centering for perfect alignment
+  // Left-aligned like the content under it, so the panel has one edge.
   return (
-    <DrawerTitlePrimitive
-      className={cn("flex items-center justify-center", className)}
-      {...props}
-    />
+    <DrawerTitlePrimitive className={cn("text-lg", className)} {...props} />
   );
 }
 
@@ -346,29 +387,40 @@ function DialogDescription({
   return <DrawerDescriptionPrimitive className={className} {...props} />;
 }
 
-// Close, overlay and portal take only the props both the Base UI dialog and
-// the Vaul drawer understand, so either can render them.
-function DialogClose(props: React.ComponentProps<"button">) {
+function DialogClose({
+  className,
+  ...props
+}: React.ComponentProps<typeof DialogClosePrimitive>) {
   const isDesktop = useDialogIsDesktop();
 
   if (isDesktop) {
-    return <DialogClosePrimitive {...props} />;
+    return <DialogClosePrimitive className={className} {...props} />;
   }
 
-  return <DrawerClosePrimitive {...props} />;
+  return <DrawerClosePrimitive className={className} {...props} />;
 }
 
-function DialogOverlay(props: React.ComponentProps<"div">) {
+function DialogOverlay({
+  className,
+  ...props
+}: React.ComponentProps<typeof DialogOverlayPrimitive>) {
   const isDesktop = useDialogIsDesktop();
 
   if (isDesktop) {
-    return <DialogOverlayPrimitive {...props} />;
+    return <DialogOverlayPrimitive className={className} {...props} />;
   }
 
-  return <DrawerOverlayPrimitive {...props} />;
+  return (
+    <DrawerOverlayPrimitive
+      className={typeof className === "string" ? className : undefined}
+      {...props}
+    />
+  );
 }
 
-function DialogPortal(props: { children?: React.ReactNode }) {
+function DialogPortal({
+  ...props
+}: React.ComponentProps<typeof DialogPortalPrimitive>) {
   const isDesktop = useDialogIsDesktop();
 
   if (isDesktop) {
@@ -380,6 +432,7 @@ function DialogPortal(props: { children?: React.ReactNode }) {
 
 export {
   Dialog,
+  DialogBody,
   DialogClose,
   DialogContent,
   DialogDescription,
@@ -394,138 +447,58 @@ export {
 // SimpleDialog - A less verbose way to create dialogs
 type SimpleDialogProps = {
   title: React.ReactNode;
+  /** Fixed toolbar or tabs between the header and scrolling body. */
+  subHeader?: React.ReactNode;
   description?: string;
   children: React.ReactNode;
   trigger?: React.ReactNode;
-  /**
-   * Fixed content rendered between the header and the (scrollable) body  -
-   * e.g. tabs or a toolbar that should stay put while the body scrolls.
-   * Use this instead of `sticky` inside the body: the body's padding offsets
-   * sticky children, letting scrolled content peek through above them.
-   */
-  subHeader?: React.ReactNode;
   footer?: React.ReactNode;
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
   className?: string;
   showCloseButton?: boolean;
-  scrollable?: boolean;
-  repositionInputs?: boolean;
-  drawerHeight?: string;
-  size?: "default" | "sm" | "lg" | "xl" | "2xl" | "full";
+  size?: "default" | "sm" | "lg" | "xl" | "sheet" | "2xl" | "full";
 };
 
 export function SimpleDialog({
   title,
+  subHeader,
   description,
   children,
   trigger,
-  subHeader,
   footer,
   open,
   onOpenChange,
   className,
   showCloseButton = true,
-  scrollable = false,
-  repositionInputs = false, // Default to false for better mobile keyboard handling
   size = "default",
 }: SimpleDialogProps) {
   return (
-    <Dialog
-      open={open}
-      onOpenChange={onOpenChange}
-      repositionInputs={repositionInputs}
-    >
+    <Dialog open={open} onOpenChange={onOpenChange}>
       {trigger && React.isValidElement(trigger) && (
         <DialogTrigger render={trigger} />
       )}
       <DialogContent
-        className={cn(
-          className,
-          // Cap the WHOLE dialog (header included) at 90dvh and let the body
-          // row shrink - capping only the body would push the total past the
-          // viewport by the header's height.
-          scrollable &&
-            footer &&
-            "max-h-[90dvh] grid-rows-[auto_minmax(0,1fr)]",
-        )}
+        className={className}
         showCloseButton={showCloseButton}
-        scrollable={scrollable && !footer} // Disable DialogContent's scrollable if we have footer (we'll handle it manually)
         size={size}
       >
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
           {description && <DialogDescription>{description}</DialogDescription>}
         </DialogHeader>
-
-        {/* Handle scrollable content with footer - use special layout on both desktop and mobile */}
-        {scrollable && footer ? (
-          <div className="flex min-h-0 flex-col">
-            {subHeader && <div className="px-1 pt-4 pb-3">{subHeader}</div>}
-            <div
-              className={cn(
-                "min-h-0 flex-1 overflow-y-auto px-1 py-4",
-                subHeader && "pt-0",
-              )}
-            >
-              {children}
-            </div>
-            <DialogFooter className="border-t py-3">
-              <div className="w-full">{footer}</div>
-            </DialogFooter>
-          </div>
-        ) : (
-          <>
-            {subHeader && <div className="px-1 pt-4 pb-3">{subHeader}</div>}
-            <div className={cn("px-1 py-4", subHeader && "pt-0")}>
-              {children}
-            </div>
-            {footer && (
-              <DialogFooter className="border-t py-3">
-                <div className="w-full">{footer}</div>
-              </DialogFooter>
-            )}
-          </>
+        {subHeader != null && (
+          <div className="shrink-0 pt-4 pb-3">{subHeader}</div>
+        )}
+        <DialogBody>
+          <div className={subHeader != null ? "pb-4" : "py-4"}>{children}</div>
+        </DialogBody>
+        {footer && (
+          <DialogFooter className="border-t py-3">
+            <div className="w-full">{footer}</div>
+          </DialogFooter>
         )}
       </DialogContent>
     </Dialog>
-  );
-}
-
-// ScrollableDialogContent - A wrapper that ensures proper scrolling in complex dialogs
-type ScrollableDialogContentProps = React.ComponentProps<
-  typeof DialogContent
-> & {
-  children: React.ReactNode;
-  footer?: React.ReactNode;
-};
-
-export function ScrollableDialogContent({
-  children,
-  footer,
-  className,
-  ...props
-}: ScrollableDialogContentProps) {
-  const isDesktop = useDialogIsDesktop();
-
-  return (
-    <DialogContent
-      className={cn(
-        className,
-        // Apply overflow styles only on desktop
-        isDesktop && "max-h-[90dvh] overflow-y-auto",
-      )}
-      scrollable={true}
-      {...props}
-    >
-      {isDesktop ? (
-        // Desktop: Direct content (original working approach)
-        children
-      ) : (
-        // Mobile: ScrollArea wrapped (for drawer compatibility)
-        <ScrollArea className="max-h-[85dvh]">{children}</ScrollArea>
-      )}
-      {footer && <DialogFooter>{footer}</DialogFooter>}
-    </DialogContent>
   );
 }
