@@ -7,7 +7,7 @@ import {
 
 import type { AnonymizedHingeDataJSON } from "@/lib/interfaces/HingeDataJSON";
 import { withTransaction, type TransactionClient } from "@/server/db";
-import { queueTextRedactionInTx } from "../text-redaction-queue";
+import { queueTextRedactionInTx } from "../research/queue";
 import {
   hingeProfileTable,
   hingeInteractionTable,

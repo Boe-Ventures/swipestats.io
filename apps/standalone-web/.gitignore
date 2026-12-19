@@ -66,7 +66,17 @@ content/posts/showcase.mdx
 generated-videos/
 
 # LLM analysis output (research datasets with PII)
-src/scripts/llm-analysis/output/*.jsonl
+src/scripts/llm-analysis/output/
+src/scripts/research/**/output/
+src/scripts/research/**/*.jsonl*
+src/scripts/research/**/private-*.json
+src/scripts/research/**/review.json
+**/codex-attempts/
+src/scripts/research/**/binding.json
+src/scripts/research/**/worker.lock
+src/scripts/research/**/cursor.json
+**/dataset-with-messages.jsonl.gz
+**/messages.jsonl.gz
 src/scripts/llm-analysis/summaries/
 
 docs/plans/
