@@ -35,10 +35,13 @@ export function PlusCheckoutButton({
     }),
   );
 
-  const busy = isPending || checkout.isPending || checkout.isSuccess;
+  // Session loading is not shown as busy: the server always renders it as
+  // pending, so styling on it would mismatch at hydration. A click during
+  // that moment is simply ignored.
+  const busy = checkout.isPending || checkout.isSuccess;
 
   function start() {
-    if (busy) return;
+    if (busy || isPending) return;
     trackEvent("upgrade_checkout_clicked", {
       tier: "PLUS",
       billingPeriod: period,

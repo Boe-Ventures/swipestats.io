@@ -1,5 +1,6 @@
 import Link from "next/link";
 
+import { CookiePreferencesLink } from "@/components/analytics/CookieBanner";
 import { SwipeStatsMark } from "@/components/ui/SwipeStatsMark";
 import { withInternalUtm } from "@/lib/cta-links";
 
@@ -39,7 +40,7 @@ const COLUMNS = [
     links: [
       { name: "Privacy policy", href: "/privacy" },
       { name: "Terms of service", href: "/tos" },
-      { name: "Cookie preferences", href: "/cookies" },
+      { name: "Cookie settings", href: "/cookies" },
     ],
   },
 ];
@@ -91,11 +92,24 @@ export default function Footer() {
             {COLUMNS.map((column) => (
               <div key={column.label} className="flex flex-col gap-3">
                 <p className="ss-label">{column.label}</p>
-                {column.links.map((link) => (
-                  <Link key={link.name} href={link.href} className={linkClass}>
-                    {link.name}
-                  </Link>
-                ))}
+                {column.links.map((link) =>
+                  link.href === "/cookies" ? (
+                    <CookiePreferencesLink
+                      key={link.name}
+                      className={linkClass}
+                    >
+                      {link.name}
+                    </CookiePreferencesLink>
+                  ) : (
+                    <Link
+                      key={link.name}
+                      href={link.href}
+                      className={linkClass}
+                    >
+                      {link.name}
+                    </Link>
+                  ),
+                )}
               </div>
             ))}
           </nav>
