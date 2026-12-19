@@ -41,9 +41,9 @@ export function ProfileOverview({
 
   return (
     <Card
-      className={`shadow-lg transition-shadow hover:shadow-xl ${className ?? ""}`}
+      className={`gap-5 self-stretch shadow-lg transition-shadow hover:shadow-xl ${className ?? ""}`}
     >
-      <CardHeader className="pb-3">
+      <CardHeader className="pb-0">
         <div className="flex items-start justify-between gap-3">
           <div className="flex-1">
             <h2 className="text-xl font-bold">
@@ -75,7 +75,7 @@ export function ProfileOverview({
         </div>
       </CardHeader>
 
-      <CardContent className="space-y-4">
+      <CardContent className="space-y-5">
         {photos}
 
         {/* Main Stats - Compact Row */}
