@@ -127,25 +127,10 @@ export function MatchStallCard() {
       color: "var(--data-opens)",
     },
   ];
-  // Biggest relative drop between consecutive steps, ignoring the swipe-to-like
-  // step (that one is a choice, not a stall).
-  const drops = steps.slice(1).map((s, i) => ({
-    from: steps[i]!.label,
-    to: s.label,
-    keep: steps[i]!.value > 0 ? s.value / steps[i]!.value : 1,
-  }));
-  const worst = drops.slice(1).sort((a, b) => a.keep - b.keep)[0];
 
   return (
     <section className="bg-card flex flex-col gap-4 rounded-xl border p-5 sm:p-6">
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h2 className="text-base font-semibold">Where matches stall</h2>
-        {worst && (
-          <p className="ss-mono text-muted-foreground text-xs">
-            Biggest drop: {worst.from.toLowerCase()} to {worst.to.toLowerCase()}
-          </p>
-        )}
-      </div>
+      <h2 className="text-base font-semibold">Where matches stall</h2>
       <div className="flex flex-col gap-3">
         {steps.map((s) => (
           <div
