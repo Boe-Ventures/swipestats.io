@@ -1,6 +1,6 @@
 "use client";
 
-import type * as React from "react";
+import * as React from "react";
 import type { ControllerProps, FieldPath, FieldValues } from "react-hook-form";
 
 import { Checkbox } from "../checkbox";
@@ -49,6 +49,8 @@ export function CheckboxGroupCardsField<
   layout = "grid",
   ...props
 }: CheckboxGroupCardsFieldProps<TFieldValues, TName>) {
+  const baseId = React.useId();
+  const ids = getFormFieldIds(baseId);
   const gridClassName =
     customGridClassName ||
     (layout === "grid" ? "grid-cols-1  sm:grid-cols-2" : "");
@@ -57,7 +59,7 @@ export function CheckboxGroupCardsField<
     <Controller
       {...props}
       render={({ field, fieldState }) => {
-        const fieldValue = field.value as string[] | undefined;
+        const fieldValue: string[] | undefined = field.value;
 
         return (
           <FieldSet
@@ -65,32 +67,24 @@ export function CheckboxGroupCardsField<
             data-invalid={fieldState.invalid}
             aria-describedby={
               [
-                description
-                  ? getFormFieldIds(field.name).descriptionId
-                  : undefined,
-                fieldState.invalid
-                  ? getFormFieldIds(field.name).errorId
-                  : undefined,
+                description ? ids.descriptionId : undefined,
+                fieldState.invalid ? ids.errorId : undefined,
               ]
                 .filter(Boolean)
                 .join(" ") || undefined
             }
           >
-            {label && (
-              <FieldLegend id={getFormFieldIds(field.name).labelId}>
-                {label}
-              </FieldLegend>
-            )}
+            {label && <FieldLegend id={ids.labelId}>{label}</FieldLegend>}
             {description && (
-              <FieldDescription id={getFormFieldIds(field.name).descriptionId}>
+              <FieldDescription id={ids.descriptionId}>
                 {description}
               </FieldDescription>
             )}
             <div className={cn("grid gap-3", gridClassName)}>
-              {options.map((option) => (
+              {options.map((option, index) => (
                 <div key={option.value} className="space-y-0">
                   <label
-                    htmlFor={`${field.name}-checkbox-${option.value}`}
+                    htmlFor={`${baseId}-checkbox-${index}`}
                     className={cn(
                       // revisit if the extra has-[:checked] is needed, the blue bg stopped working out of nowhere and this was a quick fix
                       layout === "grid"
@@ -105,7 +99,10 @@ export function CheckboxGroupCardsField<
                     )}
                   >
                     <Checkbox
-                      id={`${field.name}-checkbox-${option.value}`}
+                      ref={index === 0 ? field.ref : undefined}
+                      onBlur={field.onBlur}
+                      disabled={field.disabled}
+                      id={`${baseId}-checkbox-${index}`}
                       checked={
                         Array.isArray(fieldValue)
                           ? fieldValue.includes(option.value)
@@ -183,10 +180,7 @@ export function CheckboxGroupCardsField<
               ))}
             </div>
             {fieldState.invalid && (
-              <FieldError
-                id={getFormFieldIds(field.name).errorId}
-                errors={[fieldState.error]}
-              />
+              <FieldError id={ids.errorId} errors={[fieldState.error]} />
             )}
           </FieldSet>
         );

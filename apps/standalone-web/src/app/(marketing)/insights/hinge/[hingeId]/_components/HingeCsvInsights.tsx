@@ -210,20 +210,20 @@ export function HingeCsvInsights({
                           key={event.id}
                           x1={event.start}
                           x2={event.end}
-                          fill="var(--chart-event)"
+                          fill="var(--data-event)"
                           fillOpacity={0.1}
                           label={{
                             value: event.name,
                             position: "insideTop",
                             fontSize: 11,
-                            fill: "var(--chart-event-label)",
+                            fill: "var(--data-event)",
                           }}
                         />
                       ) : (
                         <ReferenceLine
                           key={event.id}
                           x={event.start}
-                          stroke="var(--chart-event)"
+                          stroke="var(--data-event)"
                           strokeDasharray="4 4"
                           label={{
                             value: event.name,

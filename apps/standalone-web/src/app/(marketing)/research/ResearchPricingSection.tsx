@@ -1,233 +1,378 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
-import { CheckIcon } from "@heroicons/react/20/solid";
+import { useState } from "react";
+import { ArrowRight, Check, ChevronDown, Download, Minus } from "lucide-react";
 import { cn } from "@/components/ui/lib/utils";
 import { useDomain } from "@/domain/react";
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useMutation } from "@tanstack/react-query";
 import { useAnalytics } from "@/contexts/AnalyticsProvider";
-import { SectionHead, marketingButton } from "../_components/marketing-ui";
+import { marketingButton } from "../_components/marketing-ui";
+import { SAMPLE_DOWNLOAD } from "./sample";
+import type { PURCHASABLE_DATASET_TIERS } from "@/lib/validators";
 
 type Tier = {
   name: string;
   id: string;
-  apiTier: "STARTER" | "STANDARD" | "FRESH" | "PREMIUM" | null;
+  apiTier: (typeof PURCHASABLE_DATASET_TIERS)[number] | null;
   price: string;
-  quantity?: number;
   description: string;
   features: string[];
-  badge?: { label: string; variant: "rose" | "gray" | "pill" };
+  /** Short qualifier shown after the name in the card label. */
+  badge?: string;
   popular?: boolean;
   dark?: boolean;
   cta: string;
-  twoCol?: boolean;
 };
 
 const tiers: Tier[] = [
   {
-    name: "Starter Pack",
-    id: "starter",
-    apiTier: "STARTER",
-    price: "$15",
-    description: "Test your hypothesis with real data.",
-    features: [
-      "10 profiles",
-      "Email support",
-      "Personal use",
-      "Great for small projects",
-    ],
-    cta: "Buy dataset",
-  },
-  {
     name: "Standard",
     id: "standard",
     apiTier: "STANDARD",
-    price: "$50",
-    description: "The go-to for creators and researchers.",
-    badge: { label: "Best value", variant: "rose" },
-    features: [
-      "1,000 profiles",
-      "Commercial use",
-      "Publication rights",
-      "$0.05 / profile",
-    ],
-    cta: "Buy dataset",
-  },
-  {
-    name: "Fresh",
-    id: "fresh",
-    apiTier: "FRESH",
-    price: "$150",
-    description: "The most recent data available.",
-    badge: { label: "Most popular", variant: "pill" },
-    popular: true,
-    features: [
-      "1,000 newest profiles",
-      "Priority support",
-      "Commercial + publication",
-      "Latest dating trends",
-    ],
+    price: "$99",
+    description: "The go-to for creators, journalists and researchers.",
+    features: ["1,000 profiles", "Drawn from every year", "Email support"],
     cta: "Buy dataset",
   },
   {
     name: "Premium",
     id: "premium",
     apiTier: "PREMIUM",
-    price: "$300",
-    description: "Serious research with statistical significance.",
-    badge: { label: "3,000 profiles", variant: "gray" },
-    twoCol: true,
-    features: [
-      "3,000 newest profiles",
-      "Priority support",
-      "Deep market analysis",
-      "Commercial + publication",
-    ],
+    price: "$499",
+    description: "The newest data, at a size that holds up statistically.",
+    badge: "Recommended",
+    popular: true,
+    features: ["3,000 profiles", "The newest uploads", "Priority support"],
     cta: "Buy dataset",
   },
   {
-    name: "Academic Research",
+    name: "Academic",
     id: "academic",
     apiTier: null,
-    price: "From $1,500",
-    description: "A dataset scoped to your study, prepared with our team.",
-    badge: { label: "Institutions", variant: "gray" },
+    price: "From $1,999",
+    description: "The full dataset for your study, prepared with our team.",
+    badge: "Institutions",
     dark: true,
-    twoCol: true,
     features: [
-      "5,000+ profiles",
+      "The full dataset, 12,000+ profiles",
       "Dated read-only database snapshot",
-      "Message data by agreement",
+      "Distribution to your students",
       "Help working with the data",
     ],
     cta: "Discuss your study",
   },
 ];
 
-function Badge({ badge }: { badge: NonNullable<Tier["badge"]> }) {
-  if (badge.variant === "pill") {
-    return (
-      <span className="inline-flex items-center gap-2 rounded-full border border-rose-600/20 bg-rose-50 px-3 py-1.5 text-[13px] leading-none font-semibold text-rose-700 dark:bg-rose-950/40 dark:text-rose-400">
-        {badge.label}
-      </span>
-    );
-  }
+function Price({ price }: { price: string }) {
+  const from = price.startsWith("From ");
   return (
-    <span
-      className={cn(
-        "rounded-md border px-2 py-1 font-mono text-[11px] font-medium tracking-[0.04em] whitespace-nowrap uppercase",
-        badge.variant === "rose"
-          ? "border-rose-600/20 bg-rose-50 text-rose-700 dark:bg-rose-950/40 dark:text-rose-400"
-          : "dark:border-border dark:bg-muted dark:text-muted-foreground border-gray-200 bg-gray-100 text-gray-600",
+    <p className="ss-num m-0 text-[44px]">
+      {from && (
+        <span className="mr-1.5 align-middle text-[16px] font-semibold tracking-normal">
+          From
+        </span>
       )}
-    >
-      {badge.label}
-    </span>
+      {from ? price.slice(5) : price}
+    </p>
   );
 }
 
-function TierCard({
+function CheckoutButton({
   tier,
   loadingTier,
   onCheckout,
-  children,
+  className,
 }: {
   tier: Tier;
   loadingTier: string | null;
   onCheckout: (tier: Tier) => void;
-  children?: ReactNode;
+  className?: string;
 }) {
   const isLoading = loadingTier === tier.id;
-
   return (
-    <div
+    <button
+      type="button"
+      onClick={() => onCheckout(tier)}
+      disabled={isLoading}
       className={cn(
-        "flex flex-col rounded-3xl border p-7",
-        tier.popular
-          ? "border-2 border-rose-600 shadow-[0_2px_6px_oklch(0.2_0.02_286/0.05),0_12px_28px_oklch(0.2_0.02_286/0.08)]"
-          : "dark:border-border border-gray-200",
         tier.dark
-          ? "border-gray-950 bg-gray-950 text-white"
-          : "dark:bg-card dark:text-foreground bg-white text-gray-900",
+          ? cn(
+              marketingButton({ variant: "bare" }),
+              "bg-foreground text-background hover:opacity-90",
+            )
+          : marketingButton({ variant: tier.popular ? "primary" : "ghost" }),
+        isLoading && "cursor-wait opacity-50",
+        className,
       )}
     >
-      <div className="flex items-center justify-between gap-2.5">
-        <span
-          className={cn(
-            "text-[17px] font-bold",
-            tier.popular && "text-rose-600 dark:text-rose-400",
-          )}
+      {isLoading ? "Loading…" : tier.cta}
+      {tier.dark && !isLoading && <ArrowRight className="size-4" aria-hidden />}
+    </button>
+  );
+}
+
+function FeatureList({ features }: { features: string[] }) {
+  return (
+    <ul className="m-0 flex flex-1 list-none flex-col gap-2 p-0">
+      {features.map((feature) => (
+        <li
+          key={feature}
+          className="ss-body flex gap-2 text-[14px] leading-[22px]"
         >
-          {tier.name}
-        </span>
-        {tier.badge ? <Badge badge={tier.badge} /> : null}
+          <Check
+            className="text-primary mt-[3px] size-4 flex-none"
+            aria-hidden
+          />
+          {feature}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** The free sample: one full profile record, downloadable without checkout. */
+function FreeSampleCard() {
+  return (
+    <div className="border-border flex min-w-0 flex-col gap-5 rounded-[20px] border p-7 max-sm:p-6">
+      <div className="flex flex-col gap-2">
+        <p className="ss-label">Free sample</p>
+        <Price price="$0" />
+        <p className="ss-body text-[14px] leading-[22px]">
+          One full profile record, in the same format as every dataset.
+        </p>
       </div>
-
-      <p
-        className={cn(
-          "mt-2 min-h-[38px] text-[13.5px]",
-          tier.dark
-            ? "dark:text-muted-foreground text-gray-400"
-            : "dark:text-muted-foreground text-gray-500",
-        )}
+      <FeatureList
+        features={[
+          "1 complete profile",
+          "Every field in the data model",
+          "README with the schema",
+        ]}
+      />
+      <a
+        href={SAMPLE_DOWNLOAD}
+        download
+        className={cn(marketingButton({ variant: "ghost" }), "w-full")}
       >
-        {tier.description}
-      </p>
-
-      {children}
-
-      <div className="mt-[18px] text-[38px] font-bold tracking-[-0.03em] tabular-nums">
-        {tier.price}
-      </div>
-
-      <ul
-        className={cn(
-          "mt-5 flex-1",
-          tier.twoCol
-            ? "grid grid-cols-2 gap-[11px]"
-            : "flex flex-col gap-[11px]",
-        )}
-      >
-        {tier.features.map((feature) => (
-          <li
-            key={feature}
-            className={cn(
-              "flex gap-2.5 text-[14px]",
-              tier.dark
-                ? "text-gray-300"
-                : "dark:text-muted-foreground text-gray-700",
-            )}
-          >
-            <CheckIcon className="mt-px h-[18px] w-[18px] flex-none text-rose-600 dark:text-rose-400" />
-            {feature}
-          </li>
-        ))}
-      </ul>
-
-      <button
-        onClick={() => onCheckout(tier)}
-        disabled={isLoading}
-        className={cn(
-          "mt-6 w-full",
-          marketingButton({
-            variant: tier.popular ? "primary" : tier.dark ? "white" : "ghost",
-          }),
-          isLoading && "cursor-wait opacity-50",
-        )}
-      >
-        {isLoading ? "Loading…" : tier.cta}
-      </button>
+        <Download className="size-4" aria-hidden />
+        Download sample
+      </a>
     </div>
   );
 }
 
+/** One plan inside the paid card. */
+function PaidPlan({
+  tier,
+  loadingTier,
+  onCheckout,
+}: {
+  tier: Tier;
+  loadingTier: string | null;
+  onCheckout: (tier: Tier) => void;
+}) {
+  return (
+    <div className="flex min-w-0 flex-col gap-5">
+      <div className="flex flex-col gap-2">
+        <p className={cn("ss-label", tier.popular && "ss-label-rose")}>
+          {tier.name}
+          {tier.badge && ` · ${tier.badge}`}
+        </p>
+        <Price price={tier.price} />
+        <p className="ss-body text-[14px] leading-[22px]">{tier.description}</p>
+      </div>
+      <FeatureList features={tier.features} />
+      <CheckoutButton
+        tier={tier}
+        loadingTier={loadingTier}
+        onCheckout={onCheckout}
+        className="w-full"
+      />
+    </div>
+  );
+}
+
+/** Full-width band for the custom academic package. */
+function AcademicBand({
+  tier,
+  loadingTier,
+  onCheckout,
+}: {
+  tier: Tier;
+  loadingTier: string | null;
+  onCheckout: (tier: Tier) => void;
+}) {
+  return (
+    <div className="ss-ink dark flex flex-col gap-6 rounded-[20px] p-8 max-sm:p-6 lg:flex-row lg:items-center lg:gap-12">
+      <div className="flex min-w-0 flex-col gap-2 lg:w-[300px] lg:flex-none">
+        <p className="ss-label">
+          {tier.name} · {tier.badge}
+        </p>
+        <Price price={tier.price} />
+        <p className="ss-body text-[14px] leading-[22px]">{tier.description}</p>
+      </div>
+      <ul className="m-0 grid min-w-0 flex-1 list-none grid-cols-1 gap-x-8 gap-y-2 p-0 sm:grid-cols-2">
+        {tier.features.map((feature) => (
+          <li
+            key={feature}
+            className="ss-body flex gap-2 text-[14px] leading-[22px]"
+          >
+            <Check
+              className="text-primary mt-[3px] size-4 flex-none"
+              aria-hidden
+            />
+            {feature}
+          </li>
+        ))}
+      </ul>
+      <CheckoutButton
+        tier={tier}
+        loadingTier={loadingTier}
+        onCheckout={onCheckout}
+        className="flex-none max-lg:self-start"
+      />
+    </div>
+  );
+}
+
+/* --------------------------------------------------------- comparison */
+
+const planCols = ["Free sample", "Standard", "Premium", "Academic"];
+const POPULAR_COL = 2;
+
+type PlanRow = { label: string; cells: (string | boolean)[] };
+
+const planGroups: { title: string; rows: PlanRow[] }[] = [
+  {
+    title: "The data",
+    rows: [
+      { label: "Price", cells: ["$0", "$99", "$499", "$1,999+"] },
+      { label: "Profiles", cells: ["1", "1,000", "3,000", "12,000+"] },
+      {
+        label: "Data recency",
+        cells: ["Sample", "Every year", "Newest", "Full history"],
+      },
+      {
+        label: "Database snapshot",
+        cells: [false, false, false, true],
+      },
+    ],
+  },
+  {
+    title: "License and support",
+    rows: [
+      { label: "Commercial use", cells: [false, true, true, true] },
+      { label: "Publication rights", cells: [false, true, true, true] },
+      { label: "Student distribution", cells: [false, false, false, true] },
+      { label: "Support", cells: [false, "Email", "Priority", "Priority"] },
+    ],
+  },
+];
+
+function PlanCell({ value }: { value: string | boolean }) {
+  if (value === true)
+    return (
+      <>
+        <Check className="text-primary mx-auto size-4" aria-hidden />
+        <span className="sr-only">Included</span>
+      </>
+    );
+  if (value === false)
+    return (
+      <>
+        <Minus
+          className="text-muted-foreground/60 mx-auto size-4"
+          aria-hidden
+        />
+        <span className="sr-only">Not included</span>
+      </>
+    );
+  return (
+    <span className={cn(value === "Priority" && "text-primary font-semibold")}>
+      {value}
+    </span>
+  );
+}
+
+function Comparison() {
+  return (
+    <details className="group/compare">
+      <summary className="ss-link flex cursor-pointer list-none items-center gap-2 [&::-webkit-details-marker]:hidden">
+        Compare every plan
+        <ChevronDown
+          className="size-4 transition-transform group-open/compare:rotate-180"
+          aria-hidden
+        />
+      </summary>
+      <div
+        className="border-border relative mt-6 overflow-x-auto rounded-2xl border"
+        role="region"
+        aria-label="Plan comparison"
+        tabIndex={0}
+      >
+        <table className="w-full min-w-[560px] border-collapse text-[14px]">
+          <thead>
+            <tr>
+              <th className="bg-muted border-border sticky left-0 z-[1] border-b px-[18px] py-3.5 text-left">
+                <span className="sr-only">Feature</span>
+              </th>
+              {planCols.map((c, i) => (
+                <th
+                  key={c}
+                  scope="col"
+                  className={cn(
+                    "bg-muted border-border border-b px-[18px] py-3.5 text-center text-[13px] font-semibold whitespace-nowrap",
+                    i === POPULAR_COL && "text-primary",
+                  )}
+                >
+                  {c}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          {planGroups.map((group) => (
+            <tbody key={group.title}>
+              <tr>
+                <th
+                  scope="colgroup"
+                  colSpan={planCols.length + 1}
+                  className="bg-background border-border border-b px-[18px] pt-6 pb-3 text-left"
+                >
+                  <span className="ss-label ss-label-rose">{group.title}</span>
+                </th>
+              </tr>
+              {group.rows.map((r) => (
+                <tr key={r.label} className="group">
+                  <th
+                    scope="row"
+                    className="bg-background group-hover:bg-muted border-border sticky left-0 z-[1] border-b px-[18px] py-3.5 text-left font-semibold whitespace-nowrap"
+                  >
+                    {r.label}
+                  </th>
+                  {r.cells.map((c, i) => (
+                    <td
+                      key={i}
+                      className={cn(
+                        "ss-mono group-hover:bg-muted text-muted-foreground border-border border-b px-[18px] py-3.5 text-center text-[13px] whitespace-nowrap",
+                        i === POPULAR_COL && "bg-primary/[0.04]",
+                      )}
+                    >
+                      <PlanCell value={c} />
+                    </td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          ))}
+        </table>
+      </div>
+    </details>
+  );
+}
+
 export function ResearchPricingSection() {
-  const [standardQuantity, setStandardQuantity] = useState(1);
   const [loadingTier, setLoadingTier] = useState<string | null>(null);
   const domain = useDomain();
   const { trackEvent } = useAnalytics();
-  const availability = useQuery(domain.research.availability.queryOptions());
-
   const createCheckout = useMutation(
     domain.research.createCheckout.mutationOptions({
       onSuccess: (data) => {
@@ -263,123 +408,61 @@ export function ResearchPricingSection() {
     });
     createCheckout.mutate({
       tier: tier.apiTier,
-      quantity: tier.quantity ?? 1,
       surface: "research_pricing",
     });
   };
 
-  const topTiers = tiers.slice(0, 3).map((tier) =>
-    tier.id === "standard"
-      ? {
-          ...tier,
-          quantity: standardQuantity,
-          price: `$${50 * standardQuantity}`,
-          features: [
-            `${(1000 * standardQuantity).toLocaleString("en-US")} profiles`,
-            ...tier.features.slice(1),
-          ],
-        }
-      : tier,
-  );
-  const bottomTiers = tiers.slice(3);
+  const plans = tiers.filter((tier) => !tier.dark);
+  const academic = tiers.find((tier) => tier.dark);
 
   return (
-    <section id="pricing" className="py-[88px] max-[720px]:py-[60px]">
-      <div className="mx-auto max-w-[1216px] px-6 lg:px-8">
-        <SectionHead
-          center
-          eyebrow="Pricing"
-          title="Choose your dataset"
-          lead="Buy a fixed-size download, or work with us on a larger academic dataset."
-        />
-
-        <div className="dark:bg-background mt-8 grid gap-6 rounded-2xl bg-gray-50 p-6 sm:grid-cols-2">
-          <div>
-            <h3 className="dark:text-foreground font-semibold text-gray-900">
-              Purchased datasets
-            </h3>
-            <p className="dark:text-muted-foreground mt-2 text-sm leading-6 text-gray-600">
-              Choose Starter, Standard, Fresh, or Premium. After checkout, use
-              your emailed license key to download the JSONL file once it is
-              ready. Each package contains a fixed number of profiles.
-            </p>
+    <section
+      id="pricing"
+      className="scroll-mt-20 pt-28 pb-28 max-[720px]:pt-16 max-[720px]:pb-16"
+    >
+      <div className="ss-wrap flex flex-col gap-12">
+        <div className="flex flex-wrap items-end justify-between gap-x-16 gap-y-6">
+          <div className="flex max-w-[640px] flex-col gap-5">
+            <p className="ss-label ss-label-rose">Pricing</p>
+            <h2 className="ss-title">Choose your dataset.</h2>
           </div>
-          <div>
-            <h3 className="dark:text-foreground font-semibold text-gray-900">
-              Academic research packages
-            </h3>
-            <p className="dark:text-muted-foreground mt-2 text-sm leading-6 text-gray-600">
-              For larger studies, we agree on the profile count, fields, and
-              delivery date with you. We can prepare a dated database snapshot
-              with read-only access. Message-level data and later refreshes are
-              agreed as part of your package.
-            </p>
-          </div>
+          <p className="ss-body max-w-[420px]">
+            Datasets arrive as JSONL, with a license key by email. Start with
+            the free sample to see exactly what you get.
+          </p>
         </div>
 
-        <div className="mt-12 grid grid-cols-1 gap-5 max-[900px]:mx-auto max-[900px]:max-w-[420px] lg:grid-cols-3">
-          {topTiers.map((tier) => (
-            <TierCard
-              key={tier.id}
-              tier={tier}
-              loadingTier={loadingTier}
-              onCheckout={handleCheckout}
-            >
-              {tier.id === "standard" && (
-                <div className="mt-4 flex flex-col gap-2">
-                  <label
-                    htmlFor="standard-quantity"
-                    className="text-sm font-semibold"
-                  >
-                    Standard dataset size
-                  </label>
-                  <select
-                    id="standard-quantity"
-                    value={standardQuantity}
-                    onChange={(event) =>
-                      setStandardQuantity(Number(event.target.value))
-                    }
-                    className="dark:border-border dark:bg-card w-full rounded-xl border border-gray-300 bg-white px-4 py-3 text-base"
-                  >
-                    {Array.from({ length: 12 }, (_, index) => index + 1).map(
-                      (quantity) => (
-                        <option
-                          key={quantity}
-                          value={quantity}
-                          disabled={
-                            quantity > (availability.data?.maxQuantity ?? 1)
-                          }
-                        >
-                          {(quantity * 1000).toLocaleString("en-US")} profiles ·
-                          ${quantity * 50}
-                          {quantity > (availability.data?.maxQuantity ?? 1)
-                            ? " (currently unavailable)"
-                            : ""}
-                        </option>
-                      ),
-                    )}
-                  </select>
-                  <p className="dark:text-muted-foreground text-sm text-gray-500">
-                    Up to 12,000 Tinder profiles in one download, subject to
-                    availability. Drawn from across our upload history at $0.05
-                    per profile.
-                  </p>
-                </div>
-              )}
-            </TierCard>
-          ))}
-        </div>
+        <div className="flex flex-col gap-4">
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
+            <FreeSampleCard />
+            <div className="border-border flex min-w-0 flex-col gap-7 rounded-[20px] border p-7 max-sm:p-6">
+              <p className="ss-body text-[14px] leading-[22px]">
+                One-off purchase. Commercial use and publication rights
+                included.
+              </p>
+              <div className="grid grid-cols-1 gap-10 sm:grid-cols-2 sm:gap-8">
+                {plans.map((tier) => (
+                  <PaidPlan
+                    key={tier.id}
+                    tier={tier}
+                    loadingTier={loadingTier}
+                    onCheckout={handleCheckout}
+                  />
+                ))}
+              </div>
+            </div>
+          </div>
 
-        <div className="mt-5 grid grid-cols-1 gap-5 max-[900px]:mx-auto max-[900px]:max-w-[420px] lg:grid-cols-2">
-          {bottomTiers.map((tier) => (
-            <TierCard
-              key={tier.id}
-              tier={tier}
+          {academic && (
+            <AcademicBand
+              tier={academic}
               loadingTier={loadingTier}
               onCheckout={handleCheckout}
             />
-          ))}
+          )}
         </div>
+
+        <Comparison />
       </div>
     </section>
   );

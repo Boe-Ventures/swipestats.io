@@ -3,14 +3,15 @@
 import { useState } from "react";
 import Link from "next/link";
 import { Dialog, DialogPanel, PopoverGroup } from "@headlessui/react";
-import { PhoneIcon } from "@heroicons/react/20/solid";
 import {
-  Bars3Icon,
-  ChartPieIcon,
-  CursorArrowRaysIcon,
-  FingerPrintIcon,
-  XMarkIcon,
-} from "@heroicons/react/24/outline";
+  ChartPie as ChartPieIcon,
+  Fingerprint as FingerPrintIcon,
+  Menu as Bars3Icon,
+  MousePointerClick as CursorArrowRaysIcon,
+  Phone as PhoneIcon,
+  X as XMarkIcon,
+} from "lucide-react";
+import { ThemeSwitch } from "@/components/ui/theme";
 
 import { ButtonLink } from "@/components/ui/button";
 import { InquiryDialog } from "@/components/inquiries/InquiryDialog";
@@ -197,6 +198,7 @@ export default function HeaderClient({ navigation }: HeaderClientProps) {
 
       {/* Desktop Auth Buttons */}
       <div className="hidden lg:flex lg:flex-1 lg:justify-end lg:gap-x-4">
+        <ThemeSwitch className="text-muted-foreground hover:text-foreground" />
         {isLoggedIn ? (
           <ButtonLink
             href="/app/dashboard"

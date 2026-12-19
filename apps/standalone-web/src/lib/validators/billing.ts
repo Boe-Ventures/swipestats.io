@@ -53,6 +53,15 @@ export const DATASET_TIERS = [
   "PREMIUM",
 ] as const satisfies readonly StoredDatasetTier[];
 
+/**
+ * Tiers sold today. STARTER and FRESH stay in `DATASET_TIERS` so orders
+ * already placed for them still fulfill.
+ */
+export const PURCHASABLE_DATASET_TIERS = [
+  "STANDARD",
+  "PREMIUM",
+] as const satisfies readonly (typeof DATASET_TIERS)[number][];
+
 export const BILLING_PROVIDERS = ["lemon_squeezy"] as const;
 
 export const subscriptionCheckoutSurfaceSchema = z

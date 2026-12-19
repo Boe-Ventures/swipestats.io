@@ -7,7 +7,7 @@ import { FileUploadZone } from "../../_components/FileUploadZone";
 import { InfoAlert, PrimaryAlert } from "@/components/ui/alert";
 import type { SwipestatsProfilePayload } from "@/lib/interfaces/TinderDataJSON";
 import { extractTinderData } from "@/lib/upload/extract-tinder-data";
-import { ShieldCheckIcon } from "@heroicons/react/24/outline";
+import { ShieldCheck } from "lucide-react";
 import { useAnalytics } from "@/contexts/AnalyticsProvider";
 import { isGenderDataUnknown } from "@/lib/utils/gender";
 
@@ -199,7 +199,7 @@ export function TinderDataExtractor({
         </div>
       )}
 
-      <PrimaryAlert icon={<ShieldCheckIcon />}>
+      <PrimaryAlert icon={<ShieldCheck />}>
         <p>
           <strong>Your name, email, and phone are stripped first.</strong> We
           remove identifying info in your browser and let you preview the

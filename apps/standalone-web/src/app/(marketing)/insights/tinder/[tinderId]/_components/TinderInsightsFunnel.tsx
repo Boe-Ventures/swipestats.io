@@ -147,7 +147,7 @@ export function TinderInsightsFunnel({
             theme={resolvedTheme}
           />
 
-          {!hasCustomData && (
+          {!hasCustomData && !readonly && (
             <div className="bg-muted/50 m-6 rounded-lg border border-dashed p-4">
               <p className="text-muted-foreground text-center text-sm">
                 💡 Add your real-world outcomes above to see the complete

@@ -1,5 +1,6 @@
 "use client";
 
+import { BlurredPhoto } from "@/components/BlurredPhoto";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { withInternalUtm } from "@/lib/cta-links";
@@ -142,12 +143,11 @@ export function ProfileCompareCtaCard() {
                   />
                 ))
               : previewPhotos.map((m) => (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img
+                  <BlurredPhoto
                     key={m.id}
-                    src={m.url}
-                    alt=""
-                    className="border-background h-14 w-14 shrink-0 rounded-lg border-2 object-cover shadow-sm"
+                    url={m.url}
+                    blurredUrl={m.blurredUrl}
+                    className="border-background h-14 w-14 shrink-0 rounded-lg border-2 shadow-sm"
                   />
                 ))}
             {photos.length > previewPhotos.length && (

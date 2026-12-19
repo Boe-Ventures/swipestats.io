@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
-import { ShieldCheckIcon } from "@heroicons/react/20/solid";
+import { ShieldCheck } from "lucide-react";
 
 export function TinderEducationalContent() {
   const router = useRouter();
@@ -86,7 +86,7 @@ export function TinderEducationalContent() {
 
         {/* Privacy callout */}
         <div className="mt-4 flex items-start gap-2 rounded-md bg-rose-50 p-3 dark:bg-rose-950/40">
-          <ShieldCheckIcon className="h-5 w-5 shrink-0 text-rose-600 dark:text-rose-400" />
+          <ShieldCheck className="h-5 w-5 shrink-0 text-rose-600 dark:text-rose-400" />
           <p className="text-xs text-rose-800 dark:text-rose-200">
             <strong>Privacy first:</strong> Direct identifiers (name, email,
             phone, username) are stripped in your browser before upload. Your

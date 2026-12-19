@@ -1,19 +1,15 @@
 "use client";
 
 import { Children, useState } from "react";
-import {
-  Bars3Icon,
-  Squares2X2Icon,
-  ArrowsRightLeftIcon,
-} from "@heroicons/react/20/solid";
+import { Rows3, LayoutGrid, ArrowLeftRight } from "lucide-react";
 import { cn } from "@/components/ui/lib/utils";
 
 type Layout = "stack" | "grid" | "scroll";
 
-const OPTIONS: { id: Layout; label: string; Icon: typeof Bars3Icon }[] = [
-  { id: "stack", label: "Stack", Icon: Bars3Icon },
-  { id: "grid", label: "Grid", Icon: Squares2X2Icon },
-  { id: "scroll", label: "Scroll", Icon: ArrowsRightLeftIcon },
+const OPTIONS: { id: Layout; label: string; Icon: typeof Rows3 }[] = [
+  { id: "stack", label: "Stack", Icon: Rows3 },
+  { id: "grid", label: "Grid", Icon: LayoutGrid },
+  { id: "scroll", label: "Scroll", Icon: ArrowLeftRight },
 ];
 
 /**

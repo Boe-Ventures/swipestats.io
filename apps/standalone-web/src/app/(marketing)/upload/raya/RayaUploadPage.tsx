@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useRef, useState } from "react";
-import { CheckCircleIcon, CloudArrowUpIcon } from "@heroicons/react/24/outline";
+import { CircleCheck, CloudUpload } from "lucide-react";
 import { useMutation } from "@tanstack/react-query";
 import { upload } from "@vercel/blob/client";
 import JSZip from "jszip";
@@ -202,7 +202,7 @@ export function RayaUploadPage() {
           )}
         >
           <input {...getInputProps()} />
-          <CloudArrowUpIcon className="dark:text-muted-foreground mx-auto h-14 w-14 text-gray-400" />
+          <CloudUpload className="dark:text-muted-foreground mx-auto h-14 w-14 text-gray-400" />
           <p className="dark:text-foreground mt-4 font-medium text-gray-900">
             {isReading
               ? "Reading and anonymizing your archive..."
@@ -236,7 +236,7 @@ export function RayaUploadPage() {
 
           <div className="dark:border-border dark:bg-card rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
             <div className="flex items-start gap-3">
-              <CheckCircleIcon className="mt-0.5 h-6 w-6 shrink-0 text-emerald-600 dark:text-emerald-400" />
+              <CircleCheck className="mt-0.5 h-6 w-6 shrink-0 text-emerald-600 dark:text-emerald-400" />
               <div>
                 <h2 className="dark:text-foreground font-semibold text-gray-900">
                   Confirm Your Raya Data

@@ -1,15 +1,9 @@
 "use client";
 
-import {
-  MapPin,
-  Calendar as CalendarIcon,
-  Globe,
-  BadgeCheck,
-} from "lucide-react";
+import { MapPin, Calendar as CalendarIcon, BadgeCheck } from "lucide-react";
 import { useHingeInsights } from "../HingeInsightsProvider";
 import { getWeMetStats } from "@/lib/types/hinge-profile";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
-import { ButtonLink } from "@/components/ui/button";
 import { format, intervalToDuration, formatDuration } from "date-fns";
 
 function getGenderDisplay(gender: string | null) {
@@ -33,7 +27,7 @@ function StatItem({ label, value }: { label: string; value: string }) {
 }
 
 export function ProfileOverview({ className }: { className?: string }) {
-  const { profile, meta, hingeId } = useHingeInsights();
+  const { profile, meta } = useHingeInsights();
 
   if (!profile) {
     return <div>Loading...</div>;
@@ -60,19 +54,6 @@ export function ProfileOverview({ className }: { className?: string }) {
                 <BadgeCheck className="h-5 w-5 text-blue-500" />
               )}
             </div>
-          </div>
-          <div className="flex gap-2">
-            {profile.country && (
-              <ButtonLink
-                variant="outline"
-                size="sm"
-                href={`/directory?view=map&focusProfile=${hingeId}`}
-                className="gap-2"
-              >
-                <Globe className="h-4 w-4" />
-                <span className="hidden sm:inline">View on Map</span>
-              </ButtonLink>
-            )}
           </div>
         </div>
 

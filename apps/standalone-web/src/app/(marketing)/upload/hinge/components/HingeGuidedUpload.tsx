@@ -3,7 +3,7 @@
 import { useRef, useState } from "react";
 import { useDropzone } from "react-dropzone";
 import JSZip from "jszip";
-import { CloudArrowUpIcon, CheckCircleIcon } from "@heroicons/react/24/outline";
+import { CloudUpload, CircleCheck } from "lucide-react";
 import type { SwipestatsHingeProfilePayload } from "@/lib/interfaces/HingeDataJSON";
 import { extractHingeData } from "@/lib/upload/extract-hinge-data";
 import {
@@ -148,7 +148,7 @@ export function HingeGuidedUpload({
         className={`bg-card cursor-pointer rounded-xl border-2 border-dashed px-6 py-14 text-center ${isDragActive ? "border-primary" : "border-border"}`}
       >
         <input {...getInputProps()} />
-        <CloudArrowUpIcon className="text-muted-foreground mx-auto mb-4 h-14 w-14" />
+        <CloudUpload className="text-muted-foreground mx-auto mb-4 h-14 w-14" />
         <p className="text-lg font-semibold">
           {isProcessing
             ? "Reading your Hinge data..."
@@ -172,7 +172,7 @@ export function HingeGuidedUpload({
           <ul className="mt-3 grid gap-2 sm:grid-cols-2">
             {loaded.map((name) => (
               <li key={name} className="flex items-center gap-2">
-                <CheckCircleIcon className="h-4 w-4 text-green-600" />
+                <CircleCheck className="h-4 w-4 text-green-600" />
                 {name}
               </li>
             ))}

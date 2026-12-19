@@ -1,30 +1,51 @@
 "use client";
 
-import { SimpleDialog } from "@/components/ui/dialog";
-import { SwipestatsPlusCard } from "@/app/(marketing)/insights/tinder/[tinderId]/compare/_components/SwipestatsPlusCard";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { useSubscription } from "@/hooks/useSubscription";
+import { PlusPlanPicker, PlusWelcome } from "./PlusUpgrade";
 
 interface SwipestatsPlanUpgradeModalProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }
 
-/**
- * MVP: Simple upgrade modal that only shows SwipeStats Plus tier
- * Elite tier will be added in future iterations
- */
+// The SwipeStats+ upgrade dialog: the plan picker for free users, and what's
+// unlocked (with links into each feature) for members.
 export function SwipestatsPlanUpgradeModal({
   open,
   onOpenChange,
 }: SwipestatsPlanUpgradeModalProps) {
+  const { effectiveTier } = useSubscription();
+  const hasPlus = effectiveTier === "PLUS" || effectiveTier === "ELITE";
+
   return (
-    <SimpleDialog
-      open={open}
-      onOpenChange={onOpenChange}
-      title="Upgrade to SwipeStats+"
-      description="Unlock deeper insights and premium features for your dating profile"
-      size="2xl"
-    >
-      <SwipestatsPlusCard />
-    </SimpleDialog>
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent size="lg">
+        {hasPlus ? (
+          <PlusWelcome
+            onNavigate={() => onOpenChange(false)}
+            titleAs={DialogTitle}
+            descriptionAs={DialogDescription}
+          />
+        ) : (
+          <>
+            <DialogHeader>
+              <DialogTitle>See how you compare</DialogTitle>
+              <DialogDescription>
+                SwipeStats+ adds comparisons, rankings and an AI review of your
+                profile.
+              </DialogDescription>
+            </DialogHeader>
+            <PlusPlanPicker surface="upgrade_modal" />
+          </>
+        )}
+      </DialogContent>
+    </Dialog>
   );
 }

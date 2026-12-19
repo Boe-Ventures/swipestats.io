@@ -213,3 +213,25 @@ export function ThemeToggle() {
     </DropdownMenu>
   );
 }
+
+/** One-click light/dark switch for the marketing header. */
+export function ThemeSwitch({ className }: { className?: string }) {
+  const { resolvedTheme, setTheme } = useTheme();
+  const dark = resolvedTheme === "dark";
+  return (
+    <Button
+      type="button"
+      variant="ghost"
+      size="icon"
+      className={className}
+      aria-label={dark ? "Switch to light mode" : "Switch to dark mode"}
+      onClick={() => setTheme(dark ? "light" : "dark")}
+    >
+      {dark ? (
+        <SunIcon className="size-[18px]" />
+      ) : (
+        <MoonIcon className="size-[18px]" />
+      )}
+    </Button>
+  );
+}

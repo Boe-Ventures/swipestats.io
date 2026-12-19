@@ -1,21 +1,12 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { CheckCircleIcon } from "@heroicons/react/20/solid";
+import { CircleCheck } from "lucide-react";
 import { cn } from "@/components/ui/lib/utils";
 import type { NewsletterSource, TopicKey } from "@/lib/validators";
 import { useNewsletter } from "@/hooks/useNewsletter";
 
-/**
- * Shared newsletter / reminder email-capture form.
- *
- * One source of truth for the subscribe flow (useNewsletter wiring, the
- * real-user-vs-anonymous branching, loading/error/already-subscribed states),
- * with all presentation passed in via className/label props so each surface
- * keeps its own look - the home page's dark block and the data-request page's
- * inline reminder band both render this.
- */
-
+/** Shared newsletter and waitlist form, including signed-in subscriptions. */
 type SuccessState = { alreadySubscribed: boolean; email?: string };
 
 export type NewsletterSignupProps = {
@@ -85,7 +76,11 @@ export function NewsletterSignup({
     if (subscribedEmail && !email) setEmail(subscribedEmail);
   }, [subscribedEmail, email]);
 
-  const isRealUser = userState === "real";
+  // The server can't see the session, so render the guest form until mounted
+  // to keep the first client render identical to the server's.
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => setMounted(true), []);
+  const isRealUser = mounted && userState === "real";
   const alreadySubscribed = !isLoading && isSubscribedToTopic(topic);
   const showSuccess = justSubscribed || alreadySubscribed;
 
@@ -97,7 +92,7 @@ export function NewsletterSignup({
     if (renderSuccess) return <>{renderSuccess(state)}</>;
     return (
       <div className={successClassName}>
-        <CheckCircleIcon className="h-5 w-5 flex-none text-rose-400" />
+        <CircleCheck className="h-5 w-5 flex-none text-rose-400" />
         {successLabel}
       </div>
     );
@@ -161,5 +156,41 @@ export function NewsletterSignup({
       {footer}
       {error && <p className={errorClassName}>{error}</p>}
     </form>
+  );
+}
+
+export function ExportNewsletter({
+  source = "general_newsletter_cta",
+}: {
+  source?: "general_newsletter_cta" | "design_system";
+}) {
+  return (
+    <div
+      id={source === "design_system" ? undefined : "newsletter"}
+      className="flex scroll-mt-24 flex-col items-center justify-between gap-5 text-center lg:flex-row lg:text-left"
+    >
+      <div>
+        <h3 className="text-lg font-semibold tracking-tight">
+          Waiting for your export?
+        </h3>
+        <p className="mt-1 text-[15px] text-balance text-(--ink-muted-foreground)">
+          We&apos;ll remind you to upload in 3 days, then send a data-backed
+          dating tip each week.
+        </p>
+      </div>
+      <NewsletterSignup
+        topic="newsletter-general"
+        source={source}
+        buttonLabel="Remind me"
+        placeholder="Your email"
+        formClassName="w-full max-w-[400px]"
+        groupClassName="flex justify-center gap-2 lg:justify-end"
+        inputClassName="h-11 min-w-0 flex-1 rounded-[10px] border border-white/20 bg-white/5 px-3 text-base text-white placeholder:text-white/60 focus:border-rose-500 focus:outline-none"
+        buttonClassName="h-11 flex-none rounded-[10px] bg-white px-4 text-sm font-semibold text-gray-950 transition hover:bg-gray-100"
+        errorClassName="mt-2 text-sm text-rose-300"
+        successClassName="flex items-center justify-center gap-2 text-sm text-white"
+        successLabel="You're subscribed to the SwipeStats newsletter."
+      />
+    </div>
   );
 }

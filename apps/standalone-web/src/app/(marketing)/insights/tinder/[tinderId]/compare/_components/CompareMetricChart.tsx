@@ -46,32 +46,32 @@ const metricConfig: Record<
 > = {
   matches: {
     label: "Matches",
-    color: "hsl(4, 90%, 58%)",
+    color: "var(--data-matches)",
     description: "Total matches over time",
   },
   appOpens: {
     label: "App Opens",
-    color: "hsl(245, 58%, 51%)",
+    color: "var(--data-opens)",
     description: "App opens over time",
   },
   swipeLikes: {
     label: "Swipe Likes",
-    color: "hsl(168, 76%, 42%)",
+    color: "var(--data-likes)",
     description: "Right swipes over time",
   },
   swipePasses: {
     label: "Swipe Passes",
-    color: "hsl(45, 93%, 58%)",
+    color: "var(--data-passes)",
     description: "Left swipes over time",
   },
   messagesSent: {
     label: "Usage Messages Sent",
-    color: "hsl(142, 71%, 45%)",
+    color: "var(--data-sent)",
     description: "Daily Usage-ledger messages sent over time",
   },
   messagesReceived: {
     label: "Usage Messages Received",
-    color: "hsl(217, 91%, 60%)",
+    color: "var(--data-received)",
     description: "Daily Usage-ledger messages received over time",
   },
 };

@@ -2,8 +2,7 @@
 
 import { useCallback } from "react";
 import { useDropzone } from "react-dropzone";
-import { CloudArrowUpIcon } from "@heroicons/react/24/outline";
-import { CheckCircleIcon, XCircleIcon } from "@heroicons/react/20/solid";
+import { CloudUpload, CircleCheck, CircleX } from "lucide-react";
 import { cn } from "@/components/ui";
 
 type FileStatus = "missing" | "loaded" | "error";
@@ -82,7 +81,7 @@ export function FileUploadZone({
                 : "dark:bg-muted bg-gray-100 group-hover:bg-rose-50 dark:group-hover:bg-rose-950/40",
             )}
           >
-            <CloudArrowUpIcon
+            <CloudUpload
               className={cn(
                 "h-16 w-16 transition-colors duration-200 sm:h-20 sm:w-20",
                 isDragActive
@@ -156,9 +155,9 @@ export function FileUploadZone({
               return (
                 <div key={key} className="flex items-center gap-2 text-sm">
                   {status === "loaded" ? (
-                    <CheckCircleIcon className="h-5 w-5 text-green-500" />
+                    <CircleCheck className="h-5 w-5 text-green-500" />
                   ) : status === "error" ? (
-                    <XCircleIcon className="h-5 w-5 text-red-500" />
+                    <CircleX className="h-5 w-5 text-red-500" />
                   ) : (
                     <div className="dark:border-border h-5 w-5 rounded-full border-2 border-gray-300" />
                   )}
@@ -189,7 +188,7 @@ export function FileUploadZone({
                   return (
                     <div key={key} className="flex items-center gap-2 text-sm">
                       {status === "loaded" ? (
-                        <CheckCircleIcon className="h-5 w-5 text-green-500" />
+                        <CircleCheck className="h-5 w-5 text-green-500" />
                       ) : (
                         <div className="dark:border-border h-5 w-5 rounded-full border-2 border-gray-300" />
                       )}

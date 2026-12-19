@@ -88,23 +88,23 @@ export function FAQ({ children }: { children: React.ReactNode }) {
   };
 
   return (
-    <section className="not-prose my-8">
+    <section>
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
       />
-      <Accordion className="w-full">
+      <Accordion className="border-border w-full border-b">
         {items.map((item, index) => (
           <AccordionItem
             key={index}
             value={`faq-${index}`}
-            className="dark:border-border border-b border-gray-200"
+            className="border-border border-t border-b-0"
           >
-            <AccordionTrigger className="dark:text-foreground cursor-pointer py-5 text-left text-base leading-7 font-semibold text-gray-900 transition-colors hover:text-rose-600 hover:no-underline data-panel-open:text-rose-600 lg:text-lg dark:hover:text-rose-400 dark:data-panel-open:text-rose-400">
+            <AccordionTrigger className="hover:text-primary data-panel-open:text-primary cursor-pointer py-[18px] text-left text-lg leading-snug font-[650] tracking-[-0.01em] hover:no-underline">
               {item.question}
             </AccordionTrigger>
-            <AccordionContent className="pb-5">
-              <div className="prose prose-gray dark:text-muted-foreground max-w-none text-base leading-7 text-gray-600 [&>*:first-child]:mt-0 [&>*:last-child]:mb-0">
+            <AccordionContent className="pb-[18px]">
+              <div className="text-muted-foreground flex flex-col gap-3 [&_li]:text-[17px] [&_li]:leading-[1.65] [&_p]:text-[17px] [&_p]:leading-[1.65]">
                 {item.answerElements}
               </div>
             </AccordionContent>

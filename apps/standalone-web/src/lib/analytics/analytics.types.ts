@@ -615,7 +615,8 @@ export type ClientEventPropertiesDefinition = {
       | "profile-compare"
       | "profile-roast"
       | "prompt-assistant"
-      | "directory";
+      | "directory"
+      | "swiperank";
     destinationPath: string;
   };
 

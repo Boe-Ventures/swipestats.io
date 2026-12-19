@@ -1,6 +1,6 @@
 "use client";
 
-import { XMarkIcon } from "@heroicons/react/20/solid";
+import { X } from "lucide-react";
 import Link from "next/link";
 
 interface CatalogListingBarProps {
@@ -48,7 +48,7 @@ export function CatalogListingBar({ onDismiss }: CatalogListingBarProps) {
           className="ml-2 inline-flex size-10 items-center justify-center justify-self-end rounded-full text-white/80 transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white sm:size-9"
         >
           <span className="sr-only">Dismiss listing banner</span>
-          <XMarkIcon aria-hidden="true" className="size-5" />
+          <X aria-hidden="true" className="size-5" />
         </button>
       </div>
     </aside>

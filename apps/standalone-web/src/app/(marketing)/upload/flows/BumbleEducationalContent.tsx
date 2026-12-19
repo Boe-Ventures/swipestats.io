@@ -3,7 +3,7 @@
 import { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { CheckCircleIcon, ShieldCheckIcon } from "@heroicons/react/20/solid";
+import { CircleCheck, ShieldCheck } from "lucide-react";
 import Link from "next/link";
 import { useNewsletter } from "@/hooks/useNewsletter";
 
@@ -75,7 +75,7 @@ export function BumbleEducationalContent() {
             <div className="rounded-md bg-green-50 p-4 dark:bg-green-950/40">
               <div className="flex">
                 <div className="shrink-0">
-                  <CheckCircleIcon
+                  <CircleCheck
                     className="h-5 w-5 text-green-400"
                     aria-hidden="true"
                   />
@@ -209,7 +209,7 @@ export function BumbleEducationalContent() {
 
         {/* Privacy callout */}
         <div className="mt-4 flex items-start gap-2 rounded-md bg-yellow-50 p-3 dark:bg-yellow-950/40">
-          <ShieldCheckIcon className="h-5 w-5 shrink-0 text-yellow-600 dark:text-yellow-400" />
+          <ShieldCheck className="h-5 w-5 shrink-0 text-yellow-600 dark:text-yellow-400" />
           <p className="text-xs text-yellow-800 dark:text-yellow-200">
             <strong>Privacy first:</strong> Direct identifiers (name, email,
             phone, username) are stripped in your browser before upload. Your

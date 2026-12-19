@@ -45,7 +45,7 @@ const faqs = [
     question:
       "What if I forget to come back to SwipeStats.io after receiving my data from Tinder?",
     answer:
-      "You can enter your email on SwipeStats.io to receive a reminder in 3 days, ensuring you don't forget to use the service.",
+      "Bookmark SwipeStats and set a calendar reminder to check your inbox for your export.",
   },
   {
     question: "How much of my dating app history can I see with SwipeStats?",

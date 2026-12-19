@@ -1,11 +1,5 @@
 import Link from "next/link";
-import {
-  ArrowRightIcon,
-  BoltIcon,
-  CheckIcon,
-  FaceFrownIcon,
-  SparklesIcon,
-} from "@heroicons/react/20/solid";
+import { ArrowRight, Zap, Check, Frown, Sparkles } from "lucide-react";
 import { cn } from "@/components/ui/lib/utils";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { SmartLink } from "@/components/ui/smart-link";
@@ -14,7 +8,7 @@ import {
   SectionHead,
   marketingButton,
 } from "@/app/(marketing)/_components/marketing-ui";
-import { NewsletterSignup } from "@/app/(marketing)/_components/NewsletterSignup";
+import { ExportNewsletter } from "@/app/(marketing)/_components/NewsletterSignup";
 import { CtaBand } from "@/app/(marketing)/_components/CtaBand";
 import { FaqList } from "@/app/(marketing)/_components/FaqList";
 // shared shadcn foundation (the other ~85%, surfaced live)
@@ -482,7 +476,7 @@ export default function DesignSystemPage() {
                 label="NewsletterCTA block"
                 surface="marketing"
                 status="current"
-                note="The full home/blog block · now backed by <NewsletterSignup>."
+                note="The newsletter block used on articles and insights pages."
               >
                 <div className="w-full">
                   <NewsletterCTA />
@@ -492,43 +486,10 @@ export default function DesignSystemPage() {
                 label="Golden newsletter block"
                 surface="marketing"
                 status="golden"
-                note="The full golden band (eyebrow → heading → copy → shared NewsletterSignup) · the like-for-like replacement for the block on the left."
+                note="The shared newsletter signup on the home page and data request guide."
               >
-                <div className="relative w-full overflow-hidden rounded-3xl bg-gray-950 p-10 text-white max-[720px]:p-7">
-                  <div
-                    aria-hidden
-                    className="pointer-events-none absolute -top-[180px] -right-[120px] h-[600px] w-[600px] rounded-full blur-[10px] [background:radial-gradient(circle,oklch(0.586_0.253_17.585/0.5),transparent_65%)]"
-                  />
-                  <div className="relative grid grid-cols-1 items-center gap-7 md:grid-cols-[1fr_auto]">
-                    <div>
-                      <Eyebrow className="text-rose-500">
-                        Don&apos;t lose track
-                      </Eyebrow>
-                      <h3 className="mt-3 text-[24px] font-bold tracking-[-0.02em] text-white">
-                        Get a reminder when to upload
-                      </h3>
-                      <p className="dark:text-muted-foreground mt-2.5 max-w-[440px] text-[14.5px] text-gray-400">
-                        Data requests take a day or two. Leave your email and
-                        we&apos;ll nudge you when it&apos;s time to upload.
-                      </p>
-                    </div>
-                    <NewsletterSignup
-                      topic="newsletter-general"
-                      source="design_system"
-                      autoFetch={false}
-                      buttonLabel="Remind me"
-                      placeholder="you@email.com"
-                      formClassName="flex flex-col gap-2.5 sm:flex-row sm:items-center"
-                      groupClassName="flex flex-col gap-2 sm:flex-row sm:items-center"
-                      inputClassName="min-w-[220px] rounded-[10px] border border-white/[0.18] bg-white/[0.07] px-4 py-3 text-[14.5px] text-white placeholder:text-gray-500 focus:border-rose-600 focus:outline-none dark:placeholder:text-muted-foreground"
-                      buttonClassName={marketingButton({
-                        variant: "primary",
-                        size: "lg",
-                      })}
-                      successClassName="flex items-center gap-3 rounded-[10px] border border-white/15 bg-white/[0.07] px-4 py-3 text-[14.5px] font-semibold text-white"
-                      successLabel="You're on the list."
-                    />
-                  </div>
+                <div className="ss-ink dark w-full rounded-3xl p-7">
+                  <ExportNewsletter source="design_system" />
                 </div>
               </Specimen>
             </LayoutSwitch>
@@ -569,7 +530,7 @@ export default function DesignSystemPage() {
                   })}
                 >
                   Primary lg
-                  <ArrowRightIcon className="h-4 w-4" />
+                  <ArrowRight className="h-4 w-4" />
                 </button>
                 <button className={marketingButton({ variant: "ghost" })}>
                   Ghost
@@ -613,7 +574,7 @@ export default function DesignSystemPage() {
                 note="ButtonLink = link styled as a button (icon+text safe). Button loading renders <Spinner>. The render prop composes another element. SmartLink = inline text link."
               >
                 <ButtonLink href="/upload" size="sm">
-                  <ArrowRightIcon className="h-4 w-4" />
+                  <ArrowRight className="h-4 w-4" />
                   ButtonLink
                 </ButtonLink>
                 <Button size="sm" loading>
@@ -656,7 +617,7 @@ export default function DesignSystemPage() {
                 label="CtaCard"
                 surface="blog"
                 status="golden"
-                note="src/components/mdx/CtaCard.tsx · in-article card (CtaInjector)"
+                note="src/components/mdx/CtaCard.tsx · in-article card (CtaSlot)"
               >
                 <div className="w-full max-w-xl">
                   <CtaCard />
@@ -777,11 +738,11 @@ export default function DesignSystemPage() {
                 note="golden.css .cohort (top/good/mid). Candidate: <CohortBadge>."
               >
                 <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-300 bg-amber-50 px-3 py-1 text-[12.5px] font-semibold whitespace-nowrap text-amber-700 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-400">
-                  <SparklesIcon className="h-3.5 w-3.5" />
+                  <Sparkles className="h-3.5 w-3.5" />
                   Top 10% of men
                 </span>
                 <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-300 bg-emerald-50 px-3 py-1 text-[12.5px] font-semibold text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-400">
-                  <CheckIcon className="h-3.5 w-3.5" />
+                  <Check className="h-3.5 w-3.5" />
                   Above average
                 </span>
               </Specimen>
@@ -965,7 +926,7 @@ export default function DesignSystemPage() {
               >
                 <div className="w-full">
                   <ErrorState
-                    icon={<FaceFrownIcon />}
+                    icon={<Frown />}
                     eyebrow="404"
                     title="Page not found"
                     message="That page slipped through the cracks."
@@ -1228,10 +1189,10 @@ export default function DesignSystemPage() {
                     ]}
                   />
                   <div className="flex flex-wrap gap-2">
-                    <CohortBadge tier="top" icon={<SparklesIcon />}>
+                    <CohortBadge tier="top" icon={<Sparkles />}>
                       Top 10% of men
                     </CohortBadge>
-                    <CohortBadge tier="good" icon={<CheckIcon />}>
+                    <CohortBadge tier="good" icon={<Check />}>
                       Above average
                     </CohortBadge>
                     <CohortBadge tier="mid">Median</CohortBadge>
@@ -1354,7 +1315,7 @@ export default function DesignSystemPage() {
               >
                 <div className="flex w-full flex-col gap-4">
                   <UpsellCard
-                    icon={<BoltIcon />}
+                    icon={<Zap />}
                     title="Unlock percentile rankings"
                     description="See exactly where you land against every cohort."
                     action={

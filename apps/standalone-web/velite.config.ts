@@ -25,6 +25,41 @@ function checkThumbnailExists(slug: string): string | null {
   return null;
 }
 
+interface MdastNode {
+  type: string;
+  depth?: number;
+  children?: MdastNode[];
+  [key: string]: unknown;
+}
+
+/**
+ * Puts a <CtaSlot index={n} /> before every top-level h2, so the post page
+ * can render its in-article cards as ordinary React blocks. Which slot gets
+ * which card is decided in src/components/mdx/CtaSlot.tsx.
+ */
+function remarkCtaSlots() {
+  return (tree: MdastNode) => {
+    const children = tree.children ?? [];
+    const next: MdastNode[] = [];
+    let index = 0;
+    for (const node of children) {
+      if (node.type === "heading" && node.depth === 2) {
+        next.push({
+          type: "mdxJsxFlowElement",
+          name: "CtaSlot",
+          attributes: [
+            { type: "mdxJsxAttribute", name: "index", value: String(index) },
+          ],
+          children: [],
+        });
+        index += 1;
+      }
+      next.push(node);
+    }
+    tree.children = next;
+  };
+}
+
 // Note: tags are always lowercase!
 const posts = defineCollection({
   name: "Post",
@@ -107,6 +142,6 @@ export default defineConfig({
   },
   collections: { posts },
   mdx: {
-    // We can add remark/rehype plugins here if needed in the future
+    remarkPlugins: [remarkCtaSlots],
   },
 });

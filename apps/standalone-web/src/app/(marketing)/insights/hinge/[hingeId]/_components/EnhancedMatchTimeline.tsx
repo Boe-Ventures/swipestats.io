@@ -28,7 +28,7 @@ type TimeGranularity = "week" | "month";
 const chartConfig = {
   matches: {
     label: "Matches",
-    color: "hsl(270, 70%, 60%)", // Purple for Hinge
+    color: "var(--data-matches)",
   },
 } satisfies ChartConfig;
 
@@ -187,7 +187,7 @@ export function EnhancedMatchTimeline() {
             />
             <Bar
               dataKey="matches"
-              fill="hsl(270, 70%, 60%)"
+              fill="var(--data-matches)"
               radius={[4, 4, 0, 0]}
             />
           </ComposedChart>

@@ -1,10 +1,8 @@
 "use client";
 
-import { useRouter } from "next/navigation";
-import { MapPin, Calendar as CalendarIcon, Globe, Users } from "lucide-react";
+import { MapPin, Calendar as CalendarIcon } from "lucide-react";
 import { useTinderProfile } from "../TinderProfileProvider";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
-import { Button, ButtonLink } from "@/components/ui/button";
 import { format, intervalToDuration, formatDuration } from "date-fns";
 
 function getGenderDisplay(gender: string) {
@@ -19,15 +17,19 @@ function getGenderDisplay(gender: string) {
 }
 
 /**
- * Profile overview with comprehensive statistics and profile information
+ * Who the profile is and how long it ran. Pages that already show the
+ * headline numbers hide the stats; the hero demo passes its photos in.
  */
-export function ProfileOverview({ className }: { className?: string }) {
-  const { profile, meta, tinderId } = useTinderProfile();
-  const router = useRouter();
-
-  const handleCompare = () => {
-    router.push(`/insights/tinder/${tinderId}/compare`);
-  };
+export function ProfileOverview({
+  className,
+  showStats = true,
+  photos,
+}: {
+  className?: string;
+  showStats?: boolean;
+  photos?: React.ReactNode;
+}) {
+  const { profile, meta } = useTinderProfile();
 
   if (!profile) {
     return <div>Loading...</div>;
@@ -39,34 +41,14 @@ export function ProfileOverview({ className }: { className?: string }) {
 
   return (
     <Card
-      className={`shadow-lg transition-shadow hover:shadow-xl ${className ?? ""}`}
+      className={`gap-5 self-stretch shadow-lg transition-shadow hover:shadow-xl ${className ?? ""}`}
     >
-      <CardHeader className="pb-3">
+      <CardHeader className="pb-0">
         <div className="flex items-start justify-between gap-3">
           <div className="flex-1">
             <h2 className="text-xl font-bold">
               {genderDisplay.text}, {age}
             </h2>
-          </div>
-          <div className="flex gap-2">
-            <ButtonLink
-              variant="outline"
-              size="sm"
-              href={`/directory?view=map&focusProfile=${tinderId}`}
-              className="gap-2"
-            >
-              <Globe className="h-4 w-4" />
-              <span className="hidden sm:inline">View on Map</span>
-            </ButtonLink>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={handleCompare}
-              className="gap-2"
-            >
-              <Users className="h-4 w-4" />
-              <span className="hidden sm:inline">Compare</span>
-            </Button>
           </div>
         </div>
 
@@ -93,46 +75,50 @@ export function ProfileOverview({ className }: { className?: string }) {
         </div>
       </CardHeader>
 
-      <CardContent className="space-y-4">
+      <CardContent className="space-y-5">
+        {photos}
+
         {/* Main Stats - Compact Row */}
-        <div className="grid grid-cols-2 gap-x-4 gap-y-3 sm:gap-x-6 xl:grid-cols-4">
-          <StatItem
-            label="Total Swipes"
-            value={
-              globalMeta
-                ? (
-                    (globalMeta.swipeLikesTotal ?? 0) +
-                    (globalMeta.swipePassesTotal ?? 0)
-                  ).toLocaleString()
-                : "N/A"
-            }
-          />
-          <StatItem
-            label="Matches"
-            value={
-              globalMeta?.matchesTotal != null
-                ? globalMeta.matchesTotal.toLocaleString()
-                : "N/A"
-            }
-          />
-          <StatItem
-            label="Messages Sent"
-            description="Messages sent recorded in Tinder's usage history."
-            value={
-              globalMeta?.messagesSentTotal != null
-                ? globalMeta.messagesSentTotal.toLocaleString()
-                : "N/A"
-            }
-          />
-          <StatItem
-            label="Match Rate"
-            value={
-              globalMeta?.matchRate != null
-                ? `${(globalMeta.matchRate * 100).toFixed(1)}%`
-                : "N/A"
-            }
-          />
-        </div>
+        {showStats && (
+          <div className="grid grid-cols-2 gap-x-4 gap-y-3 sm:gap-x-6 xl:grid-cols-4">
+            <StatItem
+              label="Total Swipes"
+              value={
+                globalMeta
+                  ? (
+                      (globalMeta.swipeLikesTotal ?? 0) +
+                      (globalMeta.swipePassesTotal ?? 0)
+                    ).toLocaleString()
+                  : "N/A"
+              }
+            />
+            <StatItem
+              label="Matches"
+              value={
+                globalMeta?.matchesTotal != null
+                  ? globalMeta.matchesTotal.toLocaleString()
+                  : "N/A"
+              }
+            />
+            <StatItem
+              label="Messages Sent"
+              description="Messages sent recorded in Tinder's usage history."
+              value={
+                globalMeta?.messagesSentTotal != null
+                  ? globalMeta.messagesSentTotal.toLocaleString()
+                  : "N/A"
+              }
+            />
+            <StatItem
+              label="Match Rate"
+              value={
+                globalMeta?.matchRate != null
+                  ? `${(globalMeta.matchRate * 100).toFixed(1)}%`
+                  : "N/A"
+              }
+            />
+          </div>
+        )}
 
         {/* Profile Period - Compact */}
         <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-sm">

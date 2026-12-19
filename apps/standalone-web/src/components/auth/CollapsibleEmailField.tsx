@@ -1,11 +1,11 @@
+import type { UseFormReturn } from "react-hook-form";
+import type { CreateAccount } from "./account-forms";
 import type { ReactNode } from "react";
 import { Input } from "@/components/ui/input";
 import { Field, FieldLabel } from "@/components/ui/form-new";
-import { generateUniqueAnonymousEmail } from "@/lib/utils/auth";
 
 interface CollapsibleEmailFieldProps {
-  email: string;
-  onEmailChange: (email: string) => void;
+  form: UseFormReturn<CreateAccount>;
   showEmailField: boolean;
   onShowEmailFieldChange: (show: boolean) => void;
   disabled?: boolean;
@@ -13,8 +13,7 @@ interface CollapsibleEmailFieldProps {
 }
 
 export function CollapsibleEmailField({
-  email,
-  onEmailChange,
+  form,
   showEmailField,
   onShowEmailFieldChange,
   disabled,
@@ -49,17 +48,30 @@ export function CollapsibleEmailField({
       <Input
         id="email"
         type="email"
-        value={email}
-        onChange={(e) => onEmailChange(e.target.value)}
+        {...form.register("email")}
+        autoComplete="email"
+        aria-invalid={!!form.formState.errors.email}
+        aria-describedby={
+          form.formState.errors.email ? "email-error" : undefined
+        }
         placeholder="your.email@example.com"
         disabled={disabled}
         className="text-sm"
       />
+      {form.formState.errors.email && (
+        <span
+          id="email-error"
+          role="alert"
+          className="text-destructive text-sm"
+        >
+          {form.formState.errors.email.message}
+        </span>
+      )}
       <button
         type="button"
         onClick={() => {
           onShowEmailFieldChange(false);
-          onEmailChange(generateUniqueAnonymousEmail());
+          form.resetField("email", { defaultValue: "" });
         }}
         className="text-muted-foreground text-xs hover:underline"
       >

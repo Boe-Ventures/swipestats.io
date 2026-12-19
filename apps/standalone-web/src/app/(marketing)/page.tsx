@@ -1,26 +1,18 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { withInternalUtm } from "@/lib/cta-links";
-import Image from "next/image";
-import { Figtree } from "next/font/google";
-import {
-  ArrowDownTrayIcon,
-  ArrowUpTrayIcon,
-  CheckIcon,
-} from "@heroicons/react/20/solid";
+import { ArrowRight, Check, Database, Upload } from "lucide-react";
 import { cn } from "@/components/ui/lib/utils";
-import { posts } from "./BlogSection";
-import {
-  Eyebrow,
-  SectionHead,
-  GridBg,
-  marketingButton,
-} from "./_components/marketing-ui";
+import { marketingButton } from "./_components/marketing-ui";
 import { CtaBand } from "./_components/CtaBand";
 import { FaqList } from "./_components/FaqList";
-import { InsightsShowcase } from "./InsightsShowcase";
-import NewsletterCTA from "./NewsletterCTA";
-import { ResearchBanner } from "./ResearchBanner";
+import { HeroDashboard } from "./_components/HeroDashboard";
+import { ProfileCompareBand } from "./_components/ProfileCompareBand";
+import { HomeFunnel } from "./_components/HomeFunnel";
+import { PlusPricingCard } from "./_components/PlusPricingCard";
+import { PublishedWorkGrid } from "./research/PublishedWork";
+// Research banner hidden for now: the hero stays to one message.
+// import { ResearchBanner } from "./ResearchBanner";
 import homepageOg from "@/lib/generated/homepage-og.png";
 import { SWIPESTATS_ORGANIZATION_JSON_LD } from "@/lib/agent-metadata";
 
@@ -58,51 +50,23 @@ export const metadata: Metadata = {
 };
 
 const HOW_TO = "/how-to-request-your-data";
-const UPLOAD = "/upload?provider=tinder";
-const HOMI_LANDING =
-  "https://www.homi.so/?utm_source=swipestats&utm_medium=homepage_about&utm_campaign=creator_crosspromo";
-const HOMI_STORY =
-  "https://www.homi.so/blog/leaving-billion-dollar-startup-for-homi?utm_source=swipestats&utm_medium=homepage_about&utm_campaign=creator_crosspromo";
-
-const homiFigtree = Figtree({
-  subsets: ["latin"],
-  display: "swap",
-  preload: false,
-});
-
-/** Soft rose radial glow. The warm accent from the original home, dialed down. */
-function RoseGlow({ className }: { className?: string }) {
-  return (
-    <div
-      aria-hidden
-      className={cn(
-        "pointer-events-none absolute -z-10 rounded-full blur-3xl [background:radial-gradient(circle,oklch(0.72_0.17_15/0.16),transparent_70%)]",
-        className,
-      )}
-    />
-  );
-}
-
+const UPLOAD = "/upload";
 /* ----------------------------------------------------------------- hero */
 
 function Hero() {
   return (
-    <section className="relative overflow-x-clip pt-16 pb-12">
-      <GridBg />
-      <RoseGlow className="top-[-160px] left-1/2 h-[560px] w-[680px] -translate-x-1/2" />
-      <div className="mx-auto max-w-[1216px] px-6 lg:px-8">
-        <div className="mx-auto max-w-[820px] text-center">
-          <Eyebrow center>Tinder · Hinge · Bumble</Eyebrow>
+    <section className="pt-16 pb-24 max-[720px]:pb-16 sm:pt-[88px]">
+      <div className="mx-auto max-w-[1280px] px-5 md:px-8">
+        <div className="mx-auto flex max-w-[980px] flex-col items-center gap-7 text-center">
+          <p className="ss-label ss-label-rose">Your dating data, as charts</p>
           {/* Backup: render <HeroHeadlineRotating /> here for the rotating
               Tinder/Hinge/Bumble typewriter variant (_components/HeroHeadlineRotating). */}
-          <h1 className="dark:text-foreground mt-5 text-[clamp(40px,6vw,68px)] leading-[1.02] font-bold tracking-[-0.035em] text-balance text-gray-900">
-            Your dating data, finally visualized.
-          </h1>
-          <p className="dark:text-muted-foreground mx-auto mt-[22px] max-w-[600px] text-[clamp(17px,2vw,20px)] leading-[1.6] text-gray-600">
-            Every swipe, match, and message, turned into charts and ranked
-            against 12,000+ anonymous profiles.
+          <h1 className="ss-display">Is it you, or is it the app?</h1>
+          <p className="ss-lede max-w-[600px]">
+            Upload your Tinder, Hinge or Raya export. See every swipe, match and
+            message as charts, and where you rank among people like you.
           </p>
-          <div className="mt-8 flex flex-wrap items-center justify-center gap-3.5">
+          <div className="flex flex-wrap items-center justify-center gap-3">
             <Link
               href={withInternalUtm(UPLOAD, {
                 medium: "homepage_hero",
@@ -111,8 +75,8 @@ function Hero() {
               })}
               className={marketingButton({ variant: "primary", size: "lg" })}
             >
-              Upload data
-              <ArrowUpTrayIcon className="h-4 w-4" />
+              <Upload className="h-4 w-4" aria-hidden />
+              Upload your data
             </Link>
             <Link
               href={withInternalUtm(HOW_TO, {
@@ -122,68 +86,81 @@ function Hero() {
               })}
               className={marketingButton({ variant: "ghost", size: "lg" })}
             >
-              How to request your data →
+              How to request it
             </Link>
           </div>
-          <div className="dark:text-muted-foreground mt-6 flex flex-wrap items-center justify-center gap-x-3 gap-y-2 text-[13.5px] font-medium text-gray-600">
-            <span>Free to upload</span>
-            <span className="h-1 w-1 rounded-full bg-gray-300" />
-            <span>100% anonymous</span>
-            <span className="h-1 w-1 rounded-full bg-gray-300" />
-            <span>No account required</span>
-            <span className="h-1 w-1 rounded-full bg-gray-300" />
-            <span>Open source</span>
-          </div>
+          <ul className="ss-mono text-muted-foreground flex flex-wrap justify-center gap-x-5 gap-y-2 text-[13px]">
+            {[
+              "Free to upload",
+              "100% anonymous",
+              "No account required",
+              "Open source",
+            ].map((item) => (
+              <li key={item} className="flex items-center gap-1.5">
+                <Check className="size-3.5" aria-hidden />
+                {item}
+              </li>
+            ))}
+          </ul>
         </div>
 
-        {/* the real, richer insights showcase, framed as the live demo */}
-        <div className="mt-12">
-          <InsightsShowcase />
-        </div>
-
-        <div className="mt-8 text-center">
-          <Link
-            href={withInternalUtm(UPLOAD, {
-              medium: "homepage_demo",
-              campaign: "upload_data",
-              content: "upload",
-            })}
-            className="dark:text-foreground inline-flex items-center gap-1.5 text-[15px] font-semibold text-gray-900 hover:text-rose-600 dark:hover:text-rose-400"
-          >
-            Get your own SwipeStats
-            <span className="text-rose-600 dark:text-rose-400">→</span>
-          </Link>
+        <div className="mt-14">
+          <HeroDashboard />
         </div>
       </div>
     </section>
   );
 }
 
-/* ----------------------------------------------------------------- logos */
+/* ----------------------------------------------------------------- cited */
 
-function LogoStrip() {
-  const items = [
-    "University of Chicago",
-    "965k+ YouTube views",
-    "APA · peer-reviewed",
-    "Open source",
-  ];
+const cited = [
+  { label: "University of Chicago", href: "/research" },
+  {
+    label: "APA · peer-reviewed",
+    href: "https://psycnet.apa.org/record/2025-41529-001",
+  },
+  {
+    label: "1.2M+ YouTube views",
+    href: "https://www.youtube.com/watch?v=02Ss76rFInw",
+  },
+  {
+    label: "Open source on GitHub",
+    href: "https://github.com/Boe-Ventures/swipestats.io",
+  },
+];
+
+function Cited() {
   return (
-    <section className="dark:border-border dark:bg-background mt-10 border-y border-gray-200 bg-gray-50 py-14">
-      <div className="mx-auto max-w-[1216px] px-6 lg:px-8">
-        <p className="dark:text-muted-foreground mb-7 text-center font-mono text-[12px] tracking-[0.08em] text-gray-500 uppercase">
-          Featured in research, journalism &amp; 965k+ views of content
-        </p>
-        <div className="flex flex-wrap items-center justify-center gap-x-10 gap-y-3">
-          {items.map((label) => (
-            <span
-              key={label}
-              className="dark:text-muted-foreground text-[14.5px] font-semibold text-gray-500"
-            >
-              {label}
-            </span>
-          ))}
-        </div>
+    <section className="border-border border-y">
+      <div className="ss-wrap flex flex-col gap-4 py-7 xl:flex-row xl:items-center xl:gap-12">
+        <p className="ss-label flex-none">Cited and covered</p>
+        <ul className="grid flex-1 gap-x-8 gap-y-3 sm:grid-cols-2 lg:grid-cols-4 xl:flex xl:justify-between">
+          {cited.map(({ label, href }) => {
+            const external = href.startsWith("http");
+            return (
+              <li key={label}>
+                <a
+                  href={href}
+                  {...(external
+                    ? { target: "_blank", rel: "noopener noreferrer" }
+                    : {})}
+                  className="hover:text-primary text-[17px] font-bold tracking-[-0.02em] underline-offset-4 transition-colors hover:underline"
+                >
+                  {label}
+                  {external && (
+                    <span
+                      aria-hidden
+                      className="text-muted-foreground ml-1 text-[13px]"
+                    >
+                      ↗
+                    </span>
+                  )}
+                </a>
+              </li>
+            );
+          })}
+        </ul>
       </div>
     </section>
   );
@@ -191,56 +168,163 @@ function LogoStrip() {
 
 /* ----------------------------------------------------------------- how it works */
 
+const steps = [
+  {
+    title: "Request your data",
+    body: "Ask Tinder or Hinge for your export. It arrives by email in a day or two.",
+  },
+  {
+    title: "Upload anonymously",
+    body: "Name, email and phone are removed in your browser. We only ever see a hashed ID.",
+  },
+  {
+    title: "See your insights",
+    body: "Match rate, response times, ghosting and where you stand in your cohort.",
+  },
+  {
+    title: "Compare and share",
+    body: "Stack up against people like you worldwide, or share a profile with friends.",
+  },
+];
+
 function HowItWorks() {
-  const steps = [
-    {
-      title: "Request your data",
-      body: "Ask Tinder or Hinge for your export. It arrives by email in a day or two.",
-    },
-    {
-      title: "Upload anonymously",
-      body: "Name, email & phone are removed in your browser. We only ever see a hashed ID.",
-    },
-    {
-      title: "See your insights",
-      body: "Match rate, response times, ghosting, and your cohort standing, all visualized.",
-    },
-    {
-      title: "Compare & share",
-      body: "Stack up against demographics worldwide, or share a profile with friends.",
-    },
-  ];
   return (
-    <section
-      id="how-it-works"
-      className="relative overflow-x-clip py-[88px] max-[720px]:py-[60px]"
-    >
-      <RoseGlow className="top-[40px] left-[-160px] h-[440px] w-[440px]" />
-      <div className="relative mx-auto max-w-[1216px] px-6 lg:px-8">
-        <SectionHead
-          center
-          eyebrow="How it works"
-          title="100% anonymous, in four steps"
-          lead="Your data file never hits a server with your name on it. Identifiers are stripped in your browser before anything is uploaded."
-        />
-        <div className="mt-13 grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
-          {steps.map((s, i) => (
-            <div
-              key={s.title}
-              className="flex flex-col items-center text-center"
-            >
-              <div className="grid h-[46px] w-[46px] place-items-center rounded-xl border border-rose-600/15 bg-rose-50 font-mono text-[17px] font-semibold text-rose-600 dark:bg-rose-950/40 dark:text-rose-400">
-                {i + 1}
-              </div>
-              <h3 className="dark:text-foreground mt-[18px] text-[17px] font-bold tracking-[-0.02em] text-gray-900">
-                {s.title}
-              </h3>
-              <p className="dark:text-muted-foreground mt-2 text-[14px] leading-[1.6] text-gray-600">
-                {s.body}
+    <section id="how-it-works" className="ss-ink dark py-28 max-[720px]:py-16">
+      <div className="ss-wrap flex flex-col gap-14">
+        <div className="flex flex-wrap items-end justify-between gap-x-16 gap-y-6">
+          <div className="flex max-w-[720px] flex-col gap-5">
+            <p className="ss-label ss-label-rose">How it works</p>
+            <h2 className="ss-title">Four steps. Your name stays out of it.</h2>
+          </div>
+          <p className="ss-body max-w-[400px]">
+            Your file never reaches a server with your name on it. Identifiers
+            are stripped in your browser before anything is uploaded.
+          </p>
+        </div>
+        <div className="ss-cells grid-cols-1 sm:grid-cols-2 lg:grid-cols-4">
+          {steps.map((step, i) => (
+            <div key={step.title} className="flex min-h-60 flex-col gap-4 p-8">
+              <p className="ss-mono text-primary m-0 text-[44px] font-medium">
+                {String(i + 1).padStart(2, "0")}
               </p>
+              <h3 className="ss-heading">{step.title}</h3>
+              <p className="ss-body">{step.body}</p>
             </div>
           ))}
         </div>
+      </div>
+    </section>
+  );
+}
+
+/* ----------------------------------------------------------------- funnel */
+
+function Funnel() {
+  return (
+    <section id="funnel" className="scroll-mt-24 py-28 max-[720px]:py-16">
+      <div className="ss-wrap grid items-center gap-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)] lg:gap-14">
+        <div className="flex max-w-[440px] flex-col gap-6 lg:sticky lg:top-[30vh] lg:mt-[clamp(162px,19vw,255px)] lg:self-start">
+          <p className="ss-label ss-label-rose">The funnel</p>
+          <h2 className="ss-title">Find where your matches stall.</h2>
+          <p className="ss-body">
+            Your export shows swipes, matches and messages. AI can use your
+            anonymized chats to estimate how many matches turned into dates.
+          </p>
+          <Link
+            href={withInternalUtm(UPLOAD, {
+              medium: "homepage_funnel",
+              campaign: "upload_data",
+              content: "upload",
+            })}
+            className="ss-link"
+          >
+            Build your own funnel →
+          </Link>
+        </div>
+        <div className="w-full max-w-[640px] min-w-0 justify-self-center lg:justify-self-end">
+          <HomeFunnel />
+        </div>
+      </div>
+    </section>
+  );
+}
+
+/* ----------------------------------------------------------------- profile compare */
+
+/* ----------------------------------------------------------------- testimonials */
+
+// Real, linked coverage in place of testimonials: the same sourced cards the
+// Research page shows.
+function InTheNews() {
+  return (
+    <section className="ss-ink dark py-28 max-[720px]:py-16">
+      <div className="ss-wrap flex flex-col gap-12">
+        <div className="flex flex-wrap items-end justify-between gap-x-16 gap-y-6">
+          <div className="flex max-w-[720px] flex-col gap-5">
+            <p className="ss-label ss-label-rose">In the news</p>
+            <h2 className="ss-title">
+              Cited by researchers, journalists and YouTubers.
+            </h2>
+          </div>
+          <Link
+            href={withInternalUtm("/research", {
+              medium: "homepage_press",
+              campaign: "research_datasets",
+              content: "see_all",
+            })}
+            className="ss-link"
+          >
+            How researchers use the data →
+          </Link>
+        </div>
+        <PublishedWorkGrid label={false} />
+      </div>
+    </section>
+  );
+}
+
+/* ------------------------------------------------------------------ pricing */
+
+function Pricing() {
+  return (
+    <section id="pricing" className="scroll-mt-24 py-28 max-[720px]:py-16">
+      <div className="ss-wrap flex flex-col gap-10">
+        <div className="mx-auto flex max-w-[640px] flex-col items-center gap-5 text-center">
+          <p className="ss-label ss-label-rose">Pricing</p>
+          <h2 className="ss-title">Free to start. Plus when you want more.</h2>
+          <p className="ss-body">
+            Your upload and every chart are free, with no account. SwipeStats+
+            adds the comparisons, the rankings and an AI review of your profile.
+          </p>
+        </div>
+
+        <PlusPricingCard />
+
+        <Link
+          href={withInternalUtm("/research", {
+            medium: "homepage_pricing",
+            campaign: "research_datasets",
+            content: "researcher_row",
+          })}
+          className="group border-border bg-card hover:bg-muted mx-auto flex w-full max-w-[1120px] flex-wrap items-center justify-between gap-x-8 gap-y-4 rounded-3xl border px-7 py-[22px] transition-colors"
+        >
+          <span className="flex items-center gap-4">
+            <span className="border-border text-muted-foreground grid size-10 flex-none place-items-center rounded-full border">
+              <Database aria-hidden className="size-[18px]" />
+            </span>
+            <span className="flex flex-col gap-0.5">
+              <span className="text-[17px] font-bold tracking-[-0.01em]">
+                Researcher or journalist?
+              </span>
+              <span className="text-muted-foreground text-[14px]">
+                12,000+ anonymized profiles as datasets, from $99.
+              </span>
+            </span>
+          </span>
+          <span className={marketingButton({ variant: "ghost" })}>
+            Explore research data
+          </span>
+        </Link>
       </div>
     </section>
   );
@@ -251,35 +335,27 @@ function HowItWorks() {
 const faqs = [
   {
     q: "Is my data actually anonymous?",
-    a: "Yes. Your name, email, phone, and username are stripped in your browser before anything is uploaded. Your profile is linked to a hashed anonymous ID, never your real identity. We're fully open source, so you can verify it yourself.",
+    a: "Yes. Your name, email, phone and username are stripped in your browser before anything is uploaded. Your profile is linked to a hashed anonymous ID, never your real identity. We're open source, so you can check for yourself.",
   },
   {
     q: "What kind of insights can I gain?",
-    a: "Your swipe patterns, match rates, response times, ghosting, and exactly how you compare to thousands of others, across your whole dating history. Real behavior, not self-reported guesses.",
+    a: "Your swipe patterns, match rates, response times, ghosting, and how you compare to thousands of others across your whole dating history. Real behavior, not self-reported guesses.",
   },
   {
-    q: "How do I get my data from Tinder or Hinge?",
-    a: "Request a copy of your data from the app. It arrives by email in 24–48 hours. We have a step-by-step guide for each app.",
-  },
-  {
-    q: "How long does it take to get my data?",
-    a: "Usually within 24–48 hours of requesting. Bumble can take up to 30 days. Request it now and leave your email so we can remind you when it lands.",
+    q: "How do I get my data from Tinder, Hinge or Raya?",
+    a: "Request a copy of your data from the app. Tinder and Hinge usually email it within 24–48 hours. Raya is handled manually by their support team and can take days or weeks. Our guide walks through each app.",
   },
   {
     q: "How much of my history can I see?",
     a: "Your entire active history, even if you started back in 2012 when Tinder first launched.",
   },
   {
-    q: "Can I use the data for research or an article?",
-    a: "Yes. Anonymized, aggregated datasets are available for research, journalism, and content. Researchers at the University of Chicago, the APA, and creators with 965k+ views already have.",
-  },
-  {
-    q: "Does it work with Bumble or other apps?",
-    a: "Tinder and Hinge are fully supported today. Bumble support is coming soon, join the waitlist and we'll notify you the moment it's ready.",
+    q: "Does it work with Bumble?",
+    a: "Not yet. Tinder, Hinge and Raya are supported today. Join the Bumble waitlist and we'll tell you the moment it's ready.",
   },
   {
     q: "Can I upload new data later?",
-    a: "Anytime. Every time you upload, you can compare against your own previous data and watch how your dating life changes over time.",
+    a: "Anytime. Each upload can be compared with your previous one, so you can watch your dating life change over time.",
   },
   {
     q: "Does it cost anything?",
@@ -291,242 +367,23 @@ function Faq() {
   return (
     <section
       id="faq"
-      className="relative overflow-x-clip py-[88px] max-[720px]:py-[60px]"
+      className="border-border border-t py-28 max-[720px]:py-16"
     >
-      <RoseGlow className="right-[-140px] bottom-[-120px] h-[460px] w-[460px]" />
-      <div className="relative mx-auto max-w-[1216px] px-6 lg:px-8">
-        <SectionHead center eyebrow="FAQ" title="The honest answers" />
-        <FaqList
-          items={faqs}
-          className="mx-auto mt-9 max-w-[760px] text-left"
-        />
-      </div>
-    </section>
-  );
-}
-
-/* ----------------------------------------------------------------- press */
-
-function Press() {
-  return (
-    <section className="dark:border-border dark:bg-background border-b border-gray-200 bg-gray-50 py-[88px] max-[720px]:py-[60px]">
-      <div className="mx-auto max-w-[1216px] px-6 lg:px-8">
-        <SectionHead
-          center
-          eyebrow="In the press"
-          title="The data the world wrote about"
-          lead="Journalists, researchers, and creators have turned SwipeStats data into stories read by hundreds of thousands."
-        />
-        <div className="mt-12 grid grid-cols-1 gap-5 md:grid-cols-3">
-          {posts.slice(0, 3).map((post) => (
-            <a
-              key={post.id}
-              href={post.href}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="group dark:border-border dark:bg-card flex flex-col overflow-hidden rounded-3xl border border-gray-200 bg-white transition hover:-translate-y-0.5 hover:shadow-[0_2px_6px_oklch(0.2_0.02_286/0.05),0_12px_28px_oklch(0.2_0.02_286/0.08)]"
-            >
-              <div className="dark:border-border dark:bg-muted relative h-44 overflow-hidden border-b border-gray-200 bg-gray-100">
-                <Image
-                  src={post.imageUrl}
-                  alt={post.title}
-                  fill
-                  sizes="(max-width: 768px) 100vw, 33vw"
-                  className="object-cover transition group-hover:scale-[1.03]"
-                />
-              </div>
-              <div className="flex flex-1 flex-col p-6">
-                <span className="font-mono text-[11px] tracking-[0.05em] text-rose-600 uppercase dark:text-rose-400">
-                  {post.category.title}
-                </span>
-                <h3 className="dark:text-foreground mt-2.5 text-[16.5px] leading-[1.3] font-bold tracking-[-0.01em] text-gray-900">
-                  {post.title}
-                </h3>
-                <div className="dark:text-muted-foreground mt-auto flex items-center gap-2 pt-5 text-[12.5px] text-gray-500">
-                  <span className="dark:text-muted-foreground font-medium text-gray-700">
-                    {post.author.name}
-                  </span>
-                  <span className="h-[3px] w-[3px] rounded-full bg-gray-300" />
-                  <span>{post.readTime}</span>
-                </div>
-              </div>
-            </a>
-          ))}
-        </div>
-      </div>
-    </section>
-  );
-}
-
-/* ------------------------------------------------- research (teaser + pricing) */
-
-const pricingTiers = [
-  {
-    name: "Small Sample",
-    price: "$15",
-    desc: "Get started",
-    features: ["10 profiles", "Perfect to test the data model"],
-    popular: false,
-  },
-  {
-    name: "Full package",
-    price: "$50",
-    desc: "Scale your analysis, plus future datasets",
-    features: [
-      "1,000 anonymous profiles",
-      "Access to future datasets",
-      "Analyze at scale",
-      "Direct support",
-    ],
-    popular: true,
-  },
-  {
-    name: "University / Enterprise",
-    price: "$1,500",
-    desc: "Dedicated support & infrastructure",
-    features: [
-      "4k+ profiles",
-      "Licence to distribute to students",
-      "Direct support",
-    ],
-    popular: false,
-  },
-];
-
-function Research() {
-  return (
-    <section className="py-[88px] max-[720px]:py-[60px]">
-      <div className="mx-auto max-w-[1216px] px-6 lg:px-8">
-        {/* researcher hand-off header (genuine two-column split → left-aligned) */}
-        <div className="grid grid-cols-1 items-center gap-8 md:grid-cols-[1fr_auto]">
-          <div>
-            <Eyebrow>For researchers &amp; creators</Eyebrow>
-            <h2 className="dark:text-foreground mt-3.5 text-[clamp(30px,4vw,46px)] leading-[1.06] font-bold tracking-[-0.03em] text-balance text-gray-900">
-              12,000+ anonymized profiles, ready to analyze
-            </h2>
-            <p className="dark:text-muted-foreground mt-4 max-w-[560px] text-[clamp(17px,2vw,20px)] leading-[1.6] text-gray-600">
-              The same data, aggregated and anonymized into a licensable dataset
-              for research, journalism, and content. Used by University of
-              Chicago, APA, and creators with 965k+ views.
-            </p>
-          </div>
-          <Link
-            href={withInternalUtm("/research", {
-              medium: "homepage_research",
-              campaign: "research_datasets",
-              content: "explore",
-            })}
-            className={cn(
-              marketingButton({ variant: "primary", size: "lg" }),
-              "whitespace-nowrap",
-            )}
-          >
-            Explore research →
-          </Link>
-        </div>
-
-        {/* dataset packages, folded in beneath the teaser */}
-        <div className="mt-14 grid grid-cols-1 gap-5 lg:grid-cols-3">
-          {pricingTiers.map((tier) => (
-            <div
-              key={tier.name}
-              className={cn(
-                "dark:bg-card flex flex-col rounded-3xl border bg-white p-7",
-                tier.popular
-                  ? "border-2 border-rose-600 shadow-[0_2px_6px_oklch(0.2_0.02_286/0.05),0_12px_28px_oklch(0.2_0.02_286/0.08)]"
-                  : "dark:border-border border-gray-200",
-              )}
-            >
-              <div className="flex items-center justify-between gap-2.5">
-                <span
-                  className={cn(
-                    "text-[17px] font-bold",
-                    tier.popular && "text-rose-600 dark:text-rose-400",
-                  )}
-                >
-                  {tier.name}
-                </span>
-                {tier.popular && (
-                  <span className="inline-flex items-center rounded-full border border-rose-600/20 bg-rose-50 px-3 py-1 text-[13px] font-semibold text-rose-700 dark:bg-rose-950/40 dark:text-rose-400">
-                    Most popular
-                  </span>
-                )}
-              </div>
-              <p className="dark:text-muted-foreground mt-2 min-h-[38px] text-[13.5px] text-gray-500">
-                {tier.desc}
-              </p>
-              <div className="dark:text-foreground mt-[18px] text-[38px] font-bold tracking-[-0.03em] text-gray-900 tabular-nums">
-                {tier.price}
-              </div>
-              <ul className="mt-5 flex flex-1 flex-col gap-[11px]">
-                {tier.features.map((f) => (
-                  <li
-                    key={f}
-                    className="dark:text-muted-foreground flex gap-2.5 text-[14px] text-gray-700"
-                  >
-                    <CheckIcon className="mt-px h-[18px] w-[18px] flex-none text-rose-600 dark:text-rose-400" />
-                    {f}
-                  </li>
-                ))}
-              </ul>
-              <Link
-                href={withInternalUtm("/research#pricing", {
-                  medium: "homepage_research",
-                  campaign: "research_datasets",
-                  content: "pricing",
-                })}
-                className={cn(
-                  "mt-6 w-full",
-                  marketingButton({
-                    variant: tier.popular ? "primary" : "ghost",
-                  }),
-                )}
-              >
-                {tier.price === "$1,500" ? "Contact us" : "Buy dataset"}
-              </Link>
-            </div>
-          ))}
-        </div>
-        <div className="dark:border-border dark:bg-card mt-8 flex flex-col items-center justify-between gap-4 rounded-2xl border border-gray-200 bg-white px-7 py-5 text-center sm:flex-row sm:text-left">
-          <div>
-            <div className="dark:text-foreground text-[15px] font-bold text-gray-900">
-              Curious about the data model?
-            </div>
-            <div className="dark:text-muted-foreground mt-1 text-[13.5px] text-gray-600">
-              Download one demo profile for free, or explore the open-source
-              code.
-            </div>
-          </div>
-          <div className="flex flex-wrap items-center justify-center gap-4">
-            <Link
-              href="/downloads/swipestats-demo-dataset.jsonl.zip"
-              target="_blank"
-              className={marketingButton({ variant: "ghost" })}
-            >
-              Download demo profile
+      <div className="ss-wrap flex flex-wrap gap-x-24 gap-y-12">
+        <div className="flex max-w-[380px] flex-[1_1_300px] flex-col gap-5">
+          <p className="ss-label ss-label-rose">FAQ</p>
+          <h2 className="ss-title">The honest answers.</h2>
+          <p className="ss-body">
+            Still unsure?{" "}
+            <Link href="/contact" className="ss-link">
+              Talk to us
             </Link>
-            <a
-              href="https://github.com/Boe-Ventures/swipestats.io"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="text-[14px] font-semibold text-rose-600 hover:text-rose-700 dark:text-rose-400 dark:hover:text-rose-400"
-            >
-              Explore the code →
-            </a>
-          </div>
+            .
+          </p>
         </div>
-      </div>
-    </section>
-  );
-}
-
-/* ----------------------------------------------------------------- newsletter */
-
-function Newsletter() {
-  return (
-    <section className="py-[88px] max-[720px]:py-[60px]">
-      <div className="mx-auto max-w-[1216px] px-6 lg:px-8">
-        <NewsletterCTA />
+        <div className="min-w-0 flex-[2_1_520px]">
+          <FaqList items={faqs} />
+        </div>
       </div>
     </section>
   );
@@ -536,14 +393,14 @@ function Newsletter() {
 
 function FinalCta() {
   return (
-    <section className="pb-[88px] max-[720px]:pb-[60px]">
-      <div className="mx-auto max-w-[1216px] px-6 lg:px-8">
+    <section className="pb-28 max-[720px]:pb-16">
+      <div className="ss-wrap">
         <CtaBand
           center
-          glow="bottom-left"
-          eyebrow="Ready to explore?"
-          title="Upload your data today"
-          lead="Turn your Tinder or Hinge export into clear insights in minutes. Free, anonymous, open source."
+          bars
+          eyebrow="Free · No account needed"
+          title="That was a demo. Now see yours."
+          lead="Request your export from Tinder, Hinge or Raya, then upload it here. Your name stays out of it."
           actions={
             <>
               <Link
@@ -554,382 +411,26 @@ function FinalCta() {
                 })}
                 className={marketingButton({ variant: "primary", size: "lg" })}
               >
-                Upload data
-                <ArrowDownTrayIcon className="h-4 w-4" />
+                <Upload className="size-4" aria-hidden />
+                Upload your data
               </Link>
               <Link
-                href={withInternalUtm(HOW_TO, {
+                href={withInternalUtm(`${HOW_TO}#providers`, {
                   medium: "homepage_final",
                   campaign: "upload_data",
                   content: "request_instructions",
                 })}
-                className={marketingButton({ variant: "white", size: "lg" })}
+                className={cn(
+                  marketingButton({ variant: "bare", size: "lg" }),
+                  "border border-white/20 bg-white/5 hover:bg-white/10",
+                )}
               >
-                How to request your data
+                How to get your data
+                <ArrowRight className="size-4" aria-hidden />
               </Link>
             </>
           }
         />
-      </div>
-    </section>
-  );
-}
-
-/* ----------------------------------------------------------------- data request band */
-
-const TINDER_GRAD =
-  "linear-gradient(135deg, oklch(0.68 0.18 35), oklch(0.63 0.21 18))";
-
-function TinderMark({ className }: { className?: string }) {
-  return (
-    <svg viewBox="0 -0.06 35 40.3" fill="currentColor" className={className}>
-      <path d="M10.5 16.25c-.06 0-.1 0-.14-.04-1.36-1.8-1.7-4.9-1.78-6.08-.02-.23-.28-.35-.48-.24C3.9 12.24 0 17.82 0 23.2c0 9.27 6.43 17.04 17.5 17.04 10.37 0 17.5-8 17.5-17.03C35 11.4 26.57 3.58 19.06.04c-.2-.1-.42.07-.4.28.98 6.37-.36 13.28-8.17 15.95z" />
-    </svg>
-  );
-}
-
-type DataRequestProvider = {
-  name: string;
-  href: string;
-  desc: string;
-} & (
-  | {
-      kind: "mark";
-      Mark: typeof TinderMark;
-      badge: { background: string };
-      ink: string;
-    }
-  | {
-      kind: "image";
-      iconImage: string;
-    }
-);
-
-const dataRequestProviders: DataRequestProvider[] = [
-  {
-    kind: "mark",
-    name: "Tinder",
-    href: "https://www.help.tinder.com/hc/en-us/articles/115005626726-How-do-I-request-a-copy-of-my-personal-data",
-    desc: "Easy. Follow the instructions to request your data, wait 1–3 days, and you'll get a link to download your tinder.json. Then come back here.",
-    Mark: TinderMark,
-    badge: { background: TINDER_GRAD },
-    ink: "#fff",
-  },
-  {
-    kind: "image",
-    name: "Bumble",
-    href: "https://bumble.com/en/help/how-can-i-request-my-data-or-retrieve-past-conversations",
-    desc: "A bit more manual and slower. After you submit the request it can take up to 30 days before you hear back.",
-    iconImage: "/images/brand/bumble.jpg",
-  },
-  {
-    kind: "image",
-    name: "Hinge",
-    href: "https://hingeapp.zendesk.com/hc/en-us/articles/360004792234-Data-Requests",
-    desc: "Started inside the app under Account settings. All the steps are in their help article, linked here.",
-    iconImage: "/images/brand/hinge.jpg",
-  },
-];
-
-function DataRequestBand() {
-  return (
-    <section className="pt-[88px] max-[720px]:pt-[60px]">
-      <div className="mx-auto max-w-[1216px] px-6 lg:px-8">
-        {/* dark rose-glow band */}
-        <div className="relative overflow-hidden rounded-[28px] bg-gray-950 px-6 pt-20 pb-44 text-center max-[720px]:pb-40">
-          <RoseGlow className="top-[-160px] left-1/2 h-[520px] w-[680px] -translate-x-1/2" />
-          <div className="relative">
-            <Eyebrow center className="text-rose-500">
-              Get your data
-            </Eyebrow>
-            <h2 className="mx-auto mt-3.5 max-w-[620px] text-[clamp(30px,4vw,46px)] leading-[1.06] font-bold tracking-[-0.03em] text-balance text-white">
-              How to request your data
-            </h2>
-            <p className="dark:text-muted-foreground mx-auto mt-4 max-w-[560px] text-[clamp(17px,2vw,20px)] leading-[1.6] text-gray-400">
-              Requesting your data is easy, but not automatic. You log into your
-              app, fill out a quick form, and wait up to 24 hours. Here&apos;s
-              where to start for each app.
-            </p>
-            <div className="mt-7 flex justify-center">
-              <Link
-                href="#newsletter"
-                className={marketingButton({ variant: "primary", size: "lg" })}
-              >
-                Get a reminder
-              </Link>
-            </div>
-          </div>
-        </div>
-
-        {/* provider cards overlapping the band */}
-        <div className="relative z-10 -mt-32 grid grid-cols-1 gap-x-6 gap-y-14 px-2 max-[720px]:-mt-28 md:grid-cols-3 md:gap-y-6">
-          {dataRequestProviders.map((p) => (
-            <div
-              key={p.name}
-              className="dark:border-border dark:bg-card flex flex-col rounded-2xl border border-gray-200 bg-white shadow-[0_10px_30px_oklch(0.2_0.02_286/0.1),0_30px_60px_oklch(0.2_0.02_286/0.12)]"
-            >
-              <div className="relative flex-1 px-7 pt-14 pb-7">
-                <span
-                  className="absolute -top-7 grid h-14 w-14 place-items-center overflow-hidden rounded-2xl shadow-[0_6px_16px_oklch(0.2_0.02_286/0.22)]"
-                  style={
-                    p.kind === "mark" ? { ...p.badge, color: p.ink } : undefined
-                  }
-                >
-                  {p.kind === "image" ? (
-                    <Image
-                      src={p.iconImage}
-                      alt={`${p.name} logo`}
-                      fill
-                      sizes="56px"
-                      className="object-cover"
-                    />
-                  ) : (
-                    <p.Mark className="h-7 w-7" />
-                  )}
-                </span>
-                <h3 className="dark:text-foreground text-[19px] font-bold tracking-[-0.02em] text-gray-900">
-                  {p.name}
-                </h3>
-                <p className="dark:text-muted-foreground mt-3 text-[14px] leading-[1.6] text-gray-600">
-                  {p.desc}
-                </p>
-              </div>
-              <div className="dark:border-border dark:bg-background rounded-b-2xl border-t border-gray-200 bg-gray-50 px-7 py-4">
-                <a
-                  href={p.href}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="text-[14px] font-semibold text-rose-600 hover:text-rose-700 dark:text-rose-400 dark:hover:text-rose-400"
-                >
-                  Start here →
-                </a>
-              </div>
-            </div>
-          ))}
-        </div>
-      </div>
-    </section>
-  );
-}
-
-/* ----------------------------------------------------------------- testimonials masonry */
-
-const masonryTestimonials = [
-  {
-    body: "The activity charts completely changed how I understand my dating patterns. Being able to see my swipe activity, match rates, and messaging trends over time helped me identify when I'm most successful. The profile directory is a game-changer for comparing yourself to others.",
-    name: "Female, 32",
-    loc: "Berlin, Germany",
-    image: "/images/marketing/testimonials/f37.jpeg",
-  },
-  {
-    body: "The profile comparison tool is brilliant. I can see my Tinder and Hinge profiles side-by-side and track which one performs better. Helped me optimize both apps quickly.",
-    name: "Male, 29",
-    loc: "London, UK",
-    image: "/images/marketing/testimonials/m29.jpeg",
-  },
-  {
-    body: "Browsing the profile directory gave me so many ideas for improving my own profile. Seeing real data from others helped me understand what actually works.",
-    name: "Female, 28",
-    loc: "New York, USA",
-    image: "/images/marketing/testimonials/f34.jpeg",
-  },
-  {
-    body: "The detailed activity charts show exactly when I get the most matches. I adjusted my active hours based on the data and saw immediate improvement.",
-    name: "Male, 26",
-    loc: "Sydney, Australia",
-    image: "/images/marketing/testimonials/m26.jpeg",
-  },
-  {
-    body: "Comparing my stats to the profile directory benchmarks helped me set realistic goals. Now I can see where I stand and what to improve.",
-    name: "Male, 31",
-    loc: "Tirana, Albania",
-    image: "/images/marketing/testimonials/m37.jpeg",
-  },
-  {
-    body: "The insights dashboard breaks down everything: swipe rates, match rates, messaging patterns. Finally I understand what's working and what's not. The time-based analysis is incredibly valuable.",
-    name: "Male, 28",
-    loc: "São Paulo, Brazil",
-    image: "/images/marketing/testimonials/m32.jpeg",
-  },
-  {
-    body: "Love the profile comparison feature. Tested different photo orders across apps and could see which setup got more matches. Made optimization so much easier.",
-    name: "Female, 25",
-    loc: "Cape Town, South Africa",
-    image: "/images/marketing/testimonials/f25.jpeg",
-  },
-];
-
-function TestimonialsMasonry() {
-  return (
-    <section className="relative overflow-x-clip py-[88px] max-[720px]:py-[60px]">
-      <RoseGlow className="top-[-120px] left-[-160px] h-[520px] w-[520px]" />
-      <RoseGlow className="right-[-180px] bottom-[-140px] h-[480px] w-[480px]" />
-      <div className="relative mx-auto max-w-[1216px] px-6 lg:px-8">
-        <SectionHead
-          center
-          eyebrow="Testimonials"
-          title="Worked with thousands of amazing people"
-        />
-        <div className="mt-12 gap-5 sm:columns-2 lg:columns-3 [&>figure]:mb-5 [&>figure]:break-inside-avoid">
-          {masonryTestimonials.map((t) => (
-            <figure
-              key={t.loc}
-              className="dark:border-border dark:bg-card rounded-2xl border border-gray-200 bg-white p-6 shadow-xs"
-            >
-              <blockquote className="dark:text-muted-foreground text-[14.5px] leading-[1.7] text-gray-700">
-                &ldquo;{t.body}&rdquo;
-              </blockquote>
-              <figcaption className="mt-5 flex items-center gap-3">
-                <Image
-                  src={t.image}
-                  alt={t.name}
-                  width={36}
-                  height={36}
-                  className="dark:bg-muted dark:ring-border h-9 w-9 flex-none rounded-full bg-gray-100 object-cover ring-1 ring-gray-200"
-                />
-                <span>
-                  <span className="dark:text-foreground block text-[13.5px] font-semibold text-gray-900">
-                    {t.name}
-                  </span>
-                  <span className="dark:text-muted-foreground block text-[12.5px] text-gray-500">
-                    {t.loc}
-                  </span>
-                </span>
-              </figcaption>
-            </figure>
-          ))}
-        </div>
-      </div>
-    </section>
-  );
-}
-
-/* ----------------------------------------------------------------- about (image card) */
-
-function AboutImage() {
-  return (
-    <section className="dark:border-border dark:bg-background border-y border-gray-200 bg-gray-50 py-[88px] max-[720px]:py-[60px]">
-      <div className="mx-auto max-w-[1216px] px-6 lg:px-8">
-        <div className="grid grid-cols-1 items-center gap-10 lg:grid-cols-2 lg:gap-14">
-          {/* founder image + quote card */}
-          <figure className="relative flex min-h-[440px] flex-col justify-end overflow-hidden rounded-3xl bg-gray-950 p-10 shadow-[0_10px_30px_oklch(0.2_0.02_286/0.1),0_30px_60px_oklch(0.2_0.02_286/0.12)]">
-            <Image
-              src="/images/marketing/founder2.png"
-              alt="Kristian, founder of SwipeStats"
-              fill
-              sizes="(max-width: 1024px) 100vw, 50vw"
-              className="scale-105 object-cover opacity-35 saturate-[0.65]"
-            />
-            <div className="absolute inset-0 bg-linear-to-t from-gray-950/90 via-gray-950/60 to-gray-950/30" />
-            <RoseGlow className="bottom-[-160px] left-[-120px] h-[420px] w-[420px]" />
-            <figure className="relative">
-              <blockquote className="text-[clamp(18px,2.2vw,24px)] leading-[1.4] font-semibold tracking-[-0.01em] text-white">
-                &ldquo;It started as a weekend project born out of curiosity and
-                a love for data. I never imagined it would reach thousands of
-                people worldwide.&rdquo;
-              </blockquote>
-              <figcaption className="mt-5">
-                <div className="font-bold text-white">Kristian Elset Bø</div>
-                <div className="dark:text-muted-foreground mt-0.5 text-[14px] text-gray-400">
-                  Founder of SwipeStats.io
-                </div>
-              </figcaption>
-            </figure>
-          </figure>
-
-          {/* about copy */}
-          <div>
-            <Eyebrow>About SwipeStats</Eyebrow>
-            <h2 className="dark:text-foreground mt-3.5 text-[clamp(30px,4vw,46px)] leading-[1.06] font-bold tracking-[-0.03em] text-balance text-gray-900">
-              Empowering insight through data
-            </h2>
-            <p className="dark:text-muted-foreground mt-5 text-[clamp(17px,2vw,20px)] leading-[1.6] text-gray-600">
-              We believe in the power of data to reveal insights and inspire
-              improvement. SwipeStats lets you visualize and understand your own
-              dating trends, and compare them with demographics worldwide.
-            </p>
-            <p className="dark:text-muted-foreground mt-4 text-[16px] leading-[1.7] text-gray-600">
-              It&apos;s fully open source, built on transparency and community.
-              Anyone can inspect the code, contribute, and help shape the future
-              of data-driven dating insights.
-            </p>
-          </div>
-        </div>
-        <div
-          className={cn(
-            homiFigtree.className,
-            "dark:bg-card relative mt-10 overflow-hidden rounded-[28px] border border-[#B8D9FF] bg-[#F7FBFF] p-5 shadow-[0_16px_42px_oklch(0.45_0.13_255/0.16)] sm:p-6 lg:p-7 dark:border-blue-900",
-          )}
-        >
-          <div className="absolute inset-0 bg-[linear-gradient(120deg,#EAF4FF_0%,#FFFFFF_42%,#F3F9FF_100%)] dark:bg-none" />
-          <div className="relative grid gap-7 lg:grid-cols-[minmax(0,1fr)_430px] lg:items-center">
-            <div className="max-w-[640px]">
-              <div className="dark:bg-card inline-flex items-center gap-3 rounded-full border border-[#CFE3FF] bg-white px-3 py-2 shadow-sm dark:border-blue-900">
-                <Image
-                  src="/images/cross-promo/homi-logo.svg"
-                  alt=""
-                  width={28}
-                  height={28}
-                  className="h-7 w-7"
-                />
-                <span className="text-[13px] font-semibold text-[#2C7FFF] dark:text-blue-400">
-                  From Boe Ventures
-                </span>
-              </div>
-              <h3 className="dark:text-foreground mt-5 max-w-[620px] text-[clamp(30px,4vw,44px)] leading-[1.05] font-semibold text-balance text-[#102A43]">
-                House hunting, but with a memory.
-              </h3>
-              <p className="dark:text-muted-foreground mt-4 max-w-[600px] text-[16px] leading-[1.75] text-[#365B7D]">
-                If SwipeStats helps you make sense of dating data, Homi brings
-                the same clarity to finding a place to live. Save listings,
-                compare tradeoffs, and keep everyone&apos;s notes in one calm
-                workspace.
-              </p>
-              <div className="mt-5 flex flex-wrap gap-2 text-[12px] font-semibold text-[#184B7A] dark:text-blue-200">
-                <span className="dark:bg-card rounded-full bg-white px-3 py-1.5 ring-1 ring-[#CFE3FF] dark:ring-blue-900">
-                  Saved Listings
-                </span>
-                <span className="dark:bg-card rounded-full bg-white px-3 py-1.5 ring-1 ring-[#CFE3FF] dark:ring-blue-900">
-                  Family Notes
-                </span>
-                <span className="dark:bg-card rounded-full bg-white px-3 py-1.5 ring-1 ring-[#CFE3FF] dark:ring-blue-900">
-                  Agent Context
-                </span>
-              </div>
-              <div className="mt-7 flex flex-wrap items-center gap-3">
-                <a
-                  href={HOMI_LANDING}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center justify-center gap-2 rounded-[10px] bg-[#2C7FFF] px-[18px] py-[11px] text-[15px] font-semibold whitespace-nowrap text-white shadow-[0_10px_24px_rgb(44_127_255/0.28)] transition hover:-translate-y-px hover:bg-[#1766DA]"
-                >
-                  Visit Homi →
-                </a>
-                <a
-                  href={HOMI_STORY}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="dark:bg-card inline-flex items-center justify-center rounded-[10px] border border-[#B8D9FF] bg-white px-[18px] py-[11px] text-[15px] font-semibold whitespace-nowrap text-[#184B7A] shadow-sm transition hover:-translate-y-px hover:border-[#7AB7FF] dark:border-blue-900 dark:text-blue-200"
-                >
-                  Why Homi exists →
-                </a>
-              </div>
-            </div>
-
-            <div className="dark:bg-card relative overflow-hidden rounded-[22px] border border-[#CFE3FF] bg-white p-2 shadow-[0_14px_34px_rgb(16_42_67/0.12)] dark:border-blue-900">
-              <Image
-                src="/images/cross-promo/homi-collections.webp"
-                alt="Homi collections workspace preview"
-                width={1600}
-                height={1000}
-                className="aspect-[16/10] w-full rounded-[16px] object-cover object-left-top"
-              />
-              <div className="dark:bg-card/95 absolute right-5 bottom-5 rounded-full border border-[#CFE3FF] bg-white/95 px-3 py-1.5 text-[12px] font-semibold text-[#2C7FFF] shadow-sm backdrop-blur dark:border-blue-900 dark:text-blue-400">
-                Built for buying, renting, and deciding together
-              </div>
-            </div>
-          </div>
-        </div>
       </div>
     </section>
   );
@@ -944,16 +445,14 @@ export default function HomePage() {
           __html: JSON.stringify(SWIPESTATS_ORGANIZATION_JSON_LD),
         }}
       />
-      <ResearchBanner />
+      {/* <ResearchBanner /> */}
       <Hero />
-      <LogoStrip />
+      <Cited />
       <HowItWorks />
-      <DataRequestBand />
-      <Newsletter />
-      <TestimonialsMasonry />
-      <Press />
-      <Research />
-      <AboutImage />
+      <Funnel />
+      <ProfileCompareBand />
+      <InTheNews />
+      <Pricing />
       <Faq />
       <FinalCta />
     </>

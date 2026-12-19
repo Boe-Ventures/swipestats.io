@@ -84,7 +84,7 @@ export function SwipeStatsTooltipContent({
               <div className="flex items-center gap-2">
                 <div
                   className="h-2 w-2 rounded-full"
-                  style={{ backgroundColor: "var(--chart-1)" }}
+                  style={{ backgroundColor: "var(--data-matches)" }}
                 />
                 <span className="text-muted-foreground text-sm">Matches</span>
               </div>
@@ -116,7 +116,7 @@ export function SwipeStatsTooltipContent({
                     <div className="flex items-center gap-2">
                       <div
                         className="h-2 w-2 rounded-full"
-                        style={{ backgroundColor: "var(--chart-2)" }}
+                        style={{ backgroundColor: "var(--data-likes)" }}
                       />
                       <span className="text-muted-foreground text-sm">
                         Right Swipes
@@ -134,7 +134,7 @@ export function SwipeStatsTooltipContent({
                     <div className="flex items-center gap-2">
                       <div
                         className="h-2 w-2 rounded-full"
-                        style={{ backgroundColor: "var(--chart-4)" }}
+                        style={{ backgroundColor: "var(--data-passes)" }}
                       />
                       <span className="text-muted-foreground text-sm">
                         Left Swipes
@@ -155,7 +155,7 @@ export function SwipeStatsTooltipContent({
               <div className="flex items-center gap-2">
                 <div
                   className="h-2 w-2 rounded-full"
-                  style={{ backgroundColor: "var(--chart-3)" }}
+                  style={{ backgroundColor: "var(--data-opens)" }}
                 />
                 <span className="text-muted-foreground text-sm">App Opens</span>
               </div>
@@ -183,7 +183,7 @@ export function SwipeStatsTooltipContent({
                 <div className="flex items-center gap-2">
                   <div
                     className="h-2 w-2 rounded-full"
-                    style={{ backgroundColor: "var(--chart-1)" }}
+                    style={{ backgroundColor: "var(--data-sent)" }}
                   />
                   <span className="text-muted-foreground text-sm">
                     Usage sent
@@ -200,7 +200,7 @@ export function SwipeStatsTooltipContent({
                 <div className="flex items-center gap-2">
                   <div
                     className="h-2 w-2 rounded-full"
-                    style={{ backgroundColor: "var(--chart-2)" }}
+                    style={{ backgroundColor: "var(--data-received)" }}
                   />
                   <span className="text-muted-foreground text-sm">
                     Usage received

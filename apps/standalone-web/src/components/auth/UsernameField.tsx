@@ -1,18 +1,18 @@
+import type { UseFormReturn } from "react-hook-form";
+import type { CreateAccount } from "./account-forms";
 import { Loader2, CheckCircle2, XCircle } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Field, FieldLabel } from "@/components/ui/form-new";
 
 interface UsernameFieldProps {
-  username: string;
-  onUsernameChange: (username: string) => void;
+  form: UseFormReturn<CreateAccount>;
   disabled?: boolean;
   isChecking: boolean;
   isAvailable: boolean | null;
 }
 
 export function UsernameField({
-  username,
-  onUsernameChange,
+  form,
   disabled,
   isChecking,
   isAvailable,
@@ -30,7 +30,9 @@ export function UsernameField({
         {!isChecking && isAvailable === false && (
           <span className="text-destructive flex items-center gap-1 text-xs">
             <XCircle className="h-3 w-3" />
-            {username.includes("@") ? "@ symbols not allowed" : "Not available"}
+            {form.watch("username").includes("@")
+              ? "@ symbols not allowed"
+              : "Not available"}
           </span>
         )}
         {!isChecking && isAvailable === true && (
@@ -43,8 +45,12 @@ export function UsernameField({
       <Input
         id="username"
         type="text"
-        value={username}
-        onChange={(e) => onUsernameChange(e.target.value)}
+        {...form.register("username")}
+        autoComplete="username"
+        aria-invalid={!!form.formState.errors.username || isAvailable === false}
+        aria-describedby={
+          form.formState.errors.username ? "username-error" : undefined
+        }
         required
         minLength={3}
         maxLength={32}
@@ -52,7 +58,6 @@ export function UsernameField({
         title="Username cannot contain @ symbols"
         placeholder="cooluser123"
         disabled={disabled}
-        aria-invalid={isAvailable === false}
         className={
           isAvailable === false
             ? "border-destructive focus-visible:ring-destructive"
@@ -61,6 +66,15 @@ export function UsernameField({
               : ""
         }
       />
+      {form.formState.errors.username && (
+        <span
+          id="username-error"
+          role="alert"
+          className="text-destructive text-sm"
+        >
+          {form.formState.errors.username.message}
+        </span>
+      )}
     </Field>
   );
 }

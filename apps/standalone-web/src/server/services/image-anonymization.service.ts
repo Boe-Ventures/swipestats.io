@@ -1,17 +1,22 @@
-import type { FaceDetector } from "@tensorflow-models/face-detection";
+import type { MediaPipeFaceDetectorTfjs } from "@tensorflow-models/face-detection/dist/tfjs/detector";
 import sharp from "sharp";
+
+import type { FaceModel, RunFaceModel } from "@/lib/face-blur/detect-faces";
+import { detectFaces, facesFromDetections } from "@/lib/face-blur/detect-faces";
+import type { FaceBox } from "@/lib/face-blur/geometry";
+import {
+  distinctFaces,
+  faceBlurPlan,
+  normalizedFaceBox,
+  softPatchMaskSvg,
+} from "@/lib/face-blur/geometry";
 
 const MAX_INPUT_BYTES = 20_000_000;
 const MAX_INPUT_PIXELS = 40_000_000;
 const MAX_OUTPUT_DIMENSION = 2048;
 const MAX_FACES = 20;
 
-export interface ImageFaceBox {
-  x: number;
-  y: number;
-  width: number;
-  height: number;
-}
+export type ImageFaceBox = FaceBox;
 
 export interface ImageAnonymizationResult {
   buffer: Buffer;
@@ -34,28 +39,25 @@ interface ImageAnonymizationOptions {
   maxDimension?: number;
 }
 
-let detectorPromise: Map<"short" | "full", Promise<FaceDetector>> | undefined;
+let detectorPromise:
+  | Map<FaceModel, Promise<MediaPipeFaceDetectorTfjs>>
+  | undefined;
 
-async function faceDetector(modelType: "short" | "full") {
+async function faceDetector(modelType: FaceModel) {
   detectorPromise ??= new Map();
   let promise = detectorPromise.get(modelType);
   if (!promise) {
     promise = (async () => {
       const tf = await import("@tensorflow/tfjs-core");
       await import("@tensorflow/tfjs-backend-cpu");
-      const faceDetection = await import("@tensorflow-models/face-detection");
+      // The tfjs detector itself, for `detectFaces`, which keeps the score.
+      const { load } =
+        await import("@tensorflow-models/face-detection/dist/tfjs/detector");
 
       await tf.setBackend("cpu");
       await tf.ready();
 
-      return faceDetection.createDetector(
-        faceDetection.SupportedModels.MediaPipeFaceDetector,
-        {
-          runtime: "tfjs",
-          modelType,
-          maxFaces: MAX_FACES,
-        },
-      );
+      return load({ runtime: "tfjs", modelType, maxFaces: MAX_FACES });
     })();
     detectorPromise.set(modelType, promise);
   }
@@ -63,56 +65,31 @@ async function faceDetector(modelType: "short" | "full") {
   return promise;
 }
 
-async function detectImageFacesWithModel(
+/** Runs one model on the whole RGB image, or on a region cut from it. */
+function rgbModelRunner(
   rgb: Uint8Array,
   width: number,
   height: number,
-  modelType: "short" | "full",
-): Promise<ImageFaceBox[]> {
-  const tf = await import("@tensorflow/tfjs-core");
-  const detector = await faceDetector(modelType);
-  const input = tf.tensor3d(rgb, [height, width, 3], "int32");
-
-  try {
-    const faces = await detector.estimateFaces(input, {
-      flipHorizontal: false,
-    });
-
-    return faces.map(({ box }) => ({
-      x: box.xMin,
-      y: box.yMin,
-      width: box.width,
-      height: box.height,
-    }));
-  } finally {
-    input.dispose();
-  }
-}
-
-function intersectionOverUnion(a: ImageFaceBox, b: ImageFaceBox) {
-  const intersectionWidth = Math.max(
-    0,
-    Math.min(a.x + a.width, b.x + b.width) - Math.max(a.x, b.x),
-  );
-  const intersectionHeight = Math.max(
-    0,
-    Math.min(a.y + a.height, b.y + b.height) - Math.max(a.y, b.y),
-  );
-  const intersection = intersectionWidth * intersectionHeight;
-  const union = a.width * a.height + b.width * b.height - intersection;
-  return union > 0 ? intersection / union : 0;
-}
-
-function distinctFaces(faces: ImageFaceBox[]) {
-  return faces.reduce<ImageFaceBox[]>((result, face) => {
-    if (
-      result.some((candidate) => intersectionOverUnion(candidate, face) > 0.35)
-    ) {
-      return result;
+): RunFaceModel {
+  return async (model, region) => {
+    const pixels = region
+      ? await sharp(rgb, { raw: { width, height, channels: 3 } })
+          .extract(region)
+          .raw()
+          .toBuffer()
+      : rgb;
+    const inputWidth = region?.width ?? width;
+    const inputHeight = region?.height ?? height;
+    const tf = await import("@tensorflow/tfjs-core");
+    const detector = await faceDetector(model);
+    const input = tf.tensor3d(pixels, [inputHeight, inputWidth, 3], "int32");
+    try {
+      const detections = await detector.detectFaces(input, false);
+      return facesFromDetections(detections, inputWidth, inputHeight);
+    } finally {
+      input.dispose();
     }
-    result.push(face);
-    return result;
-  }, []);
+  };
 }
 
 function mapRotatedFace(
@@ -127,6 +104,7 @@ function mapRotatedFace(
       y: originalHeight - face.x - face.width,
       width: face.height,
       height: face.width,
+      score: face.score,
     };
   }
   if (angle === 180) {
@@ -135,6 +113,7 @@ function mapRotatedFace(
       y: originalHeight - face.y - face.height,
       width: face.width,
       height: face.height,
+      score: face.score,
     };
   }
   return {
@@ -142,6 +121,7 @@ function mapRotatedFace(
     y: face.x,
     width: face.height,
     height: face.width,
+    score: face.score,
   };
 }
 
@@ -157,103 +137,29 @@ async function rotatedRgb(
     .toBuffer({ resolveWithObject: true });
 }
 
-export function imageDetectionTiles(width: number, height: number) {
-  if (width < 768 || height < 768) return [];
-
-  const tileWidth = Math.ceil(width * 0.32);
-  const tileHeight = Math.ceil(height * 0.32);
-  const horizontalTravel = width - tileWidth;
-  const verticalTravel = height - tileHeight;
-  const leftOffsets = [
-    0,
-    Math.round(horizontalTravel / 3),
-    Math.round((horizontalTravel * 2) / 3),
-    horizontalTravel,
-  ];
-  const topOffsets = [
-    0,
-    Math.round(verticalTravel / 3),
-    Math.round((verticalTravel * 2) / 3),
-    verticalTravel,
-  ];
-
-  return topOffsets.flatMap((top) =>
-    leftOffsets.map((left) => ({
-      left,
-      top,
-      width: tileWidth,
-      height: tileHeight,
-    })),
-  );
-}
-
-async function tiledFaces(
-  rgb: Uint8Array,
-  width: number,
-  height: number,
-): Promise<ImageFaceBox[]> {
-  const tiles = imageDetectionTiles(width, height);
-  if (tiles.length === 0) return [];
-
-  const image = sharp(rgb, { raw: { width, height, channels: 3 } });
-  const faces: ImageFaceBox[] = [];
-
-  for (const { left, top, width: tileWidth, height: tileHeight } of tiles) {
-    const tile = await image
-      .clone()
-      .extract({ left, top, width: tileWidth, height: tileHeight })
-      .raw()
-      .toBuffer();
-    const tileFaces = [
-      ...(await detectImageFacesWithModel(
-        tile,
-        tileWidth,
-        tileHeight,
-        "short",
-      )),
-      ...(await detectImageFacesWithModel(tile, tileWidth, tileHeight, "full")),
-    ];
-    faces.push(
-      ...tileFaces.map((face) => ({
-        ...face,
-        x: face.x + left,
-        y: face.y + top,
-      })),
-    );
-  }
-
-  return faces;
-}
-
 export async function detectImageFaces(
   rgb: Uint8Array,
   width: number,
   height: number,
 ): Promise<ImageFaceBox[]> {
-  const primaryFaces = distinctFaces([
-    ...(await detectImageFacesWithModel(rgb, width, height, "full")),
-    ...(await detectImageFacesWithModel(rgb, width, height, "short")),
-    ...(await tiledFaces(rgb, width, height)),
-  ]);
+  const primaryFaces = await detectFaces(
+    width,
+    height,
+    rgbModelRunner(rgb, width, height),
+  );
   if (primaryFaces.length > 0) return primaryFaces;
+
+  // Nothing found: try the photo turned on its side or upside down.
 
   const rotatedFaces: ImageFaceBox[] = [];
   for (const angle of [90, 180, 270] as const) {
     const rotated = await rotatedRgb(rgb, width, height, angle);
-    const faces = [
-      ...(await detectImageFacesWithModel(
-        rotated.data,
-        rotated.info.width,
-        rotated.info.height,
-        "full",
-      )),
-      ...(await detectImageFacesWithModel(
-        rotated.data,
-        rotated.info.width,
-        rotated.info.height,
-        "short",
-      )),
-    ];
+    const run = rgbModelRunner(
+      rotated.data,
+      rotated.info.width,
+      rotated.info.height,
+    );
+    const faces = [...(await run("full")), ...(await run("short"))];
     rotatedFaces.push(
       ...faces.map((face) => mapRotatedFace(face, angle, width, height)),
     );
@@ -261,45 +167,6 @@ export async function detectImageFaces(
   }
 
   return distinctFaces(rotatedFaces);
-}
-
-function expandedFaceBox(
-  face: ImageFaceBox,
-  imageWidth: number,
-  imageHeight: number,
-) {
-  const horizontalMargin = face.width * 0.4;
-  const verticalMargin = face.height * 0.5;
-  const left = Math.max(0, Math.floor(face.x - horizontalMargin));
-  const top = Math.max(0, Math.floor(face.y - verticalMargin));
-  const right = Math.min(
-    imageWidth,
-    Math.ceil(face.x + face.width + horizontalMargin),
-  );
-  const bottom = Math.min(
-    imageHeight,
-    Math.ceil(face.y + face.height + verticalMargin),
-  );
-
-  return {
-    left,
-    top,
-    width: Math.max(1, right - left),
-    height: Math.max(1, bottom - top),
-  };
-}
-
-function normalizedFaceBox(
-  face: ImageFaceBox,
-  imageWidth: number,
-  imageHeight: number,
-) {
-  const x = Math.max(0, Math.min(imageWidth - 1, face.x));
-  const y = Math.max(0, Math.min(imageHeight - 1, face.y));
-  const width = Math.max(1, Math.min(imageWidth - x, face.width));
-  const height = Math.max(1, Math.min(imageHeight - y, face.height));
-
-  return { x, y, width, height };
 }
 
 export async function anonymizeImageBuffer(
@@ -354,19 +221,46 @@ export async function anonymizeImageBuffer(
 
   const overlays = await Promise.all(
     faces.map(async (face) => {
-      const region = expandedFaceBox(face, width, height);
-      const sigma = Math.max(
-        18,
-        Math.min(100, Math.min(region.width, region.height) * 0.22),
+      // A soft, rounded patch instead of a hard rectangle. The geometry is
+      // shared with the browser blur in `@/lib/face-blur/geometry`.
+      const { region, patch, sigma, feather } = faceBlurPlan(
+        face,
+        width,
+        height,
       );
-      const input = await baseImage
+      const blurred = await baseImage
         .clone()
-        .extract(region)
+        .extract(patch)
         .blur(sigma)
+        .raw()
+        .toBuffer({ resolveWithObject: true });
+      const mask = await sharp(
+        Buffer.from(
+          softPatchMaskSvg(
+            patch.width,
+            patch.height,
+            region.left - patch.left,
+            region.top - patch.top,
+            region.width,
+            region.height,
+            feather,
+          ),
+        ),
+      )
+        .resize(patch.width, patch.height)
+        .extractChannel(0)
+        .raw()
+        .toBuffer();
+      // Sharp applies removeAlpha at the end of a pipeline, so join the mask
+      // onto the 3-channel patch directly.
+      const input = await sharp(blurred.data, { raw: blurred.info })
+        .joinChannel(mask, {
+          raw: { width: patch.width, height: patch.height, channels: 1 },
+        })
         .png()
         .toBuffer();
 
-      return { input, left: region.left, top: region.top };
+      return { input, left: patch.left, top: patch.top };
     }),
   );
 

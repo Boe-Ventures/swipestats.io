@@ -950,9 +950,10 @@ export const mediaTable = pgTable(
     caption: t.text(),
     url: t.text().notNull(),
     originalUrl: t.text(),
-    // Admin-only derivative used by SwipeRank review. The original media row
-    // remains the source of truth and public leaderboard payloads expose
-    // neither URL.
+    // Face-blurred derivative made for SwipeRank review. The original media
+    // row remains the source of truth. Public leaderboard payloads expose
+    // neither URL; profile.getMedia shares this one once review approved it,
+    // so insights pages can show blurred photos instead of originals.
     swipeRankAnonymizedUrl: t.text(),
     swipeRankAnonymizedAt: t.timestamp(),
     swipeRankAnonymizationModel: t.text(),

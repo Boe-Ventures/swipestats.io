@@ -229,7 +229,7 @@ export function TinderInsightsFunnelSVG({
     stages.push({
       id: "no-match-record",
       value: noMatchRecordTotal,
-      label: "no match record",
+      label: "no match shown",
       labelPosition: "right",
       x: noMatchRecordX,
       y: row2Y,
@@ -249,7 +249,7 @@ export function TinderInsightsFunnelSVG({
   stages.push({
     id: "chats",
     value: globalMeta.conversationsWithMessages ?? 0,
-    label: "messaged records",
+    label: "messages",
     labelPosition: "left",
     x: chatsX,
     y: row3Y,
@@ -262,7 +262,7 @@ export function TinderInsightsFunnelSVG({
     stages.push({
       id: "no-message-record",
       value: noMessageRecordTotal,
-      label: "no message record",
+      label: "no messages",
       labelPosition: "right",
       x: noMessageRecordX,
       y: row3Y,
@@ -341,10 +341,10 @@ export function TinderInsightsFunnelSVG({
         style={{ maxHeight: "1200px", fontVariantNumeric: "tabular-nums" }}
       >
         <desc>
-          A funnel visualization of exported Tinder activity from{" "}
-          {combinedSwipesTotal.toLocaleString()} total swipes through match and
-          message records. Off-path totals show aggregate records absent from
-          the next exported stage.
+          Your Tinder export shows {combinedSwipesTotal.toLocaleString()}{" "}
+          swipes, {globalMeta.matchesTotal.toLocaleString()} matches and{" "}
+          {globalMeta.conversationsWithMessages.toLocaleString()} matches with
+          messages.
         </desc>
 
         <defs>
