@@ -27,7 +27,11 @@
   --secondary: oklch(0.97 0.01 280);
   --secondary-foreground: oklch(0.2 0.015 285.885);
   --muted: oklch(0.967 0.001 286.375);
-  --muted-foreground: oklch(0.552 0.016 285.938);
+  --brand-50: var(--color-rose-50);
+  --brand-100: var(--color-rose-100);
+  --brand-500: var(--color-rose-500);
+  --brand-700: var(--color-rose-700);
+  --muted-foreground: oklch(0.442 0.017 285.8);
   --accent: oklch(0.967 0.001 286.375);
   --accent-foreground: oklch(0.21 0.006 285.885);
   --destructive: oklch(0.577 0.245 0); /* red-600 #dc2626 */
@@ -68,6 +72,9 @@
   --secondary: oklch(0.25 0.02 280);
   --secondary-foreground: oklch(0.95 0.01 0);
   --muted: oklch(0.274 0.006 286.033);
+  --brand-50: var(--color-rose-950);
+  --brand-100: var(--color-rose-900);
+  --brand-700: var(--color-rose-300);
   --muted-foreground: oklch(0.705 0.015 286.067);
   --accent: oklch(0.274 0.006 286.033);
   --accent-foreground: oklch(0.985 0 0);
@@ -128,6 +135,15 @@
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
   --radius-xl: calc(var(--radius) + 4px);
+  --radius-control: var(--radius-md);
+  --radius-panel: var(--radius-xl);
+  --radius-chip: calc(infinity * 1px);
+  --text-2xs: 0.6875rem;
+  --text-2xs--line-height: 1rem;
+  --color-brand-50: var(--brand-50);
+  --color-brand-100: var(--brand-100);
+  --color-brand-500: var(--brand-500);
+  --color-brand-700: var(--brand-700);
   --color-sidebar: var(--sidebar);
   --color-sidebar-foreground: var(--sidebar-foreground);
   --color-sidebar-primary: var(--sidebar-primary);
@@ -367,4 +383,11 @@
   --animate-pulse-speak: pulse-speak 1.2s ease-in-out infinite;
   --animate-pulse-think: pulse-think 2s ease-in-out infinite;
   --animate-spin-slow: spin-slow 3s linear infinite;
+}
+
+/* Prevent focus zoom on touch screens, including tablets. */
+@media screen and (max-width: 63.999rem), screen and (pointer: coarse) {
+  :where(input, select, textarea):not([data-variant="hero"]) {
+    font-size: 16px;
+  }
 }

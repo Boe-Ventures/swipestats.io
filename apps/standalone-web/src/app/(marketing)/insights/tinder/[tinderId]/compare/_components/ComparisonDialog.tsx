@@ -97,7 +97,6 @@ export function ComparisonDialog() {
       open={open}
       onOpenChange={setOpen}
       size="xl"
-      scrollable
     >
       {isLoading ? (
         <div className="flex items-center justify-center py-16">

@@ -6,6 +6,7 @@ import { Check } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
+  DialogBody,
   DialogContent,
   DialogDescription,
   DialogFooter,
@@ -43,7 +44,7 @@ export function PhotoGalleryDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="flex max-h-[90vh] max-w-4xl flex-col overflow-hidden">
+      <DialogContent size="xl">
         <DialogHeader>
           <DialogTitle>Choose photos</DialogTitle>
           <DialogDescription>
@@ -51,7 +52,7 @@ export function PhotoGalleryDialog({
             selected.
           </DialogDescription>
         </DialogHeader>
-        <div className="-mr-2 grid flex-1 gap-3 overflow-y-auto pr-2 sm:grid-cols-3 md:grid-cols-4">
+        <DialogBody className="grid content-start gap-3 sm:grid-cols-3 md:grid-cols-4">
           {photos.map((photo) => {
             const isSelected = selectedPhotos.includes(photo.id);
             const order = selectedPhotos.indexOf(photo.id) + 1;
@@ -100,7 +101,7 @@ export function PhotoGalleryDialog({
               </button>
             );
           })}
-        </div>
+        </DialogBody>
         <DialogFooter className="flex-row items-center justify-between sm:justify-between">
           <span className="text-muted-foreground text-sm">
             {selectedPhotos.length}/{maxSelectable} selected

@@ -220,7 +220,6 @@ export function PhotoLibraryDialog({
         open={open}
         onOpenChange={onOpenChange}
         size="xl"
-        scrollable
       >
         {/* Toolbar */}
         <div className="flex flex-wrap items-center justify-between gap-2 py-2">

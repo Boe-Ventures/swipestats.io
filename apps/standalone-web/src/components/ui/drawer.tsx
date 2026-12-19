@@ -1,43 +1,48 @@
 "use client";
 
 import type * as React from "react";
-import { Drawer as DrawerPrimitive } from "vaul";
+import { Drawer as DrawerPrimitive } from "@base-ui/react/drawer";
 
 import { cn } from "./lib/utils";
 
-function Drawer({
-  ...props
-}: React.ComponentProps<typeof DrawerPrimitive.Root>) {
-  return <DrawerPrimitive.Root data-slot="drawer" {...props} />;
+/**
+ * A bottom sheet, built on Base UI's Drawer so it shares one layering system
+ * with every menu, select and popover in this package: a popup opened inside
+ * a sheet stacks above it and takes taps like anywhere else.
+ *
+ * Swipe down to dismiss. Pass `snapPoints` to rest at more than one height.
+ */
+function Drawer({ ...props }: DrawerPrimitive.Root.Props) {
+  return <DrawerPrimitive.Root {...props} />;
 }
 
-function DrawerTrigger({
-  ...props
-}: React.ComponentProps<typeof DrawerPrimitive.Trigger>) {
+function DrawerTrigger({ ...props }: DrawerPrimitive.Trigger.Props) {
   return <DrawerPrimitive.Trigger data-slot="drawer-trigger" {...props} />;
 }
 
-function DrawerPortal({
-  ...props
-}: React.ComponentProps<typeof DrawerPrimitive.Portal>) {
+function DrawerPortal({ ...props }: DrawerPrimitive.Portal.Props) {
   return <DrawerPrimitive.Portal data-slot="drawer-portal" {...props} />;
 }
 
-function DrawerClose({
-  ...props
-}: React.ComponentProps<typeof DrawerPrimitive.Close>) {
+function DrawerClose({ ...props }: DrawerPrimitive.Close.Props) {
   return <DrawerPrimitive.Close data-slot="drawer-close" {...props} />;
 }
+
+// One motion for the sheet and its backdrop, the curve Base UI's own demos
+// use. Swiping follows the finger; a release takes as long as the flick says.
+const SHEET_MOTION =
+  "duration-[450ms] ease-[cubic-bezier(0.32,0.72,0,1)] data-swiping:duration-0 data-ending-style:duration-[calc(var(--drawer-swipe-strength,1)*400ms)]";
 
 function DrawerOverlay({
   className,
   ...props
-}: React.ComponentProps<typeof DrawerPrimitive.Overlay>) {
+}: DrawerPrimitive.Backdrop.Props) {
   return (
-    <DrawerPrimitive.Overlay
+    <DrawerPrimitive.Backdrop
       data-slot="drawer-overlay"
       className={cn(
-        "data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 fixed inset-0 z-50 bg-black/50",
+        "fixed inset-0 z-50 min-h-dvh bg-black/40 opacity-[calc(1-var(--drawer-swipe-progress,0))] transition-opacity data-ending-style:opacity-0 data-starting-style:opacity-0",
+        SHEET_MOTION,
         className,
       )}
       {...props}
@@ -48,35 +53,50 @@ function DrawerOverlay({
 function DrawerContent({
   className,
   children,
-  scrollable = false,
+  dimmed = true,
+  keepMounted = false,
   ...props
-}: React.ComponentProps<typeof DrawerPrimitive.Content> & {
-  scrollable?: boolean;
+}: DrawerPrimitive.Popup.Props & {
+  className?: string;
+  children?: React.ReactNode;
+  /** Dim the page behind. Off while a non-modal sheet rests beside it. */
+  dimmed?: boolean;
+  /** Keep the content rendered while closed: instant to reopen, scroll kept. */
+  keepMounted?: boolean;
 }) {
   return (
-    <DrawerPortal data-slot="drawer-portal">
-      <DrawerOverlay />
-      <DrawerPrimitive.Content
-        data-slot="drawer-content"
-        className={cn(
-          "group/drawer-content bg-background fixed z-50 flex flex-col",
-          // Use consistent height approach like the working vaul example
-          scrollable ? "h-[90dvh] max-h-[90dvh]" : "h-auto",
-          "data-[vaul-drawer-direction=top]:inset-x-0 data-[vaul-drawer-direction=top]:top-0 data-[vaul-drawer-direction=top]:mb-24 data-[vaul-drawer-direction=top]:rounded-b-lg data-[vaul-drawer-direction=top]:border-b",
-          "data-[vaul-drawer-direction=bottom]:inset-x-0 data-[vaul-drawer-direction=bottom]:bottom-0 data-[vaul-drawer-direction=bottom]:mt-24 data-[vaul-drawer-direction=bottom]:rounded-t-lg data-[vaul-drawer-direction=bottom]:border-t",
-          "data-[vaul-drawer-direction=right]:inset-y-0 data-[vaul-drawer-direction=right]:right-0 data-[vaul-drawer-direction=right]:w-3/4 data-[vaul-drawer-direction=right]:border-l data-[vaul-drawer-direction=right]:sm:max-w-sm",
-          "data-[vaul-drawer-direction=left]:inset-y-0 data-[vaul-drawer-direction=left]:left-0 data-[vaul-drawer-direction=left]:w-3/4 data-[vaul-drawer-direction=left]:border-r data-[vaul-drawer-direction=left]:sm:max-w-sm",
-          className,
-        )}
-        {...props}
-      >
-        <div className="bg-muted mx-auto mt-4 hidden h-2 w-[100px] shrink-0 rounded-full group-data-[vaul-drawer-direction=bottom]/drawer-content:block" />
-        {scrollable ? (
-          <div className="flex-1 overflow-y-auto">{children}</div>
-        ) : (
-          children
-        )}
-      </DrawerPrimitive.Content>
+    <DrawerPortal keepMounted={keepMounted}>
+      {/* Always mounted, so dimming fades in and out with the sheet. */}
+      <DrawerOverlay
+        className={cn(!dimmed && "pointer-events-none opacity-0")}
+      />
+      {/* The viewport passes taps through; only the sheet takes them. A
+          modal sheet's backdrop still catches presses outside it. */}
+      <DrawerPrimitive.Viewport className="pointer-events-none fixed inset-0 z-50 flex items-end justify-center">
+        <DrawerPrimitive.Popup
+          data-slot="drawer-content"
+          className={cn(
+            "group/drawer-content bg-background text-foreground pointer-events-auto relative flex max-h-[calc(100dvh-2.5rem)] w-full touch-none flex-col rounded-t-xl border-t outline-none",
+            // Resting height and the drag both move the sheet; the bottom
+            // padding shrinks its content by the same amount, so a footer
+            // (a composer) stays on screen at a lower snap point and above
+            // the software keyboard.
+            "[transform:translateY(calc(var(--drawer-snap-point-offset,0px)+var(--drawer-swipe-movement-y,0px)))] [padding-bottom:calc(max(0px,var(--drawer-snap-point-offset,0px)+var(--drawer-swipe-movement-y,0px))+var(--drawer-keyboard-inset,0px)+var(--drawer-padding-bottom,0px)+env(safe-area-inset-bottom))]",
+            "transition-[transform,padding] data-ending-style:[transform:translateY(100%)] data-starting-style:[transform:translateY(100%)] data-swiping:select-none",
+            // Fill the gap if the sheet is pulled past its top.
+            "after:bg-background after:pointer-events-none after:absolute after:inset-x-0 after:top-full after:h-12 after:content-['']",
+            SHEET_MOTION,
+            className,
+          )}
+          {...props}
+        >
+          <div
+            aria-hidden
+            className="bg-muted-foreground/25 mx-auto mt-2.5 mb-1 h-1.5 w-12 shrink-0 rounded-full"
+          />
+          {children}
+        </DrawerPrimitive.Popup>
+      </DrawerPrimitive.Viewport>
     </DrawerPortal>
   );
 }
@@ -85,10 +105,7 @@ function DrawerHeader({ className, ...props }: React.ComponentProps<"div">) {
   return (
     <div
       data-slot="drawer-header"
-      className={cn(
-        "flex flex-col gap-0.5 p-4 group-data-[vaul-drawer-direction=bottom]/drawer-content:text-center group-data-[vaul-drawer-direction=top]/drawer-content:text-center md:gap-1.5 md:text-left",
-        className,
-      )}
+      className={cn("flex flex-col gap-1.5 py-4", className)}
       {...props}
     />
   );
@@ -98,23 +115,17 @@ function DrawerFooter({ className, ...props }: React.ComponentProps<"div">) {
   return (
     <div
       data-slot="drawer-footer"
-      className={cn(
-        "mt-auto flex flex-row justify-end gap-3 px-1 py-4",
-        className,
-      )}
+      className={cn("mt-auto flex flex-row justify-end gap-3 py-4", className)}
       {...props}
     />
   );
 }
 
-function DrawerTitle({
-  className,
-  ...props
-}: React.ComponentProps<typeof DrawerPrimitive.Title>) {
+function DrawerTitle({ className, ...props }: DrawerPrimitive.Title.Props) {
   return (
     <DrawerPrimitive.Title
       data-slot="drawer-title"
-      className={cn("text-foreground text-center font-semibold", className)}
+      className={cn("text-foreground font-semibold", className)}
       {...props}
     />
   );
@@ -123,7 +134,7 @@ function DrawerTitle({
 function DrawerDescription({
   className,
   ...props
-}: React.ComponentProps<typeof DrawerPrimitive.Description>) {
+}: DrawerPrimitive.Description.Props) {
   return (
     <DrawerPrimitive.Description
       data-slot="drawer-description"
@@ -133,6 +144,11 @@ function DrawerDescription({
   );
 }
 
+/** Keeps focused fields above a phone's software keyboard. */
+const DrawerKeyboardAware = DrawerPrimitive.VirtualKeyboardProvider;
+
+type DrawerSnapPoint = DrawerPrimitive.Root.SnapPoint;
+
 export {
   Drawer,
   DrawerClose,
@@ -140,8 +156,10 @@ export {
   DrawerDescription,
   DrawerFooter,
   DrawerHeader,
+  DrawerKeyboardAware,
   DrawerOverlay,
   DrawerPortal,
   DrawerTitle,
   DrawerTrigger,
 };
+export type { DrawerSnapPoint };
