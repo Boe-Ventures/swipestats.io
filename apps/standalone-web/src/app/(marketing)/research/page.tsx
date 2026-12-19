@@ -84,53 +84,20 @@ function HeroDataCard() {
         {": {\n    "}
         <K>gender</K>: <V>&quot;MALE&quot;</V>, <K>ageAtUpload</K>: <V>27</V>
         {",\n    "}
-        <K>country</K>: <V>&quot;NO&quot;</V>, <K>city</K>:{" "}
-        <V>&quot;Oslo&quot;</V>
+        <K>city</K>: <V>&quot;Oslo&quot;</V>, <K>interestedIn</K>:{" "}
+        <V>&quot;FEMALE&quot;</V>
         {",\n    "}
-        <K>educationLevel</K>: <V>&quot;BACHELORS&quot;</V>
-        {",\n    "}
-        <K>userInterests</K>: [<V>&quot;Travel&quot;</V>,{" "}
-        <V>&quot;Climbing&quot;</V>]{",\n    "}
-        <K>interestedIn</K>: <V>&quot;FEMALE&quot;</V>
-        {",\n    "}
-        <K>ageFilterMin</K>: <V>24</V>, <K>ageFilterMax</K>: <V>32</V>
-        {",\n    "}
-        <K>instagramConnected</K>: <V>true</V>
-        {",\n    "}
-        <C>{"/* +28 more fields */"}</C>
+        <C>{"/* +34 more fields */"}</C>
         {"\n  },\n  "}
         <K>meta</K>
         {": {\n    "}
-        <K>daysActive</K>: <V>412</V>
+        <K>swipeLikesTotal</K>: <V>8432</V>, <K>matchesTotal</K>: <V>386</V>
         {",\n    "}
-        <K>swipeLikesTotal</K>: <V>8432</V>, <K>swipePassesTotal</K>:{" "}
-        <V>11207</V>
+        <K>matchRate</K>: <V>0.046</V>, <K>ghostedCount</K>: <V>41</V>
         {",\n    "}
-        <K>matchesTotal</K>: <V>386</V>, <K>matchRate</K>: <V>0.046</V>
-        {",\n    "}
-        <K>messagesSentTotal</K>: <V>2914</V>
-        {",\n    "}
-        <K>messagesReceivedTotal</K>: <V>2650</V>
-        {",\n    "}
-        <K>ghostedCount</K>: <V>41</V>
-        {",\n    "}
-        <C>{"/* +18 more fields */"}</C>
+        <C>{"/* +22 more fields */"}</C>
         {"\n  },\n  "}
-        <K>usage</K>
-        {": [\n    {\n      "}
-        <K>dateStamp</K>: <V>&quot;2025-07-12&quot;</V>, <K>appOpens</K>:{" "}
-        <V>14</V>
-        {",\n      "}
-        <K>swipeLikes</K>: <V>38</V>, <K>swipePasses</K>: <V>91</V>
-        {",\n      "}
-        <K>matches</K>: <V>3</V>, <K>messagesSent</K>: <V>22</V>
-        {",\n      "}
-        <C>{"/* +11 more fields */"}</C>
-        {"\n    },\n    "}
-        <C>{"/* +411 daily records */"}</C>
-        {"\n  ],\n  "}
-        <K>matchCount</K>: <V>386</V>
-        {"\n}"}
+        <K>usage</K>: [<C>{"/* 412 daily records */"}</C>]{"\n}"}
       </pre>
     </div>
   );

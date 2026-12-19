@@ -124,7 +124,7 @@ function Providers() {
 
 function Privacy() {
   return (
-    <section className="ss-ink py-24 max-[720px]:py-16">
+    <section className="ss-ink dark py-24 max-[720px]:py-16">
       <div className="ss-wrap flex flex-wrap items-center gap-x-24 gap-y-8">
         <div className="flex max-w-[560px] min-w-0 flex-[1_1_380px] flex-col gap-5">
           <p className="ss-label text-primary">Privacy</p>

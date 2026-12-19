@@ -10,6 +10,7 @@ import { HeroDashboard } from "./_components/HeroDashboard";
 import { ProfileCompareBand } from "./_components/ProfileCompareBand";
 import { HomeFunnel } from "./_components/HomeFunnel";
 import { PlusPricingCard } from "./_components/PlusPricingCard";
+import { PublishedWorkGrid } from "./research/PublishedWork";
 // Research banner hidden for now: the hero stays to one message.
 // import { ResearchBanner } from "./ResearchBanner";
 import homepageOg from "@/lib/generated/homepage-og.png";
@@ -252,52 +253,31 @@ function Funnel() {
 
 /* ----------------------------------------------------------------- testimonials */
 
-// PLACEHOLDER: invented quotes to preview the layout. Replace with real
-// user quotes before this ships; invented testimonials can't go live.
-const quotes = [
-  {
-    body: "38,000 swipes. I need to go outside.",
-    who: "Male, 27 · Oslo",
-  },
-  {
-    body: "1,200 matches and 40 real conversations. I might be the problem.",
-    who: "Male, 31 · London",
-  },
-  {
-    body: "Seeing where I stand against the benchmarks made my goals a lot more realistic.",
-    who: "Male, 31 · Tirana",
-  },
-  {
-    body: "Way more fun than it had any right to be.",
-    who: "Female, 26 · Sydney",
-  },
-];
-
-function Testimonials() {
+// Real, linked coverage in place of testimonials: the same sourced cards the
+// Research page shows.
+function InTheNews() {
   return (
     <section className="ss-ink dark py-28 max-[720px]:py-16">
       <div className="ss-wrap flex flex-col gap-12">
-        <div className="flex max-w-[720px] flex-col gap-5">
-          <p className="ss-label ss-label-rose">From people who uploaded</p>
-          <h2 className="ss-title">
-            What people said when they saw their numbers.
-          </h2>
+        <div className="flex flex-wrap items-end justify-between gap-x-16 gap-y-6">
+          <div className="flex max-w-[720px] flex-col gap-5">
+            <p className="ss-label ss-label-rose">In the news</p>
+            <h2 className="ss-title">
+              Cited by researchers, journalists and YouTubers.
+            </h2>
+          </div>
+          <Link
+            href={withInternalUtm("/research", {
+              medium: "homepage_press",
+              campaign: "research_datasets",
+              content: "see_all",
+            })}
+            className="ss-link"
+          >
+            How researchers use the data →
+          </Link>
         </div>
-        <div className="grid grid-cols-1 gap-10 sm:grid-cols-2 lg:grid-cols-4 lg:gap-8">
-          {quotes.map((q) => (
-            <figure
-              key={q.who}
-              className="border-foreground m-0 flex flex-col gap-5 border-t-2 pt-6"
-            >
-              <blockquote className="m-0 text-[20px] leading-[1.45] font-medium tracking-[-0.01em] lg:text-[18px]">
-                &ldquo;{q.body}&rdquo;
-              </blockquote>
-              <figcaption className="ss-mono text-muted-foreground text-[13px]">
-                {q.who}
-              </figcaption>
-            </figure>
-          ))}
-        </div>
+        <PublishedWorkGrid label={false} />
       </div>
     </section>
   );
@@ -471,7 +451,7 @@ export default function HomePage() {
       <HowItWorks />
       <Funnel />
       <ProfileCompareBand />
-      <Testimonials />
+      <InTheNews />
       <Pricing />
       <Faq />
       <FinalCta />

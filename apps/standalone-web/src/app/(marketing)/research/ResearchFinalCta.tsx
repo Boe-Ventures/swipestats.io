@@ -4,6 +4,7 @@ import { useState } from "react";
 import { ArrowRight, Check, Copy, Download } from "lucide-react";
 
 import { cn } from "@/components/ui/lib/utils";
+import { CtaSplit } from "../_components/CtaSplit";
 import { marketingButton } from "../_components/marketing-ui";
 import { SAMPLE_DOWNLOAD } from "./sample";
 
@@ -113,37 +114,34 @@ function Terminal() {
 
 export function ResearchFinalCta() {
   return (
-    <section className="border-border border-t py-28 max-[720px]:py-16">
-      <div className="ss-wrap grid items-center gap-12 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] lg:gap-20">
-        <div className="flex min-w-0 flex-col gap-6">
-          <p className="ss-label ss-label-rose">Try it first</p>
-          <h2 className="ss-display text-[clamp(40px,5vw,72px)]">
-            Start with one record.
-          </h2>
-          <p className="ss-lede max-w-[480px]">
-            Download the free sample, load it in a few lines, and check the
-            fields fit your study before you buy.
-          </p>
-          <div className="flex flex-wrap gap-3">
-            <a
-              href={SAMPLE_DOWNLOAD}
-              download
-              className={marketingButton({ variant: "primary", size: "lg" })}
-            >
-              <Download className="size-4" aria-hidden />
-              Download free sample
-            </a>
-            <a
-              href="mailto:kris@swipestats.io?subject=Research%20dataset%20inquiry"
-              className={marketingButton({ variant: "ghost", size: "lg" })}
-            >
-              Discuss your study
-              <ArrowRight className="size-4" aria-hidden />
-            </a>
-          </div>
+    <CtaSplit
+      label="Try it first"
+      title="Start with one record."
+      lead="Download the free sample, load it in a few lines, and check the fields fit your study before you buy."
+      actions={
+        <>
+          <a
+            href={SAMPLE_DOWNLOAD}
+            download
+            className={marketingButton({ variant: "primary", size: "lg" })}
+          >
+            <Download className="size-4" aria-hidden />
+            Download free sample
+          </a>
+          <a
+            href="mailto:kris@swipestats.io?subject=Research%20dataset%20inquiry"
+            className={marketingButton({ variant: "ghost", size: "lg" })}
+          >
+            Discuss your study
+            <ArrowRight className="size-4" aria-hidden />
+          </a>
+        </>
+      }
+      visual={
+        <div className="w-full max-w-[560px]">
+          <Terminal />
         </div>
-        <Terminal />
-      </div>
-    </section>
+      }
+    />
   );
 }

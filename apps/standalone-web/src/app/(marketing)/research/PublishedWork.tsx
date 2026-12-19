@@ -146,11 +146,15 @@ function WorkCard({ work }: { work: Work }) {
   );
 }
 
-/** Six sourced cards in a masonry grid, placed under the use cases. */
-export function PublishedWorkGrid() {
+/**
+ * Six sourced cards in a masonry grid: under the Research use cases, and as
+ * the home page's press band (without the label, which the band's own
+ * heading replaces).
+ */
+export function PublishedWorkGrid({ label = true }: { label?: boolean }) {
   return (
     <div className="flex flex-col gap-6">
-      <p className="ss-label">Published with SwipeStats data</p>
+      {label && <p className="ss-label">Published with SwipeStats data</p>}
       <div className="columns-1 gap-4 md:columns-2 lg:columns-3">
         {works.map((work) => (
           <WorkCard key={work.href} work={work} />

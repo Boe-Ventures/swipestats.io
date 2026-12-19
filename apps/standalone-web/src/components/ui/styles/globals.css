@@ -40,6 +40,7 @@
   --ink-foreground: oklch(0.985 0 0);
   --ink-muted-foreground: oklch(0.705 0.015 286.067);
   --ink-border: oklch(1 0 0 / 12%);
+  --ink-sunken: oklch(0.141 0.005 285.823); /* cells and cards inside a band */
 
   /* Data series: one colour per measure, in every chart and legend */
   --data-matches: var(--primary);
@@ -286,7 +287,7 @@
     background: var(--ink-border);
   }
   .ss-ink .ss-cells > * {
-    background: var(--ink);
+    background: var(--ink-sunken);
   }
 }
 

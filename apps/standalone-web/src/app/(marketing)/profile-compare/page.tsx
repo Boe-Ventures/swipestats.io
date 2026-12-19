@@ -12,6 +12,7 @@ import {
 } from "@/lib/ai/profile-roast-lenses";
 import { marketingOgImage } from "@/lib/og-images";
 import { FaqList } from "../_components/FaqList";
+import { CtaSplit } from "../_components/CtaSplit";
 import { marketingButton } from "../_components/marketing-ui";
 import { ProfileCompareIllustration } from "./ProfileCompareIllustration";
 
@@ -439,12 +440,21 @@ const cameraRoll: RollCard[] = [
   },
 ];
 
-function RollItem({ card, offset }: { card: RollCard; offset: boolean }) {
+function RollItem({
+  card,
+  offset,
+  className,
+}: {
+  card: RollCard;
+  offset: boolean;
+  className?: string;
+}) {
   return (
     <div
       className={cn(
         "border-border bg-background h-[220px] w-[168px] flex-none overflow-hidden rounded-2xl border shadow-sm max-sm:h-[180px] max-sm:w-[136px]",
         offset && "translate-y-8",
+        className,
       )}
     >
       {card.kind === "photo" ? (
@@ -468,43 +478,44 @@ function RollItem({ card, offset }: { card: RollCard; offset: boolean }) {
   );
 }
 
+// Three columns of the camera roll, the middle one dropped, fading out at
+// the bottom of the card.
+const CTA_COLUMNS = [
+  [0, 3],
+  [1, 4],
+  [2, 6],
+];
+
 function FinalCta() {
   return (
-    <section className="pb-28 max-[720px]:pb-16">
-      <div className="ss-wrap">
-        <div className="bg-primary/[0.06] border-primary/15 overflow-hidden rounded-[28px] border">
-          <div className="mx-auto flex max-w-[720px] flex-col items-center gap-6 px-6 pt-[clamp(48px,7vw,96px)] text-center">
-            <p className="ss-label ss-label-rose">Your next first impression</p>
-            <h2 className="ss-display text-[clamp(40px,5vw,72px)]">
-              Make a profile that feels like you.
-            </h2>
-            <p className="ss-lede max-w-[520px]">
-              Start with the photos you already have. Try another order, rewrite
-              a prompt, and keep the version you like.
-            </p>
-            <Link
-              href={`${START_HREF}&placement=footer`}
-              prefetch={false}
-              className={cn(
-                marketingButton({ variant: "primary", size: "lg" }),
-                "h-[52px] max-[480px]:w-full",
-              )}
-            >
-              Build my profile for free
-              <ArrowRight className="size-4" aria-hidden />
-            </Link>
-          </div>
-
-          <div className="relative mt-14 overflow-hidden pb-16" aria-hidden>
-            <div className="animate-marquee flex w-max gap-4 [animation-duration:60s] motion-reduce:animate-none">
-              {[...cameraRoll, ...cameraRoll].map((card, i) => (
-                <RollItem key={i} card={card} offset={i % 2 === 1} />
+    <CtaSplit
+      label="Your next first impression"
+      title="Put two versions side by side."
+      lead="Start with the photos you already have. Build a second version, see both the way a match would, and keep the one that feels like you."
+      actions={
+        <StartLink placement="footer">Build my profile for free</StartLink>
+      }
+      hideVisualOnPhones
+      visual={
+        <div
+          aria-hidden
+          className="grid h-[400px] w-full max-w-[520px] grid-cols-3 gap-3 overflow-hidden [mask-image:linear-gradient(to_bottom,black_70%,transparent)]"
+        >
+          {CTA_COLUMNS.map((column, c) => (
+            <div key={c} className="flex flex-col gap-3">
+              {column.map((i) => (
+                <RollItem
+                  key={i}
+                  card={cameraRoll[i]!}
+                  offset={c === 1}
+                  className="aspect-[168/220] h-auto w-full max-sm:h-auto max-sm:w-full"
+                />
               ))}
             </div>
-          </div>
+          ))}
         </div>
-      </div>
-    </section>
+      }
+    />
   );
 }
 
