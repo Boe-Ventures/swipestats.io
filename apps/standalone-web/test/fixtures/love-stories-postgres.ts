@@ -187,6 +187,9 @@ try {
   const source = await service.createPerson(owner, {
     requestId: randomUUID(),
     displayName: "Mira from the cafe",
+    ageRangeAtFirstMeeting: "early_30s",
+    myAgeRangeAtFirstMeeting: "mid_to_late_20s",
+    ageEstimate: "Around my early thirties, not an exact age",
     aliases: ["Cafe friend"],
     summary: "Earlier feelings worth keeping",
     occupation: "Designer",
@@ -211,6 +214,11 @@ try {
     found.map((p) => p.id),
     [source.id],
   );
+  // Rich search must preserve private context for updates without exposing
+  // another owner's matching profile or internal idempotency material.
+  assert.deepEqual(found[0], await service.getPerson(owner, source.id));
+  assert.ok(!("requestId" in found[0]));
+  assert.ok(!("requestHash" in found[0]));
   assert.equal(
     (await service.listPeople(owner, { ...page, query: "%" })).length,
     0,
@@ -377,6 +385,11 @@ try {
   assert.equal(mergedProfile.eyeColor, "hazel");
   assert.equal(mergedProfile.heightCategory, "average");
   assert.equal(mergedProfile.tattooCoverage, "light");
+  // Real persistence and merge must preserve uncertain ages without inventing integers.
+  assert.equal(mergedProfile.ageRangeAtFirstMeeting, "early_30s");
+  assert.equal(mergedProfile.myAgeRangeAtFirstMeeting, "mid_to_late_20s");
+  assert.equal(mergedProfile.ageAtFirstMeeting, null);
+  assert.equal(mergedProfile.myAgeAtFirstMeeting, null);
   assert.equal(result.person.summary, "Current account");
   assert.equal(result.person.occupation, "Designer");
   assert.equal(result.person.workArrangement, "in_office");
@@ -440,7 +453,7 @@ try {
     extra: { userId: owner },
   };
   await connectorContext(full, "loveStories:write");
-  async function mcp(
+  async function mcp<T = { id: string }>(
     authInfo: typeof full,
     method: string,
     params: Record<string, unknown> = {},
@@ -467,10 +480,11 @@ try {
             .at(-1)!
         : body;
     return JSON.parse(data) as {
+      error?: { code: number };
       result: {
         tools?: { name: string }[];
         isError?: boolean;
-        structuredContent?: { result: { id: string } };
+        structuredContent?: { result: T };
       };
     };
   }
@@ -500,6 +514,97 @@ try {
   assert.equal((await service.getSelfProfile(owner))?.eyeColor, null);
   assert.equal((await service.getSelfProfile(owner))?.heightCategory, null);
   assert.equal((await service.getSelfProfile(owner))?.tattooCoverage, null);
+  // Search -> update -> update from its receipt exercises the shorter capture
+  // flow. Static checks cannot catch missing response fields or stale versions
+  // that would overwrite notes; the transport must still enforce ownership.
+  type PublicPerson = Awaited<ReturnType<typeof service.getPerson>>;
+  const search = await mcp<PublicPerson[]>(full, "tools/call", {
+    name: "listLoveStoryPeople",
+    arguments: { query: "CAFE FRIEND", limit: 10 },
+  });
+  assert.ok(!search.result.isError);
+  const matches = search.result.structuredContent!.result;
+  assert.deepEqual(
+    matches.map((p) => p.id),
+    [keep.id],
+  );
+  const beforeRange = matches[0]!;
+  assert.deepEqual(
+    beforeRange,
+    JSON.parse(JSON.stringify(await service.getPerson(owner, keep.id))),
+  );
+  assert.ok(!("requestId" in beforeRange));
+  assert.ok(!("requestHash" in beforeRange));
+  const deniedSearch = await mcp(read, "tools/call", {
+    name: "listLoveStoryPeople",
+    arguments: { query: "CAFE FRIEND", limit: 10 },
+  });
+  assert.ok(deniedSearch.error || deniedSearch.result?.isError);
+  assert.equal(deniedSearch.result?.structuredContent, undefined);
+
+  // Unsupported categories must not persist, and clearing a selector must
+  // preserve the original uncertainty notes.
+  const badRange = await mcp(full, "tools/call", {
+    name: "updateLoveStoryPerson",
+    arguments: {
+      id: keep.id,
+      version: beforeRange.version,
+      changes: { ageRangeAtFirstMeeting: "thirtyish" },
+    },
+  });
+  assert.ok(badRange.result.isError);
+  assert.equal(
+    (await service.getPerson(owner, keep.id)).version,
+    beforeRange.version,
+  );
+  const rangeSaved = await mcp<PublicPerson>(full, "tools/call", {
+    name: "updateLoveStoryPerson",
+    arguments: {
+      id: keep.id,
+      version: beforeRange.version,
+      changes: {
+        ageRangeAtFirstMeeting: "mid_to_late_60s",
+        myAgeRangeAtFirstMeeting: "early_50s",
+      },
+    },
+  });
+  assert.ok(!rangeSaved.result.isError);
+  const afterRange = rangeSaved.result.structuredContent!.result;
+  assert.equal(afterRange.version, beforeRange.version + 1);
+  assert.equal(afterRange.ageRangeAtFirstMeeting, "mid_to_late_60s");
+  assert.equal(afterRange.myAgeRangeAtFirstMeeting, "early_50s");
+  assert.equal(afterRange.summary, beforeRange.summary);
+  const staleUpdate = await mcp(full, "tools/call", {
+    name: "updateLoveStoryPerson",
+    arguments: {
+      id: keep.id,
+      version: beforeRange.version,
+      changes: { summary: "A stale replacement must not be saved" },
+    },
+  });
+  assert.ok(staleUpdate.result.isError);
+  const rangeCleared = await mcp<PublicPerson>(full, "tools/call", {
+    name: "updateLoveStoryPerson",
+    arguments: {
+      id: keep.id,
+      version: afterRange.version,
+      changes: { ageRangeAtFirstMeeting: null, myAgeRangeAtFirstMeeting: null },
+    },
+  });
+  assert.ok(!rangeCleared.result.isError);
+  assert.equal(
+    rangeCleared.result.structuredContent!.result.version,
+    afterRange.version + 1,
+  );
+  const clearedRange = await service.getPerson(owner, keep.id);
+  assert.deepEqual(
+    rangeCleared.result.structuredContent!.result,
+    JSON.parse(JSON.stringify(clearedRange)),
+  );
+  assert.equal(clearedRange.ageRangeAtFirstMeeting, null);
+  assert.equal(clearedRange.myAgeRangeAtFirstMeeting, null);
+  assert.equal(clearedRange.ageEstimate, beforeRange.ageEstimate);
+  assert.equal(clearedRange.ageAtFirstMeeting, null);
   const badBackground = await mcp(full, "tools/call", {
     name: "updateLoveStorySelfProfile",
     arguments: {
@@ -559,6 +664,60 @@ try {
   const { auth } = await import("@/server/better-auth");
   const { POST: mcpRoute } = await import("@/app/api/mcp/route");
   const base = "http://localhost:3000";
+  // Exercise the actual auth plugin: mocks cannot catch legacy stored limits
+  // still blocking imports, or accidentally weakening revoked/expired grants.
+  const apiKey = await auth.api.createApiKey({
+    body: {
+      userId: owner,
+      name: "Fictional bulk capture",
+      permissions: { swipestats: ["read"], loveStories: ["read"] },
+    },
+  });
+  assert.equal(apiKey.rateLimitEnabled, false);
+  await db
+    .update(schema.apiKeyTable)
+    .set({
+      rateLimitEnabled: true,
+      rateLimitTimeWindow: 60_000,
+      rateLimitMax: 120,
+      requestCount: 120,
+      lastRequest: new Date(),
+    })
+    .where(eq(schema.apiKeyTable.id, apiKey.id));
+  for (let request = 0; request < 121; request++) {
+    const verified = await auth.api.verifyApiKey({ body: { key: apiKey.key } });
+    assert.equal(verified.valid, true, JSON.stringify(verified.error));
+  }
+  async function keyRequest(key: string) {
+    return mcpRoute(
+      new Request(`${base}/api/mcp`, {
+        method: "POST",
+        headers: {
+          authorization: `Bearer ${key}`,
+          "content-type": "application/json",
+          accept: "application/json, text/event-stream",
+        },
+        body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list" }),
+      }),
+    );
+  }
+  const keyResponse = await keyRequest(apiKey.key);
+  assert.equal(keyResponse.status, 200);
+  const keyCatalog = await keyResponse.text();
+  assert.match(keyCatalog, /"name"\s*:\s*"listLoveStoryPeople"/);
+  assert.doesNotMatch(keyCatalog, /"name"\s*:\s*"createLoveStoryPerson"/);
+  assert.equal((await keyRequest("swipestats_invalid")).status, 401);
+  await db
+    .update(schema.apiKeyTable)
+    .set({ enabled: false })
+    .where(eq(schema.apiKeyTable.id, apiKey.id));
+  assert.equal((await keyRequest(apiKey.key)).status, 401);
+  await db
+    .update(schema.apiKeyTable)
+    .set({ enabled: true, expiresAt: new Date(0) })
+    .where(eq(schema.apiKeyTable.id, apiKey.id));
+  assert.equal((await keyRequest(apiKey.key)).status, 401);
+
   const sessionToken = randomUUID();
   await db.insert(schema.sessionTable).values({
     id: "voice-session",
@@ -711,7 +870,7 @@ try {
     globalThis.fetch = originalFetch;
   }
   console.log(
-    "PASS: person merge preserves ownership, notes, ordering and links atomically; OAuth MCP inventory, summary/transcript capture and revocation verified",
+    "PASS: person merge preserves ownership, notes, ordering and links atomically; API keys ignore legacy rate limits while enforcing grants; OAuth MCP inventory, summary/transcript capture and revocation verified",
   );
 } finally {
   await sql.end();

@@ -313,7 +313,8 @@ export const auth = betterAuth({
       enableSessionForAPIKeys: false,
       // The domain supplies 90 days by default; explicit null means never.
       keyExpiration: { defaultExpiresIn: null },
-      rateLimit: { enabled: true, timeWindow: 60_000, maxRequests: 120 },
+      // Applies to existing keys too, including stored legacy request limits.
+      rateLimit: { enabled: false },
     }),
     username({
       usernameValidator: (username) => {

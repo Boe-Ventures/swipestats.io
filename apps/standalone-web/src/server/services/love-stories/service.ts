@@ -351,17 +351,7 @@ export const loveStoriesService = {
       ? `%${page.query.trim().replace(/[\\%_]/g, "\\$&")}%`
       : undefined;
     const rows = await db
-      .select({
-        id: person.id,
-        displayName: person.displayName,
-        aliases: person.aliases,
-        tagline: person.tagline,
-        firstMetYear: person.firstMetYear,
-        originCity: person.originCity,
-        currentResidenceCity: person.currentResidenceCity,
-        version: person.version,
-        updatedAt: person.updatedAt,
-      })
+      .select()
       .from(person)
       .where(
         and(
@@ -377,7 +367,7 @@ export const loveStoriesService = {
       .orderBy(desc(person.updatedAt), asc(person.id))
       .limit(page.limit)
       .offset(page.offset);
-    return rows;
+    return rows.map(publicRecord);
   },
   async getPerson(userId: string, id: string) {
     const [row] = await db
@@ -562,6 +552,10 @@ export const loveStoriesService = {
         ["Background notes", source.backgroundNotes],
         ["Eye color", source.eyeColor],
         ["Eye color notes", source.eyeColorNotes],
+        ["Age range at first meeting", source.ageRangeAtFirstMeeting],
+        ["My age range at first meeting", source.myAgeRangeAtFirstMeeting],
+        ["Age notes", source.ageEstimate],
+        ["My age notes", source.myAgeEstimate],
         ["Height description", source.heightCategory],
         ["Tattoo coverage", source.tattooCoverage],
       ]
