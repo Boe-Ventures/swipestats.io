@@ -144,11 +144,12 @@ function Hero() {
         <div className="flex max-w-[560px] min-w-0 flex-[1_1_420px] flex-col gap-7">
           <p className="ss-label ss-label-rose">Profile Compare</p>
           <h1 className="ss-display text-[clamp(48px,5.8vw,84px)]">
-            See your profile before someone else does.
+            Which version of you should they see?
           </h1>
           <p className="ss-lede">
-            The right photos. A bio that sounds like you. A better opening line.
-            Put your dating profiles side by side and decide what feels right.
+            Reorder your photos, rewrite a prompt, try a new bio. See each
+            version the way a match would, side by side, and keep the one that
+            feels like you.
           </p>
           <div className="flex flex-wrap gap-3">
             <StartLink placement="hero" />

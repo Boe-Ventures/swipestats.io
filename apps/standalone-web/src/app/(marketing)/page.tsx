@@ -3,14 +3,14 @@ import Link from "next/link";
 import { withInternalUtm } from "@/lib/cta-links";
 import { ArrowRight, Check, Database, Upload } from "lucide-react";
 import { cn } from "@/components/ui/lib/utils";
-import { GridBg, marketingButton } from "./_components/marketing-ui";
+import { marketingButton } from "./_components/marketing-ui";
+import { CtaBand } from "./_components/CtaBand";
 import { FaqList } from "./_components/FaqList";
-import { HeroAurora } from "./_components/HeroAurora";
 import { HeroDashboard } from "./_components/HeroDashboard";
 import { ProfileCompareBand } from "./_components/ProfileCompareBand";
 import { HomeFunnel } from "./_components/HomeFunnel";
 import { PlusPricingCard } from "./_components/PlusPricingCard";
-// Research banner hidden for now: one announcement (the SwipeRank pill) is enough.
+// Research banner hidden for now: the hero stays to one message.
 // import { ResearchBanner } from "./ResearchBanner";
 import homepageOg from "@/lib/generated/homepage-og.png";
 import { SWIPESTATS_ORGANIZATION_JSON_LD } from "@/lib/agent-metadata";
@@ -54,29 +54,10 @@ const UPLOAD = "/upload";
 
 function Hero() {
   return (
-    <section className="relative overflow-x-clip pt-16 pb-12 sm:pt-[88px]">
-      <HeroAurora />
-      <GridBg />
+    <section className="pt-16 pb-24 max-[720px]:pb-16 sm:pt-[88px]">
       <div className="mx-auto max-w-[1280px] px-5 md:px-8">
         <div className="mx-auto flex max-w-[980px] flex-col items-center gap-7 text-center">
-          <Link
-            href="/leaderboard"
-            className="group bg-background/70 hover:shadow-primary/10 inline-flex items-center gap-2.5 rounded-full border border-transparent [background-image:linear-gradient(var(--background),var(--background)),linear-gradient(90deg,oklch(0.74_0.17_5/0.7),oklch(0.7_0.14_285/0.7))] [background-clip:padding-box,border-box] [background-origin:border-box] py-1 pr-3.5 pl-1 text-[13px] shadow-sm backdrop-blur-sm transition-shadow hover:shadow-md"
-          >
-            <span className="ss-mono bg-primary/10 text-primary rounded-full px-2.5 py-1 text-[11px] font-medium tracking-[0.06em] uppercase">
-              SwipeRank
-            </span>
-            <span className="text-muted-foreground group-hover:text-foreground transition-colors">
-              <span className="hidden sm:inline">
-                See where you rank among 12,000+ profiles
-              </span>
-              <span className="sm:hidden">Rank among 12,000+ profiles</span>
-            </span>
-            <ArrowRight
-              className="text-muted-foreground group-hover:text-foreground size-3.5 transition-transform group-hover:translate-x-0.5 motion-reduce:transition-none"
-              aria-hidden
-            />
-          </Link>
+          <p className="ss-label ss-label-rose">Your dating data, as charts</p>
           {/* Backup: render <HeroHeadlineRotating /> here for the rotating
               Tinder/Hinge/Bumble typewriter variant (_components/HeroHeadlineRotating). */}
           <h1 className="ss-display">Is it you, or is it the app?</h1>
@@ -124,19 +105,6 @@ function Hero() {
 
         <div className="mt-14">
           <HeroDashboard />
-        </div>
-
-        <div className="mt-8 text-center">
-          <Link
-            href={withInternalUtm(UPLOAD, {
-              medium: "homepage_demo",
-              campaign: "upload_data",
-              content: "upload",
-            })}
-            className="ss-link inline-flex items-center gap-1.5 text-[15px]"
-          >
-            Get your own SwipeStats →
-          </Link>
         </div>
       </div>
     </section>
@@ -220,7 +188,7 @@ const steps = [
 
 function HowItWorks() {
   return (
-    <section id="how-it-works" className="py-28 max-[720px]:py-16">
+    <section id="how-it-works" className="ss-ink dark py-28 max-[720px]:py-16">
       <div className="ss-wrap flex flex-col gap-14">
         <div className="flex flex-wrap items-end justify-between gap-x-16 gap-y-6">
           <div className="flex max-w-[720px] flex-col gap-5">
@@ -252,7 +220,7 @@ function HowItWorks() {
 
 function Funnel() {
   return (
-    <section id="funnel" className="scroll-mt-24 pb-28 max-[720px]:pb-16">
+    <section id="funnel" className="scroll-mt-24 py-28 max-[720px]:py-16">
       <div className="ss-wrap grid items-center gap-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)] lg:gap-14">
         <div className="flex max-w-[440px] flex-col gap-6 lg:sticky lg:top-[30vh] lg:mt-[clamp(162px,19vw,255px)] lg:self-start">
           <p className="ss-label ss-label-rose">The funnel</p>
@@ -307,7 +275,7 @@ const quotes = [
 
 function Testimonials() {
   return (
-    <section className="py-28 max-[720px]:py-16">
+    <section className="ss-ink dark py-28 max-[720px]:py-16">
       <div className="ss-wrap flex flex-col gap-12">
         <div className="flex max-w-[720px] flex-col gap-5">
           <p className="ss-label ss-label-rose">From people who uploaded</p>
@@ -339,7 +307,7 @@ function Testimonials() {
 
 function Pricing() {
   return (
-    <section id="pricing" className="scroll-mt-24 pb-28 max-[720px]:pb-16">
+    <section id="pricing" className="scroll-mt-24 py-28 max-[720px]:py-16">
       <div className="ss-wrap flex flex-col gap-10">
         <div className="mx-auto flex max-w-[640px] flex-col items-center gap-5 text-center">
           <p className="ss-label ss-label-rose">Pricing</p>
@@ -443,46 +411,18 @@ function Faq() {
 
 /* ----------------------------------------------------------------- final cta */
 
-// Decorative activity bars taper toward the actions in the center.
-const activityBars = [
-  68, 54, 81, 58, 41, 48, 65, 36, 28, 43, 23, 31, 18, 14, 24, 11, 16, 8,
-];
-
 function FinalCta() {
   return (
     <section className="pb-28 max-[720px]:pb-16">
       <div className="ss-wrap">
-        <div className="ss-ink dark overflow-hidden rounded-[28px]">
-          <div className="relative isolate px-5 py-12 text-center sm:py-16">
-            {["left", "right"].map((side) => (
-              <div
-                key={side}
-                aria-hidden
-                className={cn(
-                  "pointer-events-none absolute bottom-0 -z-10 flex h-12 w-[26%] items-end gap-[2%] opacity-60 sm:h-40 sm:w-[20%] lg:h-72 lg:w-[26%]",
-                  side === "left" ? "left-0" : "right-0 -scale-x-100",
-                )}
-              >
-                {activityBars.map((height, i) => (
-                  <span
-                    key={i}
-                    className="flex-1 rounded-t-sm bg-linear-to-t from-rose-600/5 to-rose-500"
-                    style={{
-                      height: `${height}%`,
-                      opacity: 1 - i / activityBars.length,
-                    }}
-                  />
-                ))}
-              </div>
-            ))}
-            <h2 className="ss-display text-[clamp(48px,5vw,72px)]">
-              Your turn<span className="text-rose-500">.</span>
-            </h2>
-            <p className="ss-lede mx-auto mt-4 text-balance max-[360px]:text-base">
-              Request your data from Tinder, Hinge or Raya.{" "}
-              <span className="sm:block">Upload it here for free.</span>
-            </p>
-            <div className="mx-auto mt-8 flex max-w-sm flex-col items-stretch justify-center gap-3 sm:max-w-none sm:flex-row">
+        <CtaBand
+          center
+          bars
+          eyebrow="Free · No account needed"
+          title="That was a demo. Now see yours."
+          lead="Request your export from Tinder, Hinge or Raya, then upload it here. Your name stays out of it."
+          actions={
+            <>
               <Link
                 href={withInternalUtm(UPLOAD, {
                   medium: "homepage_final",
@@ -508,9 +448,9 @@ function FinalCta() {
                 How to get your data
                 <ArrowRight className="size-4" aria-hidden />
               </Link>
-            </div>
-          </div>
-        </div>
+            </>
+          }
+        />
       </div>
     </section>
   );
