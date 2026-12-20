@@ -1,14 +1,8 @@
 "use client";
 
 import { useMemo } from "react";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
 import { useHingeInsights } from "../HingeInsightsProvider";
+import { HingeSection } from "./HingeInsightsSummary";
 
 const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 const DAY_NAMES = [
@@ -54,18 +48,15 @@ export function HingeLikeHeatmap() {
   const peakHour = `${String(peak.hour).padStart(2, "0")}:00`;
 
   return (
-    <Card className="shadow-lg">
-      <CardHeader>
-        <CardTitle>When you like</CardTitle>
-        <CardDescription>
-          {DAY_NAMES[peak.day]} around {peakHour} is when you like the most.
-        </CardDescription>
-      </CardHeader>
-      <CardContent>
+    <HingeSection
+      title="When you like"
+      description={`${DAY_NAMES[peak.day]} around ${peakHour} is when you like the most.`}
+    >
+      <div>
         <div className="grid grid-cols-[2.25rem_repeat(24,minmax(0,1fr))] gap-0.5">
           {cells.map((row, day) => (
             <div key={DAYS[day]} className="contents">
-              <span className="text-muted-foreground pr-1 text-right font-mono text-[11px] leading-5">
+              <span className="ss-mono text-muted-foreground pr-1 text-right text-[11px] leading-5">
                 {DAYS[day]}
               </span>
               {row.map((count, hour) => (
@@ -85,7 +76,7 @@ export function HingeLikeHeatmap() {
           {Array.from({ length: 24 }, (_, hour) => (
             <span
               key={hour}
-              className="text-muted-foreground pt-1 font-mono text-[11px]"
+              className="ss-mono text-muted-foreground pt-1 text-[11px]"
             >
               {HOUR_TICKS.includes(hour)
                 ? `${String(hour).padStart(2, "0")}`
@@ -93,7 +84,7 @@ export function HingeLikeHeatmap() {
             </span>
           ))}
         </div>
-      </CardContent>
-    </Card>
+      </div>
+    </HingeSection>
   );
 }

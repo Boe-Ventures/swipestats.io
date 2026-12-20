@@ -1,21 +1,11 @@
 "use client";
 
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
 import { getWeMetStats } from "@/lib/types/hinge-profile";
 import { formatPercent } from "@/lib/hinge/insights-summary";
 import { useHingeInsights } from "../HingeInsightsProvider";
+import { HingeSection } from "./HingeInsightsSummary";
 
-const STEP_COLORS = {
-  matches: "var(--data-matches)",
-  conversations: "var(--data-sent)",
-  dates: "var(--data-event)",
-};
+const n = (v: number) => v.toLocaleString("en-US");
 
 export function HingeFunnel() {
   const { profile, summary } = useHingeInsights();
@@ -29,59 +19,70 @@ export function HingeFunnel() {
     summary.matches > 0 && summary.conversations <= summary.matches;
   const steps = [
     ...(fromMatches
-      ? [{ label: "Matches", n: summary.matches, color: STEP_COLORS.matches }]
+      ? [
+          {
+            label: "Matches",
+            value: summary.matches,
+            color: "var(--data-matches)",
+          },
+        ]
       : []),
     {
       label: "Conversations",
-      n: summary.conversations,
-      color: STEP_COLORS.conversations,
+      value: summary.conversations,
+      color: "var(--data-sent)",
     },
     ...(dates > 0
-      ? [{ label: "Dates", n: dates, color: STEP_COLORS.dates }]
+      ? [{ label: "Dates", value: dates, color: "var(--data-event)" }]
       : []),
   ];
-  const base = steps[0]?.n ?? 1;
+  const base = steps[0]?.value ?? 1;
 
   return (
-    <Card className="shadow-lg">
-      <CardHeader>
-        <CardTitle>From match to date</CardTitle>
-        <CardDescription>
+    <HingeSection
+      title="From match to date"
+      description={
+        <>
           {fromMatches
-            ? `Of ${summary.matches.toLocaleString()} matches, ${summary.conversations.toLocaleString()} became a conversation`
-            : `${summary.conversations.toLocaleString()} conversations`}
-          {dates > 0 ? ` and ${dates.toLocaleString()} a date` : ""}.
-        </CardDescription>
-      </CardHeader>
-      <CardContent className="space-y-4">
+            ? `Of ${n(summary.matches)} matches, ${n(summary.conversations)} became a conversation`
+            : `${n(summary.conversations)} conversations`}
+          {dates > 0 ? ` and ${n(dates)} a date` : ""}.
+        </>
+      }
+    >
+      <div className="flex flex-1 flex-col justify-evenly gap-3">
         {steps.map((step, index) => {
           const previous = steps[index - 1];
-          // Square root keeps small late steps visible next to the likes bar.
-          const width = Math.max(1.5, Math.sqrt(step.n / base) * 100);
           return (
             <div
               key={step.label}
-              className="grid grid-cols-[7.5rem_minmax(0,1fr)_4rem_3.5rem] items-center gap-3 text-sm"
+              className="grid grid-cols-[112px_1fr_64px_44px] items-center gap-3"
             >
-              <span className="font-medium">{step.label}</span>
-              <div className="bg-muted h-7 rounded-md">
-                <div
-                  className="h-7 rounded-md"
-                  style={{ width: `${width}%`, backgroundColor: step.color }}
-                />
-              </div>
-              <span className="text-right font-semibold tabular-nums">
-                {step.n.toLocaleString()}
+              <span className="text-muted-foreground text-sm">
+                {step.label}
               </span>
-              <span className="text-muted-foreground text-right text-xs tabular-nums">
-                {previous && previous.n > 0
-                  ? formatPercent(step.n / previous.n, 0)
+              <span className="bg-muted h-2.5 rounded-full">
+                <span
+                  className="block h-2.5 rounded-full"
+                  style={{
+                    // Square root keeps small late steps visible.
+                    width: `${Math.max(1, Math.sqrt(step.value / base) * 100)}%`,
+                    background: step.color,
+                  }}
+                />
+              </span>
+              <span className="ss-mono text-right text-sm">
+                {n(step.value)}
+              </span>
+              <span className="ss-mono text-muted-foreground text-right text-xs">
+                {previous && previous.value > 0
+                  ? formatPercent(step.value / previous.value, 0)
                   : ""}
               </span>
             </div>
           );
         })}
-      </CardContent>
-    </Card>
+      </div>
+    </HingeSection>
   );
 }

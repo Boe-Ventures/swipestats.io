@@ -1,13 +1,7 @@
 "use client";
 
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
 import { useHingeInsights } from "../HingeInsightsProvider";
+import { HingeSection } from "./HingeInsightsSummary";
 
 const BUCKETS = [
   { label: "0", min: 0, max: 0 },
@@ -18,7 +12,6 @@ const BUCKETS = [
   { label: "21-50", min: 21, max: 50 },
   { label: "50+", min: 51, max: Infinity },
 ];
-const SENT_COLOR = "var(--data-sent)";
 
 export function HingeConversationLengths() {
   const { profile } = useHingeInsights();
@@ -39,44 +32,37 @@ export function HingeConversationLengths() {
   })).filter((bucket) => bucket.label !== "0" || bucket.n > 0);
 
   return (
-    <Card className="shadow-lg">
-      <CardHeader>
-        <CardTitle>Conversation length</CardTitle>
-        <CardDescription>
-          {Math.round((pastTen / lengths.length) * 100)}% of your conversations
-          pass ten messages from you. The longest has {longest.toLocaleString()}
-          .
-        </CardDescription>
-      </CardHeader>
-      <CardContent>
-        <div className="flex h-44 items-end gap-3">
-          {visible.map((bucket) => (
+    <HingeSection
+      title="Conversation length"
+      description={`${Math.round((pastTen / lengths.length) * 100)}% of your conversations pass ten messages from you. The longest has ${longest.toLocaleString("en-US")}.`}
+    >
+      <div className="flex h-44 items-end gap-3">
+        {visible.map((bucket) => (
+          <div
+            key={bucket.label}
+            className="flex h-full min-w-0 flex-1 flex-col items-center justify-end gap-1.5"
+          >
+            <span className="ss-mono text-xs">
+              {bucket.n.toLocaleString("en-US")}
+            </span>
             <div
-              key={bucket.label}
-              className="flex h-full min-w-0 flex-1 flex-col items-center justify-end gap-1.5"
-            >
-              <span className="text-xs font-semibold tabular-nums">
-                {bucket.n.toLocaleString()}
-              </span>
-              <div
-                className="w-full rounded-t-md"
-                style={{
-                  height: `${(bucket.n / max) * 100}%`,
-                  minHeight: bucket.n > 0 ? 3 : 0,
-                  backgroundColor: SENT_COLOR,
-                  opacity: bucket.min > 10 ? 1 : 0.55,
-                }}
-              />
-              <span className="text-muted-foreground font-mono text-[11px]">
-                {bucket.label}
-              </span>
-            </div>
-          ))}
-        </div>
-        <p className="text-muted-foreground mt-3 text-xs">
-          Messages you sent in each conversation
-        </p>
-      </CardContent>
-    </Card>
+              className="w-full rounded-t-md"
+              style={{
+                height: `${(bucket.n / max) * 100}%`,
+                minHeight: bucket.n > 0 ? 3 : 0,
+                background: "var(--data-sent)",
+                opacity: bucket.min > 10 ? 1 : 0.55,
+              }}
+            />
+            <span className="ss-mono text-muted-foreground text-[11px]">
+              {bucket.label}
+            </span>
+          </div>
+        ))}
+      </div>
+      <p className="text-muted-foreground text-xs">
+        Messages you sent in each conversation
+      </p>
+    </HingeSection>
   );
 }
