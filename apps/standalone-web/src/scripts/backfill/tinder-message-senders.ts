@@ -36,11 +36,8 @@ import {
 } from "@/server/db/schema";
 import { fetchBlobJson } from "@/server/services/blob.service";
 import { recomputeProfileMetaInTx } from "@/server/services/profile/additive.service";
+import { queueTextRedactionInTx } from "@/server/services/research/queue";
 import { computeTinderMatchDerivedMetrics } from "@/server/services/profile/messages.service";
-import {
-  tinderBirthDatesMatch,
-  tinderCreateDatesMatch,
-} from "@/server/services/profile/validation.service";
 
 type Sender = "user" | "match";
 
@@ -55,9 +52,9 @@ const { values: args } = parseArgs({
   },
 });
 
-const databaseUrl =
-  process.env.DATABASE_URL_UNPOOLED ?? process.env.DATABASE_URL ?? "";
-const databaseHost = new URL(databaseUrl).hostname;
+// `db` and `withTransaction` both connect through DATABASE_URL, so that is the
+// host every write goes to and the one --confirm-host must name.
+const databaseHost = new URL(process.env.DATABASE_URL ?? "").hostname;
 if (args.apply && args["confirm-host"] !== databaseHost) {
   throw new Error(
     `--apply writes to ${databaseHost}. Pass --confirm-host=${databaseHost} to proceed.`,
@@ -276,10 +273,20 @@ async function applySenders(
         .filter(([, s]) => s === sender)
         .map(([id]) => id);
       for (let i = 0; i < ids.length; i += 1000) {
+        // Only rows still correctable: a re-upload that set an exact sender
+        // while this ran must win over this pass.
         await tx
           .update(messageTable)
           .set({ sender, senderSource: source })
-          .where(inArray(messageTable.id, ids.slice(i, i + 1000)));
+          .where(
+            and(
+              inArray(messageTable.id, ids.slice(i, i + 1000)),
+              or(
+                eq(messageTable.sender, "unknown"),
+                eq(messageTable.senderSource, "inferred"),
+              ),
+            ),
+          );
       }
     }
     for (const matchId of matchIds) {
@@ -293,10 +300,33 @@ async function applySenders(
         .where(eq(matchTable.id, matchId));
     }
     await recomputeProfileMetaInTx(tx, tinderId);
+    // Research text leaves out rows the match wrote, so these conversations'
+    // redaction receipts are stale. Requeue them, as a re-upload does.
+    await queueTextRedactionInTx(tx, "TINDER", [tinderId]);
   });
 }
 
 type Owner = { tinderId: string; birthDate: Date; createDate: Date };
+
+const SAME_ACCOUNT_TOLERANCE_MS = 3 * 60 * 60 * 1000;
+
+/**
+ * Whether an archived blob is this owner's current Tinder account. Many saved
+ * profiles hold birth and create dates shifted by the CET/CEST offset (1 to 2
+ * hours) from their own blobs, so an exact instant match misses them. Within
+ * one user's archives, two accounts created within 3 hours are not plausible.
+ */
+function isOwnersAccount(
+  owner: Owner,
+  user: { birth_date: string; create_date: string },
+): boolean {
+  const near = (stored: Date, raw: string) =>
+    Math.abs(Date.parse(raw) - stored.getTime()) <= SAME_ACCOUNT_TOLERANCE_MS;
+  return (
+    near(owner.birthDate, user.birth_date) &&
+    near(owner.createDate, user.create_date)
+  );
+}
 
 async function processProfile(
   owner: Owner,
@@ -325,10 +355,7 @@ async function processProfile(
       report.blobs.unreadable = (report.blobs.unreadable ?? 0) + 1;
       continue;
     }
-    if (
-      !tinderBirthDatesMatch(owner.birthDate, parsed.blob.User.birth_date) ||
-      !tinderCreateDatesMatch(owner.createDate, parsed.blob.User.create_date)
-    ) {
+    if (!isOwnersAccount(owner, parsed.blob.User)) {
       // An export of another Tinder account the same user uploaded earlier.
       report.blobs["other-profile"] = (report.blobs["other-profile"] ?? 0) + 1;
       continue;

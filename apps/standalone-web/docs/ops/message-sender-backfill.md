@@ -89,5 +89,20 @@ bun --env-file=.env.local src/scripts/backfill/tinder-message-senders.ts --class
 ## Dev dry-run (2026-12-20)
 
 Experiment branch `codex/swipestats-draupnir-20261123` (a production copy
-from 2026-11-23 plus later local writes). See the PR description for the
-numbers.
+from 2026-11-23 plus later local writes). Read-only, no model calls, about
+11 minutes at `--concurrency 8`.
+
+|                                                                       | Profiles |                                                  Messages |
+| --------------------------------------------------------------------- | -------: | --------------------------------------------------------: |
+| Scanned                                                               |   12,356 |                                                           |
+| With correctable rows (`unknown` or `inferred`)                       |   11,541 |                                               about 14.1M |
+| Exact senders from a blob with `from`                                 |      359 |                                281,786 user, 92,382 match |
+| Rows left `unknown` inside those exact profiles                       |          |                                                     6,902 |
+| Inference candidates (blob has no `from`, stored counts exceed usage) |      747 | 799,061 in 55,185 conversations, about 20.6M input tokens |
+
+Blob kinds: single-sided 10,704, no `from` 1,401, two-sided with `from`
+434, unreadable 181, belongs to another account 19. Ambiguous exact matches: 0.
+
+Older `tinder_profile` rows store birth and create dates 1 to 2 hours off
+from their own blobs (a legacy timezone shift), so the script matches a blob
+to its profile within 3 hours rather than on the exact instant.
