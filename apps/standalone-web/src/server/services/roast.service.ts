@@ -37,6 +37,48 @@ export interface RoastInput {
   dataProvider?: string;
   /** Cohort percentile context - when present, the roast is benchmark-aware. */
   benchmarks?: RoastBenchmark[];
+  /** Both sides of the conversations, when the export carried them. */
+  conversationSides?: RoastConversationSides | null;
+}
+
+/** Aggregates over conversations whose every message has a known sender. */
+export interface RoastConversationSides {
+  conversations: number;
+  /** Conversations where the uploader wrote and the match answered. */
+  matchReplied: number;
+  /** Conversations where the uploader wrote at least once. */
+  uploaderWrote: number;
+  /** Conversations where the match sent the last message. */
+  matchSentLast: number;
+  uploaderMessages: number;
+  matchMessages: number;
+  /** Median of per-conversation median reply times, in seconds. */
+  uploaderReplySecondsMedian: number | null;
+  matchReplySecondsMedian: number | null;
+}
+
+function formatDuration(seconds: number | null): string {
+  if (seconds === null) return "N/A";
+  if (seconds < 3600) return `${Math.round(seconds / 60)} min`;
+  if (seconds < 86_400) return `${(seconds / 3600).toFixed(1)} h`;
+  return `${(seconds / 86_400).toFixed(1)} days`;
+}
+
+/** Prompt lines describing both sides, or none when senders are unknown. */
+export function conversationSidesPromptLines(
+  sides: RoastConversationSides | null | undefined,
+): string {
+  if (!sides || sides.conversations === 0) return "";
+  const replyRate =
+    sides.uploaderWrote > 0
+      ? ((sides.matchReplied / sides.uploaderWrote) * 100).toFixed(0)
+      : "N/A";
+  return `
+Both sides of their chats (${sides.conversations} conversations where the export held the match's messages too):
+- Messages they wrote vs received in those chats: ${sides.uploaderMessages.toLocaleString()} vs ${sides.matchMessages.toLocaleString()}
+- Matches who answered them: ${sides.matchReplied} of ${sides.uploaderWrote} they messaged (${replyRate}%)
+- Chats where the match had the last word: ${sides.matchSentLast}
+- Their typical reply time: ${formatDuration(sides.uploaderReplySecondsMedian)}; their matches' typical reply time: ${formatDuration(sides.matchReplySecondsMedian)}`;
 }
 
 /** Fact-backed distribution subset used by stats-roast prompts. */
@@ -147,7 +189,9 @@ export async function generateRoast(input: RoastInput): Promise<RoastOutput> {
     gender,
     dataProvider = "TINDER",
     benchmarks = [],
+    conversationSides,
   } = input;
+  const sidesBlock = conversationSidesPromptLines(conversationSides);
 
   const providerName = getProviderMeta(dataProvider).name;
 
@@ -190,7 +234,7 @@ Here are their stats:
 - Conversation records with an exported message: ${profileMeta.conversationsWithMessages}
 - Matches with no exported messages from the uploader: ${profileMeta.ghostedCount} (${notMessagedRatePct}% not messaged)
 - Avg exported messages per messaged record: ${profileMeta.averageMessagesPerConversation?.toFixed(1) ?? "N/A"}
-${gender ? `- Gender: ${gender}` : ""}
+${gender ? `- Gender: ${gender}` : ""}${sidesBlock}
 ${benchmarkBlock}
 
 Roast rules:
@@ -199,7 +243,7 @@ Roast rules:
 3. Compare to relatable everyday things (e.g., "you've spent more time on ${providerName} than...")
 4. Keep each line to ONE punchy sentence under 140 characters - no rambling
 5. Vary the angle across the lines (pickiness, match yield, matches not messaged, app addiction, messaging)
-6. Never infer replies or ghosting: Tinder exports only the uploader's message bodies
+6. ${sidesBlock ? "Reply and last-word stats come only from the chats listed under both sides; never infer them for other chats" : `Never infer replies or ghosting: this ${providerName} export holds only the uploader's message bodies`}
 7. Make the headline the single sharpest, most shareable line
 
 For the "Real Talk" insights, be genuinely helpful - what would actually move the needle for someone with these stats and this ranking?`;

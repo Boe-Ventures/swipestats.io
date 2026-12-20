@@ -290,6 +290,7 @@ export async function exportProfiles(
             order: msg.order,
             language: msg.language,
             to: msg.to,
+            sender: msg.sender,
           })),
         };
       });

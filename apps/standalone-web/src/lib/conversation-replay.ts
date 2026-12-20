@@ -7,6 +7,8 @@ export type ConversationReplayInput = {
     sentDate: Date;
     content: string;
     charCount: number;
+    /** Absent or "unknown" for rows saved before sender tracking. */
+    sender?: "user" | "match" | "unknown";
   }>;
 };
 
@@ -22,6 +24,8 @@ export type ConversationReplay = {
   conversationCount: number;
   sustainedConversationCount: number;
   oneMessageConversationCount: number;
+  /** Conversations whose export also held the match's messages. */
+  conversationsWithMatchMessagesCount: number;
   highlights: {
     mostMessages: ConversationReplayMetric | null;
     longestRunning: ConversationReplayMetric | null;
@@ -69,9 +73,11 @@ function toMetric(metric: ConversationMetric): ConversationReplayMetric {
 function buildMetric(
   conversation: ConversationReplayInput,
 ): ConversationMetric | null {
-  const messages = [...conversation.messages].sort(
-    (a, b) => a.sentDate.getTime() - b.sentDate.getTime(),
-  );
+  // The replay describes the uploader's side, so every export vintage reads
+  // the same. Rows with an unknown sender count as the uploader's.
+  const messages = conversation.messages
+    .filter((message) => message.sender !== "match")
+    .sort((a, b) => a.sentDate.getTime() - b.sentDate.getTime());
 
   const first = messages[0];
   const last = messages.at(-1);
@@ -115,7 +121,7 @@ function openerStats(conversations: ConversationMetric[]) {
 }
 
 /**
- * Builds an explainable replay from outgoing messages only.
+ * Builds an explainable replay from the uploader's messages.
  *
  * A sustained conversation is a behavioral proxy, not proof of a reply or a
  * successful interaction: it has either five sent messages or activity on at
@@ -154,6 +160,9 @@ export function buildConversationReplay(
     conversationCount: metrics.length,
     sustainedConversationCount: sustained.length,
     oneMessageConversationCount: oneMessage.length,
+    conversationsWithMatchMessagesCount: conversations.filter((conversation) =>
+      conversation.messages.some((message) => message.sender === "match"),
+    ).length,
     highlights: {
       mostMessages: mostMessages ? toMetric(mostMessages) : null,
       longestRunning: longestRunning ? toMetric(longestRunning) : null,

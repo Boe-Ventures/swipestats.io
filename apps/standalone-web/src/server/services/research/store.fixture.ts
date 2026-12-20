@@ -82,7 +82,7 @@ try {
     CREATE TABLE hinge_profile (hinge_id text primary key);
     CREATE TABLE match (id text primary key, tinder_profile_id text REFERENCES tinder_profile, hinge_profile_id text REFERENCES hinge_profile);
     CREATE TABLE message (id text primary key, match_id text REFERENCES match, content text NOT NULL, content_raw text NOT NULL,
-      content_sanitized text, "order" integer, sent_date_raw text, message_type text);
+      content_sanitized text, "order" integer, sent_date_raw text, message_type text, sender text NOT NULL DEFAULT 'unknown');
     INSERT INTO tinder_profile VALUES ('tinder-source');
     INSERT INTO hinge_profile VALUES ('hinge-source');
     INSERT INTO match VALUES ('t-match', 'tinder-source', null), ('h-match', null, 'hinge-source');

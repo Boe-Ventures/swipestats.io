@@ -48,8 +48,8 @@ export function MessagesPageContent() {
             Messages & Conversations
           </h1>
           <p className="text-muted-foreground text-base sm:text-lg">
-            Explore the outgoing-message patterns retained in your Tinder
-            export.
+            Explore the conversations retained in your Tinder export. Newer
+            exports include your matches&apos; messages too.
           </p>
         </div>
 

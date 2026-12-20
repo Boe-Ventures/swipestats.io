@@ -99,6 +99,18 @@ export const messageTypeEnum = pgEnum("MessageType", [
   "OTHER",
 ]);
 
+// Who wrote a message. Rows stored before sender tracking are UNKNOWN.
+export const messageSenderEnum = pgEnum("MessageSender", [
+  "user",
+  "match",
+  "unknown",
+]);
+// How the sender was learned: from the export itself or inferred by a model.
+export const messageSenderSourceEnum = pgEnum("MessageSenderSource", [
+  "export",
+  "inferred",
+]);
+
 export const swipestatsTierEnum = pgEnum("SwipestatsTier", [
   "FREE",
   "PLUS",
@@ -867,6 +879,13 @@ export const matchTable = pgTable(
     longestGapHours: t.integer(),
     didMatchReply: t.boolean(),
     lastMessageFrom: t.text(), // 'USER' or 'MATCH'
+    // Per-side counts and the match's reply time. Null unless every message in
+    // the conversation has a known sender. With known senders,
+    // responseTimeMedianSeconds is the uploader's reply time and
+    // messageImbalanceRatio is the uploader's share of messages (0.5 = even).
+    userMessageCount: t.integer(),
+    matchMessageCount: t.integer(),
+    matchResponseTimeMedianSeconds: t.integer(),
     tinderMatchId: t.text(),
     tinderProfileId: t
       .text()
@@ -912,6 +931,8 @@ export const messageTable = pgTable(
     content: t.text().notNull(),
     charCount: t.integer().notNull(),
     messageType: messageTypeEnum().notNull(),
+    sender: messageSenderEnum().notNull().default("unknown"),
+    senderSource: messageSenderSourceEnum(),
     type: t.text(),
     gifUrl: t.text(),
     order: t.integer().notNull(),
@@ -939,6 +960,7 @@ export const messageTable = pgTable(
 );
 
 export type Message = typeof messageTable.$inferSelect;
+export type MessageSender = (typeof messageSenderEnum.enumValues)[number];
 export type MessageInsert = typeof messageTable.$inferInsert;
 
 export const mediaTable = pgTable(

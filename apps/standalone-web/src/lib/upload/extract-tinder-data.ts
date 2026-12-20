@@ -164,6 +164,11 @@ function sanitizeCountry(
   return undefined;
 }
 
+/** "You" is the uploader; any other author label is the match. */
+export function tinderMessageSenderFromRaw(from: string): "user" | "match" {
+  return from === "You" ? "user" : "match";
+}
+
 /**
  * Build the exact public-blob contract from known analytical inputs.
  *
@@ -180,6 +185,15 @@ function createAnonymizedTinderData(
     country?: unknown;
   };
   const activeTime = tinderJson.User.active_time;
+  // REVIEW(provider assumption): exports before late 2026 hold only the
+  // uploader's messages, so every `from` is "You" and the export says nothing
+  // about whether matches replied. Senders are recorded only when the export
+  // holds at least one message from a match; otherwise rows stay unknown.
+  const isTwoSidedExport = tinderJson.Messages.some((match) =>
+    match.messages.some(
+      (message) => tinderMessageSenderFromRaw(message.from) === "match",
+    ),
+  );
 
   const candidate = {
     Usage: {
@@ -242,8 +256,14 @@ function createAnonymizedTinderData(
     },
     Messages: tinderJson.Messages.map((match) => ({
       match_id: match.match_id,
+      // Late-2026 exports carry both sides of a conversation. Keep every
+      // message with its direction only; the "Match N" author label is
+      // dropped.
       messages: match.messages.map((message) => ({
         to: message.to,
+        ...(isTwoSidedExport
+          ? { sender: tinderMessageSenderFromRaw(message.from) }
+          : undefined),
         message: message.message,
         sent_date: message.sent_date,
         type: message.type,

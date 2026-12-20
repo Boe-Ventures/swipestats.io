@@ -35,7 +35,8 @@ function getMessageType(msg: TinderJsonMatch["messages"][number]): MessageType {
   }
 }
 
-type TinderMetricMessage = Pick<MessageInsert, "messageType" | "sentDate">;
+type TinderMetricMessage = Pick<MessageInsert, "messageType" | "sentDate"> &
+  Partial<Pick<MessageInsert, "sender">>;
 
 export type TinderMatchDerivedMetrics = Pick<
   MatchInsert,
@@ -52,15 +53,83 @@ export type TinderMatchDerivedMetrics = Pick<
   | "longestGapHours"
   | "didMatchReply"
   | "lastMessageFrom"
+  | "userMessageCount"
+  | "matchMessageCount"
+  | "matchResponseTimeMedianSeconds"
 >;
+
+function sortBySentDate<T extends Pick<MessageInsert, "sentDate">>(
+  input: readonly T[],
+): T[] {
+  return [...input].sort((a, b) => a.sentDate.getTime() - b.sentDate.getTime());
+}
+
+/** True when every message says who wrote it, so direction stats are exact. */
+export function hasKnownTinderSenders(
+  messages: readonly Partial<Pick<MessageInsert, "sender">>[],
+): boolean {
+  return (
+    messages.length > 0 &&
+    messages.every((m) => m.sender === "user" || m.sender === "match")
+  );
+}
+
+/**
+ * Messages the uploader wrote. Rows with an unknown sender are counted as the
+ * uploader's, which is what every Tinder export held before late 2026.
+ */
+export function tinderUploaderMessages<
+  T extends Partial<Pick<MessageInsert, "sender">>,
+>(messages: readonly T[]): T[] {
+  return messages.filter((m) => m.sender !== "match");
+}
+
+/**
+ * Seconds a side took to answer the other side: the gap before each message
+ * that follows a message from the other person.
+ */
+function replyGapsSeconds(
+  ordered: readonly TinderMetricMessage[],
+  responder: "user" | "match",
+): number[] {
+  return adjacentPairs(ordered)
+    .filter(
+      ([previous, message]) =>
+        message.sender === responder && previous.sender !== responder,
+    )
+    .map(([previous, message]) =>
+      Math.floor(
+        (message.sentDate.getTime() - previous.sentDate.getTime()) / 1000,
+      ),
+    );
+}
+
+/**
+ * The uploader's response gaps. With known senders these are reply times to
+ * the match. Without them they are gaps between the uploader's own messages,
+ * the legacy cadence measure, which is not reply latency.
+ */
+export function tinderUploaderResponseGapsSeconds(
+  input: readonly TinderMetricMessage[],
+): number[] {
+  const ordered = sortBySentDate(input);
+  if (hasKnownTinderSenders(ordered)) return replyGapsSeconds(ordered, "user");
+  return adjacentPairs(ordered).map(([previous, message]) =>
+    Math.floor(
+      (message.sentDate.getTime() - previous.sentDate.getTime()) / 1000,
+    ),
+  );
+}
+
+function medianSecondsOrNull(values: number[]): number | null {
+  return values.length > 0 ? Math.round(getMedian(values)) : null;
+}
 
 /** Compute Tinder match metrics from validated, chronologically sortable rows. */
 export function computeTinderMatchDerivedMetrics(
   input: TinderMetricMessage[],
 ): TinderMatchDerivedMetrics {
-  const messages = [...input].sort(
-    (a, b) => a.sentDate.getTime() - b.sentDate.getTime(),
-  );
+  const messages = sortBySentDate(input);
   const totalMessageCount = messages.length;
   const firstMessageSentAt = messages[0]?.sentDate;
   const lastMessageSentAt = messages.at(-1)?.sentDate;
@@ -78,12 +147,6 @@ export function computeTinderMatchDerivedMetrics(
       (message.sentDate.getTime() - previous.sentDate.getTime()) / 1000,
     ),
   );
-
-  // REVIEW(provider assumption): Tinder exports uploader-sent messages only.
-  // These legacy "response time" fields therefore measure gaps between the
-  // uploader's messages; they must not be interpreted as reply latency.
-  const responseTimeMedianSeconds =
-    gapsSeconds.length > 0 ? Math.round(getMedian(gapsSeconds)) : null;
   const conversationDurationDays =
     firstMessageSentAt && lastMessageSentAt
       ? Math.floor(
@@ -92,7 +155,7 @@ export function computeTinderMatchDerivedMetrics(
         )
       : null;
 
-  return {
+  const shared = {
     totalMessageCount,
     initialMessageAt: firstMessageSentAt,
     lastMessageAt: lastMessageSentAt,
@@ -103,16 +166,51 @@ export function computeTinderMatchDerivedMetrics(
       (messageCounts.CONTACT_CARD ?? 0) +
       (messageCounts.ACTIVITY ?? 0) +
       (messageCounts.OTHER ?? 0),
-    responseTimeMedianSeconds,
     conversationDurationDays,
-    messageImbalanceRatio: null,
     longestGapHours:
       gapsSeconds.length > 0
         ? Math.floor(Math.max(...gapsSeconds) / 3600)
         : null,
-    // Incoming message bodies are absent, so reply behavior is unknown.
-    didMatchReply: null,
-    lastMessageFrom: totalMessageCount > 0 ? "USER" : null,
+  };
+
+  if (!hasKnownTinderSenders(messages)) {
+    // REVIEW(provider assumption): rows without a sender come from exports
+    // that held only the uploader's messages, or from blobs that dropped the
+    // author. Treat them as the uploader's: "response time" is then the gap
+    // between the uploader's own messages, and reply behavior is unknown.
+    return {
+      ...shared,
+      responseTimeMedianSeconds: medianSecondsOrNull(gapsSeconds),
+      messageImbalanceRatio: null,
+      didMatchReply: null,
+      lastMessageFrom: totalMessageCount > 0 ? "USER" : null,
+      userMessageCount: null,
+      matchMessageCount: null,
+      matchResponseTimeMedianSeconds: null,
+    };
+  }
+
+  const userMessageCount = messages.filter((m) => m.sender === "user").length;
+  const matchMessageCount = totalMessageCount - userMessageCount;
+  const firstUserIndex = messages.findIndex((m) => m.sender === "user");
+  return {
+    ...shared,
+    responseTimeMedianSeconds: medianSecondsOrNull(
+      replyGapsSeconds(messages, "user"),
+    ),
+    messageImbalanceRatio: userMessageCount / totalMessageCount,
+    // Whether the match answered the uploader. Null when the uploader never
+    // wrote, since there was nothing to answer.
+    didMatchReply:
+      firstUserIndex === -1
+        ? null
+        : messages.slice(firstUserIndex + 1).some((m) => m.sender === "match"),
+    lastMessageFrom: messages.at(-1)?.sender === "match" ? "MATCH" : "USER",
+    userMessageCount,
+    matchMessageCount,
+    matchResponseTimeMedianSeconds: medianSecondsOrNull(
+      replyGapsSeconds(messages, "match"),
+    ),
   };
 }
 
@@ -124,7 +222,7 @@ function parseMessageTimestamp(sentDate: string): number {
   return timestamp;
 }
 
-/** Transforms Tinder matches and outgoing messages into database rows. */
+/** Transforms Tinder matches and both sides' messages into database rows. */
 export function createMessagesAndMatches(
   tjms: TinderJsonMatch[],
   tinderProfileId: string,
@@ -159,6 +257,8 @@ export function createMessagesAndMatches(
       return {
         id: nanoid(),
         messageType: getMessageType(message),
+        sender: message.sender ?? "unknown",
+        senderSource: message.sender ? "export" : null,
         to: message.to,
         sentDate: new Date(timestampOfCurrentMessage),
         sentDateRaw: message.sent_date,

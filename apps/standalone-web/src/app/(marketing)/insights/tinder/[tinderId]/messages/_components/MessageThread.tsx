@@ -5,17 +5,23 @@ import { format, formatDistanceStrict } from "date-fns";
 import { cn } from "@/components/ui/lib/utils";
 import { Image as ImageIcon, Music, Heart, Activity } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
-import { getTinderExportMessageAuthor } from "@/lib/tinder-message-semantics";
+import { getTinderMessageAuthor } from "@/lib/tinder-message-semantics";
 
 interface MessageThreadProps {
   messages: Message[];
 }
 
 export function MessageThread({ messages }: MessageThreadProps) {
+  const matchMessageCount = messages.filter(
+    (message) => getTinderMessageAuthor(message) === "MATCH",
+  ).length;
+  const userMessageCount = messages.length - matchMessageCount;
+  const plural = (count: number) => (count === 1 ? "message" : "messages");
+
   return (
     <div className="space-y-4">
       {messages.map((message, index) => {
-        const isSent = getTinderExportMessageAuthor(message.to) === "USER";
+        const isSent = getTinderMessageAuthor(message) === "USER";
         const prevMessage = index > 0 ? messages[index - 1] : null;
         const timeSincePrev = prevMessage
           ? message.sentDate.getTime() - prevMessage.sentDate.getTime()
@@ -109,8 +115,9 @@ export function MessageThread({ messages }: MessageThreadProps) {
       {/* Message Count Summary */}
       <div className="border-t pt-4">
         <p className="text-muted-foreground text-center text-sm">
-          {messages.length} exported{" "}
-          {messages.length === 1 ? "message" : "messages"} from you
+          {matchMessageCount > 0
+            ? `${userMessageCount} ${plural(userMessageCount)} from you, ${matchMessageCount} from your match`
+            : `${userMessageCount} exported ${plural(userMessageCount)} from you`}
         </p>
       </div>
     </div>

@@ -15,7 +15,10 @@ import {
   replaceTinderProfileRevision,
 } from "@/server/services/profile/profile.service";
 import { resolveTinderUploadTarget } from "@/server/services/profile/tinder-upload-target";
-import { absorbProfileIntoNew } from "@/server/services/profile/additive.service";
+import {
+  absorbProfileIntoNew,
+  additiveUpdateProfile,
+} from "@/server/services/profile/additive.service";
 import { trackServerEvent } from "@/server/services/analytics.service";
 import { captureException } from "@/server/clients/posthog.client";
 import { getTinderObservedUsageRange } from "@/lib/profile.utils";
@@ -424,7 +427,9 @@ export const profileRouter = {
               "This export is from a different Tinder account. Refresh the upload step to review the merge.",
           });
         }
-        const result = await replaceTinderProfileRevision({
+        // A newer export of the same account can cover a shorter window than
+        // an earlier one, so add to the saved history instead of replacing it.
+        const result = await additiveUpdateProfile({
           tinderId: target.tinderId,
           verifiedTinderId: input.tinderId,
           verifiedTinderJson,
@@ -562,7 +567,8 @@ export const profileRouter = {
           // account-create instant identifies the same owned Tinder account
           // across historical raw timestamp spellings. Preserve the existing
           // public ID and replace its complete derived projection.
-          const result = await replaceTinderProfileRevision({
+          // Add to the saved history: a newer export can cover less of it.
+          const result = await additiveUpdateProfile({
             tinderId: existingUserProfile.tinderId,
             verifiedTinderId: input.tinderId,
             blobUrl: input.blobUrl,

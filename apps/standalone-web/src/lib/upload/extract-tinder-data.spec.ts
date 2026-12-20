@@ -121,6 +121,7 @@ describe("extractTinderData", () => {
       messages: [
         {
           to: 1,
+          sender: "match",
           message: "hello",
           sent_date: "2026-01-12T12:00:00.000Z",
         },

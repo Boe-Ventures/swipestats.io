@@ -20,7 +20,7 @@ export const matchRouter = {
     return matches;
   }),
 
-  // Explainable outgoing-message signals for an owner-only profile replay.
+  // Explainable signals from the uploader's messages for an owner-only replay.
   getConversationReplay: tinderProfileOwnerProcedure.handler(
     async ({ context: ctx }) => {
       const matches = await ctx.db.query.matchTable.findMany({
@@ -35,6 +35,7 @@ export const matchRouter = {
               sentDate: true,
               content: true,
               charCount: true,
+              sender: true,
             },
             orderBy: (table, { asc }) => [asc(table.sentDate)],
           },

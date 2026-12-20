@@ -71,7 +71,11 @@ export function MatchCard({ match }: MatchCardProps) {
                 <div className="flex items-center gap-1">
                   <Clock className="h-3 w-3" />
                   <span>
-                    Last sent {format(match.lastMessageAt, "MMM d, yyyy")}
+                    {match.lastMessageFrom === "MATCH" &&
+                    match.matchMessageCount !== null
+                      ? "Last message from them"
+                      : "Last sent"}{" "}
+                    {format(match.lastMessageAt, "MMM d, yyyy")}
                   </span>
                 </div>
               )}
@@ -116,7 +120,10 @@ export function MatchCard({ match }: MatchCardProps) {
               className="shrink-0"
             >
               <MessageCircle className="mr-2 h-4 w-4" />
-              {match.totalMessageCount} sent
+              {match.userMessageCount !== null &&
+              match.matchMessageCount !== null
+                ? `${match.userMessageCount} sent, ${match.matchMessageCount} received`
+                : `${match.totalMessageCount} sent`}
               {isExpanded ? (
                 <ChevronUp className="ml-2 h-4 w-4" />
               ) : (

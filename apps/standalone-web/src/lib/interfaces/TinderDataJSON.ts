@@ -238,7 +238,9 @@ export type Spotify =
 export interface Message {
   // Zero-based provider-local match reference; not message direction.
   to: number;
-  from?: string; // "You" in raw exports; removed from the public blob
+  from?: string; // "You" or "Match N" in raw exports; removed from the public blob
+  // Set by extraction from `from`: "You" is the uploader, anything else the match.
+  sender?: "user" | "match";
   message?: string; // should maybe clean this from HTML to string. Lot's of "don&rsquo;t"
   sent_date: string; // not iso string, but close "Tue, 30 Nov 2021 05:08:21 GMT" // new Date() actually works well to parse it
   // Undefined is text. Tinder also emits undocumented values such as song,
