@@ -211,6 +211,13 @@
       "when": 1797772756842,
       "tag": "0029_message_gif_description",
       "breakpoints": true
+    },
+    {
+      "idx": 30,
+      "version": "7",
+      "when": 1797773229006,
+      "tag": "0030_match_hinge_conversation_id",
+      "breakpoints": true
     }
   ]
 }

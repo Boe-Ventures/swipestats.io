@@ -23,7 +23,10 @@ export type ExistingMessageRow = Pick<
   Partial<
     Pick<
       MessageInsert,
-      "sentDateRaw" | "timeSinceLastMessage" | "timeSinceLastMessageRelative"
+      | "sentDateRaw"
+      | "timeSinceLastMessage"
+      | "timeSinceLastMessageRelative"
+      | "sender"
     >
   >;
 export type ExistingInteractionRow = Pick<
@@ -76,7 +79,7 @@ function getMessageKey(
     MessageInsert,
     "matchId" | "sentDate" | "messageType" | "contentRaw"
   > &
-    Partial<Pick<MessageInsert, "sentDateRaw">>,
+    Partial<Pick<MessageInsert, "sentDateRaw" | "sender">>,
 ): string {
   // Hinge provides no stable message ID. Treat the export as a multiset keyed
   // by intrinsic message facts; source `order` can shift when older rows appear
@@ -86,12 +89,17 @@ function getMessageKey(
     message.sentDateRaw ?? message.sentDate.toISOString(),
     message.messageType,
     message.contentRaw,
+    // CSV rows of both sides can share a timestamp and text.
+    message.sender ?? "unknown",
   ]);
 }
 
 export function getHingeMatchTimestampIdentity(
-  match: Pick<MatchInsert, "match" | "matchedAt">,
+  match: Pick<MatchInsert, "match" | "matchedAt"> &
+    Partial<Pick<MatchInsert, "hingeConversationId">>,
 ): string | null {
+  // CSV threads have no match event; their hashed match_id is the identity.
+  if (match.hingeConversationId) return `csv:${match.hingeConversationId}`;
   // Legacy rows may predate the `{ timestamp }` shape, so check at runtime.
   const rawTimestamp: unknown = match.match?.timestamp;
   if (typeof rawTimestamp === "string") {
@@ -461,7 +469,10 @@ export function prepareHingeAdditiveRows(
 
   const completeMessagesByMatch = new Map<
     string,
-    Array<Pick<MessageInsert, "id" | "sentDate" | "messageType" | "order">>
+    Array<
+      Pick<MessageInsert, "id" | "sentDate" | "messageType" | "order"> &
+        Partial<Pick<MessageInsert, "sender">>
+    >
   >();
   for (const message of existingMessages) {
     const messages = completeMessagesByMatch.get(message.matchId) ?? [];

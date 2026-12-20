@@ -105,7 +105,7 @@ bun --env-file=.env.local src/scripts/backfill/tinder-message-senders.ts --class
 
 ## Production order
 
-1. Merge, then apply migrations `0026` to `0029` to production (needs the
+1. Merge, then apply migrations `0026` to `0030` to production (needs the
    owner's OK, per `docs/ops/database-migrations.md`). New uploads are then
    stored correctly.
 2. Dry-run against production and compare with the dev numbers.

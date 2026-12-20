@@ -897,6 +897,9 @@ export const matchTable = pgTable(
     match: t.jsonb().$type<HingeMatchEvent>(),
     likedAt: t.timestamp(),
     matchedAt: t.timestamp(),
+    // Hashed CSV match_id. CSV threads have no match event or timestamp, so
+    // this is their identity across re-uploads; null for matches.json rows.
+    hingeConversationId: t.text(),
     hingeProfileId: t
       .text()
       .references(() => hingeProfileTable.hingeId, { onDelete: "cascade" }),

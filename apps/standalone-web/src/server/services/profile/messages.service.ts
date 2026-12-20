@@ -40,8 +40,10 @@ function getMessageType(msg: TinderJsonMatch["messages"][number]): MessageType {
   }
 }
 
-type TinderMetricMessage = Pick<MessageInsert, "messageType" | "sentDate"> &
+type SenderMetricMessage = Pick<MessageInsert, "sentDate"> &
   Partial<Pick<MessageInsert, "sender">>;
+type TinderMetricMessage = Pick<MessageInsert, "messageType"> &
+  SenderMetricMessage;
 
 export type TinderMatchDerivedMetrics = Pick<
   MatchInsert,
@@ -69,7 +71,6 @@ function sortBySentDate<T extends Pick<MessageInsert, "sentDate">>(
   return [...input].sort((a, b) => a.sentDate.getTime() - b.sentDate.getTime());
 }
 
-/** True when every message says who wrote it, so direction stats are exact. */
 /** Validated blob reactions for storage; null when there are none. */
 export function storedTinderReactions(
   reactions: unknown,
@@ -78,6 +79,7 @@ export function storedTinderReactions(
   return parsed.success && parsed.data.length > 0 ? parsed.data : null;
 }
 
+/** True when every message says who wrote it, so direction stats are exact. */
 export function hasKnownTinderSenders(
   messages: readonly Partial<Pick<MessageInsert, "sender">>[],
 ): boolean {
@@ -102,7 +104,7 @@ export function tinderUploaderMessages<
  * that follows a message from the other person.
  */
 function replyGapsSeconds(
-  ordered: readonly TinderMetricMessage[],
+  ordered: readonly SenderMetricMessage[],
   responder: "user" | "match",
 ): number[] {
   return adjacentPairs(ordered)
@@ -203,11 +205,39 @@ export function computeTinderMatchDerivedMetrics(
     };
   }
 
+  return { ...shared, ...knownSenderMetrics(messages) };
+}
+
+export type KnownSenderMetrics = Pick<
+  TinderMatchDerivedMetrics,
+  | "responseTimeMedianSeconds"
+  | "messageImbalanceRatio"
+  | "didMatchReply"
+  | "lastMessageFrom"
+  | "userMessageCount"
+  | "matchMessageCount"
+  | "matchResponseTimeMedianSeconds"
+>;
+
+/**
+ * Direction stats for a conversation whose every message has a known sender
+ * (Tinder and Hinge share them). Null when any sender is unknown.
+ */
+export function deriveKnownSenderMetrics(
+  input: readonly SenderMetricMessage[],
+): KnownSenderMetrics | null {
+  const messages = sortBySentDate(input);
+  return hasKnownTinderSenders(messages) ? knownSenderMetrics(messages) : null;
+}
+
+function knownSenderMetrics(
+  messages: readonly SenderMetricMessage[],
+): KnownSenderMetrics {
+  const totalMessageCount = messages.length;
   const userMessageCount = messages.filter((m) => m.sender === "user").length;
   const matchMessageCount = totalMessageCount - userMessageCount;
   const firstUserIndex = messages.findIndex((m) => m.sender === "user");
   return {
-    ...shared,
     responseTimeMedianSeconds: medianSecondsOrNull(
       replyGapsSeconds(messages, "user"),
     ),

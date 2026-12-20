@@ -1,0 +1,1 @@
+ALTER TABLE "match" ADD COLUMN "hinge_conversation_id" text;
