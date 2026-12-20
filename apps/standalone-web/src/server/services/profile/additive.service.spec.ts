@@ -131,6 +131,7 @@ describe("reconcileTinderMatches", () => {
       matchesToUpdate: [],
       messagesToUpdate: [],
       messageSenderUpdates: [],
+      messageReactionUpdates: [],
     });
   });
   test("preserves the multiplicity of identical message occurrences", () => {

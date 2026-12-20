@@ -13,8 +13,12 @@
  * Exact pass (blobs that still carry `from` and hold match messages):
  *   ... --apply --confirm-host=<database host>
  *
- * Inferred pass (blobs without `from` whose stored rows look two-sided). It
- * sends conversation text to the model, so it needs the owner's approval:
+ * Both passes also restore emoji reactions from blobs saved before the
+ * strict allowlist (until 13 August 2026), which kept them.
+ *
+ * Inferred pass: rows found in a blob without `from` uploaded on or after
+ * 8 July 2026, when Tinder exports became two-sided. It sends conversation
+ * text to the model, so it needs the owner's approval:
  *   ... --classify [--apply --confirm-host=<database host>]
  */
 import { writeFile, mkdir } from "node:fs/promises";
@@ -38,6 +42,15 @@ import { fetchBlobJson } from "@/server/services/blob.service";
 import { recomputeProfileMetaInTx } from "@/server/services/profile/additive.service";
 import { queueTextRedactionInTx } from "@/server/services/research/queue";
 import { computeTinderMatchDerivedMetrics } from "@/server/services/profile/messages.service";
+import type { TinderMessageReaction } from "@/lib/interfaces/TinderDataJSON.schema";
+
+/**
+ * First upload day of two-sided Tinder exports in our archive (dev scan,
+ * 2026-12-20: every fresh export was single-sided through 7 July, most were
+ * two-sided from 8 July). Blobs without `from` uploaded since then most
+ * likely hold both sides with the author removed.
+ */
+const TWO_SIDED_EXPORTS_SINCE = new Date("2026-07-08T00:00:00Z");
 
 type Sender = "user" | "match";
 
@@ -73,6 +86,7 @@ const looseBlobSchema = z.object({
           sender: z.enum(["user", "match"]).optional(),
           message: z.string().optional(),
           sent_date: z.string(),
+          reactions: z.array(z.unknown()).optional(),
         }),
       ),
     }),
@@ -91,14 +105,38 @@ function messageKey(sentDate: string | Date, contentRaw: string): string {
   return `${ms}|${contentRaw}`;
 }
 
+const reactionSchema = z.object({
+  emoji: z.string().min(1).max(32),
+  count: z.number().int().min(0).max(1000),
+  by: z.array(z.string()),
+});
+
+/** Reactions with reactors mapped to a side; raw labels and saved sides both work. */
+function readReactions(raw: unknown[] | undefined): TinderMessageReaction[] {
+  return (raw ?? []).flatMap((reaction) => {
+    const parsed = reactionSchema.safeParse(reaction);
+    if (!parsed.success) return [];
+    const by = parsed.data.by.map(
+      (who): Sender => (who === "You" || who === "user" ? "user" : "match"),
+    );
+    return [{ emoji: parsed.data.emoji, count: parsed.data.count, by }];
+  });
+}
+
 function readBlob(json: unknown) {
   const blob = looseBlobSchema.parse(json);
   const senders = new Map<string, Sender[]>();
+  const reactions = new Map<string, TinderMessageReaction[]>();
+  const keys = new Set<string>();
   let withFrom = 0;
   let withSender = 0;
   let matchAuthored = 0;
   for (const match of blob.Messages) {
     for (const message of match.messages) {
+      const key = messageKey(message.sent_date, message.message ?? "");
+      keys.add(key);
+      const messageReactions = readReactions(message.reactions);
+      if (messageReactions.length > 0) reactions.set(key, messageReactions);
       let sender: Sender | undefined;
       if (message.from !== undefined) {
         withFrom++;
@@ -109,7 +147,6 @@ function readBlob(json: unknown) {
       }
       if (!sender) continue;
       if (sender === "match") matchAuthored++;
-      const key = messageKey(message.sent_date, message.message ?? "");
       const list = senders.get(key) ?? [];
       list.push(sender);
       senders.set(key, list);
@@ -123,7 +160,7 @@ function readBlob(json: unknown) {
         : matchAuthored > 0
           ? "two-sided-from"
           : "single-sided";
-  return { blob, kind, senders };
+  return { blob, kind, senders, reactions, keys };
 }
 
 // ── Per-profile work ────────────────────────────────────────────────────────
@@ -133,8 +170,11 @@ type ProfileReport = {
   blobs: Partial<Record<BlobKind | "unreadable" | "other-profile", number>>;
   correctableRows: number;
   exact: { user: number; match: number; ambiguous: number; unmatched: number };
+  reactions: number;
   inference: {
     candidate: boolean;
+    // The old 1.1x stored-vs-usage rule, kept only for comparison.
+    usageRuleCandidate: boolean;
     overlap: { stored: number; sent: number; received: number };
     conversations: number;
     messages: number;
@@ -156,6 +196,7 @@ async function correctableRows(tinderId: string) {
       contentRaw: messageTable.contentRaw,
       content: messageTable.content,
       order: messageTable.order,
+      reactions: messageTable.reactions,
     })
     .from(messageTable)
     .where(
@@ -306,7 +347,22 @@ async function applySenders(
   });
 }
 
+/** Reactions only fill rows that have none, so a re-upload's set wins. */
+async function applyReactions(updates: Map<string, TinderMessageReaction[]>) {
+  await withTransaction(async (tx) => {
+    for (const [id, reactions] of updates) {
+      await tx
+        .update(messageTable)
+        .set({ reactions })
+        .where(
+          and(eq(messageTable.id, id), sql`${messageTable.reactions} IS NULL`),
+        );
+    }
+  });
+}
+
 type Owner = { tinderId: string; birthDate: Date; createDate: Date };
+type ArchivedBlob = { url: string; createdAt: Date };
 
 const SAME_ACCOUNT_TOLERANCE_MS = 3 * 60 * 60 * 1000;
 
@@ -330,7 +386,7 @@ function isOwnersAccount(
 
 async function processProfile(
   owner: Owner,
-  blobUrls: string[],
+  blobs: ArchivedBlob[],
 ): Promise<ProfileReport> {
   const { tinderId } = owner;
   const report: ProfileReport = {
@@ -338,6 +394,7 @@ async function processProfile(
     blobs: {},
     correctableRows: 0,
     exact: { user: 0, match: 0, ambiguous: 0, unmatched: 0 },
+    reactions: 0,
     inference: null,
   };
   const rows = await correctableRows(tinderId);
@@ -346,8 +403,10 @@ async function processProfile(
 
   // Exact senders from every archived blob that still holds `from`.
   const exactByKey = new Map<string, Set<Sender>>();
-  let sawNoFrom = false;
-  for (const url of blobUrls) {
+  const reactionsByKey = new Map<string, TinderMessageReaction[]>();
+  // Rows in a post-switch blob that lost `from`: the inference candidates.
+  const lostSenderKeys = new Set<string>();
+  for (const { url, createdAt } of blobs) {
     let parsed;
     try {
       parsed = readBlob(await fetchBlobJson(url));
@@ -361,7 +420,10 @@ async function processProfile(
       continue;
     }
     report.blobs[parsed.kind] = (report.blobs[parsed.kind] ?? 0) + 1;
-    if (parsed.kind === "no-from") sawNoFrom = true;
+    for (const [key, reactions] of parsed.reactions)
+      if (!reactionsByKey.has(key)) reactionsByKey.set(key, reactions);
+    if (parsed.kind === "no-from" && createdAt >= TWO_SIDED_EXPORTS_SINCE)
+      for (const key of parsed.keys) lostSenderKeys.add(key);
     if (parsed.kind !== "two-sided-from" && parsed.kind !== "two-sided-sender")
       continue;
     for (const [key, senders] of parsed.senders) {
@@ -393,23 +455,39 @@ async function processProfile(
     await applySenders(tinderId, exact, "export", exactMatchIds);
   }
 
-  // Inference candidates: no exact source, a blob without `from`, and stored
-  // rows that track Tinder's sent + received counts rather than sent alone.
-  if (sawNoFrom && leftover.length > 0 && exact.size === 0) {
+  const reactionUpdates = new Map<string, TinderMessageReaction[]>();
+  for (const row of rows) {
+    const reactions = reactionsByKey.get(
+      messageKey(row.sentDateRaw, row.contentRaw),
+    );
+    if (reactions && !row.reactions) reactionUpdates.set(row.id, reactions);
+  }
+  report.reactions = reactionUpdates.size;
+  if (args.apply && reactionUpdates.size > 0) {
+    await applyReactions(reactionUpdates);
+  }
+
+  // Inference candidates: rows with no exact source that appear in a blob
+  // without `from` uploaded after Tinder exports became two-sided.
+  const candidates = leftover.filter((row) =>
+    lostSenderKeys.has(messageKey(row.sentDateRaw, row.contentRaw)),
+  );
+  if (candidates.length > 0) {
     const overlap = await storedVsUsage(tinderId);
     const byMatch = new Map<string, typeof rows>();
-    for (const row of leftover) {
+    for (const row of candidates) {
       const list = byMatch.get(row.matchId) ?? [];
       list.push(row);
       byMatch.set(row.matchId, list);
     }
-    // Only conversations with at least two messages can show two sides.
-    const conversations = [...byMatch.values()].filter((m) => m.length > 1);
+    // A one-message conversation can still be the match's opener.
+    const conversations = [...byMatch.values()];
     const chars = conversations
       .flat()
       .reduce((sum, m) => sum + Math.min(m.content.length, 400) + 40, 0);
     report.inference = {
-      candidate: overlap.twoSided,
+      candidate: true,
+      usageRuleCandidate: overlap.twoSided,
       overlap: {
         stored: overlap.stored,
         sent: overlap.sent,
@@ -420,7 +498,7 @@ async function processProfile(
       approxInputTokens: Math.round(chars / 4) + conversations.length * 80,
     };
 
-    if (args.classify && overlap.twoSided) {
+    if (args.classify) {
       const inferred = new Map<string, Sender>();
       const inferredRows: Array<{ sentDateRaw: string; sender: Sender }> = [];
       for (const conversation of conversations) {
@@ -487,12 +565,15 @@ async function main() {
       ),
     );
   const profileByUser = new Map(owners.map((o) => [o.userId!, o]));
-  const blobsByProfile = new Map<string, { owner: Owner; urls: string[] }>();
+  const blobsByProfile = new Map<
+    string,
+    { owner: Owner; blobs: ArchivedBlob[] }
+  >();
   for (const archive of archives) {
     const owner = profileByUser.get(archive.userId);
     if (!owner || !archive.blobUrl) continue;
-    const entry = blobsByProfile.get(owner.tinderId) ?? { owner, urls: [] };
-    entry.urls.push(archive.blobUrl);
+    const entry = blobsByProfile.get(owner.tinderId) ?? { owner, blobs: [] };
+    entry.blobs.push({ url: archive.blobUrl, createdAt: archive.createdAt });
     blobsByProfile.set(owner.tinderId, entry);
   }
   let profiles = [...blobsByProfile.values()];
@@ -504,10 +585,10 @@ async function main() {
   await Promise.all(
     Array.from({ length: concurrency }, async () => {
       while (next < profiles.length) {
-        const { owner, urls } = profiles[next++]!;
+        const { owner, blobs } = profiles[next++]!;
         const { tinderId } = owner;
         try {
-          reports.push(await processProfile(owner, urls));
+          reports.push(await processProfile(owner, blobs));
         } catch (error) {
           console.warn(
             JSON.stringify({
@@ -548,8 +629,12 @@ async function main() {
         r.exact.user + r.exact.match > 0 ? r.exact.unmatched : 0,
       ),
     },
+    reactions: sum((r) => r.reactions),
     inference: {
       candidateProfiles: inference.length,
+      usageRuleCandidateProfiles: inference.filter(
+        (r) => r.inference?.usageRuleCandidate,
+      ).length,
       conversations: inference.reduce(
         (t, r) => t + (r.inference?.conversations ?? 0),
         0,

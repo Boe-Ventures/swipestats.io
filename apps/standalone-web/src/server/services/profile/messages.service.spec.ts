@@ -38,6 +38,7 @@ const twoSidedExport = {
           from: "You",
           message: "Hi there",
           sent_date: "Sun, 01 Nov 2026 10:00:00 GMT",
+          reactions: [{ emoji: "😂", count: 1, by: ["Match 3"] }],
         },
         {
           to: 0,
@@ -75,6 +76,9 @@ describe("two-sided Tinder conversations", () => {
     expect(
       anonymizedTinderJson.Messages[0]?.messages.map((m) => m.sender),
     ).toEqual(["user", "match", "user", "match"]);
+    expect(anonymizedTinderJson.Messages[0]?.messages[0]?.reactions).toEqual([
+      { emoji: "😂", count: 1, by: ["match"] },
+    ]);
 
     const { matchesInput, messagesInput } = createMessagesAndMatches(
       anonymizedTinderJson.Messages,
@@ -87,6 +91,12 @@ describe("two-sided Tinder conversations", () => {
       ["match", "export", "Hey! How’s it going"],
       ["user", "export", "Good, you?"],
       ["match", "export", "Great:)"],
+    ]);
+    expect(messagesInput.map((m) => m.reactions)).toEqual([
+      [{ emoji: "😂", count: 1, by: ["match"] }],
+      null,
+      null,
+      null,
     ]);
     expect(matchesInput[0]).toMatchObject({
       totalMessageCount: 4,
@@ -111,6 +121,7 @@ describe("two-sided Tinder conversations", () => {
           matchId: savedMatchId,
           sender: "unknown",
           senderSource: null,
+          reactions: null,
         }) as Message,
     );
     const reupload = reconcileTinderMatches(
@@ -132,6 +143,9 @@ describe("two-sided Tinder conversations", () => {
       { id: "saved-1", sender: "match" },
       { id: "saved-2", sender: "user" },
       { id: "saved-3", sender: "match" },
+    ]);
+    expect(reupload.messageReactionUpdates).toEqual([
+      { id: "saved-0", reactions: [{ emoji: "😂", count: 1, by: ["match"] }] },
     ]);
     expect(reupload.matchesToUpdate[0]?.metrics).toMatchObject({
       userMessageCount: 2,

@@ -247,6 +247,10 @@ export interface Message {
   // sticker, and tombstone; the transformer maps unknown values to OTHER.
   type?: string | number;
   fixed_height?: string; // url (to gif)
+  gif_description?: string; // provider caption for a GIF, when present
+  // Raw exports: [{ emoji, count, by: ["You" | "Match N"] }]. The saved blob
+  // keeps the same shape with `by` mapped to "user" or "match".
+  reactions?: Array<{ emoji: string; count: number; by: string[] }>;
 }
 
 export interface TinderJsonMatch {

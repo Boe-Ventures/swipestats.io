@@ -1102,6 +1102,7 @@ export async function additiveUpdateProfile(data: {
             messageType: true,
             sender: true,
             senderSource: true,
+            reactions: true,
             order: true,
             timeSinceLastMessage: true,
             timeSinceLastMessageRelative: true,
@@ -1116,6 +1117,7 @@ export async function additiveUpdateProfile(data: {
       matchesToUpdate,
       messagesToUpdate,
       messageSenderUpdates,
+      messageReactionUpdates,
     } = reconcileTinderMatches(existingMatches, matchesInput, messagesInput);
 
     for (const message of messagesToUpdate) {
@@ -1137,6 +1139,14 @@ export async function additiveUpdateProfile(data: {
           .set({ sender, senderSource: "export" })
           .where(inArray(messageTable.id, ids.slice(i, i + BATCH_SIZE)));
       }
+    }
+
+    // Reactions change over time; the newest export's set wins.
+    for (const update of messageReactionUpdates) {
+      await tx
+        .update(messageTable)
+        .set({ reactions: update.reactions })
+        .where(eq(messageTable.id, update.id));
     }
 
     for (const match of matchesToUpdate) {
@@ -1252,10 +1262,16 @@ type ExistingTinderMessage = Pick<
   | "messageType"
   | "sender"
   | "senderSource"
+  | "reactions"
   | "order"
   | "timeSinceLastMessage"
   | "timeSinceLastMessageRelative"
 >;
+
+type TinderReactionUpdate = {
+  id: string;
+  reactions: NonNullable<MessageInsert["reactions"]>;
+};
 
 type ExistingTinderMatch = {
   id: string;
@@ -1340,6 +1356,7 @@ export function reconcileTinderMatches(
     >;
   }>;
   messageSenderUpdates: Array<{ id: string; sender: "user" | "match" }>;
+  messageReactionUpdates: TinderReactionUpdate[];
 } {
   const newMessagesByMatchId = new Map<string, MessageInsert[]>();
   for (const message of newMessages) {
@@ -1423,6 +1440,7 @@ export function reconcileTinderMatches(
     id: string;
     sender: "user" | "match";
   }> = [];
+  const messageReactionUpdates: TinderReactionUpdate[] = [];
   let nextMatchOrder =
     existingMatches.reduce(
       (highest, match) => Math.max(highest, match.order),
@@ -1496,6 +1514,16 @@ export function reconcileTinderMatches(
       }
       if (saved) {
         claim(saved);
+        if (
+          message.reactions &&
+          JSON.stringify(message.reactions) !==
+            JSON.stringify(saved.reactions ?? null)
+        ) {
+          messageReactionUpdates.push({
+            id: saved.id,
+            reactions: message.reactions,
+          });
+        }
       } else {
         additionalMessages.push({
           ...message,
@@ -1584,5 +1612,6 @@ export function reconcileTinderMatches(
     matchesToUpdate,
     messagesToUpdate,
     messageSenderUpdates,
+    messageReactionUpdates,
   };
 }

@@ -1,8 +1,13 @@
 import { formatDistance } from "date-fns";
 import he from "he";
 import { nanoid } from "nanoid";
+import { z } from "zod";
 
 import type { TinderJsonMatch } from "@/lib/interfaces/TinderDataJSON";
+import {
+  tinderMessageReactionSchema,
+  type TinderMessageReaction,
+} from "@/lib/interfaces/TinderDataJSON.schema";
 import type {
   MatchInsert,
   MessageInsert,
@@ -65,6 +70,14 @@ function sortBySentDate<T extends Pick<MessageInsert, "sentDate">>(
 }
 
 /** True when every message says who wrote it, so direction stats are exact. */
+/** Validated blob reactions for storage; null when there are none. */
+export function storedTinderReactions(
+  reactions: unknown,
+): TinderMessageReaction[] | null {
+  const parsed = z.array(tinderMessageReactionSchema).safeParse(reactions);
+  return parsed.success && parsed.data.length > 0 ? parsed.data : null;
+}
+
 export function hasKnownTinderSenders(
   messages: readonly Partial<Pick<MessageInsert, "sender">>[],
 ): boolean {
@@ -259,6 +272,8 @@ export function createMessagesAndMatches(
         messageType: getMessageType(message),
         sender: message.sender ?? "unknown",
         senderSource: message.sender ? "export" : null,
+        reactions: storedTinderReactions(message.reactions),
+        gifDescription: message.gif_description ?? null,
         to: message.to,
         sentDate: new Date(timestampOfCurrentMessage),
         sentDateRaw: message.sent_date,

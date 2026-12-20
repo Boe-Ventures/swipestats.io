@@ -45,6 +45,7 @@ import type {
   AnonymizedTinderDataJSON,
   AnonymizedTinderUser,
 } from "@/lib/interfaces/TinderDataJSON";
+import type { TinderMessageReaction } from "@/lib/interfaces/TinderDataJSON.schema";
 import type { AnonymizedHingeDataJSON } from "@/lib/interfaces/HingeDataJSON";
 
 /** Tinder export user fields, without the optional `undefined`. */
@@ -933,8 +934,12 @@ export const messageTable = pgTable(
     messageType: messageTypeEnum().notNull(),
     sender: messageSenderEnum().notNull().default("unknown"),
     senderSource: messageSenderSourceEnum(),
+    // Emoji reactions from the export, reactors mapped to user or match.
+    // Null when the export had none or predates reaction support.
+    reactions: t.jsonb().$type<TinderMessageReaction[]>(),
     type: t.text(),
     gifUrl: t.text(),
+    gifDescription: t.text(),
     order: t.integer().notNull(),
     language: t.text().$type<LanguageCode>(),
     timeSinceLastMessageRelative: t.text(),

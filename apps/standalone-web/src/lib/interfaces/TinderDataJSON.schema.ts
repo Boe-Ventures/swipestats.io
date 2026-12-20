@@ -109,6 +109,7 @@ export const messageSchema = z
     // and tombstone). Unknown values are intentionally mapped to OTHER.
     type: z.union([z.string(), z.number()]).optional(),
     fixed_height: z.string().optional(),
+    reactions: z.array(z.unknown()).optional(),
   })
   .passthrough();
 
@@ -116,6 +117,17 @@ export const messageSchema = z
 // label is not kept. Optional: blobs saved before December 2026 lack it, and
 // single-sided exports (every `from` is "You") omit it on purpose.
 export const tinderMessageSenderSchema = z.enum(["user", "match"]);
+
+// Emoji reactions on a message, with each reactor mapped like `from`. Raw
+// exports name reactors "You" or "Match N"; only the side is kept.
+export const tinderMessageReactionSchema = z
+  .object({
+    emoji: z.string().min(1).max(32),
+    count: z.number().int().min(0).max(1000),
+    by: z.array(tinderMessageSenderSchema),
+  })
+  .strict();
+export type TinderMessageReaction = z.infer<typeof tinderMessageReactionSchema>;
 
 const anonymizedMessageSchema = z
   .object({
@@ -125,6 +137,8 @@ const anonymizedMessageSchema = z
     sent_date: parseableDateStringSchema,
     type: z.union([z.string(), z.number()]).optional(),
     fixed_height: z.string().optional(),
+    gif_description: z.string().max(500).optional(),
+    reactions: z.array(tinderMessageReactionSchema).optional(),
   })
   .strict();
 

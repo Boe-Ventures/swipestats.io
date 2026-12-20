@@ -7,8 +7,10 @@ import {
   anonymizedTinderDataSchema,
   fullTinderDataSchema,
   type FullTinderDataParsed,
+  type TinderMessageReaction,
 } from "@/lib/interfaces/TinderDataJSON.schema";
 import { isRecord } from "@/lib/utils/guards";
+import { z } from "zod";
 
 import { deriveTinderProfileIdFromExport } from "./tinder-profile-id";
 
@@ -165,6 +167,35 @@ function sanitizeCountry(
 }
 
 /** "You" is the uploader; any other author label is the match. */
+const rawReactionSchema = z.object({
+  emoji: z.string().min(1).max(32),
+  count: z.number().int().min(0).max(1000),
+  by: z.array(z.string()),
+});
+
+/**
+ * Keep each reaction's emoji, count and reacting side. Reactor labels
+ * ("You", "Match N") become "user" or "match" like `from`. Malformed entries
+ * are dropped rather than failing the upload.
+ */
+function anonymizedReactions(
+  reactions: unknown,
+): { reactions: TinderMessageReaction[] } | undefined {
+  if (!Array.isArray(reactions)) return undefined;
+  const kept = reactions.flatMap((reaction): TinderMessageReaction[] => {
+    const parsed = rawReactionSchema.safeParse(reaction);
+    if (!parsed.success) return [];
+    return [
+      {
+        emoji: parsed.data.emoji,
+        count: parsed.data.count,
+        by: parsed.data.by.map(tinderMessageSenderFromRaw),
+      },
+    ];
+  });
+  return kept.length > 0 ? { reactions: kept } : undefined;
+}
+
 export function tinderMessageSenderFromRaw(from: string): "user" | "match" {
   return from === "You" ? "user" : "match";
 }
@@ -268,6 +299,11 @@ function createAnonymizedTinderData(
         sent_date: message.sent_date,
         type: message.type,
         fixed_height: message.fixed_height,
+        ...(typeof message.gif_description === "string" &&
+        message.gif_description.length <= 500
+          ? { gif_description: message.gif_description }
+          : undefined),
+        ...anonymizedReactions(message.reactions),
       })),
     })),
     Photos: isNewPhotoFormat(tinderJson.Photos)
