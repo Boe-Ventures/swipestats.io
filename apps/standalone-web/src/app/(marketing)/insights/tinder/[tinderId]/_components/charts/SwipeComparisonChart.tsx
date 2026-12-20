@@ -32,7 +32,7 @@ import {
 import { Label } from "@/components/ui/label";
 import { useTinderProfile } from "../../TinderProfileProvider";
 import { useComparison } from "../../ComparisonProvider";
-import { GranularitySelector } from "./GranularitySelector";
+import { GranularitySelector } from "../../../../_shared/GranularitySelector";
 import { ComparisonDialog } from "../../compare/_components/ComparisonDialog";
 import {
   aggregateUsageData,

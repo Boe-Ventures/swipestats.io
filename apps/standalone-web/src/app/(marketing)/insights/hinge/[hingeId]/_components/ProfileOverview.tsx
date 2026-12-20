@@ -2,8 +2,7 @@
 
 import { MapPin, Calendar as CalendarIcon, BadgeCheck } from "lucide-react";
 import { useHingeInsights } from "../HingeInsightsProvider";
-import { getWeMetStats } from "@/lib/types/hinge-profile";
-import { Card, CardContent, CardHeader } from "@/components/ui/card";
+import { Card, CardHeader } from "@/components/ui/card";
 import { format, intervalToDuration, formatDuration } from "date-fns";
 
 function getGenderDisplay(gender: string | null) {
@@ -17,27 +16,20 @@ function getGenderDisplay(gender: string | null) {
   }
 }
 
-function StatItem({ label, value }: { label: string; value: string }) {
-  return (
-    <div>
-      <p className="text-muted-foreground text-sm font-medium">{label}</p>
-      <p className="text-2xl font-bold tabular-nums">{value}</p>
-    </div>
-  );
-}
-
 export function ProfileOverview({ className }: { className?: string }) {
-  const { profile, meta } = useHingeInsights();
+  const { profile, summary } = useHingeInsights();
 
   if (!profile) {
     return <div>Loading...</div>;
   }
 
-  const weMetStats = getWeMetStats(profile);
   const genderDisplay = getGenderDisplay(profile.gender);
   const age = profile.ageAtUpload;
 
-  const totalMessages = meta?.messagesSentTotal ?? 0;
+  const from = summary?.firstDay
+    ? new Date(`${summary.firstDay}T00:00:00Z`)
+    : null;
+  const to = summary?.lastDay ? new Date(`${summary.lastDay}T00:00:00Z`) : null;
 
   return (
     <Card
@@ -65,68 +57,20 @@ export function ProfileOverview({ className }: { className?: string }) {
               <span>{profile.country}</span>
             </div>
           )}
-          {meta && (
+          {from && to && (
             <div className="flex items-center gap-1">
               <CalendarIcon className="h-4 w-4" />
-              <span>Active from {format(meta.from, "MMM d, yyyy")}</span>
+              <span>
+                {format(from, "MMM yyyy")} to {format(to, "MMM yyyy")},{" "}
+                {formatDuration(intervalToDuration({ start: from, end: to }), {
+                  format: ["years", "months"],
+                  delimiter: ", ",
+                }) || "less than a month"}
+              </span>
             </div>
           )}
         </div>
       </CardHeader>
-
-      <CardContent className="space-y-4">
-        {/* Main Stats - Compact Row */}
-        <div className="grid grid-cols-2 gap-x-4 gap-y-3 sm:gap-x-8 xl:grid-cols-4">
-          <StatItem
-            label="Total Matches"
-            value={meta?.matchesTotal?.toLocaleString() ?? "N/A"}
-          />
-          <StatItem label="Messages" value={totalMessages.toLocaleString()} />
-          <StatItem
-            label="Conversations"
-            value={meta?.conversationsWithMessages?.toLocaleString() ?? "N/A"}
-          />
-          <StatItem label="We Met" value={weMetStats.yes.toString()} />
-        </div>
-
-        {/* Profile Period - Compact */}
-        {meta && (
-          <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-sm">
-            <div>
-              <span className="text-muted-foreground font-medium">
-                Profile Period
-              </span>
-              <span className="ml-2">
-                {new Date(meta.from).toLocaleDateString("en-US", {
-                  month: "short",
-                  day: "numeric",
-                  year: "numeric",
-                })}{" "}
-                -{" "}
-                {new Date(meta.to).toLocaleDateString("en-US", {
-                  month: "short",
-                  day: "numeric",
-                  year: "numeric",
-                })}
-              </span>
-            </div>
-            <div>
-              <span className="text-muted-foreground font-medium">
-                On Hinge for
-              </span>
-              <span className="ml-2 font-bold">
-                {formatDuration(
-                  intervalToDuration({
-                    start: new Date(meta.from),
-                    end: new Date(meta.to),
-                  }),
-                  { format: ["years", "months"], delimiter: ", " },
-                ) || "Less than a month"}
-              </span>
-            </div>
-          </div>
-        )}
-      </CardContent>
     </Card>
   );
 }

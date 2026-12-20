@@ -48,25 +48,28 @@ import { Calendar } from "@/components/ui/calendar";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
+import { useMediaQuery } from "@/components/ui/hooks/use-media-query";
 import { Controller, FormProvider, Field } from "@/components/ui/form-new";
 import type { DateRange } from "react-day-picker";
-import { useHingeInsights } from "../../HingeInsightsProvider";
-import { GranularitySelector } from "../../../../tinder/[tinderId]/_components/charts/GranularitySelector";
+import type { Event } from "@/server/db/schema";
+import {
+  ActivityTooltipContent,
+  type ActivityTooltipLabels,
+} from "./ActivityTooltipContent";
+import { GranularitySelector } from "./GranularitySelector";
 import { AddEventDialog } from "@/app/app/events/AddEventDialog";
 import {
-  aggregateHingeData,
-  alignHingeInteractionsToComparisonPeriod,
-  alignHingeMatchesToComparisonPeriod,
-  calculateInclusiveHingeDateRange,
+  aggregateUsageData,
+  alignUsageToComparisonPeriod,
+  filterUsageByDateRange,
+  fillUsagePeriodRange,
+  calculateInclusiveDateRange,
   calculatePreviousPeriod,
-  fillHingePeriodRange,
-  filterHingeInteractionsByDateRange,
-  filterMatchesByDateRange,
-  getHingePeriodDisplay,
-  getHingePeriodKey,
-  getHingeUtcSelectionDate,
-  type AggregatedHingeData,
-} from "@/lib/utils/aggregateHingeData";
+  getUsagePeriodDisplay,
+  getUsagePeriodKey,
+  type AggregatedUsageData,
+  type DailyUsage,
+} from "@/lib/utils/aggregateUsage";
 
 // Form schema
 const chartFormSchema = z.object({
@@ -90,19 +93,18 @@ function calculateDateRangeFromPreset(
   if (preset === "all" || preset === "custom") return undefined;
 
   const now = new Date();
+
   switch (preset) {
     case "7d":
-      return calculateInclusiveHingeDateRange(7, now);
+      return calculateInclusiveDateRange(7, now);
     case "30d":
-      return calculateInclusiveHingeDateRange(30, now);
+      return calculateInclusiveDateRange(30, now);
     case "90d":
-      return calculateInclusiveHingeDateRange(90, now);
-    case "1y": {
-      const to = getHingeUtcSelectionDate(now);
-      return { from: addDays(subYears(to, 1), 1), to };
-    }
-    default:
-      return undefined;
+      return calculateInclusiveDateRange(90, now);
+    case "1y":
+      // A calendar year is variable-length; move one day past the prior
+      // anniversary because both range endpoints are included.
+      return { from: addDays(subYears(now, 1), 1), to: now };
   }
 }
 
@@ -119,122 +121,85 @@ function formatDateRange(dateRange: DateRange | undefined): string {
   return format(dateRange.from, "LLL dd, y");
 }
 
-// Series colours come from the design system data tokens
-const chartConfig = {
+// Semantic color palette for dating app metrics
+const defaultChartConfig = {
   matches: {
     label: "Matches",
     color: "var(--data-matches)",
   },
-  likes: {
-    label: "Likes",
+  swipeLikes: {
+    label: "Right Swipes",
     color: "var(--data-likes)",
   },
-  rejects: {
-    label: "Removes",
+  swipePasses: {
+    label: "Left Swipes",
     color: "var(--data-passes)",
+  },
+  appOpens: {
+    label: "App Opens",
+    color: "var(--data-opens)",
   },
   messagesSent: {
     label: "Messages Sent",
     color: "var(--data-sent)",
   },
+  messagesReceived: {
+    label: "Messages Received",
+    color: "var(--data-received)",
+  },
 } satisfies ChartConfig;
 
-interface HingeTooltipContentProps {
-  active?: boolean;
-  payload?: Array<{
-    name: string;
-    value: number;
-    dataKey: string;
-    payload?: AggregatedHingeData;
-  }>;
-  visibleMetrics: Set<string>;
-}
+export type ActivityMetric = keyof typeof defaultChartConfig;
 
-function HingeTooltipContent({
-  active,
-  payload,
-  visibleMetrics,
-}: HingeTooltipContentProps) {
-  if (!active || !payload || payload.length === 0) return null;
+type ActivityChartProps = {
+  usage: DailyUsage[];
+  events: Event[];
+  readonly: boolean;
+  title: string;
+  /** Ends the subtitle, e.g. "totals from your Tinder activity". */
+  description: string;
+  seriesLabels?: Partial<Record<ActivityMetric, string>>;
+  tooltipLabels?: ActivityTooltipLabels;
+  defaultMetrics?: ActivityMetric[];
+  /** Series the data cannot provide, left out of the toggles. */
+  hiddenMetrics?: ActivityMetric[];
+};
 
-  const data = payload[0]?.payload;
-  if (!data) return null;
-
-  return (
-    <div className="bg-background rounded-lg border p-3 shadow-lg">
-      <div className="mb-2 border-b pb-2">
-        <p className="text-muted-foreground text-sm font-medium">
-          {data.periodDisplay}
-        </p>
-      </div>
-      <div className="grid gap-2">
-        {visibleMetrics.has("matches") && (
-          <div className="flex items-center justify-between gap-4">
-            <div className="flex items-center gap-2">
-              <div
-                className="h-3 w-3 rounded-full"
-                style={{ backgroundColor: chartConfig.matches.color }}
-              />
-              <span className="text-sm">{chartConfig.matches.label}</span>
-            </div>
-            <span className="font-mono text-sm font-semibold">
-              {data.matches}
-            </span>
-          </div>
-        )}
-        {visibleMetrics.has("likes") && (
-          <div className="flex items-center justify-between gap-4">
-            <div className="flex items-center gap-2">
-              <div
-                className="h-3 w-3 rounded-full"
-                style={{ backgroundColor: chartConfig.likes.color }}
-              />
-              <span className="text-sm">{chartConfig.likes.label}</span>
-            </div>
-            <span className="font-mono text-sm font-semibold">
-              {data.likes}
-            </span>
-          </div>
-        )}
-        {visibleMetrics.has("rejects") && (
-          <div className="flex items-center justify-between gap-4">
-            <div className="flex items-center gap-2">
-              <div
-                className="h-3 w-3 rounded-full"
-                style={{ backgroundColor: chartConfig.rejects.color }}
-              />
-              <span className="text-sm">{chartConfig.rejects.label}</span>
-            </div>
-            <span className="font-mono text-sm font-semibold">
-              {data.rejects}
-            </span>
-          </div>
-        )}
-        {visibleMetrics.has("messagesSent") && (
-          <div className="flex items-center justify-between gap-4">
-            <div className="flex items-center gap-2">
-              <div
-                className="h-3 w-3 rounded-full"
-                style={{ backgroundColor: chartConfig.messagesSent.color }}
-              />
-              <span className="text-sm">{chartConfig.messagesSent.label}</span>
-            </div>
-            <span className="font-mono text-sm font-semibold">
-              {data.messagesSent}
-            </span>
-          </div>
-        )}
-      </div>
-    </div>
+/** The activity chart every provider's insights page shares. */
+export function ActivityChart({
+  usage,
+  events,
+  readonly,
+  title,
+  description,
+  seriesLabels,
+  tooltipLabels,
+  defaultMetrics = ["matches", "swipeLikes"],
+  hiddenMetrics = [],
+}: ActivityChartProps) {
+  const metrics = React.useMemo(
+    () =>
+      entriesOf(defaultChartConfig)
+        .filter(([key]) => !hiddenMetrics.includes(key))
+        .map(([key, value]) => ({
+          key,
+          color: value.color,
+          label: seriesLabels?.[key] ?? value.label,
+        })),
+    [seriesLabels, hiddenMetrics],
   );
-}
-
-export function MasterHingeActivityChart() {
-  const { profile, interactions, events, readonly } = useHingeInsights();
+  const chartConfig = React.useMemo(
+    () =>
+      Object.fromEntries(
+        metrics.map(({ key, label, color }) => [key, { label, color }]),
+      ) satisfies ChartConfig,
+    [metrics],
+  );
   const [visibleMetrics, setVisibleMetrics] = React.useState<Set<string>>(
-    new Set(["matches", "likes", "messagesSent"]),
+    new Set(defaultMetrics),
   );
   const [eventDialogOpen, setEventDialogOpen] = React.useState(false);
+  const isCompact = useMediaQuery("(max-width: 640px)");
 
   const form = useForm<ChartFormValues>({
     resolver: zodResolver(chartFormSchema),
@@ -261,89 +226,63 @@ export function MasterHingeActivityChart() {
     form.setValue("dateRange", calculatedRange);
   }, [timeRange, form]);
 
-  // Get matches from profile
-  const matches = profile?.matches ?? [];
-
   // Aggregate current period data
   const currentData = React.useMemo(() => {
-    if (!matches.length && !interactions.length) return [];
+    if (!usage?.length) return [];
 
     const toDate = dateRange?.to ?? dateRange?.from ?? new Date();
     const fromDate = dateRange?.from ?? new Date(0);
 
-    const filteredMatches = dateRange?.from
-      ? filterMatchesByDateRange(matches, fromDate, toDate)
-      : matches;
-    const filteredInteractions = dateRange?.from
-      ? filterHingeInteractionsByDateRange(interactions, fromDate, toDate)
-      : interactions;
+    const filtered = dateRange?.from
+      ? filterUsageByDateRange(usage, fromDate, toDate)
+      : usage;
 
-    const aggregated = aggregateHingeData(
-      filteredMatches,
-      filteredInteractions,
-      granularity,
-    );
-
+    const aggregated = aggregateUsageData(filtered, granularity);
     return dateRange?.from
-      ? fillHingePeriodRange(aggregated, granularity, fromDate, toDate)
+      ? fillUsagePeriodRange(aggregated, granularity, fromDate, toDate)
       : aggregated;
-  }, [matches, interactions, granularity, dateRange]);
+  }, [usage, granularity, dateRange]);
 
   // Aggregate previous period data
   const previousData = React.useMemo(() => {
-    if (
-      !showPreviousPeriod ||
-      !dateRange?.from ||
-      (!matches.length && !interactions.length)
-    ) {
+    if (!showPreviousPeriod || !dateRange?.from || !usage?.length) {
       return [];
     }
 
     const toDate = dateRange.to ?? dateRange.from;
     const previousPeriod = calculatePreviousPeriod(dateRange.from, toDate);
 
-    const filteredMatches = filterMatchesByDateRange(
-      matches,
-      previousPeriod.from,
-      previousPeriod.to,
-    );
-    const filteredInteractions = filterHingeInteractionsByDateRange(
-      interactions,
+    const filtered = filterUsageByDateRange(
+      usage,
       previousPeriod.from,
       previousPeriod.to,
     );
 
-    const aggregated = aggregateHingeData(
-      alignHingeMatchesToComparisonPeriod(
-        filteredMatches,
-        previousPeriod.from,
-        dateRange.from,
-      ),
-      alignHingeInteractionsToComparisonPeriod(
-        filteredInteractions,
+    const aggregated = aggregateUsageData(
+      alignUsageToComparisonPeriod(
+        filtered,
         previousPeriod.from,
         dateRange.from,
       ),
       granularity,
     );
-
-    return fillHingePeriodRange(
+    return fillUsagePeriodRange(
       aggregated,
       granularity,
       dateRange.from,
       toDate,
     );
-  }, [matches, interactions, granularity, dateRange, showPreviousPeriod]);
+  }, [usage, granularity, dateRange, showPreviousPeriod]);
 
   // Helper to convert event date to period display format
   const dateToPeriodDisplay = React.useCallback(
-    (date: Date): string => getHingePeriodDisplay(date, granularity),
+    (date: Date): string => getUsagePeriodDisplay(date, granularity),
     [granularity],
   );
 
   // Helper to convert event date to period key (matches chartData period values)
   const dateToPeriodKey = React.useCallback(
-    (date: Date): string => getHingePeriodKey(date, granularity),
+    (date: Date): string => getUsagePeriodKey(date, granularity),
     [granularity],
   );
 
@@ -351,7 +290,7 @@ export function MasterHingeActivityChart() {
   const chartData = React.useMemo(() => {
     const periodMap = new Map<
       string,
-      AggregatedHingeData & { prev?: AggregatedHingeData }
+      AggregatedUsageData & { prev?: AggregatedUsageData }
     >();
 
     const previousByPeriod = new Map(
@@ -365,17 +304,22 @@ export function MasterHingeActivityChart() {
       });
     });
 
+    // A current window can have no activity in a bucket where its prior window
+    // did. Keep that bucket on the target calendar without adding to totals.
     previousData.forEach((item) => {
       if (periodMap.has(item.period)) return;
       periodMap.set(item.period, {
         period: item.period,
         periodDisplay: item.periodDisplay,
         matches: 0,
-        likes: 0,
-        rejects: 0,
+        swipeLikes: 0,
+        swipePasses: 0,
+        appOpens: 0,
         messagesSent: 0,
-        totalMessages: 0,
-        conversationsStarted: 0,
+        messagesReceived: 0,
+        swipesCombined: 0,
+        matchRate: 0,
+        likeRatio: 0,
         prev: item,
       });
     });
@@ -411,11 +355,14 @@ export function MasterHingeActivityChart() {
           period: startPeriodKey,
           periodDisplay: startPeriodDisplay,
           matches: 0,
-          likes: 0,
-          rejects: 0,
+          swipeLikes: 0,
+          swipePasses: 0,
+          appOpens: 0,
           messagesSent: 0,
-          totalMessages: 0,
-          conversationsStarted: 0,
+          messagesReceived: 0,
+          swipesCombined: 0,
+          matchRate: 0,
+          likeRatio: 0,
         });
       }
 
@@ -429,11 +376,14 @@ export function MasterHingeActivityChart() {
           period: endPeriodKey,
           periodDisplay: endPeriodDisplay,
           matches: 0,
-          likes: 0,
-          rejects: 0,
+          swipeLikes: 0,
+          swipePasses: 0,
+          appOpens: 0,
           messagesSent: 0,
-          totalMessages: 0,
-          conversationsStarted: 0,
+          messagesReceived: 0,
+          swipesCombined: 0,
+          matchRate: 0,
+          likeRatio: 0,
         });
       }
     });
@@ -442,9 +392,11 @@ export function MasterHingeActivityChart() {
       .map((item) => ({
         ...item,
         prevMatches: item.prev?.matches ?? 0,
-        prevLikes: item.prev?.likes ?? 0,
-        prevRejects: item.prev?.rejects ?? 0,
+        prevSwipeLikes: item.prev?.swipeLikes ?? 0,
+        prevSwipePasses: item.prev?.swipePasses ?? 0,
+        prevAppOpens: item.prev?.appOpens ?? 0,
         prevMessagesSent: item.prev?.messagesSent ?? 0,
+        prevMessagesReceived: item.prev?.messagesReceived ?? 0,
       }))
       .sort((a, b) => a.period.localeCompare(b.period));
   }, [currentData, previousData, events, dateToPeriodDisplay, dateToPeriodKey]);
@@ -459,15 +411,19 @@ export function MasterHingeActivityChart() {
     return currentData.reduce(
       (acc, item) => ({
         matches: acc.matches + item.matches,
-        likes: acc.likes + item.likes,
-        rejects: acc.rejects + item.rejects,
+        swipeLikes: acc.swipeLikes + item.swipeLikes,
+        swipePasses: acc.swipePasses + item.swipePasses,
+        appOpens: acc.appOpens + item.appOpens,
         messagesSent: acc.messagesSent + item.messagesSent,
+        messagesReceived: acc.messagesReceived + item.messagesReceived,
       }),
       {
         matches: 0,
-        likes: 0,
-        rejects: 0,
+        swipeLikes: 0,
+        swipePasses: 0,
+        appOpens: 0,
         messagesSent: 0,
+        messagesReceived: 0,
       },
     );
   }, [currentData]);
@@ -521,12 +477,12 @@ export function MasterHingeActivityChart() {
     return mappedEvents;
   }, [events, chartData, dateToPeriodKey]);
 
-  if (!matches?.length && !interactions.length) {
+  if (!usage?.length) {
     return (
       <Card className="shadow-lg">
         <CardHeader>
-          <CardTitle>Activity</CardTitle>
-          <CardDescription>No activity data available</CardDescription>
+          <CardTitle>{title}</CardTitle>
+          <CardDescription>No usage data available</CardDescription>
         </CardHeader>
       </Card>
     );
@@ -535,27 +491,25 @@ export function MasterHingeActivityChart() {
   return (
     <>
       <Card className="overflow-hidden shadow-lg transition-shadow duration-300 hover:shadow-xl">
-        <CardHeader className="space-y-6">
+        <CardHeader className="space-y-5 px-4 sm:space-y-6 sm:px-6">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
             <div className="space-y-1">
-              <CardTitle className="text-xl font-semibold">
-                Hinge Activity
-              </CardTitle>
+              <CardTitle className="text-xl font-semibold">{title}</CardTitle>
               <CardDescription>
                 {granularity.charAt(0).toUpperCase() + granularity.slice(1)}{" "}
-                matches, likes, removes, and messages
+                {description}
               </CardDescription>
             </div>
             <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
               <FormProvider {...form}>
-                <div className="flex flex-wrap items-center gap-2">
+                <div className="grid grid-cols-2 items-center gap-2 sm:flex sm:flex-wrap">
                   {/* Add Event Button (only when not readonly) */}
                   {!readonly && (
                     <Button
                       type="button"
                       variant="outline"
                       onClick={() => setEventDialogOpen(true)}
-                      className="gap-2"
+                      className="col-span-2 gap-2"
                     >
                       <Plus className="h-4 w-4" />
                       Add Event
@@ -567,8 +521,12 @@ export function MasterHingeActivityChart() {
                     control={form.control}
                     name="granularity"
                     render={({ field, fieldState }) => (
-                      <Field data-invalid={fieldState.invalid}>
+                      <Field
+                        className="min-w-0 sm:w-auto"
+                        data-invalid={fieldState.invalid}
+                      >
                         <GranularitySelector
+                          className="w-full sm:w-[140px]"
                           value={field.value}
                           onChange={field.onChange}
                         />
@@ -581,7 +539,10 @@ export function MasterHingeActivityChart() {
                     control={form.control}
                     name="timeRange"
                     render={({ field, fieldState }) => (
-                      <Field data-invalid={fieldState.invalid}>
+                      <Field
+                        className="min-w-0 sm:w-auto"
+                        data-invalid={fieldState.invalid}
+                      >
                         <Select
                           value={field.value}
                           onValueChange={field.onChange}
@@ -589,14 +550,15 @@ export function MasterHingeActivityChart() {
                           <SelectTrigger
                             id={field.name}
                             aria-invalid={fieldState.invalid}
-                            className="w-[140px]"
+                            className="w-full sm:w-[140px]"
+                            aria-label="Select time range"
                           >
                             <SelectValue placeholder="Select range">
                               {
                                 {
                                   "7d": "Last 7 days",
                                   "30d": "Last 30 days",
-                                  "90d": "Last 3 months",
+                                  "90d": "Last 90 days",
                                   "1y": "Last year",
                                   all: "All time",
                                   custom: "Custom range",
@@ -607,7 +569,7 @@ export function MasterHingeActivityChart() {
                           <SelectContent>
                             <SelectItem value="7d">Last 7 days</SelectItem>
                             <SelectItem value="30d">Last 30 days</SelectItem>
-                            <SelectItem value="90d">Last 3 months</SelectItem>
+                            <SelectItem value="90d">Last 90 days</SelectItem>
                             <SelectItem value="1y">Last year</SelectItem>
                             <SelectItem value="all">All time</SelectItem>
                             <SelectItem value="custom">Custom range</SelectItem>
@@ -623,7 +585,10 @@ export function MasterHingeActivityChart() {
                       control={form.control}
                       name="dateRange"
                       render={({ field, fieldState }) => (
-                        <Field data-invalid={fieldState.invalid}>
+                        <Field
+                          className="col-span-2 min-w-0 sm:w-auto"
+                          data-invalid={fieldState.invalid}
+                        >
                           <Popover>
                             <PopoverTrigger
                               render={
@@ -633,7 +598,7 @@ export function MasterHingeActivityChart() {
                                   id={field.name}
                                   aria-invalid={fieldState.invalid}
                                   className={cn(
-                                    "w-[240px] justify-start pl-3 text-left font-normal",
+                                    "w-full min-w-0 justify-start pl-3 text-left font-normal sm:w-[240px]",
                                     !field.value?.from &&
                                       "text-muted-foreground",
                                   )}
@@ -693,8 +658,8 @@ export function MasterHingeActivityChart() {
           )}
 
           {/* Metric Toggle Pills */}
-          <div className="flex flex-wrap gap-2">
-            {entriesOf(chartConfig).map(([key, config]) => {
+          <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
+            {metrics.map(({ key, ...config }) => {
               const isVisible = visibleMetrics.has(key);
               const total = periodTotals[key];
               return (
@@ -703,7 +668,7 @@ export function MasterHingeActivityChart() {
                   onClick={() => toggleMetric(key)}
                   aria-pressed={isVisible}
                   className={cn(
-                    "flex items-center gap-2 rounded-full px-4 py-2 text-sm font-medium transition-all duration-200",
+                    "grid min-w-0 grid-cols-[auto_1fr] items-center gap-x-1.5 gap-y-0.5 rounded-xl px-2.5 py-2 text-left text-xs font-medium transition-all duration-200 sm:flex sm:gap-2 sm:rounded-full sm:px-4 sm:text-sm",
                     isVisible
                       ? "dark:text-foreground bg-[var(--metric-color)] text-white shadow-md dark:bg-[color-mix(in_srgb,var(--metric-color)_16%,var(--card))] dark:ring-1 dark:ring-[var(--metric-color)]"
                       : "bg-muted text-muted-foreground hover:bg-muted/80",
@@ -721,14 +686,16 @@ export function MasterHingeActivityChart() {
                     }}
                   />
                   <span>{config.label}</span>
-                  <span className="tabular-nums">{total.toLocaleString()}</span>
+                  <span className="col-start-2 tabular-nums">
+                    {total.toLocaleString()}
+                  </span>
                 </button>
               );
             })}
           </div>
         </CardHeader>
 
-        <CardContent className="px-6 pt-6 pr-6">
+        <CardContent className="px-2 pt-2 sm:px-6 sm:pt-6 sm:pr-6">
           {chartData.length === 0 ? (
             // Empty State
             <div className="flex min-h-[400px] flex-col items-center justify-center space-y-4 text-center">
@@ -768,9 +735,17 @@ export function MasterHingeActivityChart() {
           ) : (
             <ChartContainer
               config={chartConfig}
-              className="aspect-auto h-[400px] w-full"
+              className="aspect-auto h-[300px] w-full min-w-0 sm:h-[400px]"
             >
-              <ComposedChart accessibilityLayer data={chartData}>
+              <ComposedChart
+                accessibilityLayer
+                data={chartData}
+                margin={
+                  isCompact
+                    ? { top: 8, right: 2, bottom: 0, left: -18 }
+                    : undefined
+                }
+              >
                 <CartesianGrid vertical={false} strokeDasharray="3 3" />
                 <XAxis
                   dataKey="period"
@@ -785,21 +760,32 @@ export function MasterHingeActivityChart() {
                 <YAxis tickLine={false} axisLine={false} tickMargin={8} />
                 <ChartTooltip
                   content={
-                    <HingeTooltipContent visibleMetrics={visibleMetrics} />
+                    <ActivityTooltipContent
+                      visibleMetrics={visibleMetrics}
+                      labels={tooltipLabels}
+                    />
                   }
                 />
 
-                {/* Current Period - Bars for Messages Sent */}
-                {visibleMetrics.has("messagesSent") && (
+                {/* Current Period - Stacked Bars */}
+                {visibleMetrics.has("swipeLikes") && (
                   <Bar
-                    dataKey="messagesSent"
-                    stackId="messages"
-                    fill="var(--color-messagesSent)"
+                    dataKey="swipeLikes"
+                    stackId="swipes"
+                    fill="var(--color-swipeLikes)"
+                    radius={[0, 0, 0, 0]}
+                  />
+                )}
+                {visibleMetrics.has("swipePasses") && (
+                  <Bar
+                    dataKey="swipePasses"
+                    stackId="swipes"
+                    fill="var(--color-swipePasses)"
                     radius={[4, 4, 0, 0]}
                   />
                 )}
 
-                {/* Current Period - Lines for Matches and Likes */}
+                {/* Current Period - Lines */}
                 {visibleMetrics.has("matches") && (
                   <Line
                     dataKey="matches"
@@ -809,21 +795,30 @@ export function MasterHingeActivityChart() {
                     dot={false}
                   />
                 )}
-                {visibleMetrics.has("likes") && (
+                {visibleMetrics.has("appOpens") && (
                   <Line
-                    dataKey="likes"
+                    dataKey="appOpens"
                     type="monotone"
-                    stroke="var(--color-likes)"
+                    stroke="var(--color-appOpens)"
                     strokeWidth={2}
                     strokeDasharray="5 5"
                     dot={false}
                   />
                 )}
-                {visibleMetrics.has("rejects") && (
+                {visibleMetrics.has("messagesSent") && (
                   <Line
-                    dataKey="rejects"
+                    dataKey="messagesSent"
                     type="monotone"
-                    stroke="var(--color-rejects)"
+                    stroke="var(--color-messagesSent)"
+                    strokeWidth={2}
+                    dot={false}
+                  />
+                )}
+                {visibleMetrics.has("messagesReceived") && (
+                  <Line
+                    dataKey="messagesReceived"
+                    type="monotone"
+                    stroke="var(--color-messagesReceived)"
                     strokeWidth={2}
                     dot={false}
                   />
@@ -841,22 +836,33 @@ export function MasterHingeActivityChart() {
                     dot={false}
                   />
                 )}
-                {showPreviousPeriod && visibleMetrics.has("likes") && (
+                {showPreviousPeriod && visibleMetrics.has("swipeLikes") && (
                   <Line
-                    dataKey="prevLikes"
+                    dataKey="prevSwipeLikes"
                     type="monotone"
-                    stroke="var(--color-likes)"
+                    stroke="var(--color-swipeLikes)"
                     strokeWidth={2}
                     strokeOpacity={0.4}
                     strokeDasharray="5 5"
                     dot={false}
                   />
                 )}
-                {showPreviousPeriod && visibleMetrics.has("rejects") && (
+                {showPreviousPeriod && visibleMetrics.has("swipePasses") && (
                   <Line
-                    dataKey="prevRejects"
+                    dataKey="prevSwipePasses"
                     type="monotone"
-                    stroke="var(--color-rejects)"
+                    stroke="var(--color-swipePasses)"
+                    strokeWidth={2}
+                    strokeOpacity={0.4}
+                    strokeDasharray="5 5"
+                    dot={false}
+                  />
+                )}
+                {showPreviousPeriod && visibleMetrics.has("appOpens") && (
+                  <Line
+                    dataKey="prevAppOpens"
+                    type="monotone"
+                    stroke="var(--color-appOpens)"
                     strokeWidth={2}
                     strokeOpacity={0.4}
                     strokeDasharray="5 5"
@@ -874,6 +880,18 @@ export function MasterHingeActivityChart() {
                     dot={false}
                   />
                 )}
+                {showPreviousPeriod &&
+                  visibleMetrics.has("messagesReceived") && (
+                    <Line
+                      dataKey="prevMessagesReceived"
+                      type="monotone"
+                      stroke="var(--color-messagesReceived)"
+                      strokeWidth={2}
+                      strokeOpacity={0.4}
+                      strokeDasharray="5 5"
+                      dot={false}
+                    />
+                  )}
 
                 {/* Event Overlays */}
                 {visibleEvents.map((event) => {
@@ -890,12 +908,16 @@ export function MasterHingeActivityChart() {
                         x2={event.endPeriodKey}
                         fill="var(--data-event)"
                         fillOpacity={0.08}
-                        label={{
-                          value: event.name,
-                          position: "insideTop",
-                          fontSize: 11,
-                          fill: "var(--data-event)",
-                        }}
+                        label={
+                          isCompact
+                            ? undefined
+                            : {
+                                value: event.name,
+                                position: "insideTop",
+                                fontSize: 11,
+                                fill: "var(--data-event)",
+                              }
+                        }
                       />
                     );
                   } else {
@@ -906,14 +928,18 @@ export function MasterHingeActivityChart() {
                         stroke="var(--data-event)"
                         strokeWidth={1.5}
                         strokeDasharray="4 4"
-                        label={{
-                          value: event.name,
-                          position: "insideTopLeft",
-                          fontSize: 12,
-                          fill: "var(--data-event)",
-                          fontWeight: 600,
-                          offset: 5,
-                        }}
+                        label={
+                          isCompact
+                            ? undefined
+                            : {
+                                value: event.name,
+                                position: "insideTopLeft",
+                                fontSize: 12,
+                                fill: "var(--data-event)",
+                                fontWeight: 600,
+                                offset: 5,
+                              }
+                        }
                       />
                     );
                   }
