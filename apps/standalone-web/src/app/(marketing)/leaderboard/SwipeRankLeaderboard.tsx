@@ -57,6 +57,7 @@ import {
   resolveLeaderboardQuickJumps,
   resolveLeaderboardPeriodOptions,
 } from "./period-options";
+import { FieldHistogram } from "./FieldHistogram";
 
 const KIND_LABELS: Record<SwipeRankPeriodKind, string> = {
   MONTH: "Month",
@@ -218,7 +219,10 @@ function percentileBand(rank: number, fieldSize: number): number {
   );
 }
 
-export function SwipeRankLeaderboard() {
+/** `embedded` drops the marketing hero and page chrome for use inside the app. */
+export function SwipeRankLeaderboard({
+  embedded = false,
+}: { embedded?: boolean } = {}) {
   const domain = useDomain();
   const [kind, setKind] = useState<SwipeRankPeriodKind>(
     DEFAULT_SWIPE_RANK_PERIOD_KIND,
@@ -300,6 +304,7 @@ export function SwipeRankLeaderboard() {
   // Null exactly when counts are suppressed; narrowed below before ranks render.
   const fieldSize = data?.fieldSize ?? null;
   const periodLabel = formatSwipeRankPeriodLabel(selected);
+  const Root = embedded ? "div" : "main";
 
   useEffect(() => {
     if (data && data.totalPages > 0 && page > data.totalPages) {
@@ -308,38 +313,50 @@ export function SwipeRankLeaderboard() {
   }, [data, page]);
 
   return (
-    <main className="dark:bg-background/70 min-h-screen bg-slate-50/70">
-      <section className="dark:bg-card border-b bg-white">
-        <div className="mx-auto max-w-[1440px] px-4 py-14 sm:px-6 sm:py-20 lg:px-8">
-          <Badge
-            variant="secondary"
-            className="mb-5 gap-2 font-mono tracking-[0.14em] uppercase"
-          >
-            Tinder · observed match rate
-          </Badge>
-          <h1 className="max-w-4xl text-5xl font-bold tracking-[-0.04em] sm:text-7xl">
-            SwipeRank
-          </h1>
-          <p className="text-muted-foreground mt-5 max-w-3xl text-lg leading-8">
-            A playful leaderboard for uploaded Tinder activity. Observed match
-            rate is matches reported in a season divided by right swipes
-            reported in that season, not a literal per-swipe conversion rate.
-          </p>
-          <div className="mt-8 flex flex-wrap gap-3">
-            <ButtonLink
-              href="/upload/tinder"
-              className="shadow-[0_10px_30px_rgba(244,0,70,0.22)]"
+    <Root
+      className={
+        embedded ? "" : "dark:bg-background/70 min-h-screen bg-slate-50/70"
+      }
+    >
+      {!embedded && (
+        <section className="dark:bg-card border-b bg-white">
+          <div className="mx-auto max-w-[1440px] px-4 py-14 sm:px-6 sm:py-20 lg:px-8">
+            <Badge
+              variant="secondary"
+              className="mb-5 gap-2 font-mono tracking-[0.14em] uppercase"
             >
-              Find my SwipeRank
-            </ButtonLink>
-            <ButtonLink href="/#faq" variant="outline">
-              How SwipeStats works
-            </ButtonLink>
+              Tinder · observed match rate
+            </Badge>
+            <h1 className="max-w-4xl text-5xl font-bold tracking-[-0.04em] sm:text-7xl">
+              SwipeRank
+            </h1>
+            <p className="text-muted-foreground mt-5 max-w-3xl text-lg leading-8">
+              A playful leaderboard for uploaded Tinder activity. Observed match
+              rate is matches reported in a season divided by right swipes
+              reported in that season, not a literal per-swipe conversion rate.
+            </p>
+            <div className="mt-8 flex flex-wrap gap-3">
+              <ButtonLink
+                href="/upload/tinder"
+                className="shadow-[0_10px_30px_rgba(244,0,70,0.22)]"
+              >
+                Find my SwipeRank
+              </ButtonLink>
+              <ButtonLink href="/#faq" variant="outline">
+                How SwipeStats works
+              </ButtonLink>
+            </div>
           </div>
-        </div>
-      </section>
+        </section>
+      )}
 
-      <div className="mx-auto max-w-[1440px] space-y-7 px-4 py-9 sm:px-6 lg:px-8">
+      <div
+        className={
+          embedded
+            ? "space-y-7"
+            : "mx-auto max-w-[1440px] space-y-7 px-4 py-9 sm:px-6 lg:px-8"
+        }
+      >
         <Card className="dark:border-border gap-0 overflow-hidden border-slate-200 py-0 shadow-sm">
           <CardContent className="p-0">
             {quickJumps.length > 0 && (
@@ -467,6 +484,25 @@ export function SwipeRankLeaderboard() {
             </div>
           </CardContent>
         </Card>
+
+        {!embedded && availablePeriods.isSuccess && options.length > 0 && (
+          <FieldHistogram
+            period={{
+              kind: selected.kind,
+              start: selected.start,
+              end: selected.end,
+            }}
+            filters={{
+              gender: gender === "ALL" ? undefined : gender,
+              ageBand: ageBand === "ALL" ? undefined : ageBand,
+            }}
+            wrap={(node) => (
+              <Card className="dark:border-border gap-0 border-slate-200 py-0 shadow-sm">
+                <CardContent className="p-5 lg:px-7">{node}</CardContent>
+              </Card>
+            )}
+          />
+        )}
 
         {leaderboard.isLoading && (
           <Card>
@@ -822,7 +858,7 @@ export function SwipeRankLeaderboard() {
           </p>
         </div>
       </div>
-    </main>
+    </Root>
   );
 }
 

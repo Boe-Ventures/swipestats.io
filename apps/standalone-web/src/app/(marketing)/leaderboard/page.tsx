@@ -1,13 +1,38 @@
 import type { Metadata } from "next";
 
-import { SwipeRankLeaderboard } from "./SwipeRankLeaderboard";
+import { marketingOgImage } from "@/lib/og-images";
+import { SwipeRankLanding } from "./SwipeRankLanding";
+
+// A static page: every number on it belongs to one labelled demo profile.
+// Live ranks are in the app at /app/swipe-rank.
+export const dynamic = "force-static";
+
+const description =
+  "See how your Tinder match rate ranks against everyone else's, month by month. Upload your Tinder export to get your SwipeRank.";
+const ogImage = marketingOgImage({
+  title: "Where does your Tinder match rate rank?",
+  path: "/leaderboard",
+  variant: "centered",
+});
 
 export const metadata: Metadata = {
-  title: "SwipeRank Leaderboard",
-  description:
-    "Explore pseudonymous Tinder observed-match-rate rankings from completed month, quarter, and year seasons.",
+  title: "SwipeRank: the Tinder match rate leaderboard",
+  description,
+  alternates: { canonical: "/leaderboard" },
+  openGraph: {
+    title: "SwipeRank | SwipeStats",
+    description,
+    url: "/leaderboard",
+    images: [{ url: ogImage, width: 1200, height: 630, alt: "SwipeRank" }],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "SwipeRank | SwipeStats",
+    description,
+    images: [ogImage],
+  },
 };
 
-export default function SwipeRankLeaderboardPage() {
-  return <SwipeRankLeaderboard />;
+export default function SwipeRankPage() {
+  return <SwipeRankLanding />;
 }
