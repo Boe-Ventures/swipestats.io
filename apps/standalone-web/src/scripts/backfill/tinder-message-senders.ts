@@ -1,0 +1,550 @@
+/**
+ * Backfill `message.sender` for Tinder profiles saved before sender tracking.
+ *
+ * Plan and rules: docs/ops/message-sender-backfill.md.
+ *
+ * Dry-run by default: reads archived blobs and the database, writes nothing,
+ * and sends nothing to any model. It prints counts and writes a per-profile
+ * report (IDs and counts only, no message text) under .migration/.
+ *
+ *   bun --env-file=.env.local src/scripts/backfill/tinder-message-senders.ts \
+ *     [--recent N] [--profile TINDER_ID] [--concurrency 4]
+ *
+ * Exact pass (blobs that still carry `from` and hold match messages):
+ *   ... --apply --confirm-host=<database host>
+ *
+ * Inferred pass (blobs without `from` whose stored rows look two-sided). It
+ * sends conversation text to the model, so it needs the owner's approval:
+ *   ... --classify [--apply --confirm-host=<database host>]
+ */
+import { writeFile, mkdir } from "node:fs/promises";
+import path from "node:path";
+import { parseArgs } from "node:util";
+
+import { and, eq, inArray, isNotNull, ne, or, sql } from "drizzle-orm";
+import { z } from "zod";
+
+import { AI_MODELS } from "@/lib/ai/models";
+import { generateStructured } from "@/lib/ai/generate-structured";
+import { db, withTransaction } from "@/server/db";
+import {
+  matchTable,
+  messageTable,
+  originalAnonymizedFileTable,
+  tinderProfileTable,
+  tinderUsageTable,
+} from "@/server/db/schema";
+import { fetchBlobJson } from "@/server/services/blob.service";
+import { recomputeProfileMetaInTx } from "@/server/services/profile/additive.service";
+import { computeTinderMatchDerivedMetrics } from "@/server/services/profile/messages.service";
+import {
+  tinderBirthDatesMatch,
+  tinderCreateDatesMatch,
+} from "@/server/services/profile/validation.service";
+
+type Sender = "user" | "match";
+
+const { values: args } = parseArgs({
+  options: {
+    recent: { type: "string" },
+    profile: { type: "string" },
+    concurrency: { type: "string", default: "4" },
+    apply: { type: "boolean", default: false },
+    classify: { type: "boolean", default: false },
+    "confirm-host": { type: "string" },
+  },
+});
+
+const databaseUrl =
+  process.env.DATABASE_URL_UNPOOLED ?? process.env.DATABASE_URL ?? "";
+const databaseHost = new URL(databaseUrl).hostname;
+if (args.apply && args["confirm-host"] !== databaseHost) {
+  throw new Error(
+    `--apply writes to ${databaseHost}. Pass --confirm-host=${databaseHost} to proceed.`,
+  );
+}
+
+// ── Blob reading ────────────────────────────────────────────────────────────
+
+const looseBlobSchema = z.object({
+  User: z.object({ birth_date: z.string(), create_date: z.string() }),
+  Messages: z.array(
+    z.object({
+      messages: z.array(
+        z.object({
+          from: z.string().optional(),
+          sender: z.enum(["user", "match"]).optional(),
+          message: z.string().optional(),
+          sent_date: z.string(),
+        }),
+      ),
+    }),
+  ),
+});
+
+type BlobKind =
+  | "two-sided-from" // raw `from` survives and holds match messages: exact
+  | "two-sided-sender" // already has `sender`: saved by the new extractor
+  | "single-sided" // every author is the uploader: nothing to learn
+  | "no-from"; // author dropped: inference may be needed
+
+function messageKey(sentDate: string | Date, contentRaw: string): string {
+  const ms =
+    typeof sentDate === "string" ? Date.parse(sentDate) : sentDate.getTime();
+  return `${ms}|${contentRaw}`;
+}
+
+function readBlob(json: unknown) {
+  const blob = looseBlobSchema.parse(json);
+  const senders = new Map<string, Sender[]>();
+  let withFrom = 0;
+  let withSender = 0;
+  let matchAuthored = 0;
+  for (const match of blob.Messages) {
+    for (const message of match.messages) {
+      let sender: Sender | undefined;
+      if (message.from !== undefined) {
+        withFrom++;
+        sender = message.from === "You" ? "user" : "match";
+      } else if (message.sender) {
+        withSender++;
+        sender = message.sender;
+      }
+      if (!sender) continue;
+      if (sender === "match") matchAuthored++;
+      const key = messageKey(message.sent_date, message.message ?? "");
+      const list = senders.get(key) ?? [];
+      list.push(sender);
+      senders.set(key, list);
+    }
+  }
+  const kind: BlobKind =
+    withSender > 0
+      ? "two-sided-sender"
+      : withFrom === 0
+        ? "no-from"
+        : matchAuthored > 0
+          ? "two-sided-from"
+          : "single-sided";
+  return { blob, kind, senders };
+}
+
+// ── Per-profile work ────────────────────────────────────────────────────────
+
+type ProfileReport = {
+  tinderId: string;
+  blobs: Partial<Record<BlobKind | "unreadable" | "other-profile", number>>;
+  correctableRows: number;
+  exact: { user: number; match: number; ambiguous: number; unmatched: number };
+  inference: {
+    candidate: boolean;
+    overlap: { stored: number; sent: number; received: number };
+    conversations: number;
+    messages: number;
+    approxInputTokens: number;
+  } | null;
+  inferred?: {
+    user: number;
+    match: number;
+    usageAgreement: number | null;
+  };
+};
+
+async function correctableRows(tinderId: string) {
+  return db
+    .select({
+      id: messageTable.id,
+      matchId: messageTable.matchId,
+      sentDateRaw: messageTable.sentDateRaw,
+      contentRaw: messageTable.contentRaw,
+      content: messageTable.content,
+      order: messageTable.order,
+    })
+    .from(messageTable)
+    .where(
+      and(
+        eq(messageTable.tinderProfileId, tinderId),
+        or(
+          eq(messageTable.sender, "unknown"),
+          eq(messageTable.senderSource, "inferred"),
+        ),
+      ),
+    );
+}
+
+/**
+ * Stored rows vs Tinder's own counts on the days both cover. Single-sided
+ * storage sits near `sent`; two-sided storage near `sent + received`. Sums
+ * over many days absorb the UTC vs local-day shift between the two sources.
+ */
+async function storedVsUsage(tinderId: string) {
+  const rows = await db.execute<{
+    stored: number;
+    sent: number;
+    received: number;
+  }>(sql`
+    WITH stored AS (
+      SELECT to_char(${messageTable.sentDate}, 'YYYY-MM-DD') AS day, count(*)::int AS n
+      FROM ${messageTable} WHERE ${messageTable.tinderProfileId} = ${tinderId}
+      GROUP BY 1)
+    SELECT coalesce(sum(stored.n), 0)::int AS stored,
+      coalesce(sum(u.messages_sent), 0)::int AS sent,
+      coalesce(sum(u.messages_received), 0)::int AS received
+    FROM stored JOIN ${tinderUsageTable} u
+      ON u.tinder_profile_id = ${tinderId} AND left(u.date_stamp_raw, 10) = stored.day`);
+  const row = rows.rows[0] ?? { stored: 0, sent: 0, received: 0 };
+  const stored = Number(row.stored);
+  const sent = Number(row.sent);
+  const received = Number(row.received);
+  // Single-sided storage stays within a few percent of `sent` (dev dry-run:
+  // 1.02x to 1.04x); two-sided storage ran 1.17x and up. Exports drop some
+  // conversations, so two-sided storage often stays below sent + received.
+  const twoSided = stored >= sent * 1.1 + 5;
+  return { stored, sent, received, twoSided };
+}
+
+const classificationSchema = z.object({
+  senders: z.array(z.enum(["user", "match"])),
+});
+
+/**
+ * Best-effort direction for one conversation without `from`. The model sees
+ * only this conversation's ordered messages and relative timing.
+ */
+async function classifyConversation(
+  messages: Array<{ content: string; sentDateRaw: string }>,
+): Promise<Sender[] | null> {
+  const lines = messages
+    .map((m, i) => `${i}. [${m.sentDateRaw}] ${m.content.slice(0, 400)}`)
+    .join("\n");
+  const result = await generateStructured({
+    schema: classificationSchema,
+    name: "MessageSenders",
+    description: "Who wrote each message in a two-person dating chat.",
+    model: AI_MODELS.haiku,
+    temperature: 0,
+    logTag: "[backfill] sender inference",
+    prompt: `This is one Tinder conversation between the account owner ("user") and one match ("match"), in time order. Label who wrote each line. Use turn-taking, questions and answers, and timing. Return exactly ${messages.length} labels.\n\n${lines}`,
+  });
+  return result.senders.length === messages.length ? result.senders : null;
+}
+
+async function usageAgreement(
+  tinderId: string,
+  inferred: Array<{ sentDateRaw: string; sender: Sender }>,
+): Promise<number | null> {
+  const usage = await db
+    .select({
+      day: tinderUsageTable.dateStampRaw,
+      sent: tinderUsageTable.messagesSent,
+      received: tinderUsageTable.messagesReceived,
+    })
+    .from(tinderUsageTable)
+    .where(eq(tinderUsageTable.tinderProfileId, tinderId));
+  const byDay = new Map(usage.map((u) => [u.day.slice(0, 10), u]));
+  let compared = 0;
+  let agree = 0;
+  const counts = new Map<string, { user: number; match: number }>();
+  for (const row of inferred) {
+    const day = new Date(Date.parse(row.sentDateRaw))
+      .toISOString()
+      .slice(0, 10);
+    const c = counts.get(day) ?? { user: 0, match: 0 };
+    c[row.sender]++;
+    counts.set(day, c);
+  }
+  for (const [day, c] of counts) {
+    const u = byDay.get(day);
+    if (!u) continue;
+    compared++;
+    // Tinder's counts include chats no longer in the export, so stored counts
+    // should not exceed them on either side.
+    if (c.user <= u.sent && c.match <= u.received) agree++;
+  }
+  return compared > 0 ? agree / compared : null;
+}
+
+async function applySenders(
+  tinderId: string,
+  updates: Map<string, Sender>,
+  source: "export" | "inferred",
+  matchIds: Set<string>,
+) {
+  await withTransaction(async (tx) => {
+    for (const sender of ["user", "match"] as const) {
+      const ids = [...updates]
+        .filter(([, s]) => s === sender)
+        .map(([id]) => id);
+      for (let i = 0; i < ids.length; i += 1000) {
+        await tx
+          .update(messageTable)
+          .set({ sender, senderSource: source })
+          .where(inArray(messageTable.id, ids.slice(i, i + 1000)));
+      }
+    }
+    for (const matchId of matchIds) {
+      const messages = await tx.query.messageTable.findMany({
+        where: eq(messageTable.matchId, matchId),
+        columns: { sentDate: true, messageType: true, sender: true },
+      });
+      await tx
+        .update(matchTable)
+        .set(computeTinderMatchDerivedMetrics(messages))
+        .where(eq(matchTable.id, matchId));
+    }
+    await recomputeProfileMetaInTx(tx, tinderId);
+  });
+}
+
+type Owner = { tinderId: string; birthDate: Date; createDate: Date };
+
+async function processProfile(
+  owner: Owner,
+  blobUrls: string[],
+): Promise<ProfileReport> {
+  const { tinderId } = owner;
+  const report: ProfileReport = {
+    tinderId,
+    blobs: {},
+    correctableRows: 0,
+    exact: { user: 0, match: 0, ambiguous: 0, unmatched: 0 },
+    inference: null,
+  };
+  const rows = await correctableRows(tinderId);
+  report.correctableRows = rows.length;
+  if (rows.length === 0) return report;
+
+  // Exact senders from every archived blob that still holds `from`.
+  const exactByKey = new Map<string, Set<Sender>>();
+  let sawNoFrom = false;
+  for (const url of blobUrls) {
+    let parsed;
+    try {
+      parsed = readBlob(await fetchBlobJson(url));
+    } catch {
+      report.blobs.unreadable = (report.blobs.unreadable ?? 0) + 1;
+      continue;
+    }
+    if (
+      !tinderBirthDatesMatch(owner.birthDate, parsed.blob.User.birth_date) ||
+      !tinderCreateDatesMatch(owner.createDate, parsed.blob.User.create_date)
+    ) {
+      // An export of another Tinder account the same user uploaded earlier.
+      report.blobs["other-profile"] = (report.blobs["other-profile"] ?? 0) + 1;
+      continue;
+    }
+    report.blobs[parsed.kind] = (report.blobs[parsed.kind] ?? 0) + 1;
+    if (parsed.kind === "no-from") sawNoFrom = true;
+    if (parsed.kind !== "two-sided-from" && parsed.kind !== "two-sided-sender")
+      continue;
+    for (const [key, senders] of parsed.senders) {
+      const set = exactByKey.get(key) ?? new Set<Sender>();
+      for (const s of senders) set.add(s);
+      exactByKey.set(key, set);
+    }
+  }
+
+  const exact = new Map<string, Sender>();
+  const exactMatchIds = new Set<string>();
+  const leftover: typeof rows = [];
+  for (const row of rows) {
+    const set = exactByKey.get(messageKey(row.sentDateRaw, row.contentRaw));
+    if (!set) {
+      report.exact.unmatched++;
+      leftover.push(row);
+    } else if (set.size > 1) {
+      report.exact.ambiguous++;
+      leftover.push(row);
+    } else {
+      const [sender] = [...set] as [Sender];
+      exact.set(row.id, sender);
+      exactMatchIds.add(row.matchId);
+      report.exact[sender]++;
+    }
+  }
+  if (args.apply && exact.size > 0) {
+    await applySenders(tinderId, exact, "export", exactMatchIds);
+  }
+
+  // Inference candidates: no exact source, a blob without `from`, and stored
+  // rows that track Tinder's sent + received counts rather than sent alone.
+  if (sawNoFrom && leftover.length > 0 && exact.size === 0) {
+    const overlap = await storedVsUsage(tinderId);
+    const byMatch = new Map<string, typeof rows>();
+    for (const row of leftover) {
+      const list = byMatch.get(row.matchId) ?? [];
+      list.push(row);
+      byMatch.set(row.matchId, list);
+    }
+    // Only conversations with at least two messages can show two sides.
+    const conversations = [...byMatch.values()].filter((m) => m.length > 1);
+    const chars = conversations
+      .flat()
+      .reduce((sum, m) => sum + Math.min(m.content.length, 400) + 40, 0);
+    report.inference = {
+      candidate: overlap.twoSided,
+      overlap: {
+        stored: overlap.stored,
+        sent: overlap.sent,
+        received: overlap.received,
+      },
+      conversations: conversations.length,
+      messages: conversations.reduce((sum, m) => sum + m.length, 0),
+      approxInputTokens: Math.round(chars / 4) + conversations.length * 80,
+    };
+
+    if (args.classify && overlap.twoSided) {
+      const inferred = new Map<string, Sender>();
+      const inferredRows: Array<{ sentDateRaw: string; sender: Sender }> = [];
+      for (const conversation of conversations) {
+        const ordered = [...conversation].sort((a, b) => a.order - b.order);
+        const labels = await classifyConversation(ordered);
+        if (!labels) continue;
+        ordered.forEach((row, i) => {
+          const sender = labels[i]!;
+          inferred.set(row.id, sender);
+          inferredRows.push({ sentDateRaw: row.sentDateRaw, sender });
+        });
+      }
+      report.inferred = {
+        user: inferredRows.filter((r) => r.sender === "user").length,
+        match: inferredRows.filter((r) => r.sender === "match").length,
+        usageAgreement: await usageAgreement(tinderId, inferredRows),
+      };
+      if (args.apply && inferred.size > 0) {
+        await applySenders(
+          tinderId,
+          inferred,
+          "inferred",
+          new Set(conversations.map((c) => c[0]!.matchId)),
+        );
+      }
+    }
+  }
+  return report;
+}
+
+// ── Main ────────────────────────────────────────────────────────────────────
+
+async function main() {
+  const archives = await db
+    .select({
+      blobUrl: originalAnonymizedFileTable.blobUrl,
+      userId: originalAnonymizedFileTable.userId,
+      createdAt: originalAnonymizedFileTable.createdAt,
+    })
+    .from(originalAnonymizedFileTable)
+    .where(
+      and(
+        eq(originalAnonymizedFileTable.dataProvider, "TINDER"),
+        isNotNull(originalAnonymizedFileTable.blobUrl),
+      ),
+    )
+    .orderBy(sql`${originalAnonymizedFileTable.createdAt} desc`);
+
+  // Blobs per owning profile. A user owns at most one Tinder profile.
+  const owners = await db
+    .select({
+      tinderId: tinderProfileTable.tinderId,
+      userId: tinderProfileTable.userId,
+      birthDate: tinderProfileTable.birthDate,
+      createDate: tinderProfileTable.createDate,
+    })
+    .from(tinderProfileTable)
+    .where(
+      and(
+        isNotNull(tinderProfileTable.userId),
+        args.profile
+          ? eq(tinderProfileTable.tinderId, args.profile)
+          : ne(tinderProfileTable.tinderId, ""),
+      ),
+    );
+  const profileByUser = new Map(owners.map((o) => [o.userId!, o]));
+  const blobsByProfile = new Map<string, { owner: Owner; urls: string[] }>();
+  for (const archive of archives) {
+    const owner = profileByUser.get(archive.userId);
+    if (!owner || !archive.blobUrl) continue;
+    const entry = blobsByProfile.get(owner.tinderId) ?? { owner, urls: [] };
+    entry.urls.push(archive.blobUrl);
+    blobsByProfile.set(owner.tinderId, entry);
+  }
+  let profiles = [...blobsByProfile.values()];
+  if (args.recent) profiles = profiles.slice(0, Number(args.recent));
+
+  const reports: ProfileReport[] = [];
+  const concurrency = Math.max(1, Number(args.concurrency));
+  let next = 0;
+  await Promise.all(
+    Array.from({ length: concurrency }, async () => {
+      while (next < profiles.length) {
+        const { owner, urls } = profiles[next++]!;
+        const { tinderId } = owner;
+        try {
+          reports.push(await processProfile(owner, urls));
+        } catch (error) {
+          console.warn(
+            JSON.stringify({
+              event: "profile-failed",
+              tinderId,
+              reason: error instanceof Error ? error.message : "unknown",
+            }),
+          );
+        }
+        if (reports.length % 25 === 0) {
+          console.log(`  ${reports.length}/${profiles.length} profiles`);
+        }
+      }
+    }),
+  );
+
+  const sum = (pick: (r: ProfileReport) => number) =>
+    reports.reduce((total, r) => total + pick(r), 0);
+  const blobKinds: Record<string, number> = {};
+  for (const r of reports)
+    for (const [kind, n] of Object.entries(r.blobs))
+      blobKinds[kind] = (blobKinds[kind] ?? 0) + n;
+  const inference = reports.filter((r) => r.inference?.candidate);
+  const summary = {
+    mode: args.apply ? "apply" : "dry-run",
+    classify: args.classify,
+    databaseHost,
+    profilesScanned: reports.length,
+    profilesWithCorrectableRows: reports.filter((r) => r.correctableRows > 0)
+      .length,
+    blobKinds,
+    exact: {
+      profiles: reports.filter((r) => r.exact.user + r.exact.match > 0).length,
+      user: sum((r) => r.exact.user),
+      match: sum((r) => r.exact.match),
+      ambiguous: sum((r) => r.exact.ambiguous),
+      unmatchedInExactProfiles: sum((r) =>
+        r.exact.user + r.exact.match > 0 ? r.exact.unmatched : 0,
+      ),
+    },
+    inference: {
+      candidateProfiles: inference.length,
+      conversations: inference.reduce(
+        (t, r) => t + (r.inference?.conversations ?? 0),
+        0,
+      ),
+      messages: inference.reduce((t, r) => t + (r.inference?.messages ?? 0), 0),
+      approxInputTokens: inference.reduce(
+        (t, r) => t + (r.inference?.approxInputTokens ?? 0),
+        0,
+      ),
+    },
+  };
+  console.log(JSON.stringify(summary, null, 2));
+
+  const dir = path.resolve(
+    process.cwd(),
+    "../../.migration/message-sender-backfill",
+  );
+  await mkdir(dir, { recursive: true });
+  const file = path.join(dir, `report-${new Date().toISOString()}.json`);
+  await writeFile(file, JSON.stringify({ summary, reports }, null, 2));
+  console.log(`Per-profile report: ${file}`);
+}
+
+await main();
+process.exit(0);

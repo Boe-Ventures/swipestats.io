@@ -405,7 +405,7 @@ async function syncObservedUsageRangeInTx(
  * Helper: Recompute profile meta in transaction
  * Fetches profile with relations, computes meta, and inserts/updates
  */
-async function recomputeProfileMetaInTx(
+export async function recomputeProfileMetaInTx(
   tx: TransactionClient,
   tinderId: string,
 ): Promise<void> {
