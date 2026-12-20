@@ -3,7 +3,34 @@
 import * as React from "react";
 import { cn } from "@/components/ui/lib/utils";
 
-type SwipeStatsTooltipProps = {
+export type ActivityTooltipLabels = {
+  matches: string;
+  swipes: string;
+  swipeLikes: string;
+  swipePasses: string;
+  appOpens: string;
+  messages: string;
+  messagesSent: string;
+  messagesReceived: string;
+  likeRatio: string;
+  sentShare: string;
+};
+
+/** Tinder wording; other providers pass their own. */
+export const DEFAULT_ACTIVITY_TOOLTIP_LABELS: ActivityTooltipLabels = {
+  matches: "Matches",
+  swipes: "Swipes",
+  swipeLikes: "Right Swipes",
+  swipePasses: "Left Swipes",
+  appOpens: "App Opens",
+  messages: "Usage message ledger",
+  messagesSent: "Usage sent",
+  messagesReceived: "Usage received",
+  likeRatio: "Like Ratio",
+  sentShare: "Usage sent share",
+};
+
+type ActivityTooltipProps = {
   active?: boolean;
   payload?: Array<{
     name?: string;
@@ -26,15 +53,17 @@ type SwipeStatsTooltipProps = {
   label?: string;
   className?: string;
   visibleMetrics?: Set<string>;
+  labels?: ActivityTooltipLabels;
 };
 
-export function SwipeStatsTooltipContent({
+export function ActivityTooltipContent({
   active,
   payload,
   label,
   className,
   visibleMetrics,
-}: SwipeStatsTooltipProps) {
+  labels = DEFAULT_ACTIVITY_TOOLTIP_LABELS,
+}: ActivityTooltipProps) {
   if (!active || !payload?.length) {
     return null;
   }
@@ -86,7 +115,9 @@ export function SwipeStatsTooltipContent({
                   className="h-2 w-2 rounded-full"
                   style={{ backgroundColor: "var(--chart-1)" }}
                 />
-                <span className="text-muted-foreground text-sm">Matches</span>
+                <span className="text-muted-foreground text-sm">
+                  {labels.matches}
+                </span>
               </div>
               <span className="text-sm font-medium tabular-nums">
                 {data.matches.toLocaleString()}
@@ -103,7 +134,7 @@ export function SwipeStatsTooltipContent({
             <>
               <div className="mt-2 flex items-center justify-between gap-4 pt-1">
                 <span className="text-muted-foreground/70 text-xs font-semibold tracking-wider uppercase">
-                  Swipes
+                  {labels.swipes}
                 </span>
                 <span className="text-muted-foreground text-xs font-medium tabular-nums">
                   {totalSwipes.toLocaleString()}
@@ -119,7 +150,7 @@ export function SwipeStatsTooltipContent({
                         style={{ backgroundColor: "var(--chart-2)" }}
                       />
                       <span className="text-muted-foreground text-sm">
-                        Right Swipes
+                        {labels.swipeLikes}
                       </span>
                     </div>
                     <span className="text-sm font-medium tabular-nums">
@@ -137,7 +168,7 @@ export function SwipeStatsTooltipContent({
                         style={{ backgroundColor: "var(--chart-4)" }}
                       />
                       <span className="text-muted-foreground text-sm">
-                        Left Swipes
+                        {labels.swipePasses}
                       </span>
                     </div>
                     <span className="text-sm font-medium tabular-nums">
@@ -157,7 +188,9 @@ export function SwipeStatsTooltipContent({
                   className="h-2 w-2 rounded-full"
                   style={{ backgroundColor: "var(--chart-3)" }}
                 />
-                <span className="text-muted-foreground text-sm">App Opens</span>
+                <span className="text-muted-foreground text-sm">
+                  {labels.appOpens}
+                </span>
               </div>
               <span className="text-sm font-medium tabular-nums">
                 {data.appOpens.toLocaleString()}
@@ -171,7 +204,7 @@ export function SwipeStatsTooltipContent({
           <>
             <div className="mt-2 flex items-center justify-between gap-4 pt-1">
               <span className="text-muted-foreground/70 text-xs font-semibold tracking-wider uppercase">
-                Usage message ledger
+                {labels.messages}
               </span>
               <span className="text-muted-foreground text-xs font-medium tabular-nums">
                 {totalMessages.toLocaleString()}
@@ -186,7 +219,7 @@ export function SwipeStatsTooltipContent({
                     style={{ backgroundColor: "var(--chart-1)" }}
                   />
                   <span className="text-muted-foreground text-sm">
-                    Usage sent
+                    {labels.messagesSent}
                   </span>
                 </div>
                 <span className="text-sm font-medium tabular-nums">
@@ -203,7 +236,7 @@ export function SwipeStatsTooltipContent({
                     style={{ backgroundColor: "var(--chart-2)" }}
                   />
                   <span className="text-muted-foreground text-sm">
-                    Usage received
+                    {labels.messagesReceived}
                   </span>
                 </div>
                 <span className="text-sm font-medium tabular-nums">
@@ -226,7 +259,7 @@ export function SwipeStatsTooltipContent({
             {totalSwipes > 0 && (
               <div className="flex items-center justify-between gap-4">
                 <span className="text-muted-foreground text-xs">
-                  Like Ratio
+                  {labels.likeRatio}
                 </span>
                 <span className="text-xs font-medium tabular-nums">
                   {likeRatio}%
@@ -238,7 +271,7 @@ export function SwipeStatsTooltipContent({
               totalMessages > 0 && (
                 <div className="flex items-center justify-between gap-4">
                   <span className="text-muted-foreground text-xs">
-                    Usage sent share
+                    {labels.sentShare}
                   </span>
                   <span className="text-xs font-medium tabular-nums">
                     {sentMessageShare}%

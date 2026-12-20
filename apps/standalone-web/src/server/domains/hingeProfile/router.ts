@@ -4,6 +4,7 @@ import {
 } from "@/server/services/user/location.service";
 import { getHingeComparisonProfile } from "@/server/services/hinge/hinge-comparison.service";
 import { summarizeHingeCsvActivity } from "@/lib/hinge/csv-activity";
+import { buildHingeInsightsSeries } from "@/lib/hinge/daily-usage";
 import { DomainError } from "@/server/domains/error";
 import { z } from "zod";
 import { differenceInYears } from "date-fns";
@@ -160,6 +161,11 @@ const hingeProfileProcedures = {
       return {
         ...publicProfile,
         csvSummary: csvActivity ? summarizeHingeCsvActivity(csvActivity) : null,
+        insights: buildHingeInsightsSeries({
+          matches: profile.matches,
+          interactions: profile.interactions,
+          csvActivity: csvActivity ?? null,
+        }),
       };
     }),
 

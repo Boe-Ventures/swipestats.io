@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext, type ReactNode } from "react";
+import { createContext, useContext, useMemo, type ReactNode } from "react";
 import { useDomain } from "@/domain/react";
 import { useQuery } from "@tanstack/react-query";
 import type { ProfileMeta, Event } from "@/server/db/schema";
@@ -9,6 +9,10 @@ import type {
   HingeProfileWithStats,
 } from "@/lib/types/hinge-profile";
 import { getGlobalMeta } from "@/lib/types/hinge-profile";
+import {
+  summarizeHingeUsage,
+  type HingeUsageSummary,
+} from "@/lib/hinge/insights-summary";
 
 type HingeInsightsContextValue = {
   hingeId: string;
@@ -16,6 +20,7 @@ type HingeInsightsContextValue = {
   meta: ProfileMeta | null;
   interactions: HingeInsightsInteraction[];
   events: Event[];
+  summary: HingeUsageSummary | null;
   usageLoading: boolean;
   readonly: boolean;
   isOwner: boolean;
@@ -76,6 +81,10 @@ export function HingeInsightsProvider({
   const meta = profile ? getGlobalMeta(profile) : null;
   const interactions = profile?.interactions ?? [];
   const events = eventsQuery.data ?? [];
+  const summary = useMemo(
+    () => (profile ? summarizeHingeUsage(profile.insights.usage) : null),
+    [profile],
+  );
 
   return (
     <HingeInsightsContext.Provider
@@ -85,6 +94,7 @@ export function HingeInsightsProvider({
         meta,
         interactions,
         events,
+        summary,
         usageLoading: profileQuery.isLoading,
         readonly,
         isOwner,

@@ -1,4 +1,5 @@
 import type { HingeCsvSummary } from "@/lib/hinge/csv-activity";
+import type { HingeInsightsSeries } from "@/lib/hinge/daily-usage";
 import type {
   HingeProfile,
   Match,
@@ -29,6 +30,7 @@ export type HingeProfileWithStats = Pick<
   "hingeId" | "gender" | "ageAtUpload" | "selfieVerified" | "country"
 > & {
   csvSummary: HingeCsvSummary | null;
+  insights: HingeInsightsSeries;
   matches: HingeInsightsMatch[];
   interactions: HingeInsightsInteraction[];
   profileMeta: ProfileMeta[];

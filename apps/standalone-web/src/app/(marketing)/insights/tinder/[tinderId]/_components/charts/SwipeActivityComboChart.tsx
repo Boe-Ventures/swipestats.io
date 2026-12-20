@@ -31,8 +31,8 @@ import {
 } from "@/components/ui/select";
 
 import { useTinderProfile } from "../../TinderProfileProvider";
-import { SwipeStatsTooltipContent } from "./SwipeStatsTooltipContent";
-import { GranularitySelector } from "./GranularitySelector";
+import { ActivityTooltipContent } from "../../../../_shared/ActivityTooltipContent";
+import { GranularitySelector } from "../../../../_shared/GranularitySelector";
 import {
   aggregateUsageData,
   type TimeGranularity,
@@ -343,7 +343,7 @@ export function SwipeActivityComboChart() {
             <YAxis tickLine={false} axisLine={false} tickMargin={8} />
             <ChartTooltip
               content={
-                <SwipeStatsTooltipContent visibleMetrics={visibleMetrics} />
+                <ActivityTooltipContent visibleMetrics={visibleMetrics} />
               }
             />
 
