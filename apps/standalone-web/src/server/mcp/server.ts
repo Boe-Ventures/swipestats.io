@@ -89,6 +89,10 @@ const createHelp =
 const editHelp =
   " Use the latest version from a read. On CONFLICT, reload and reconcile before retrying. Omitted fields stay unchanged; null clears a nullable field.";
 const loveStoryTools = {
+  getLoveStoryOverview: readTool(
+    love.overview,
+    "Start here for Love Stories. Returns counts of people, encounters and entries, their date ranges, whether a self profile exists, and the 10 most recently updated people with IDs to drill into with getLoveStoryPerson, listLoveStoryEncounters or listLoveStoryEntries.",
+  ),
   getLoveStorySelfProfile: readTool(
     love.self.get,
     "Read your private Love Stories self profile. Returns null if not yet created. Separate from imported dating-app profiles and love interests.",
@@ -202,7 +206,7 @@ const loveStoryTools = {
   ),
   exportLoveStories: readTool(
     love.export,
-    "Export your private self profile and all Love Stories people, encounters, entries and links. Use only when the user requests a complete export or review.",
+    "Full records of one Love Stories section (people, encounters, entries, personLinks or encounterLinks), one page at a time with limit (default 20; entries default 10, at most 20) and offset; follow nextOffset until it is null. An entry omits originalBody when it equals body. Use only when the user requests a complete export or review; call getLoveStoryOverview first for totals. The self profile comes from getLoveStorySelfProfile.",
   ),
 };
 
@@ -213,7 +217,7 @@ export const toolProcedures = {
     readOnly: true,
     procedure: domainRouter.user.getUploadedProfiles,
     description:
-      "List the dating-app profiles owned by your SwipeStats account.",
+      "Start here. List the dating-app profiles owned by your SwipeStats account, with IDs for the other tools.",
   },
   getSubscriptionStatus: {
     permission: "swipestats:read",

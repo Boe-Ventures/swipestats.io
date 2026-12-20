@@ -292,6 +292,20 @@ export const pageInput = z.strictObject({
   limit: z.number().int().min(1).max(100).default(50),
   offset: z.number().int().min(0).default(0),
 });
+export const exportSections = [
+  "people",
+  "encounters",
+  "entries",
+  "personLinks",
+  "encounterLinks",
+] as const;
+export type ExportSection = (typeof exportSections)[number];
+export const exportPageInput = z.strictObject({
+  section: z.enum(exportSections),
+  /** Defaults to 10 for entries (transcripts are long) and 20 otherwise. */
+  limit: z.number().int().min(1).max(50).optional(),
+  offset: z.number().int().min(0).default(0),
+});
 export const personListInput = pageInput.extend({
   query: z.string().trim().max(200).optional(),
 });
