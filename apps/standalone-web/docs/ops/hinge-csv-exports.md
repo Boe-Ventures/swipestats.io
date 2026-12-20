@@ -9,6 +9,10 @@ This establishes a format we must support, not that every region/account has
 switched. Existing JSON uploads remain available with their existing identity,
 ownership, transport, and additive-update behavior.
 
+A December 2026 download from a second account has the same tables plus one
+new one, `user_history`. It was read locally to compare formats and timing
+patterns; it is not checked in either.
+
 Hinge's [data request guidance](https://help.hinge.co/hc/en-us/articles/360004792234-How-can-I-make-a-Data-Request)
 warns that exports exclude other members' personal information. It does not
 publish a CSV schema or guarantee complete conversation history. Treat the
@@ -16,18 +20,29 @@ supplied files as evidence of observed events, not a full account ledger.
 
 ## Source interpretation
 
-| Table                                            | Supported interpretation                                                                                                                                                                                                                    |
-| ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `user`                                           | Sparse field updates ordered by timestamp, not full profile snapshots. Nonempty fields update the profile; blank cells carry no update. `signup_timestamp` supplies identity. Birthday, when present, derives age locally and is discarded. |
-| `registration`                                   | Authentication event, not account creation. Its timestamp must not replace signup.                                                                                                                                                          |
-| `match_likes`                                    | Ordinary likes sent, with a boolean for whether a comment exists. No comment text is retained.                                                                                                                                              |
-| `match_roses`                                    | Roses sent, separate from ordinary likes.                                                                                                                                                                                                   |
-| `match_skips`                                    | Recorded skips, without claiming they are all rejected incoming likes.                                                                                                                                                                      |
-| `match_blocks`                                   | Blocks, without inferring pre-match rejects or post-match unmatches.                                                                                                                                                                        |
-| `chat_message`                                   | Direction, timestamp, hashed account-scoped conversation identity, character count, and message text. `sent` rows are the uploader's, `received` rows the match's. Exports from about 7 November 2026 hold both; earlier ones only `sent`.  |
-| `chat_voice_note`                                | Direction, timestamp, and hashed conversation identity. Audio bytes and source URLs are discarded.                                                                                                                                          |
-| `profile_prompt_answers`, `profile_prompt_polls` | Active prompt snapshot. Both tables must be supplied to replace an existing prompt snapshot; a partial selection must not erase the other prompt type.                                                                                      |
-| `user_media`                                     | Active remote Hinge media URLs, subject to existing photo consent and broken-media filtering. Local JPG/WebP/MP4 files are not uploaded.                                                                                                    |
+| Table                                            | Supported interpretation                                                                                                                                                                                                                                                                                                                                            |
+| ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `user`                                           | Sparse field updates ordered by timestamp, not full profile snapshots. Nonempty fields update the profile; blank cells carry no update. `signup_timestamp` supplies identity. Birthday, when present, derives age locally and is discarded. December 2026 exports hold one current row here, stamped at export time, and move the update history to `user_history`. |
+| `registration`                                   | Authentication event, not account creation. Its timestamp must not replace signup.                                                                                                                                                                                                                                                                                  |
+| `match_likes`                                    | Ordinary likes sent, with a boolean for whether a comment exists. No comment text is retained.                                                                                                                                                                                                                                                                      |
+| `match_roses`                                    | Roses sent, separate from ordinary likes.                                                                                                                                                                                                                                                                                                                           |
+| `match_skips`                                    | Recorded skips, without claiming they are all rejected incoming likes.                                                                                                                                                                                                                                                                                              |
+| `match_blocks`                                   | Blocks, without inferring pre-match rejects or post-match unmatches.                                                                                                                                                                                                                                                                                                |
+| `chat_message`                                   | Direction, timestamp, hashed account-scoped conversation identity, character count, and message text. `sent` rows are the uploader's, `received` rows the match's. Exports from about 7 November 2026 hold both; earlier ones only `sent`.                                                                                                                          |
+| `chat_voice_note`                                | Direction, timestamp, and hashed conversation identity. Audio bytes and source URLs are discarded.                                                                                                                                                                                                                                                                  |
+| `profile_prompt_answers`, `profile_prompt_polls` | Active prompt snapshot. Both tables must be supplied to replace an existing prompt snapshot; a partial selection must not erase the other prompt type.                                                                                                                                                                                                              |
+| `user_media`                                     | Active remote Hinge media URLs, subject to existing photo consent and broken-media filtering. Local JPG/WebP/MP4 files are not uploaded.                                                                                                                                                                                                                            |
+
+Both prompt tables and `user_media` also carry inactive rows (removed prompts
+and photos) with their timestamps. The parser keeps active rows only, so that
+history is not stored. `chat_message` and `chat_voice_note` have a `has_quote`
+column; it was `false` in every row of both downloads and is not read.
+
+`user_history` (December 2026 onward) holds one sparse row per profile edit,
+with the same columns as `user`: location, distance, age preference, device
+and app version changes over time. It is not a recognized table yet, so it is
+ignored as a sidecar. Uploads still parse, because `user.csv` keeps the
+current values and `signup_timestamp`.
 
 Read CSV with quoted commas, multiline fields, escaped quotes, UTF-8 BOMs,
 and CRLF/LF endings. Reject malformed records, missing expected headers,
@@ -44,8 +59,10 @@ by the browser do not include provider cells, filenames, or parse snippets.
 
 ## What the data cannot establish
 
-There is no match event table, match date, relationship between a sent like and
-a conversation, incoming-like ledger, or we-met outcome. Message `match_id`
+There is no match event table, no stored link between a sent like and a
+conversation, no incoming-like ledger, and no we-met outcome. Two timing
+patterns let some conversations be linked to a like (see "Like to conversation
+patterns"), but nothing reads them yet. Message `match_id`
 identifies a conversation with exported messages, not all matches. Its first
 message timestamp is not a match date. A missing received-message row is not
 proof of no reply. Therefore CSV insights display match totals/conversion,
@@ -54,6 +71,34 @@ Do not manufacture matches or feed CSV likes and invented matches into legacy
 match-rate calculations or SwipeRank. SwipeRank's current fact builder is
 Tinder-only. Hinge CSV events are not inserted into legacy interaction rows or
 profile-meta calculations.
+
+## Like to conversation patterns
+
+Observed in two downloads, not implemented. Hinge gives no event IDs, so these
+are inferences from timing and text, and an app change can break them.
+
+- **Matching a like you received.** Replying to an incoming like records a
+  `match_likes` row with no comment and the uploader's first `chat_message`
+  in that conversation. In the December 2026 download the message follows the
+  like by under two seconds, and almost every comment-less like starts a
+  conversation this way. The October 2026 download shows the same pattern more
+  loosely (a gap of about two minutes, still well above chance), so an older
+  app version likely recorded the two steps separately. The like timestamp is
+  then the match time and the origin is the other person's like.
+- **A commented like that was matched.** When someone matches a like sent with
+  a comment, that comment appears word for word as the uploader's first
+  `chat_message`, timestamped when the match happened. Both downloads show it.
+  Text equality links the conversation to the like exactly and gives the time
+  to match. Comments are reused, so pick the latest like with the same text
+  before the message.
+- **Unmatching.** A `match_blocks` row within a couple of minutes after a
+  conversation's last message is far more common than chance, so it reads as
+  the uploader removing that match. It is not proof: blocks also follow skips.
+
+Conversations matching neither pattern keep an unknown origin; most of them
+were opened by the other person. The comment pattern needs the comment text at
+parse time; `csv_activity` stores only whether a like had a comment, so stored
+uploads can be linked by timing but not by text.
 
 ## CSV conversations
 
@@ -114,6 +159,12 @@ selfie image bytes, consent logs, support/harm reports, consumable purchase reco
 conversation starters, friends' takes, and backstory files are not imported.
 Purchase prices and currencies require separate entitlement/refund semantics
 before any spending total can be claimed.
+
+Two of those skipped files hold signals worth reading without their personal
+fields. Request-log timestamps alone show the days the app was open, a truer
+active-day count than days with a like or skip; the IP and port columns would
+still be dropped. Consent history includes repeated "Paywall Action" rows,
+which count how often Hinge showed an upgrade screen.
 
 ## Automatic subscription events
 
