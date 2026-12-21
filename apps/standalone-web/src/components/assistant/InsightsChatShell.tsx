@@ -1,0 +1,209 @@
+"use client";
+
+import dynamic from "next/dynamic";
+import { Dialog } from "@base-ui/react/dialog";
+import { Sparkles } from "lucide-react";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
+import { Button } from "@/components/ui/button";
+import { useMediaQuery } from "@/components/ui/hooks/use-media-query";
+import { cn } from "@/components/ui/lib/utils";
+import { useUpgrade } from "@/contexts/UpgradeContext";
+import { InsightsChatLauncher } from "./InsightsChatLauncher";
+import { usePathname } from "next/navigation";
+import {
+  assistantPageContextSchema,
+  assistantPageKey,
+  type AssistantPageContext,
+  type AssistantProfileContext,
+} from "@/lib/assistant";
+const InsightsChatPanel = dynamic(
+  () =>
+    import("./InsightsChatPanel").then((module) => module.InsightsChatPanel),
+  { ssr: false },
+);
+
+export type ChatSeed = { id: string; text: string; send?: boolean };
+
+const InsightsChatContext = createContext<{
+  page: AssistantPageContext | null;
+  register: (page: AssistantPageContext | null) => void;
+  open: boolean;
+  setOpen: (open: boolean) => void;
+  /**
+   * Opens the panel, optionally with a drafted message for this page. In
+   * Profile Compare, `columnId` points the chat at one profile. `send` asks
+   * the question at once instead of leaving it in the composer.
+   */
+  ask: (text?: string, focus?: { columnId?: string; send?: boolean }) => void;
+} | null>(null);
+
+/** The panel's controls, or null outside a chat shell. */
+export function useAskSwipeStats() {
+  return useContext(InsightsChatContext);
+}
+
+/**
+ * Keeps the entire page usable beside the assistant on wider screens.
+ * `everywhere` offers the chat on every page (the app); otherwise only where a
+ * page registers a scope (marketing insights for the profile's owner).
+ */
+export function InsightsChatShell({
+  children,
+  everywhere = false,
+}: {
+  children: ReactNode;
+  everywhere?: boolean;
+}) {
+  const { isOpen: upgradeOpen } = useUpgrade();
+  const upgradeWasOpen = useRef(false);
+  const dismissBlockedUntil = useRef(0);
+  useEffect(() => {
+    // The responsive plan selector can close in the same Escape event that
+    // reaches this dialog. Let its closing event finish before dismissing chat.
+    if (upgradeOpen) dismissBlockedUntil.current = Infinity;
+    else if (upgradeWasOpen.current)
+      dismissBlockedUntil.current = Date.now() + 350;
+    upgradeWasOpen.current = upgradeOpen;
+  }, [upgradeOpen]);
+  const [registered, setRegistered] = useState<AssistantPageContext | null>(
+    null,
+  );
+  const [focusColumn, setFocusColumn] = useState<string>();
+  const page: AssistantPageContext | null = useMemo(
+    () =>
+      registered?.kind === "comparison" && focusColumn
+        ? { ...registered, columnId: focusColumn }
+        : registered,
+    [registered, focusColumn],
+  );
+  const [open, setOpen] = useState(false);
+  const [visited, setVisited] = useState(false);
+  const [seed, setSeed] = useState<ChatSeed>();
+  const desktop = useMediaQuery("(min-width: 1280px)");
+  // The full chat page is its own chat; never stack the panel on top of it.
+  const onChatPage = usePathname() === "/app/chat";
+  const available = !onChatPage && (everywhere || Boolean(page));
+  const key = assistantPageKey(page);
+  const lastKey = useRef(key);
+  const register = useCallback((next: AssistantPageContext | null) => {
+    setRegistered(next);
+    setFocusColumn(undefined);
+  }, []);
+  useEffect(() => {
+    // A new page gets a fresh panel; a column switch on the same page does not.
+    if (lastKey.current === key) return;
+    lastKey.current = key;
+    if (!everywhere) {
+      setOpen(false);
+      setVisited(false);
+    }
+  }, [key, everywhere]);
+  function changeOpen(next: boolean) {
+    setOpen(next);
+    if (next) setVisited(true);
+  }
+  const ask = useCallback(
+    (text?: string, focus?: { columnId?: string; send?: boolean }) => {
+      if (focus?.columnId) setFocusColumn(focus.columnId);
+      if (text) setSeed({ id: crypto.randomUUID(), text, send: focus?.send });
+      setOpen(true);
+      setVisited(true);
+    },
+    [],
+  );
+  return (
+    <InsightsChatContext.Provider
+      value={{ page, register, open, setOpen: changeOpen, ask }}
+    >
+      {/* The page sits outside the panel's dialog root. Inside it, every app
+          dialog would count as nested, and Base UI drops a nested dialog's
+          backdrop. */}
+      <div
+        className={cn(
+          "min-w-0",
+          open && available && "xl:pr-[420px] 2xl:pr-[460px]",
+        )}
+      >
+        {children}
+      </div>
+      <Dialog.Root
+        open={open && available && !upgradeOpen}
+        onOpenChange={(next) => {
+          if (
+            upgradeOpen ||
+            (!next && Date.now() < dismissBlockedUntil.current)
+          )
+            return;
+          changeOpen(next);
+        }}
+        modal={!desktop}
+        disablePointerDismissal={desktop}
+      >
+        {available && <InsightsChatLauncher open={open} />}
+        {available && visited && (
+          <Dialog.Portal keepMounted>
+            <Dialog.Backdrop
+              className={cn(
+                "fixed inset-0 z-50 bg-black/30 xl:hidden",
+                (!open || upgradeOpen) && "hidden",
+              )}
+            />
+            <Dialog.Popup
+              className={cn(
+                "bg-background fixed inset-y-0 right-0 z-50 flex h-dvh w-full flex-col overflow-hidden border-l shadow-xl outline-none sm:w-[420px] 2xl:w-[460px]",
+                (!open || upgradeOpen) && "hidden",
+              )}
+            >
+              <InsightsChatPanel key={key} page={page} seed={seed} />
+            </Dialog.Popup>
+          </Dialog.Portal>
+        )}
+      </Dialog.Root>
+    </InsightsChatContext.Provider>
+  );
+}
+
+/** Mounted only by the server layout for a signed-in profile owner. */
+export function InsightsChatScope({
+  provider,
+  profileId,
+}: AssistantProfileContext) {
+  return <ChatScope kind="profile" provider={provider} profileId={profileId} />;
+}
+
+/** Tells the chat what the user is looking at, while this is mounted. */
+export function ChatScope(page: AssistantPageContext) {
+  const register = useContext(InsightsChatContext)?.register;
+  const json = JSON.stringify(page);
+  useEffect(() => {
+    register?.(assistantPageContextSchema.parse(JSON.parse(json)));
+    return () => register?.(null);
+  }, [register, json]);
+  return null;
+}
+
+export function InsightsChatTrigger() {
+  const context = useContext(InsightsChatContext);
+  if (!context?.page) return null;
+  return (
+    <Button
+      size="sm"
+      variant="outline"
+      onClick={() => context.setOpen(!context.open)}
+      aria-label="Ask SwipeStats"
+      className="border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100 dark:border-rose-900 dark:bg-rose-950/30 dark:text-rose-300"
+    >
+      <Sparkles className="size-4" />
+      <span>Ask SwipeStats</span>
+    </Button>
+  );
+}

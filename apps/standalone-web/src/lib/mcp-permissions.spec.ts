@@ -13,6 +13,16 @@ describe("SwipeStats account grants", () => {
     expect(oauthPermissions(["swipestats:read"])).toEqual(["swipestats:read"]);
     expect(oauthPermissions(["openid", "loveStories:write"])).toEqual([]);
   });
+  test("Profile Compare needs its own current grant, including after a downgrade", () => {
+    const write = ["swipestats:all", "profileCompare:write"];
+    const read = ["profileCompare:read"];
+    expect(oauthGrantAllows(write, write, "profileCompare:write")).toBe(true);
+    expect(oauthGrantAllows(write, read, "profileCompare:read")).toBe(true);
+    expect(oauthGrantAllows(write, read, "profileCompare:write")).toBe(false);
+    expect(
+      oauthGrantAllows(["swipestats:all"], write, "profileCompare:read"),
+    ).toBe(false);
+  });
   test("both the token and the current account consent must authorize the operation", () => {
     expect(
       oauthGrantAllows(

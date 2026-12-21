@@ -5,7 +5,14 @@ import {
   type AuthInfo,
   type McpRequestContext,
 } from "@modelcontextprotocol/server";
-import { call, ORPCError, type AnyProcedure } from "@orpc/server";
+import { getProfileTool } from "@/server/domains/profile-tool";
+import {
+  call,
+  ORPCError,
+  Procedure,
+  walkProcedureContractsSync,
+  type AnyProcedure,
+} from "@orpc/server";
 import { z } from "zod";
 import { and, eq } from "drizzle-orm";
 import { db } from "@/server/db";
@@ -18,15 +25,17 @@ import {
 import type { DomainContext } from "@/server/domains/context";
 import { domainRouter } from "@/server/domains/router";
 import { readConsent } from "@/lib/analytics/consent";
-import { apiKeyScopes, type McpPermission } from "@/lib/api-keys";
+import {
+  apiKeyScopes,
+  MCP_PERMISSIONS,
+  type McpPermission,
+} from "@/lib/api-keys";
 import { oauthGrantAllows, oauthPermissions } from "@/lib/mcp-permissions";
 
 function permissions(authInfo: AuthInfo): McpPermission[] {
   return typeof authInfo.extra?.apiKeyId === "string"
     ? authInfo.scopes.filter((scope): scope is McpPermission =>
-        ["swipestats:read", "loveStories:read", "loveStories:write"].includes(
-          scope,
-        ),
+        MCP_PERMISSIONS.some((permission) => permission === scope),
       )
     : oauthPermissions(authInfo.scopes);
 }
@@ -37,6 +46,7 @@ type ToolDefinition = {
   permission: McpPermission;
   readOnly: boolean;
   destructive?: boolean;
+  openWorld?: boolean;
   idempotent?: boolean;
   inputSchema?: z.ZodObject;
 };
@@ -210,8 +220,8 @@ const loveStoryTools = {
   ),
 };
 
-// Explicit projection. Imports, purchases, admin and raw dating-app messages are not tools.
-export const toolProcedures = {
+// Existing account tools stay explicit. Profile Compare opts in on each procedure.
+const accountTools = {
   listMyProfiles: {
     permission: "swipestats:read",
     readOnly: true,
@@ -234,6 +244,27 @@ export const toolProcedures = {
   },
   ...loveStoryTools,
 } satisfies Record<string, ToolDefinition>;
+
+export const toolProcedures: Record<string, ToolDefinition> = {
+  ...accountTools,
+};
+walkProcedureContractsSync(domainRouter, (procedure) => {
+  if (!(procedure instanceof Procedure)) return;
+  const tool = getProfileTool(procedure);
+  if (!tool) return;
+  if (tool.name in toolProcedures)
+    throw new Error("Duplicate MCP tool: " + tool.name);
+  const readOnly = tool.access === "read";
+  toolProcedures[tool.name] = {
+    procedure,
+    description: tool.description,
+    permission: readOnly ? "profileCompare:read" : "profileCompare:write",
+    readOnly,
+    destructive: tool.access === "edit",
+    openWorld: tool.openWorld,
+    idempotent: tool.idempotent,
+  };
+});
 
 export async function connectorContext(
   authInfo: AuthInfo,
@@ -313,10 +344,7 @@ export function createSwipeStatsMcpServer({ authInfo }: McpRequestContext) {
     version: "0.1.0",
     title: "SwipeStats",
   });
-  for (const [name, entry] of Object.entries(toolProcedures) as [
-    string,
-    ToolDefinition,
-  ][]) {
+  for (const [name, entry] of Object.entries(toolProcedures)) {
     if (!authInfo || !permissions(authInfo).includes(entry.permission))
       continue;
     const procedure: AnyProcedure = entry.procedure;
@@ -331,7 +359,7 @@ export function createSwipeStatsMcpServer({ authInfo }: McpRequestContext) {
           readOnlyHint: entry.readOnly,
           destructiveHint: entry.destructive ?? false,
           idempotentHint: entry.readOnly || (entry.idempotent ?? false),
-          openWorldHint: false,
+          openWorldHint: entry.openWorld ?? false,
         },
       },
       async (input, extra) => {
@@ -342,7 +370,14 @@ export function createSwipeStatsMcpServer({ authInfo }: McpRequestContext) {
           const result = await call(procedure, hasInput ? input : undefined, {
             context,
           });
-          const serialized = JSON.stringify(result);
+          // Share keys grant access to friend workflows and never belong in tool results.
+          const serialized = JSON.stringify(
+            result ?? null,
+            entry.permission.startsWith("profileCompare:")
+              ? (key, value: unknown) =>
+                  key === "shareKey" ? undefined : value
+              : undefined,
+          );
           return {
             content: [{ type: "text" as const, text: serialized }],
             structuredContent: { result: JSON.parse(serialized) as unknown },
@@ -356,7 +391,7 @@ export function createSwipeStatsMcpServer({ authInfo }: McpRequestContext) {
               : code === "BAD_REQUEST"
                 ? "BAD_REQUEST: Check the input fields and linked records."
                 : code === "FORBIDDEN"
-                  ? "FORBIDDEN: This connection does not have the required permission."
+                  ? "FORBIDDEN: Check the connection grant and subscription eligibility for this tool."
                   : "Unable to access this record. Check the account, connection and record ownership.";
           return {
             isError: true,
