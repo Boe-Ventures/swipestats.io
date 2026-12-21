@@ -18,6 +18,7 @@ import { EDUCATION_LABELS } from "@/lib/format";
 import type { EducationLevel } from "@/server/db/schema";
 import type { ProviderConfig } from "./provider-config";
 import type { ViewColumn } from "./view-column";
+import { cropStyle } from "@/lib/photo-crop";
 
 interface StackViewProps {
   column: ViewColumn;
@@ -123,6 +124,7 @@ export function StackView({
               src={currentPhoto.attachment?.url}
               alt={currentPhoto.caption || `Photo ${currentContentIndex + 1}`}
               className="h-full w-full object-cover"
+              style={cropStyle(currentPhoto.crop)}
             />
 
             {/* Caption overlay if present */}
@@ -223,12 +225,7 @@ export function StackView({
             <div className="dark:bg-card/80 mb-4 rounded-full bg-white/80 p-4 shadow-sm">
               <Plus className="text-muted-foreground h-8 w-8" />
             </div>
-            <p className="dark:text-foreground mb-2 font-medium text-gray-900">
-              No photos yet
-            </p>
-            <p className="text-muted-foreground mb-4 text-sm">
-              Click to add photos and preview your {providerConfig.name} profile
-            </p>
+            <p className="text-foreground mb-2 font-medium">No photos yet</p>
             <div className="flex flex-col gap-2">
               <Button
                 size="sm"

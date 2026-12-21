@@ -28,6 +28,7 @@ function subjectColumns(kind: AiOutputKind, subjectId: string) {
     tinderProfileId: kind === "tinder_roast" ? subjectId : null,
     hingeProfileId: kind === "hinge_roast" ? subjectId : null,
     columnId: kind === "profile_roast" ? subjectId : null,
+    comparisonId: kind === "dating_life_roast" ? subjectId : null,
   };
 }
 
@@ -47,6 +48,8 @@ export function aiOutputSubjectEq(kind: AiOutputKind, subjectId: string) {
       return eq(aiOutputTable.hingeProfileId, subjectId);
     case "profile_roast":
       return eq(aiOutputTable.columnId, subjectId);
+    case "dating_life_roast":
+      return eq(aiOutputTable.comparisonId, subjectId);
   }
 }
 
@@ -103,6 +106,7 @@ export async function upsertAiOutput(args: {
         aiOutputTable.tinderProfileId,
         aiOutputTable.hingeProfileId,
         aiOutputTable.columnId,
+        aiOutputTable.comparisonId,
       ],
       // Note: `userId` is intentionally NOT reassigned on conflict - never
       // re-owner an existing artifact.

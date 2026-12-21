@@ -2,23 +2,9 @@
 
 import { useState, useRef } from "react";
 import { useRouter } from "next/navigation";
-import {
-  Upload,
-  Image as ImageIcon,
-  Loader2,
-  Sparkles,
-  Wand2,
-} from "lucide-react";
+import { Upload, Sparkles, Wand2 } from "lucide-react";
 
-import { Button } from "@/components/ui/button";
-import {
-  Empty,
-  EmptyContent,
-  EmptyDescription,
-  EmptyHeader,
-  EmptyMedia,
-  EmptyTitle,
-} from "@/components/ui/empty";
+import { Button, ButtonLink } from "@/components/ui/button";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -46,16 +32,39 @@ import { useSubscription } from "@/hooks/useSubscription";
 import { useUpgrade } from "@/contexts/UpgradeContext";
 import { readPhotoAnalysis } from "@/lib/photo-analysis";
 import { PhotoGalleryCard } from "./photo-gallery-card";
+import { PhotoDropZone } from "../_components/photo-drop-zone";
+import {
+  TinderPhotosRow,
+  useTinderPhotos,
+} from "../_components/tinder-photos-row";
 import {
   COMPOSE_PROVIDERS,
   composeProviderLabel,
   type ComposeProvider,
 } from "../compose-providers";
+import { Spinner } from "@/components/ui/spinner";
 
 export default function PhotoGalleryPage() {
   const domain = useDomain();
   const queryClient = useQueryClient();
   const { uploadFiles, isUploading } = useGalleryUpload();
+  const tinder = useTinderPhotos();
+  const comparisons = useQuery(domain.profileCompare.list.queryOptions());
+  const hasNoProfile = comparisons.data?.length === 0;
+  const importTinder = useMutation(
+    domain.profileCompare.importTinderMediaToLibrary.mutationOptions({
+      onSuccess: ({ photoCount }) => {
+        toast.success(
+          `Imported ${photoCount} ${photoCount === 1 ? "photo" : "photos"}`,
+        );
+        void queryClient.invalidateQueries(
+          domain.blob.getUserUploads.queryOptions({ input: { limit: 100 } }),
+        );
+      },
+      onError: (error) =>
+        toast.error(error.message || "Couldn't import your Tinder photos"),
+    }),
+  );
   const { effectiveTier } = useSubscription();
   const { openUpgradeModal } = useUpgrade();
   const isPaid = effectiveTier === "PLUS" || effectiveTier === "ELITE";
@@ -218,12 +227,17 @@ export default function PhotoGalleryPage() {
       {/* Header */}
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-3xl font-bold">Photo Gallery</h1>
-          <p className="text-muted-foreground mt-1">
-            Your uploaded photos ({photos?.length || 0})
+          <p className="text-muted-foreground font-mono text-[11px] font-medium tracking-[0.08em] uppercase">
+            Photos · {photos?.length ?? 0}
           </p>
+          <h1 className="mt-3 text-[34px] leading-[40px] font-bold tracking-[-0.03em]">
+            {photos?.length ? "Your photos" : "Add your photos"}
+          </h1>
         </div>
         <div className="flex items-center gap-2">
+          {hasNoProfile && !!photos?.length && (
+            <ButtonLink href="/app/profile-compare">Make a profile</ButtonLink>
+          )}
           {analyzedCount > 0 && (
             <DropdownMenu>
               <DropdownMenuTrigger
@@ -233,7 +247,7 @@ export default function PhotoGalleryPage() {
                     disabled={composeMutation.isPending}
                   >
                     {composeMutation.isPending ? (
-                      <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                      <Spinner className="mr-2 h-4 w-4" />
                     ) : (
                       <Wand2 className="mr-2 h-4 w-4" />
                     )}
@@ -267,7 +281,7 @@ export default function PhotoGalleryPage() {
               disabled={analyzingIds.size > 0}
             >
               {analyzingIds.size > 0 ? (
-                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                <Spinner className="mr-2 h-4 w-4" />
               ) : (
                 <Sparkles className="mr-2 h-4 w-4" />
               )}
@@ -275,17 +289,20 @@ export default function PhotoGalleryPage() {
               {unanalyzedCount === 1 ? "photo" : "photos"}
             </Button>
           )}
-          <Button
-            onClick={() => fileInputRef.current?.click()}
-            disabled={isUploading}
-          >
-            {isUploading ? (
-              <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-            ) : (
-              <Upload className="mr-2 h-4 w-4" />
-            )}
-            {isUploading ? "Uploading..." : "Upload Photos"}
-          </Button>
+          {!!photos?.length && (
+            <Button
+              variant={hasNoProfile ? "outline" : "default"}
+              onClick={() => fileInputRef.current?.click()}
+              disabled={isUploading}
+            >
+              {isUploading ? (
+                <Spinner className="mr-2 h-4 w-4" />
+              ) : (
+                <Upload className="mr-2 h-4 w-4" />
+              )}
+              {isUploading ? "Uploading..." : "Upload Photos"}
+            </Button>
+          )}
         </div>
       </div>
 
@@ -301,24 +318,70 @@ export default function PhotoGalleryPage() {
 
       {/* Photo Grid */}
       {!photos || photos.length === 0 ? (
-        <Empty className="border">
-          <EmptyHeader>
-            <EmptyMedia variant="icon">
-              <ImageIcon />
-            </EmptyMedia>
-            <EmptyTitle>No photos yet</EmptyTitle>
-            <EmptyDescription>
-              Upload photos to your gallery. You can then add them to your
-              profile comparisons.
-            </EmptyDescription>
-          </EmptyHeader>
-          <EmptyContent>
-            <Button onClick={() => fileInputRef.current?.click()}>
-              <Upload className="mr-2 h-4 w-4" />
-              Upload Your First Photo
-            </Button>
-          </EmptyContent>
-        </Empty>
+        <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,3fr)_minmax(300px,2fr)]">
+          <div className="bg-card rounded-xl border p-6">
+            <PhotoDropZone
+              title="Drop photos here"
+              hint="JPG, PNG or WebP · originals look best"
+              slots={9}
+              busy={isUploading}
+              className="py-14"
+              onFiles={(files) => void uploadFiles(files)}
+            />
+          </div>
+          <div className="bg-card divide-y rounded-xl border px-6">
+            <p className="text-muted-foreground py-5 font-mono text-[11px] font-medium tracking-[0.08em] uppercase">
+              Other ways to get them
+            </p>
+            {tinder.tinderId ? (
+              <TinderPhotosRow
+                className="border-t-0 py-5"
+                urls={tinder.urls}
+                actionLabel="Import them"
+                busy={importTinder.isPending}
+                onUse={() =>
+                  importTinder.mutate({ tinderId: tinder.tinderId! })
+                }
+              />
+            ) : (
+              <div className="space-y-3 py-5">
+                <div className="space-y-0.5">
+                  <p className="text-sm font-semibold">
+                    Upload your dating data
+                  </p>
+                  <p className="text-muted-foreground text-[13px] leading-5">
+                    Your profile photos come with it.
+                  </p>
+                </div>
+                <div className="flex gap-2">
+                  <ButtonLink href="/upload/tinder" variant="outline" size="sm">
+                    Tinder
+                  </ButtonLink>
+                  <ButtonLink href="/upload/hinge" variant="outline" size="sm">
+                    Hinge
+                  </ButtonLink>
+                </div>
+              </div>
+            )}
+            <div className="space-y-0.5 py-5">
+              <p className="text-sm font-semibold">Screenshot your profile</p>
+              <p className="text-muted-foreground text-[13px] leading-5">
+                Open your profile in the app, screenshot each photo and drop the
+                screenshots here.
+              </p>
+            </div>
+            <div className="space-y-0.5 py-5">
+              <p className="text-sm font-semibold">Ask your AI</p>
+              <p className="text-muted-foreground text-[13px] leading-5">
+                On a Mac, Claude or ChatGPT can open your profile through iPhone
+                Mirroring and save each photo for you.
+              </p>
+            </div>
+            <p className="text-muted-foreground py-4 text-xs">
+              Not on Raya: it bans accounts for screenshots.
+            </p>
+          </div>
+        </div>
       ) : (
         <div className="grid gap-4 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
           {photos.map((photo) => (

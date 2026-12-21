@@ -1,8 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import Image from "next/image";
-import { Loader2, Pencil, List, Trash2 } from "lucide-react";
+import { Download, Pencil, List, Trash2 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { SimpleDialog } from "@/components/ui/dialog";
@@ -15,6 +14,10 @@ import type { RouterOutputs } from "@/domain/react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { PromptSelector } from "./prompt-selector";
 import type { Prompt, PromptSource } from "@/lib/prompt-bank";
+import { type PhotoCrop } from "@/lib/photo-crop";
+import { downloadCroppedPhoto } from "@/lib/photo-crop-download";
+import { PhotoCropper } from "./photo-cropper";
+import { Spinner } from "@/components/ui/spinner";
 
 type ContentItem =
   RouterOutputs["profileCompare"]["get"]["columns"][number]["content"][number];
@@ -25,6 +28,8 @@ interface EditContentDialogProps {
   content: ContentItem | null;
   comparisonId: string;
   currentApp?: PromptSource;
+  /** The app this column is for, e.g. "Tinder". */
+  appName?: string;
   /**
    * Removes this content from the profile. Also the delete path on touch,
    * where the grid tiles' hover-only trash button doesn't exist.
@@ -38,11 +43,14 @@ export function EditContentDialog({
   content,
   comparisonId,
   currentApp,
+  appName,
   onDelete,
 }: EditContentDialogProps) {
   const domain = useDomain();
   const queryClient = useQueryClient();
   const [caption, setCaption] = useState("");
+  const [crop, setCrop] = useState<PhotoCrop | null>(null);
+  const [downloading, setDownloading] = useState(false);
   const [prompt, setPrompt] = useState("");
   const [answer, setAnswer] = useState("");
   const [promptSelectorOpen, setPromptSelectorOpen] = useState(false);
@@ -51,6 +59,7 @@ export function EditContentDialog({
   useEffect(() => {
     if (content) {
       setCaption(content.caption || "");
+      setCrop(content.crop ?? null);
       setPrompt(content.prompt || "");
       setAnswer(content.answer || "");
     }
@@ -81,10 +90,11 @@ export function EditContentDialog({
     if (!content) return;
 
     if (content.type === "photo") {
-      // For photos, only update caption
+      // An empty caption removes it; a null crop shows the photo uncropped.
       updateMutation.mutate({
         contentId: content.id,
-        caption: caption || undefined,
+        caption: caption.trim(),
+        crop,
       });
     } else if (content.type === "prompt") {
       // For prompts, update prompt and answer
@@ -104,6 +114,7 @@ export function EditContentDialog({
     onOpenChange(false);
     // Reset form
     setCaption("");
+    setCrop(null);
     setPrompt("");
     setAnswer("");
   };
@@ -113,10 +124,10 @@ export function EditContentDialog({
   return (
     <>
       <SimpleDialog
-        title={content.type === "photo" ? "Edit Photo Caption" : "Edit Prompt"}
+        title={content.type === "photo" ? "Edit photo" : "Edit prompt"}
         description={
           content.type === "photo"
-            ? "Update the caption for this photo"
+            ? `How ${appName ?? "this app"} shows the photo, and its caption`
             : "Update the prompt and answer"
         }
         open={open}
@@ -142,32 +153,62 @@ export function EditContentDialog({
             <Button onClick={handleSave} disabled={updateMutation.isPending}>
               {updateMutation.isPending ? (
                 <>
-                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                  <Spinner className="mr-2 h-4 w-4" />
                   Saving...
                 </>
               ) : (
                 <>
                   <Pencil className="mr-2 h-4 w-4" />
-                  Save Changes
+                  Save changes
                 </>
               )}
             </Button>
           </div>
         }
       >
-        <div className="space-y-4 py-4">
+        <div className="flex flex-col gap-4 py-4">
           {content.type === "photo" && (
             <>
-              {/* Show preview of the photo */}
               {content.attachment && (
-                <div className="bg-muted relative h-80 overflow-hidden rounded-lg">
-                  <Image
-                    src={content.attachment.url}
-                    alt="Photo preview"
-                    fill
-                    className="object-contain"
+                <>
+                  <PhotoCropper
+                    url={content.attachment.url}
+                    crop={crop}
+                    onChange={setCrop}
+                    appName={appName}
                   />
-                </div>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="self-start"
+                    disabled={downloading}
+                    onClick={() => {
+                      const url = content.attachment?.url;
+                      if (!url) return;
+                      setDownloading(true);
+                      downloadCroppedPhoto(
+                        url,
+                        crop,
+                        `${(appName ?? "profile").toLowerCase()}-photo-${content.order + 1}.jpg`,
+                      )
+                        .catch((error: unknown) =>
+                          toast.error(
+                            error instanceof Error
+                              ? error.message
+                              : "The photo could not be saved",
+                          ),
+                        )
+                        .finally(() => setDownloading(false));
+                    }}
+                  >
+                    {downloading ? (
+                      <Spinner className="h-4 w-4" />
+                    ) : (
+                      <Download className="h-4 w-4" />
+                    )}
+                    Download cropped photo
+                  </Button>
+                </>
               )}
 
               <Field>

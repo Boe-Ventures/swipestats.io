@@ -1,11 +1,11 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { useParams, useRouter } from "next/navigation";
-import Link from "next/link";
-import { ExternalLink, ImageOff, Layers, List, Sparkles } from "lucide-react";
+import { useParams } from "next/navigation";
+import Image from "next/image";
+import { ImageOff, Layers, List, Send } from "lucide-react";
 
-import { Button } from "@/components/ui/button";
+import { Button, ButtonLink } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   Empty,
@@ -14,44 +14,43 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from "@/components/ui/empty";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { ShareNotFound } from "@/components/share/share-shell";
+import { cn } from "@/components/ui/lib/utils";
+import { ShareNotFound, ShareTopBar } from "@/components/share/share-shell";
 
 import { useDomain } from "@/domain/react";
 import { useQuery } from "@tanstack/react-query";
-import { dataProviderEnum, type DataProvider } from "@/server/db/schema";
+import type { DataProvider } from "@/server/db/schema";
 import {
   getProviderConfig,
   type DisplayMode,
+  type ProviderConfig,
 } from "@/app/app/profile-compare/[id]/provider-config";
 import { StackView } from "@/app/app/profile-compare/[id]/stack-view";
 import { FlowView } from "@/app/app/profile-compare/[id]/flow-view";
 import type { ViewColumn } from "@/app/app/profile-compare/[id]/view-column";
 import { SelectedPhotosGrid } from "./selected-photos-grid";
-import { PhotoGalleryDialog } from "./photo-gallery-dialog";
 import { PublishDialog } from "./publish-dialog";
 
-// The share page renders profiles with StackView; build a matching column from
-// the friend's selection so the preview is pixel-identical to the live page.
 const MAX_PHOTOS = 6;
+
+/** The apps offered in the segmented control, plus the comparison's own. */
+const STYLE_PROVIDERS: DataProvider[] = ["TINDER", "HINGE", "RAYA"];
+
+const kicker =
+  "text-muted-foreground font-mono text-[10.5px] font-medium tracking-[0.07em] uppercase";
+const headline =
+  "text-foreground text-[clamp(30px,4vw,40px)] leading-[1.03] font-bold tracking-[-0.035em]";
+const container = "mx-auto max-w-[1600px] px-4 sm:px-6 lg:px-10";
 
 export default function FriendCreationPage() {
   const params = useParams<{ shareKey: string }>();
-  const router = useRouter();
   const shareKey = params.shareKey;
   const domain = useDomain();
 
   const [selectedPhotos, setSelectedPhotos] = useState<string[]>([]);
   const [showPublishDialog, setShowPublishDialog] = useState(false);
-  const [showGalleryDialog, setShowGalleryDialog] = useState(false);
-  const [gallerySlotIndex, setGallerySlotIndex] = useState<number | null>(null);
+  const [sent, setSent] = useState(false);
   // null = follow the comparison's own app; set = friend picked a different one
   const [providerOverride, setProviderOverride] = useState<DataProvider | null>(
     null,
@@ -65,31 +64,18 @@ export default function FriendCreationPage() {
     }),
   );
 
+  const photos = useMemo(() => data?.photos ?? [], [data]);
+
   const togglePhoto = (photoId: string) => {
     setSelectedPhotos((prev) => {
-      if (prev.includes(photoId)) {
-        return prev.filter((id) => id !== photoId);
-      }
+      if (prev.includes(photoId)) return prev.filter((id) => id !== photoId);
       if (prev.length >= MAX_PHOTOS) return prev;
-      if (gallerySlotIndex !== null && gallerySlotIndex < prev.length) {
-        const next = [...prev];
-        next.splice(gallerySlotIndex, 0, photoId);
-        return next;
-      }
       return [...prev, photoId];
     });
-    setGallerySlotIndex(null);
   };
 
-  const handleSlotClick = (index: number) => {
-    setGallerySlotIndex(index);
-    setShowGalleryDialog(true);
-  };
-
-  const photos = data?.photos ?? [];
-
-  // Build a StackView-compatible column from the selection so the preview
-  // matches the share page exactly. StackView only reads content + bio.
+  // A StackView/FlowView column built from the selection, so the preview
+  // matches the share page. Library photos carry no crop of their own.
   const previewColumn = useMemo(
     (): ViewColumn => ({
       bio: null,
@@ -99,6 +85,7 @@ export default function FriendCreationPage() {
           id,
           type: "photo",
           caption: null,
+          crop: null,
           prompt: null,
           answer: null,
           attachment: photo ? { url: photo.url } : null,
@@ -108,31 +95,7 @@ export default function FriendCreationPage() {
     [selectedPhotos, photos],
   );
 
-  if (isLoading) {
-    return (
-      <div className="bg-background min-h-screen">
-        <header className="from-muted/30 to-background border-b bg-linear-to-b">
-          <div className="container mx-auto max-w-6xl px-4 py-6 sm:px-6">
-            <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-              <div className="flex-1 space-y-2">
-                <Skeleton className="h-8 w-64" />
-                <Skeleton className="h-4 w-48" />
-              </div>
-              <Skeleton className="h-9 w-40" />
-            </div>
-          </div>
-        </header>
-        <div className="container mx-auto grid max-w-6xl gap-8 px-4 py-8 sm:px-6 lg:grid-cols-[minmax(0,360px)_1fr]">
-          <Skeleton className="mx-auto aspect-[2/3] w-full max-w-sm rounded-2xl" />
-          <div className="grid grid-cols-3 gap-3">
-            {[1, 2, 3, 4, 5, 6].map((i) => (
-              <Skeleton key={i} className="aspect-square rounded-xl" />
-            ))}
-          </div>
-        </div>
-      </div>
-    );
-  }
+  if (isLoading) return <LoadingState />;
 
   if (!data) {
     return (
@@ -147,8 +110,79 @@ export default function FriendCreationPage() {
   const activeProvider = providerOverride ?? comparison.dataProvider;
   const providerConfig = getProviderConfig(activeProvider);
   const activeDisplayMode = displayMode ?? providerConfig.defaultDisplayMode;
-  const ownerLabel = comparison.profileName || owner.name || "this profile";
-  const canPublish = selectedPhotos.length > 0;
+  const ownerName = comparison.profileName || owner.name?.split(" ")[0] || null;
+  const ownerPossessive = ownerName ? `${ownerName}'s` : "their";
+  const pickedCount = selectedPhotos.length;
+  const styleProviders = STYLE_PROVIDERS.includes(comparison.dataProvider)
+    ? STYLE_PROVIDERS
+    : [comparison.dataProvider, ...STYLE_PROVIDERS];
+
+  const preview = (
+    <ProfilePreview
+      column={previewColumn}
+      providerConfig={providerConfig}
+      displayMode={activeDisplayMode}
+      profileName={comparison.profileName ?? undefined}
+      age={comparison.age ?? undefined}
+    />
+  );
+
+  if (sent) {
+    return (
+      <div className="bg-background min-h-screen">
+        <ShareTopBar />
+        <main className="mx-auto flex max-w-[600px] flex-col items-center px-4 py-10 text-center sm:py-14">
+          <div className="w-[260px]">{preview}</div>
+          <h1 className={cn(headline, "mt-8")}>
+            {ownerName ? `Sent to ${ownerName}` : "Sent"}
+          </h1>
+          <p className="text-muted-foreground mt-3 text-[15px]">
+            Your version shows up in their comparison, next to the profiles they
+            made.
+          </p>
+          <ButtonLink
+            href={`/share/profile-compare/${shareKey}`}
+            variant="outline"
+            className="mt-6"
+          >
+            Back to the profiles
+          </ButtonLink>
+
+          <div className="bg-card mt-10 flex w-full flex-col items-center gap-4 rounded-[18px] border p-5 text-center sm:flex-row sm:text-left">
+            <div className="flex shrink-0 gap-1.5" aria-hidden>
+              {previewColumn.content.slice(0, 3).map((item) => (
+                <div
+                  key={item.id}
+                  className="bg-muted relative h-11 w-9 overflow-hidden rounded-[8px]"
+                >
+                  {item.attachment && (
+                    <Image
+                      src={item.attachment.url}
+                      alt=""
+                      fill
+                      sizes="36px"
+                      className="object-cover"
+                    />
+                  )}
+                </div>
+              ))}
+            </div>
+            <div className="min-w-0 flex-1">
+              <p className="text-foreground font-semibold">
+                Want friends to judge yours?
+              </p>
+              <p className="text-muted-foreground text-sm">
+                Put your own profiles side by side and send friends the link.
+              </p>
+            </div>
+            <ButtonLink href="/profile-compare" className="shrink-0">
+              Start yours
+            </ButtonLink>
+          </div>
+        </main>
+      </div>
+    );
+  }
 
   return (
     <>
@@ -158,233 +192,245 @@ export default function FriendCreationPage() {
         shareKey={shareKey}
         selectedPhotos={selectedPhotos}
         dataProvider={activeProvider}
-        onSuccess={() => router.push(`/share/profile-compare/${shareKey}`)}
+        ownerName={ownerName}
+        onSuccess={() => {
+          setSent(true);
+          window.scrollTo({ top: 0 });
+        }}
       />
 
-      <PhotoGalleryDialog
-        open={showGalleryDialog}
-        onOpenChange={setShowGalleryDialog}
-        photos={photos}
-        selectedPhotos={selectedPhotos}
-        onSelect={togglePhoto}
-        maxSelectable={MAX_PHOTOS}
-      />
+      <div className="bg-background min-h-screen pb-24">
+        <ShareTopBar
+          right={
+            ownerName ? (
+              <span className="text-muted-foreground truncate text-sm">
+                Building a version for {ownerName}
+              </span>
+            ) : undefined
+          }
+        />
 
-      <div className="bg-background min-h-screen">
-        {/* Header */}
-        <header className="from-muted/30 to-background border-b bg-linear-to-b">
-          <div className="container mx-auto max-w-6xl px-4 py-6 sm:px-6">
-            <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-              <div className="flex-1 space-y-2">
-                <h1 className="text-2xl font-bold sm:text-3xl">
-                  Build your version
-                </h1>
-                <p className="text-muted-foreground max-w-xl text-sm">
-                  Pick and arrange up to {MAX_PHOTOS} photos from{" "}
-                  <span className="text-foreground font-medium">
-                    {ownerLabel}
-                  </span>
-                  &apos;s library to show how their {providerConfig.name}{" "}
-                  profile should look.
-                </p>
-                <div className="flex flex-wrap items-center gap-2 pt-1">
-                  <span className="text-muted-foreground text-xs font-medium">
-                    Styled as
-                  </span>
-                  <Select
-                    value={activeProvider}
-                    onValueChange={setProviderOverride}
-                  >
-                    <SelectTrigger
-                      size="sm"
-                      className="h-8 rounded-full text-xs font-medium"
-                    >
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {dataProviderEnum.enumValues.map((provider) => (
-                        <SelectItem key={provider} value={provider}>
-                          {getProviderConfig(provider).name}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                  {comparison.name && (
-                    <span className="text-muted-foreground text-xs">
-                      · {comparison.name}
-                    </span>
-                  )}
-                </div>
-              </div>
-              <div className="flex gap-2">
-                <Button
-                  onClick={() => setShowPublishDialog(true)}
-                  disabled={!canPublish}
-                  size="sm"
-                  className="whitespace-nowrap"
-                >
-                  {canPublish
-                    ? `Publish (${selectedPhotos.length})`
-                    : "Select photos to publish"}
-                </Button>
-                <Link href="https://www.swipestats.io" target="_blank">
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    className="whitespace-nowrap"
-                  >
-                    <ExternalLink className="mr-2 h-4 w-4" />
-                    Create Your Own
-                  </Button>
-                </Link>
-              </div>
-            </div>
-          </div>
-        </header>
-
-        {/* Main Content */}
-        <main className="container mx-auto max-w-6xl px-4 py-8 sm:px-6">
-          {photos.length === 0 ? (
-            <Empty className="mx-auto max-w-md border-2">
+        {photos.length === 0 ? (
+          <main className={cn(container, "py-16")}>
+            <Empty className="mx-auto max-w-md border">
               <EmptyHeader>
                 <EmptyMedia variant="icon">
                   <ImageOff />
                 </EmptyMedia>
                 <EmptyTitle>No photos available</EmptyTitle>
                 <EmptyDescription>
-                  {ownerLabel} hasn&apos;t uploaded any photos yet, so
-                  there&apos;s nothing to build with.
+                  {ownerName ?? "The owner"} hasn&apos;t uploaded any photos
+                  yet, so there&apos;s nothing to build with.
                 </EmptyDescription>
               </EmptyHeader>
             </Empty>
-          ) : (
-            <div className="grid gap-8 lg:grid-cols-[minmax(0,360px)_1fr]">
-              {/* Live preview - same StackView the share page renders */}
-              <div className="lg:sticky lg:top-6 lg:self-start">
-                <div className="mx-auto w-full max-w-sm">
-                  {selectedPhotos.length > 0 ? (
-                    <div className="space-y-3">
-                      <div className="flex justify-center">
-                        <Tabs
-                          value={activeDisplayMode}
-                          onValueChange={(v) => setDisplayMode(v)}
-                        >
-                          <TabsList className="h-8">
-                            <TabsTrigger value="stack" className="text-xs">
-                              <Layers className="mr-1.5 h-3.5 w-3.5" />
-                              Stack
-                            </TabsTrigger>
-                            <TabsTrigger value="flow" className="text-xs">
-                              <List className="mr-1.5 h-3.5 w-3.5" />
-                              Flow
-                            </TabsTrigger>
-                          </TabsList>
-                        </Tabs>
-                      </div>
-                      {activeDisplayMode === "stack" ? (
-                        <StackView
-                          column={previewColumn}
-                          providerConfig={providerConfig}
-                          defaultBio={comparison.defaultBio ?? undefined}
-                          profileName={comparison.profileName ?? undefined}
-                          age={comparison.age ?? undefined}
-                        />
-                      ) : (
-                        <FlowView
-                          column={previewColumn}
-                          providerConfig={providerConfig}
-                          defaultBio={comparison.defaultBio ?? undefined}
-                          profileName={comparison.profileName ?? undefined}
-                          age={comparison.age ?? undefined}
-                        />
-                      )}
-                    </div>
-                  ) : (
-                    <div className="border-muted-foreground/25 bg-muted/30 flex aspect-[2/3] flex-col items-center justify-center rounded-xl border-2 border-dashed p-6 text-center">
-                      <div className="bg-background mb-4 rounded-full p-4 shadow-sm">
-                        <Sparkles className="text-muted-foreground h-7 w-7" />
-                      </div>
-                      <p className="font-medium">Your version preview</p>
-                      <p className="text-muted-foreground mt-1 text-sm">
-                        Add photos and they&apos;ll appear here as a{" "}
-                        {providerConfig.name} profile.
-                      </p>
-                    </div>
-                  )}
-                </div>
+          </main>
+        ) : (
+          <main
+            className={cn(
+              container,
+              "flex flex-col gap-7 py-6 lg:grid lg:grid-cols-[340px_minmax(0,1fr)] lg:gap-10 lg:py-9",
+            )}
+          >
+            {/* Live preview, the same views the share page renders */}
+            <aside className="lg:sticky lg:top-6 lg:self-start">
+              <p className={cn(kicker, "mb-3 text-center lg:text-left")}>
+                Their profile, your way
+              </p>
+              <div className="mx-auto w-[250px] lg:w-full">{preview}</div>
+              <div className="mt-4 flex items-center justify-center gap-2">
+                <Tabs
+                  value={activeProvider}
+                  onValueChange={setProviderOverride}
+                >
+                  <TabsList>
+                    {styleProviders.map((provider) => (
+                      <TabsTrigger key={provider} value={provider}>
+                        {getProviderConfig(provider).name}
+                      </TabsTrigger>
+                    ))}
+                  </TabsList>
+                </Tabs>
+                <Tabs value={activeDisplayMode} onValueChange={setDisplayMode}>
+                  <TabsList>
+                    <TabsTrigger value="stack" aria-label="Stack view">
+                      <Layers />
+                    </TabsTrigger>
+                    <TabsTrigger value="flow" aria-label="Flow view">
+                      <List />
+                    </TabsTrigger>
+                  </TabsList>
+                </Tabs>
               </div>
+            </aside>
 
-              {/* Arrangement panel */}
-              <div className="space-y-4">
-                <div className="flex items-end justify-between">
-                  <div>
-                    <h2 className="text-base font-semibold">Your photos</h2>
-                    <p className="text-muted-foreground text-xs">
-                      {selectedPhotos.length}/{MAX_PHOTOS} selected · drag to
-                      reorder
-                    </p>
-                  </div>
-                  {selectedPhotos.length > 0 && (
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      className="text-muted-foreground"
-                      onClick={() => setSelectedPhotos([])}
-                    >
-                      Clear all
-                    </Button>
-                  )}
-                </div>
+            <section className="min-w-0">
+              <h1 className={headline}>Pick {ownerPossessive} best photos</h1>
+              <p className="text-muted-foreground mt-2 text-[15px]">
+                Tap up to {MAX_PHOTOS}, in the order they should show.{" "}
+                {photos.length} {photos.length === 1 ? "photo" : "photos"} in
+                the library.
+              </p>
 
+              <div className="mt-5">
                 <SelectedPhotosGrid
                   selectedPhotos={selectedPhotos}
                   photos={photos}
                   onReorder={setSelectedPhotos}
-                  onRemove={(id) =>
-                    setSelectedPhotos((prev) => prev.filter((p) => p !== id))
-                  }
-                  onAddSlot={handleSlotClick}
+                  onRemove={togglePhoto}
                   maxSlots={MAX_PHOTOS}
                 />
-
-                <div className="flex flex-col gap-3 pt-2 sm:flex-row sm:items-center sm:justify-between">
-                  <Button
-                    variant="outline"
-                    onClick={() => handleSlotClick(selectedPhotos.length)}
-                    disabled={selectedPhotos.length >= MAX_PHOTOS}
-                  >
-                    Browse {ownerLabel}&apos;s photos
-                  </Button>
-                  <Button
-                    size="lg"
-                    onClick={() => setShowPublishDialog(true)}
-                    disabled={!canPublish}
-                  >
-                    {canPublish
-                      ? `Publish your version (${selectedPhotos.length})`
-                      : "Add at least 1 photo"}
-                  </Button>
-                </div>
               </div>
-            </div>
-          )}
-        </main>
 
-        {/* Footer */}
-        <footer className="border-t py-8">
-          <div className="container mx-auto max-w-6xl px-4 text-center sm:px-6">
-            <p className="text-muted-foreground text-sm">
-              Created with{" "}
-              <Link
-                href="https://www.swipestats.io"
-                className="font-semibold hover:underline"
-              >
-                SwipeStats
-              </Link>
+              <div className="mt-5 grid grid-cols-3 gap-2 sm:grid-cols-4 sm:gap-2.5 lg:grid-cols-5 xl:grid-cols-7">
+                {photos.map((photo) => {
+                  const order = selectedPhotos.indexOf(photo.id) + 1;
+                  const isPicked = order > 0;
+                  const isFull = pickedCount >= MAX_PHOTOS;
+                  return (
+                    <button
+                      key={photo.id}
+                      type="button"
+                      onClick={() => togglePhoto(photo.id)}
+                      disabled={!isPicked && isFull}
+                      aria-pressed={isPicked}
+                      aria-label={
+                        isPicked ? `Photo ${order}, tap to remove` : "Add photo"
+                      }
+                      className={cn(
+                        "bg-muted relative aspect-[4/5] overflow-hidden rounded-[12px] transition",
+                        "focus-visible:ring-ring/50 outline-none focus-visible:ring-[3px]",
+                        isPicked
+                          ? "ring-primary ring-offset-background ring-[2.5px] ring-offset-2"
+                          : "hover:opacity-90",
+                        !isPicked && isFull && "cursor-not-allowed opacity-40",
+                      )}
+                    >
+                      <Image
+                        src={photo.url}
+                        alt={photo.originalFilename}
+                        fill
+                        sizes="(max-width: 640px) 33vw, (max-width: 1280px) 20vw, 160px"
+                        className="object-cover"
+                      />
+                      {isPicked ? (
+                        <span className="bg-primary text-primary-foreground ring-background absolute top-2 right-2 flex size-6 items-center justify-center rounded-full text-xs font-bold ring-2">
+                          {order}
+                        </span>
+                      ) : (
+                        <span className="absolute top-2 right-2 size-6 rounded-full border-2 border-white/90 bg-black/15 shadow-sm" />
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            </section>
+          </main>
+        )}
+
+        {/* Sticky action bar */}
+        <div className="bg-background/95 fixed inset-x-0 bottom-0 z-30 border-t backdrop-blur">
+          <div
+            className={cn(
+              container,
+              "flex h-16 items-center justify-between gap-3",
+            )}
+          >
+            <p className="text-muted-foreground min-w-0 truncate text-sm">
+              <span className="text-foreground font-semibold">
+                {pickedCount} of {MAX_PHOTOS}
+              </span>{" "}
+              picked
+              <span className="hidden sm:inline">
+                {" "}
+                · drag the row above to reorder
+              </span>
             </p>
+            <div className="flex shrink-0 items-center gap-1.5">
+              {pickedCount > 0 && (
+                <Button variant="ghost" onClick={() => setSelectedPhotos([])}>
+                  Clear
+                </Button>
+              )}
+              <Button
+                onClick={() => setShowPublishDialog(true)}
+                disabled={pickedCount === 0}
+              >
+                {ownerName ? `Send to ${ownerName}` : "Send"}
+                <Send />
+              </Button>
+            </div>
           </div>
-        </footer>
+        </div>
       </div>
     </>
+  );
+}
+
+function ProfilePreview({
+  column,
+  providerConfig,
+  displayMode,
+  profileName,
+  age,
+}: {
+  column: ViewColumn;
+  providerConfig: ProviderConfig;
+  displayMode: DisplayMode;
+  profileName?: string;
+  age?: number;
+}) {
+  if (column.content.length === 0) {
+    return (
+      <div className="bg-muted/50 border-border flex aspect-[2/3] flex-col items-center justify-center rounded-[18px] border border-dashed p-6 text-center">
+        <p className="text-foreground font-semibold">Nothing picked yet</p>
+        <p className="text-muted-foreground mt-1 text-sm">
+          Picked photos show up here as a {providerConfig.name} profile.
+        </p>
+      </div>
+    );
+  }
+
+  const View = displayMode === "stack" ? StackView : FlowView;
+  return (
+    <View
+      column={column}
+      providerConfig={providerConfig}
+      profileName={profileName}
+      age={age}
+    />
+  );
+}
+
+function LoadingState() {
+  return (
+    <div className="bg-background min-h-screen">
+      <ShareTopBar />
+      <div
+        className={cn(
+          container,
+          "flex flex-col gap-7 py-6 lg:grid lg:grid-cols-[340px_minmax(0,1fr)] lg:gap-10 lg:py-9",
+        )}
+      >
+        <Skeleton className="mx-auto aspect-[2/3] w-[220px] rounded-[18px] lg:w-full" />
+        <div className="space-y-5">
+          <Skeleton className="h-10 w-72" />
+          <Skeleton className="h-4 w-96 max-w-full" />
+          <div className="grid grid-cols-6 gap-2">
+            {Array.from({ length: 6 }).map((_, i) => (
+              <Skeleton
+                key={i}
+                className="aspect-square rounded-[12px] sm:aspect-[7/5]"
+              />
+            ))}
+          </div>
+          <div className="grid grid-cols-3 gap-2.5 sm:grid-cols-4 lg:grid-cols-5 xl:grid-cols-7">
+            {Array.from({ length: 14 }).map((_, i) => (
+              <Skeleton key={i} className="aspect-[4/5] rounded-[12px]" />
+            ))}
+          </div>
+        </div>
+      </div>
+    </div>
   );
 }

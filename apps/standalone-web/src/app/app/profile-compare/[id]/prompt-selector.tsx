@@ -158,8 +158,7 @@ export function PromptSelector({
         {/* Footer Help Text */}
         <div className="bg-muted/50 rounded-lg border p-3">
           <p className="text-muted-foreground text-xs">
-            💡 Tip: You can also type a custom prompt manually if you don&apos;t
-            find one here
+            Not listed? Type your own.
           </p>
         </div>
       </div>

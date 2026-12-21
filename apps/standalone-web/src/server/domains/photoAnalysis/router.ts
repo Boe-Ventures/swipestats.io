@@ -1,3 +1,4 @@
+import { profileTool } from "../profile-tool";
 import { DomainError } from "@/server/domains/error";
 import { z } from "zod";
 import { and, eq, isNull } from "drizzle-orm";
@@ -19,6 +20,15 @@ export const photoAnalysisRouter = {
    * photo, so each call stays small and independently retryable.
    */
   analyze: aiProcedure
+    .meta(
+      profileTool({
+        name: "analyzeProfilePhoto",
+        access: "edit",
+        description:
+          "Send one owned gallery photo for AI analysis and save the result on the attachment, replacing prior analysis. Requires AI access.",
+        openWorld: true,
+      }),
+    )
     .input(
       z.object({
         attachmentId: z.string(),
@@ -31,6 +41,7 @@ export const photoAnalysisRouter = {
       const attachment = await ctx.db.query.attachmentTable.findFirst({
         where: and(
           eq(attachmentTable.id, input.attachmentId),
+          eq(attachmentTable.resourceType, "user_photo"),
           isNull(attachmentTable.deletedAt),
         ),
       });

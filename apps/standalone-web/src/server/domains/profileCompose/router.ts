@@ -66,7 +66,9 @@ export const profileComposeRouter = {
 
       const providerKey = input.provider;
       const wantsPrompts = providerKey === "HINGE" || providerKey === "BUMBLE";
-      const bankPrompts = PROMPT_BANK[providerKey].map((p) => p.text);
+      const bankPrompts = wantsPrompts
+        ? PROMPT_BANK[providerKey].map((p) => p.text)
+        : [];
 
       // Photo curation + prompts run independently.
       const [composition, promptSuggestions] = await Promise.all([

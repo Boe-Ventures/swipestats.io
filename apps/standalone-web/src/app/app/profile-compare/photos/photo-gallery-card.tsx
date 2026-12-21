@@ -2,13 +2,7 @@
 
 import { useState } from "react";
 import Image from "next/image";
-import {
-  Trash2,
-  Image as ImageIcon,
-  Loader2,
-  Sparkles,
-  RefreshCw,
-} from "lucide-react";
+import { Trash2, Image as ImageIcon, Sparkles, RefreshCw } from "lucide-react";
 import { formatDistanceToNow } from "date-fns";
 
 import { Button } from "@/components/ui/button";
@@ -21,6 +15,7 @@ import { useDomain, type RouterOutputs } from "@/domain/react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { readPhotoAnalysis, PHOTO_TAG_LABELS } from "@/lib/photo-analysis";
 import { formatFileSize } from "@/lib/format";
+import { Spinner } from "@/components/ui/spinner";
 
 type GalleryPhoto = RouterOutputs["blob"]["getUserUploads"][number];
 
@@ -108,7 +103,7 @@ export function PhotoGalleryCard({
         {busy && (
           <div className="absolute inset-0 flex items-center justify-center bg-black/50">
             <div className="flex items-center gap-2 rounded-full bg-black/70 px-3 py-1.5 text-xs font-medium text-white">
-              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              <Spinner className="h-3.5 w-3.5" />
               Analyzing…
             </div>
           </div>
@@ -206,7 +201,7 @@ export function PhotoGalleryCard({
             />
             <Button size="sm" onClick={() => runAnalyze(steer)} disabled={busy}>
               {busy ? (
-                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                <Spinner className="h-3.5 w-3.5" />
               ) : (
                 <RefreshCw className="h-3.5 w-3.5" />
               )}

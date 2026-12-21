@@ -1,11 +1,10 @@
 "use client";
 
-import { useState, useRef } from "react";
+import { useState, useEffect, useRef } from "react";
 import Image from "next/image";
 import {
   Image as ImageIcon,
   MessageSquare,
-  Loader2,
   Plus,
   Check,
   CheckCheck,
@@ -47,6 +46,7 @@ import {
   type ComposeProvider,
 } from "../compose-providers";
 import { isPromptSource, type Prompt } from "@/lib/prompt-bank";
+import { Spinner } from "@/components/ui/spinner";
 
 /** A prompt already on this profile - shown for context in the Prompt tab. */
 export interface ExistingPromptItem {
@@ -63,6 +63,8 @@ interface AddContentDialogProps {
   appName: string;
   /** Prompts already on this profile (for the "your prompts" context list). */
   existingPrompts?: ExistingPromptItem[];
+  /** Which tab the dialog opens on. */
+  initialType?: ContentType;
 }
 
 type ContentType = "image" | "prompt";
@@ -79,8 +81,13 @@ export function AddContentDialog({
   comparisonId,
   appName,
   existingPrompts = [],
+  initialType = "image",
 }: AddContentDialogProps) {
-  const [contentType, setContentType] = useState<ContentType>("image");
+  const [contentType, setContentType] = useState<ContentType>(initialType);
+  // Open on the tab the caller asked for, each time the dialog opens.
+  useEffect(() => {
+    if (open) setContentType(initialType);
+  }, [open, initialType]);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const promptInputRef = useRef<HTMLInputElement>(null);
   const answerInputRef = useRef<HTMLTextAreaElement>(null);
@@ -439,7 +446,7 @@ export function AddContentDialog({
               className="whitespace-nowrap"
             >
               {addPhotosMutation.isPending ? (
-                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                <Spinner className="mr-2 h-4 w-4" />
               ) : (
                 <Plus className="mr-2 h-4 w-4" />
               )}
@@ -459,7 +466,7 @@ export function AddContentDialog({
         disabled={!promptValid || addContentMutation.isPending}
       >
         {addContentMutation.isPending ? (
-          <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+          <Spinner className="mr-2 h-4 w-4" />
         ) : (
           <Plus className="mr-2 h-4 w-4" />
         )}
@@ -525,7 +532,7 @@ export function AddContentDialog({
                     disabled={composeMutation.isPending}
                   >
                     {composeMutation.isPending ? (
-                      <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                      <Spinner className="mr-2 h-4 w-4" />
                     ) : (
                       <Wand2 className="mr-2 h-4 w-4" />
                     )}
@@ -558,7 +565,7 @@ export function AddContentDialog({
               disabled={analyzingIds.size > 0}
             >
               {analyzingIds.size > 0 ? (
-                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                <Spinner className="mr-2 h-4 w-4" />
               ) : (
                 <Sparkles className="mr-2 h-4 w-4" />
               )}
@@ -571,7 +578,7 @@ export function AddContentDialog({
             disabled={isUploading}
           >
             {isUploading ? (
-              <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+              <Spinner className="mr-2 h-4 w-4" />
             ) : (
               <Upload className="mr-2 h-4 w-4" />
             )}
@@ -626,7 +633,7 @@ export function AddContentDialog({
               >
                 <span className="bg-card grid h-9 w-9 place-items-center rounded-[11px] shadow-sm">
                   {isUploading ? (
-                    <Loader2 className="h-5 w-5 animate-spin" />
+                    <Spinner className="h-5 w-5" />
                   ) : (
                     <Upload className="h-5 w-5" />
                   )}
@@ -697,7 +704,7 @@ export function AddContentDialog({
                       {isAnalyzing && (
                         <div className="absolute inset-0 z-[4] grid place-items-center bg-black/50">
                           <span className="flex items-center gap-1.5 rounded-full bg-black/70 px-3 py-1.5 text-xs font-medium text-white">
-                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                            <Spinner className="h-3.5 w-3.5" />
                             Analyzing…
                           </span>
                         </div>

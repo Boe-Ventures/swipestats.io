@@ -7,7 +7,6 @@ import {
   Trash2,
   Layers,
   List,
-  Image as ImageIcon,
   GripVertical,
   Pencil,
   MoreVertical,
@@ -20,7 +19,10 @@ import {
   Download,
   Images,
   FileJson,
+  ChevronDown,
+  Sparkles,
 } from "lucide-react";
+import { useAskSwipeStats } from "@/components/assistant/InsightsChatShell";
 import {
   DndContext,
   closestCenter,
@@ -39,13 +41,8 @@ import {
 } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 
-import { Button } from "@/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardHeader,
-  CardFooter,
-} from "@/components/ui/card";
+import { Button, ButtonLink } from "@/components/ui/button";
+import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { toast } from "@/components/ui/toast";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -59,22 +56,25 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { DeleteAlert } from "@/components/ui/alert-dialog";
-import { RoastCtaStrip } from "@/components/roast/roast-cta-strip";
 import { cn } from "@/components/ui/lib/utils";
 
 import { useDomain } from "@/domain/react";
 import type { RouterOutputs } from "@/domain/react";
-import type { EducationLevel } from "@/server/db/schema";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { AddContentDialog } from "./add-content-dialog";
 import { EditContentDialog } from "./edit-content-dialog";
 import { RoastProfileDialog } from "./roast-profile-dialog";
-import { getProviderConfig, type DisplayMode } from "./provider-config";
+import {
+  getProviderConfig,
+  maxPhotosFor,
+  type DisplayMode,
+} from "./provider-config";
 import { ProviderIconChip } from "./provider-icon-chip";
-import { StackView } from "./stack-view";
-import { FlowView } from "./flow-view";
+import { PhoneFlow, PhoneStack } from "./phone-preview";
+import { ProfileDetailsSection } from "./profile-details";
 import { isPromptSource } from "@/lib/prompt-bank";
 import { downloadFromUrl } from "../_lib/download";
+import { cropStyle } from "@/lib/photo-crop";
 
 // Local-only developer tools (bulk downloads / export). On Vercel both preview
 // and production run a production build, so this is true only under `next dev`.
@@ -86,20 +86,28 @@ type ComparisonColumn =
 interface ComparisonColumnProps {
   column: ComparisonColumn;
   comparisonId: string;
-  defaultBio?: string;
   profileName?: string;
   age?: number;
   heightCm?: number;
-  educationLevel?: EducationLevel;
-  hometown?: string;
   city?: string;
-  nationality?: string;
-  /** Opens the shared photo-library dialog (in place of navigating to /photos). */
-  onBrowseLibrary?: () => void;
   canMoveLeft?: boolean;
   canMoveRight?: boolean;
   onMove?: (direction: "left" | "right") => void;
+  /** Edit fills the slots; Preview shows the column as a match sees it. */
+  mode?: "edit" | "preview";
+  /** Profiles in the comparison, for "Save to all N". */
+  profileCount: number;
+  /** Whose profiles these are, e.g. "Kristian, 34". */
+  owner?: string;
+  /** Other columns with photos, offered when this one has none. */
+  copyFrom?: { id: string; name: string; attachmentIds: string[] }[];
+  /** Interests from the owner's Tinder upload, shown in the Tinder preview. */
+  interests?: string[];
 }
+
+/** Beyond this many photos the grid folds, and its last cell shows the rest. */
+const COLLAPSED_PHOTOS = 9;
+const MAX_PROMPTS = 3;
 
 // Sortable Content Component (photos and prompts)
 interface SortableContentProps {
@@ -157,7 +165,7 @@ function SortableContent({
     "text-foreground grid h-7 w-7 place-items-center rounded-full bg-white/90 opacity-0 shadow-sm backdrop-blur transition group-hover:opacity-100 hover:bg-white focus-visible:opacity-100 disabled:pointer-events-none dark:bg-card/90 dark:hover:bg-card";
 
   const actionButtons = (
-    <div className="absolute top-1.5 right-1.5 z-[2] flex gap-1">
+    <div className="absolute top-2 right-2 z-[2] flex gap-1.5">
       <button
         type="button"
         aria-label="Edit"
@@ -190,8 +198,9 @@ function SortableContent({
   );
 
   // Purely visual "you can drag this" hint - the tile itself is the handle.
+  // Bottom corner, so it never crowds the edit and remove buttons on top.
   const dragHint = (
-    <span className="dark:bg-card/90 pointer-events-none absolute top-1.5 left-1.5 z-[2] grid h-7 w-7 place-items-center rounded-full bg-white/90 opacity-0 shadow-sm backdrop-blur transition group-hover:opacity-100">
+    <span className="dark:bg-card/90 pointer-events-none absolute bottom-2 left-2 z-[2] grid h-7 w-7 place-items-center rounded-full bg-white/90 opacity-0 shadow-sm backdrop-blur transition group-hover:opacity-100">
       <GripVertical className="text-foreground h-3.5 w-3.5" />
     </span>
   );
@@ -205,13 +214,14 @@ function SortableContent({
         {...attributes}
         {...listeners}
         onClick={handleClick}
-        className="group relative aspect-square cursor-pointer touch-none active:cursor-grabbing"
+        className="group relative aspect-[4/5] cursor-pointer touch-none overflow-hidden rounded-md active:cursor-grabbing"
       >
         <Image
           src={content.attachment.url}
           alt={content.caption || `Photo ${index + 1}`}
           fill
           className="rounded-md object-cover"
+          style={cropStyle(content.crop)}
         />
         {content.caption && (
           <div className="absolute right-0 bottom-0 left-0 bg-black/70 p-2 text-xs text-white">
@@ -220,6 +230,9 @@ function SortableContent({
         )}
         {/* Subtle hover affordance - the photo stays visible while reordering */}
         <div className="pointer-events-none absolute inset-0 rounded-md transition group-hover:bg-black/10 group-hover:ring-2 group-hover:ring-black/10 group-hover:ring-inset" />
+        <span className="pointer-events-none absolute top-1.5 right-1.5 grid size-5 place-items-center rounded-full bg-black/60 font-mono text-[10px] font-medium text-white transition group-hover:opacity-0">
+          {index + 1}
+        </span>
         {dragHint}
         {actionButtons}
       </div>
@@ -258,23 +271,27 @@ function SortableContent({
 export function ComparisonColumn({
   column,
   comparisonId,
-  defaultBio,
   profileName,
   age,
   heightCm,
-  educationLevel,
-  hometown,
   city,
-  nationality,
-  onBrowseLibrary,
   canMoveLeft = false,
   canMoveRight = false,
   onMove,
+  mode = "edit",
+  copyFrom,
+  interests,
+  profileCount,
+  owner,
 }: ComparisonColumnProps) {
   const [bio, setBio] = useState(column.bio || "");
   const [title, setTitle] = useState(column.title || "");
   const [addContentDialogOpen, setAddContentDialogOpen] = useState(false);
+  const [addContentType, setAddContentType] = useState<"image" | "prompt">(
+    "image",
+  );
   const [roastDialogOpen, setRoastDialogOpen] = useState(false);
+  const [showAllPhotos, setShowAllPhotos] = useState(false);
   const [editContentDialogOpen, setEditContentDialogOpen] = useState(false);
   const [contentToEdit, setContentToEdit] = useState<
     ComparisonColumn["content"][number] | null
@@ -402,6 +419,29 @@ export function ComparisonColumn({
     }
   };
 
+  const copyPhotosMutation = useMutation(
+    domain.profileCompare.addPhotosToColumn.mutationOptions({
+      onSuccess: () => {
+        void queryClient.invalidateQueries(
+          domain.profileCompare.get.queryOptions({
+            input: { id: comparisonId },
+          }),
+        );
+      },
+      onError: (error) => {
+        toast.error(error.message || "Couldn't copy the photos");
+      },
+    }),
+  );
+  const copySources = copyFrom ?? [];
+  const copyPhotos = (source: { attachmentIds: string[] }) =>
+    copyPhotosMutation.mutate({
+      columnId: column.id,
+      photos: source.attachmentIds
+        .slice(0, maxPhotos)
+        .map((attachmentId) => ({ attachmentId })),
+    });
+
   const reorderContentMutation = useMutation(
     domain.profileCompare.reorderContent.mutationOptions({
       onSuccess: () => {
@@ -482,24 +522,91 @@ export function ComparisonColumn({
     }
   };
 
-  const displayBio = column.bio || defaultBio || "";
+  const displayBio = column.bio || "";
   const displayName = column.title || providerConfig.name;
+  const chat = useAskSwipeStats();
+  // Hinge has no bio; keep one that was set, say by an AI draft.
+  const showBio = !providerConfig.noBio || Boolean(column.bio);
+
+  const photos = sortedContent.filter((c) => c.type === "photo");
+  const prompts = sortedContent.filter((c) => c.type === "prompt");
+  const maxPhotos = maxPhotosFor(column.dataProvider);
+  // Apps with fixed slots show them all; Raya grows one open slot at a time.
+  const photoSlots =
+    maxPhotos <= COLLAPSED_PHOTOS
+      ? maxPhotos
+      : Math.min(maxPhotos, Math.max(6, photos.length + 1));
+  const foldsPhotos = photos.length > COLLAPSED_PHOTOS && !showAllPhotos;
+  const visiblePhotos = foldsPhotos
+    ? photos.slice(0, COLLAPSED_PHOTOS - 1)
+    : photos;
+  const foldCover = foldsPhotos ? photos[COLLAPSED_PHOTOS - 1] : undefined;
+  const maxPrompts = isPromptSource(column.dataProvider) ? MAX_PROMPTS : 0;
+
+  const openAddContent = (type: "image" | "prompt") => {
+    setAddContentType(type);
+    setAddContentDialogOpen(true);
+  };
+
+  const editContent = (content: ComparisonColumn["content"][number]) => {
+    setContentToEdit(content);
+    setEditContentDialogOpen(true);
+  };
+
+  // From the roast: move a photo to a slot among the photos, leaving the
+  // prompts where they are.
+  const movePhotoFromRoast = (contentId: string, slot: number) => {
+    const ordered = [...column.content].sort((a, b) => a.order - b.order);
+    const photoIds = ordered.filter((c) => c.type === "photo").map((c) => c.id);
+    const from = photoIds.indexOf(contentId);
+    if (from === -1) return;
+    const moved = arrayMove(
+      photoIds,
+      from,
+      Math.min(slot - 1, photoIds.length - 1),
+    );
+    let next = 0;
+    const order = ordered.map((c) =>
+      c.type === "photo" ? moved[next++]! : c.id,
+    );
+    setLocalContentOrder(order);
+    reorderContentMutation.mutate(
+      {
+        columnId: column.id,
+        contentOrders: order.map((id, index) => ({ id, order: index })),
+      },
+      {
+        onSuccess: () =>
+          void queryClient.invalidateQueries({
+            queryKey: domain.roast.getProfileRoast.key(),
+          }),
+      },
+    );
+  };
 
   return (
-    <Card>
+    <Card
+      className={cn(
+        mode === "preview" && "gap-3 border-0 bg-transparent py-0 shadow-none",
+      )}
+    >
       <Tabs value={displayMode} onValueChange={(v) => setDisplayMode(v)}>
-        <CardHeader>
+        <CardHeader className={cn(mode === "preview" && "px-0")}>
           {/* Identity on the left, view toggle + menu right-aligned - same
               layout as the share page header. */}
-          <div className="flex items-center justify-between gap-2">
+          <div className="flex min-w-0 items-center justify-between gap-2">
             <div className="flex min-w-0 items-center gap-2">
               <ProviderIconChip config={providerConfig} done={isDone} />
-              <span className="truncate text-base font-semibold">
-                {displayName}
-              </span>
+              <div className="flex min-w-0 flex-col">
+                <span className="truncate text-base font-semibold">
+                  {displayName}
+                </span>
+              </div>
             </div>
             <div className="flex items-center gap-1">
-              <TabsList className="hidden h-8 lg:flex">
+              <TabsList
+                className={cn("hidden h-8", mode === "preview" && "flex")}
+              >
                 <TabsTrigger value="stack" className="text-xs">
                   <Layers className="mr-1.5 h-3.5 w-3.5" />
                   Stack
@@ -509,6 +616,23 @@ export function ComparisonColumn({
                   Flow
                 </TabsTrigger>
               </TabsList>
+              {chat && (
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="text-muted-foreground hover:text-primary h-8 w-8"
+                  aria-label={`Ask SwipeStats about ${displayName}`}
+                  title="Ask SwipeStats"
+                  onClick={() =>
+                    chat.ask(
+                      `Let's work on my ${displayName} profile. What would you change first?`,
+                      { columnId: column.id },
+                    )
+                  }
+                >
+                  <Sparkles className="h-4 w-4" />
+                </Button>
+              )}
               <DropdownMenu>
                 <DropdownMenuTrigger
                   render={
@@ -523,14 +647,12 @@ export function ComparisonColumn({
                   }
                 />
                 <DropdownMenuContent align="end">
-                  <DropdownMenuItem
-                    onClick={() => setAddContentDialogOpen(true)}
-                  >
+                  <DropdownMenuItem onClick={() => openAddContent("image")}>
                     <Plus className="mr-2 h-4 w-4" />
                     Add content
                   </DropdownMenuItem>
                   <DropdownMenuItem onClick={() => setRoastDialogOpen(true)}>
-                    <Flame className="mr-2 h-4 w-4 text-rose-500" />
+                    <Flame className="text-primary mr-2 h-4 w-4" />
                     Roast this profile
                   </DropdownMenuItem>
                   <DropdownMenuItem
@@ -655,265 +777,331 @@ export function ComparisonColumn({
               </DropdownMenu>
             </div>
           </div>
-          {/* Compact toggle drops below the identity row on narrow widths */}
-          <TabsList className="mt-2 grid h-8 w-full grid-cols-2 lg:hidden">
-            <TabsTrigger value="stack" className="text-xs">
-              <Layers className="mr-1.5 h-3.5 w-3.5" />
-              Stack
-            </TabsTrigger>
-            <TabsTrigger value="flow" className="text-xs">
-              <List className="mr-1.5 h-3.5 w-3.5" />
-              Flow
-            </TabsTrigger>
-          </TabsList>
         </CardHeader>
 
-        <CardContent className="space-y-4">
+        <CardContent
+          className={cn("space-y-4", mode === "preview" && "mt-3 px-0")}
+        >
           {/* Preview nearly fills the card: -mx-4 against CardContent's px-6
               leaves a tiny 8px breathing margin (the share page is borderless
               and stays fully flush). Done-status now rides the provider chip in
               the header (a green ring) rather than a pill over the preview. */}
-          <div className="relative -mx-4">
-            <TabsContent value="stack" className="mt-0">
-              <StackView
-                column={column}
-                providerConfig={providerConfig}
-                defaultBio={displayBio}
-                onAddContent={() => setAddContentDialogOpen(true)}
-                onBrowseLibrary={onBrowseLibrary}
-                profileName={profileName}
-                age={age}
-                city={city}
-                educationLevel={educationLevel}
-                hometown={hometown}
-              />
-            </TabsContent>
+          {mode === "preview" && (
+            <>
+              <TabsContent value="stack" className="mt-0">
+                <PhoneStack
+                  column={column}
+                  bio={displayBio}
+                  profileName={profileName}
+                  age={age}
+                  heightCm={heightCm}
+                  city={city}
+                  interests={
+                    column.dataProvider === "TINDER" ? interests : undefined
+                  }
+                  onAddPhotos={() => openAddContent("image")}
+                />
+              </TabsContent>
+              <TabsContent value="flow" className="mt-0">
+                <PhoneFlow
+                  column={column}
+                  profileName={profileName}
+                  age={age}
+                  heightCm={heightCm}
+                  city={city}
+                  onAddPhotos={() => openAddContent("image")}
+                />
+              </TabsContent>
+            </>
+          )}
 
-            <TabsContent value="flow" className="mt-0">
-              <FlowView
-                column={column}
-                providerConfig={providerConfig}
-                defaultBio={displayBio}
-                onAddContent={() => setAddContentDialogOpen(true)}
-                onBrowseLibrary={onBrowseLibrary}
-                profileName={profileName}
-                age={age}
-                heightCm={heightCm}
-                educationLevel={educationLevel}
-                hometown={hometown}
-                city={city}
-                nationality={nationality}
-              />
-            </TabsContent>
-          </div>
-
-          {/* Roast strip - the roast entry point, surfaced as an insight under
-              the preview instead of hiding in the column menu. Once roasted it
-              collapses to a single line: the tagline IS the summary; details
-              are one tap away in the dialog. */}
-          <RoastCtaStrip
-            title={
-              column.roastStatus.roasted
-                ? (column.roastStatus.tagline ?? "Your AI roast")
-                : "Roast this profile"
-            }
-            badge={
-              column.roastStatus.roasted
-                ? column.roastStatus.tone?.toUpperCase()
-                : undefined
-            }
-            description={
-              column.roastStatus.roasted
-                ? undefined
-                : "Get photo verdicts & a sharper bio"
-            }
-            onClick={() => setRoastDialogOpen(true)}
-          />
-
-          {/* Edit Section Divider - two real line segments with a gap for the
-            label, so there's no background box that can stand out against the
-            card surface. */}
-          <div className="text-muted-foreground flex items-center gap-3 text-xs uppercase">
-            <span className="bg-border h-px flex-1" />
-            Edit Content
-            <span className="bg-border h-px flex-1" />
-          </div>
-          {/* Content Management */}
-          <div>
-            <div className="mb-2 flex items-center justify-between">
-              <Label className="text-sm font-medium">Manage Content</Label>
-              <span className="text-muted-foreground text-xs">
-                {column.content.length}{" "}
-                {column.content.length === 1 ? "item" : "items"}
-                {column.content.length > 1 && " · drag to reorder"}
-              </span>
-            </div>
-            {column.content.length > 0 ? (
-              <DndContext
-                sensors={sensors}
-                collisionDetection={closestCenter}
-                onDragEnd={handleDragEnd}
-              >
-                <SortableContext
-                  items={localContentOrder}
-                  strategy={rectSortingStrategy}
-                >
-                  <div className="grid grid-cols-3 gap-2">
-                    {sortedContent.map((content, index) => (
-                      <SortableContent
-                        key={content.id}
-                        content={content}
-                        index={index}
-                        onDelete={(contentId) =>
-                          deleteContentMutation.mutate({ contentId })
-                        }
-                        onEdit={(content) => {
-                          setContentToEdit(content);
-                          setEditContentDialogOpen(true);
-                        }}
-                        isDeleting={deleteContentMutation.isPending}
-                      />
-                    ))}
-                    {/* Pad the grid with empty "add" slots up to 6 so a sparse
-                      profile still reads as a photo grid and invites more. */}
-                    {Array.from({
-                      length: Math.max(0, 6 - column.content.length),
-                    }).map((_, i) => (
-                      <button
-                        key={`placeholder-${i}`}
+          {mode === "edit" && (
+            <>
+              <div className="space-y-2">
+                <Label className="text-muted-foreground font-mono text-[11px] tracking-[0.08em] uppercase">
+                  Photos
+                </Label>
+                {photos.length > 0 ? (
+                  <DndContext
+                    sensors={sensors}
+                    collisionDetection={closestCenter}
+                    onDragEnd={handleDragEnd}
+                  >
+                    <SortableContext
+                      items={visiblePhotos.map((c) => c.id)}
+                      strategy={rectSortingStrategy}
+                    >
+                      <div className="grid grid-cols-3 gap-2">
+                        {visiblePhotos.map((content, index) => (
+                          <SortableContent
+                            key={content.id}
+                            content={content}
+                            index={index}
+                            onDelete={(contentId) =>
+                              deleteContentMutation.mutate({ contentId })
+                            }
+                            onEdit={editContent}
+                            isDeleting={deleteContentMutation.isPending}
+                          />
+                        ))}
+                        {foldCover && (
+                          <button
+                            type="button"
+                            onClick={() => setShowAllPhotos(true)}
+                            aria-label={`Show all ${photos.length} photos`}
+                            className="group relative aspect-[4/5] overflow-hidden rounded-md"
+                          >
+                            {foldCover.attachment && (
+                              <Image
+                                src={foldCover.attachment.url}
+                                alt=""
+                                fill
+                                className="object-cover"
+                                style={cropStyle(foldCover.crop)}
+                              />
+                            )}
+                            <span className="absolute inset-0 grid place-items-center bg-black/55 text-lg font-semibold text-white transition group-hover:bg-black/65">
+                              +{photos.length - visiblePhotos.length}
+                            </span>
+                          </button>
+                        )}
+                        {Array.from({
+                          length: foldsPhotos
+                            ? 0
+                            : Math.max(0, photoSlots - photos.length),
+                        }).map((_, i) => (
+                          <button
+                            key={`slot-${i}`}
+                            type="button"
+                            onClick={() => openAddContent("image")}
+                            aria-label="Add a photo"
+                            className="border-muted-foreground/25 text-muted-foreground hover:border-muted-foreground/40 hover:text-foreground flex aspect-[4/5] items-center justify-center rounded-md border border-dashed transition-colors"
+                          >
+                            <Plus className="h-5 w-5" />
+                          </button>
+                        ))}
+                      </div>
+                    </SortableContext>
+                    {showAllPhotos && photos.length > COLLAPSED_PHOTOS && (
+                      <Button
                         type="button"
-                        onClick={() => setAddContentDialogOpen(true)}
-                        aria-label="Add content"
-                        className="border-muted-foreground/25 bg-muted/20 text-muted-foreground hover:border-muted-foreground/40 hover:bg-muted/40 hover:text-foreground flex aspect-square items-center justify-center rounded-md border border-dashed transition-colors"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => setShowAllPhotos(false)}
+                        className="text-muted-foreground mt-2 w-full"
                       >
-                        <Plus className="h-5 w-5" />
-                      </button>
-                    ))}
+                        Show less
+                        <ChevronDown className="size-3.5 rotate-180" />
+                      </Button>
+                    )}
+                  </DndContext>
+                ) : (
+                  <div className="relative">
+                    <div className="grid grid-cols-3 gap-2" aria-hidden="true">
+                      {Array.from({ length: photoSlots }).map((_, i) => (
+                        <span
+                          key={i}
+                          className="border-muted-foreground/25 aspect-[4/5] rounded-md border border-dashed"
+                        />
+                      ))}
+                    </div>
+                    <div className="absolute inset-0 flex items-center justify-center p-4">
+                      <div className="flex w-full max-w-56 flex-col gap-2">
+                        {copySources.length === 1 && copySources[0] && (
+                          <Button
+                            size="sm"
+                            disabled={copyPhotosMutation.isPending}
+                            onClick={() => copyPhotos(copySources[0]!)}
+                          >
+                            Copy {copySources[0].name}&apos;s photos
+                          </Button>
+                        )}
+                        {copySources.length > 1 && (
+                          <DropdownMenu>
+                            <DropdownMenuTrigger
+                              render={
+                                <Button
+                                  size="sm"
+                                  disabled={copyPhotosMutation.isPending}
+                                />
+                              }
+                            >
+                              Copy photos from
+                              <ChevronDown className="size-3.5" />
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent align="center">
+                              {copySources.map((source) => (
+                                <DropdownMenuItem
+                                  key={source.id}
+                                  onClick={() => copyPhotos(source)}
+                                >
+                                  {source.name}
+                                  <span className="text-muted-foreground ml-auto pl-4 font-mono text-xs">
+                                    {source.attachmentIds.length}
+                                  </span>
+                                </DropdownMenuItem>
+                              ))}
+                            </DropdownMenuContent>
+                          </DropdownMenu>
+                        )}
+                        <Button
+                          size="sm"
+                          variant={
+                            copySources.length > 0 ? "outline" : "default"
+                          }
+                          onClick={() => openAddContent("image")}
+                        >
+                          Add photos
+                        </Button>
+                        {copySources.length === 0 &&
+                          column.dataProvider === "TINDER" && (
+                            <ButtonLink
+                              href="/upload/tinder"
+                              size="sm"
+                              variant="outline"
+                            >
+                              Upload Tinder data
+                            </ButtonLink>
+                          )}
+                      </div>
+                    </div>
                   </div>
-                </SortableContext>
-              </DndContext>
-            ) : (
-              <button
-                onClick={() => setAddContentDialogOpen(true)}
-                className="bg-muted/20 hover:bg-muted/30 flex w-full flex-col items-center justify-center gap-2 rounded-md border border-dashed py-6 transition-colors"
-              >
-                <ImageIcon className="text-muted-foreground h-6 w-6" />
-                <p className="text-muted-foreground text-sm font-medium">
-                  No content yet
-                </p>
-                <p className="text-muted-foreground text-xs">
-                  Click to add photos or prompts
-                </p>
-              </button>
-            )}
+                )}
 
-            {/* Save / Cancel Order Buttons */}
-            {hasUnsavedOrder && column.content.length > 0 && (
-              <div className="mt-3 flex gap-2">
-                <Button
-                  onClick={handleSaveOrder}
-                  disabled={reorderContentMutation.isPending}
-                  size="sm"
-                  className="flex-1"
-                >
-                  {reorderContentMutation.isPending
-                    ? "Saving..."
-                    : "Save Content Order"}
-                </Button>
-                <Button
-                  onClick={handleCancelOrder}
-                  disabled={reorderContentMutation.isPending}
-                  size="sm"
-                  variant="outline"
-                >
-                  Cancel
-                </Button>
+                {hasUnsavedOrder && photos.length > 1 && (
+                  <div className="flex gap-2">
+                    <Button
+                      onClick={handleSaveOrder}
+                      disabled={reorderContentMutation.isPending}
+                      size="sm"
+                      className="flex-1"
+                    >
+                      {reorderContentMutation.isPending
+                        ? "Saving..."
+                        : "Save order"}
+                    </Button>
+                    <Button
+                      onClick={handleCancelOrder}
+                      disabled={reorderContentMutation.isPending}
+                      size="sm"
+                      variant="outline"
+                    >
+                      Cancel
+                    </Button>
+                  </div>
+                )}
               </div>
-            )}
-          </div>
 
-          {/* Bio */}
-          <div>
-            <Label
-              htmlFor={`bio-${column.id}`}
-              className="mb-2 block text-sm font-medium"
-            >
-              Bio
-            </Label>
-            <textarea
-              id={`bio-${column.id}`}
-              value={bio}
-              onChange={(e) => setBio(e.target.value)}
-              placeholder={defaultBio || "Enter bio for this app..."}
-              className="border-input bg-background min-h-32 w-full rounded-md border px-3 py-2 text-sm"
-            />
-            {bio !== (column.bio || "") && (
-              <Button
-                size="sm"
-                onClick={handleSaveBio}
-                disabled={updateColumnMutation.isPending}
-                className="mt-2"
-              >
-                {updateColumnMutation.isPending ? "Saving..." : "Save Bio"}
-              </Button>
-            )}
-            {!column.bio && defaultBio && (
-              <p className="text-muted-foreground mt-1 text-xs">
-                Using default bio
-              </p>
-            )}
-          </div>
+              {showBio && (
+                <div>
+                  <Label
+                    htmlFor={`bio-${column.id}`}
+                    className="text-muted-foreground mb-2 block font-mono text-[11px] tracking-[0.08em] uppercase"
+                  >
+                    Bio
+                  </Label>
+                  <textarea
+                    id={`bio-${column.id}`}
+                    value={bio}
+                    onChange={(e) => setBio(e.target.value)}
+                    placeholder="Add your bio"
+                    className="border-input bg-background min-h-24 w-full rounded-xl border px-3.5 py-3 text-sm"
+                  />
+                  {bio !== (column.bio || "") && (
+                    <Button
+                      size="sm"
+                      onClick={handleSaveBio}
+                      disabled={updateColumnMutation.isPending}
+                      className="mt-2"
+                    >
+                      {updateColumnMutation.isPending
+                        ? "Saving..."
+                        : "Save Bio"}
+                    </Button>
+                  )}
+                </div>
+              )}
 
-          {/* Column label (stored as `title` in the DB) - overrides the app
+              {maxPrompts > 0 && (
+                <div className="space-y-2">
+                  <Label className="text-muted-foreground font-mono text-[11px] tracking-[0.08em] uppercase">
+                    Prompts
+                  </Label>
+                  {prompts.map((content) => (
+                    <button
+                      key={content.id}
+                      type="button"
+                      onClick={() => editContent(content)}
+                      className="hover:border-foreground/20 flex w-full flex-col gap-1 rounded-xl border px-3.5 py-3 text-left transition-colors"
+                    >
+                      <span className="text-muted-foreground text-xs font-medium">
+                        {content.prompt}
+                      </span>
+                      <span className="line-clamp-3 text-sm">
+                        {content.answer}
+                      </span>
+                    </button>
+                  ))}
+                  {Array.from({
+                    length: Math.max(0, maxPrompts - prompts.length),
+                  }).map((_, i) => (
+                    <button
+                      key={`prompt-slot-${i}`}
+                      type="button"
+                      onClick={() => openAddContent("prompt")}
+                      className="border-muted-foreground/25 text-muted-foreground hover:border-muted-foreground/40 flex w-full items-center justify-between gap-2 rounded-xl border border-dashed px-3.5 py-3 text-sm transition-colors"
+                    >
+                      Add a prompt
+                      <span className="text-foreground font-semibold">
+                        Pick one
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              )}
+
+              {/* Details sit last: they change least between profiles. */}
+              <ProfileDetailsSection
+                column={column}
+                comparisonId={comparisonId}
+                profileCount={profileCount}
+                owner={owner}
+              />
+
+              {/* Column label (stored as `title` in the DB) - overrides the app
               name wherever this column is shown. Low priority, kept at the
               bottom. */}
-          <div>
-            <Label
-              htmlFor={`title-${column.id}`}
-              className="mb-2 block text-sm font-medium"
-            >
-              Column label
-            </Label>
-            <div className="flex gap-2">
-              <input
-                id={`title-${column.id}`}
-                type="text"
-                value={title}
-                onChange={(e) => setTitle(e.target.value)}
-                placeholder={`e.g., "Playful bio" or "Variant B"`}
-                className="border-input bg-background flex-1 rounded-md border px-3 py-2 text-sm"
-              />
-              {title !== (column.title || "") && (
-                <Button
-                  size="sm"
-                  onClick={handleSaveTitle}
-                  disabled={updateColumnMutation.isPending}
+              <div>
+                <Label
+                  htmlFor={`title-${column.id}`}
+                  className="mb-2 block text-sm font-medium"
                 >
-                  {updateColumnMutation.isPending ? "Saving..." : "Save"}
-                </Button>
-              )}
-            </div>
-            {!title && (
-              <p className="text-muted-foreground mt-1 text-xs">
-                Shown instead of the app name on this column, in tabs, and on
-                your shared page. Handy when comparing two versions of the same
-                app.
-              </p>
-            )}
-          </div>
+                  Column label
+                </Label>
+                <div className="flex gap-2">
+                  <input
+                    id={`title-${column.id}`}
+                    type="text"
+                    value={title}
+                    onChange={(e) => setTitle(e.target.value)}
+                    placeholder={`e.g., "Playful bio" or "Variant B"`}
+                    className="border-input bg-background flex-1 rounded-md border px-3 py-2 text-sm"
+                  />
+                  {title !== (column.title || "") && (
+                    <Button
+                      size="sm"
+                      onClick={handleSaveTitle}
+                      disabled={updateColumnMutation.isPending}
+                    >
+                      {updateColumnMutation.isPending ? "Saving..." : "Save"}
+                    </Button>
+                  )}
+                </div>
+              </div>
+            </>
+          )}
         </CardContent>
       </Tabs>
-
-      <CardFooter className="border-t pt-4">
-        <Button
-          variant="outline"
-          className="w-full"
-          onClick={() => setAddContentDialogOpen(true)}
-        >
-          <Plus className="mr-2 h-4 w-4" />
-          Add Content
-        </Button>
-      </CardFooter>
 
       {/* Add Content Dialog */}
       <AddContentDialog
@@ -922,6 +1110,7 @@ export function ComparisonColumn({
         columnId={column.id}
         comparisonId={comparisonId}
         appName={column.dataProvider}
+        initialType={addContentType}
         existingPrompts={column.content
           .filter((c) => c.type === "prompt")
           .map((c) => ({
@@ -941,11 +1130,13 @@ export function ComparisonColumn({
             .length
         }
         promptCount={column.content.filter((c) => c.type === "prompt").length}
-        hasBio={Boolean(column.bio || defaultBio)}
+        hasBio={Boolean(column.bio)}
         onAddContent={() => {
           setRoastDialogOpen(false);
-          setAddContentDialogOpen(true);
+          openAddContent("image");
         }}
+        onMovePhoto={movePhotoFromRoast}
+        isMovingPhoto={reorderContentMutation.isPending}
         open={roastDialogOpen}
         onOpenChange={setRoastDialogOpen}
       />
@@ -959,6 +1150,7 @@ export function ComparisonColumn({
         currentApp={
           isPromptSource(column.dataProvider) ? column.dataProvider : undefined
         }
+        appName={providerConfig.name}
         onDelete={(contentId) => deleteContentMutation.mutate({ contentId })}
       />
 

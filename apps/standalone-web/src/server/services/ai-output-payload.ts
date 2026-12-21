@@ -1,6 +1,7 @@
 import { normalizeGeneratedCopy } from "@/lib/ai/copy-style";
 import type {
   AiOutputPayload,
+  DatingLifeRoastResult,
   ProfileRoastResult,
   StatsRoastResult,
 } from "@/server/db/schema";
@@ -20,7 +21,7 @@ import type {
 export function statsRoastOrNull(
   output: AiOutputPayload,
 ): StatsRoastResult | null {
-  return "overall" in output ? null : normalizeGeneratedCopy(output);
+  return "roastLines" in output ? normalizeGeneratedCopy(output) : null;
 }
 
 /** The payload of a `profile_roast` row, or null. */
@@ -42,4 +43,14 @@ export function readProfileRoast(output: AiOutputPayload): ProfileRoastResult {
   const result = profileRoastOrNull(output);
   if (!result) throw new Error("ai_output payload is not a profile roast");
   return result;
+}
+
+/** The payload of a `dating_life_roast` row. */
+export function readDatingLifeRoast(
+  output: AiOutputPayload,
+): DatingLifeRoastResult {
+  if (!("strongestPhotos" in output)) {
+    throw new Error("ai_output payload is not a dating life roast");
+  }
+  return normalizeGeneratedCopy(output);
 }

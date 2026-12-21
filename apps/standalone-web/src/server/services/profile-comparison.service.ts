@@ -1,8 +1,32 @@
-import { and, eq, isNull, inArray, or } from "drizzle-orm";
+import { and, desc, eq, isNull, inArray, or, sql } from "drizzle-orm";
+import {
+  identityColumns,
+  setUserIdentity,
+  withIdentity,
+} from "./user-identity.service";
+import { isCenteredCrop, type PhotoCrop } from "@/lib/photo-crop";
 import { nanoid } from "nanoid";
 
-import { db, withTransaction } from "../db";
+import {
+  withProviderDetails,
+  type ProviderDetails,
+} from "@/lib/profile-compare/profile-fields";
+import {
+  columnProfileFieldsSchema,
+  parseProviderDetails,
+  type ColumnProfileFields,
+} from "@/lib/profile-compare/profile-fields.schemas";
+
+import { registerRayaPhotos } from "./raya/profile-source";
+import { MAX_PROFILE_PHOTOS } from "@/lib/profile-compare/profile-fields";
+import { DomainError } from "@/server/domains/error";
+import { db, withTransaction, type TransactionClient } from "../db";
 import { profileRoastOrNull } from "./ai-output-payload";
+import {
+  profileRoastLensFromScope,
+  type ProfileRoastLensKey,
+} from "@/lib/ai/profile-roast-lenses";
+import { prefillColumn } from "./profile-prefill.service";
 import {
   profileComparisonTable,
   comparisonColumnTable,
@@ -13,94 +37,120 @@ import {
   tinderProfileTable,
   userTable,
   aiOutputTable,
+  type ComparisonColumn,
   type DataProvider,
-  type educationLevelEnum,
 } from "../db/schema";
+
+/** The shared profile field names, from the write schema. */
+const PROFILE_FIELD_KEYS = columnProfileFieldsSchema.keyof().options;
+
+/** The fields that hold a value; null and undefined drop out. */
+function setFieldsOf(fields: ColumnProfileFields): ColumnProfileFields {
+  const out: ColumnProfileFields = {};
+  for (const [key, value] of Object.entries(fields)) {
+    if (value !== null && value !== undefined) {
+      Object.assign(out, { [key]: value });
+    }
+  }
+  return out;
+}
+
+function profileFieldsOf(column: ComparisonColumn): ColumnProfileFields {
+  return Object.fromEntries(
+    PROFILE_FIELD_KEYS.map((key) => [key, column[key]]),
+  ) satisfies ColumnProfileFields;
+}
 
 // Generate a cryptographically secure random share key
 function generateShareKey(): string {
   return nanoid(10); // 10 chars: ~55 bits of entropy, collision-resistant
 }
 
-/**
- * Create a new profile comparison
- */
+type InitialColumn = {
+  dataProvider: DataProvider;
+  bio?: string | null;
+  title?: string;
+  photoAttachmentIds?: string[];
+  fields?: ColumnProfileFields;
+  providerDetails?: ProviderDetails;
+};
+
+async function insertColumn(
+  tx: TransactionClient,
+  userId: string,
+  comparisonId: string,
+  order: number,
+  col: InitialColumn,
+) {
+  const [column] = await tx
+    .insert(comparisonColumnTable)
+    .values({
+      ...col.fields,
+      comparisonId,
+      dataProvider: col.dataProvider,
+      bio: col.bio,
+      title: col.title,
+      providerDetails: col.providerDetails,
+      order,
+    })
+    .returning();
+  if (!column) throw new Error("Failed to create column");
+  // Imports keep every photo in the gallery; a card holds the first few.
+  const ids = (col.photoAttachmentIds ?? []).slice(0, MAX_PROFILE_PHOTOS);
+  if (ids.length) {
+    await assertGalleryOwnership(tx, userId, ids);
+    await tx.insert(comparisonColumnContentTable).values(
+      ids.map((attachmentId, index) => ({
+        columnId: column.id,
+        type: "photo" as const,
+        attachmentId,
+        order: index,
+      })),
+    );
+  }
+  return column;
+}
+
+async function assertGalleryOwnership(
+  tx: TransactionClient,
+  userId: string,
+  ids: string[],
+) {
+  const owned = await tx.query.attachmentTable.findMany({
+    where: and(
+      inArray(attachmentTable.id, ids),
+      eq(attachmentTable.uploadedBy, userId),
+      eq(attachmentTable.resourceType, "user_photo"),
+      isNull(attachmentTable.deletedAt),
+    ),
+    columns: { id: true },
+  });
+  if (owned.length !== new Set(ids).size)
+    throw new Error("Some photos are invalid or not yours");
+}
+
 export async function createComparison(data: {
   userId: string;
   name?: string;
   profileName?: string;
-  defaultBio?: string;
   age?: number;
-  heightCm?: number;
-  city?: string;
-  state?: string;
-  country?: string;
-  nationality?: string;
-  hometown?: string;
-  columns: Array<{
-    dataProvider: DataProvider;
-    bio?: string;
-    title?: string;
-    photoAttachmentIds?: string[];
-  }>;
+  columns: InitialColumn[];
 }) {
   return withTransaction(async (tx) => {
-    // 1. Create comparison
     const [comparison] = await tx
       .insert(profileComparisonTable)
       .values({
         userId: data.userId,
         name: data.name,
         profileName: data.profileName,
-        defaultBio: data.defaultBio,
         age: data.age,
-        heightCm: data.heightCm,
-        city: data.city,
-        state: data.state,
-        country: data.country,
-        nationality: data.nationality,
-        hometown: data.hometown,
         shareKey: generateShareKey(),
       })
       .returning();
-
-    if (!comparison) {
-      throw new Error("Failed to create comparison");
+    if (!comparison) throw new Error("Failed to create comparison");
+    for (const [order, col] of data.columns.entries()) {
+      await insertColumn(tx, data.userId, comparison.id, order, col);
     }
-
-    // 2. Create columns with photos
-    for (const [index, col] of data.columns.entries()) {
-      const [column] = await tx
-        .insert(comparisonColumnTable)
-        .values({
-          comparisonId: comparison.id,
-          dataProvider: col.dataProvider,
-          bio: col.bio,
-          title: col.title,
-          order: index,
-        })
-        .returning();
-
-      if (!column) {
-        throw new Error("Failed to create column");
-      }
-
-      // 3. Link photos to column (legacy support for photoAttachmentIds)
-      if (col.photoAttachmentIds && col.photoAttachmentIds.length > 0) {
-        for (const [
-          photoIndex,
-          attachmentId,
-        ] of col.photoAttachmentIds.entries()) {
-          await tx.insert(comparisonColumnContentTable).values({
-            columnId: column.id,
-            type: "photo",
-            attachmentId,
-            order: photoIndex,
-          });
-        }
-      }
-    }
-
     return comparison;
   });
 }
@@ -115,6 +165,7 @@ export async function getComparison(comparisonId: string, userId: string) {
       eq(profileComparisonTable.userId, userId),
     ),
     with: {
+      user: { columns: identityColumns },
       columns: {
         orderBy: (columns, { asc }) => [asc(columns.order)],
         with: {
@@ -144,26 +195,40 @@ export async function getComparison(comparisonId: string, userId: string) {
         ),
         columns: {
           columnId: true,
+          scope: true,
           tone: true,
           updatedAt: true,
           output: true,
         },
+        orderBy: desc(aiOutputTable.updatedAt),
       })
     : [];
-  const roastBySubject = new Map(roastRows.map((r) => [r.columnId, r]));
+  // Newest first, so the first row per column is its latest roast.
+  const roastsBySubject = new Map<string, typeof roastRows>();
+  for (const r of roastRows) {
+    if (!r.columnId) continue;
+    roastsBySubject.set(r.columnId, [
+      ...(roastsBySubject.get(r.columnId) ?? []),
+      r,
+    ]);
+  }
 
   // Derive a lightweight roast status per column (roasted? + tone + when, plus
   // the overall tagline/headline for the roast CTA strip) so the edit page can
   // surface it without shipping the full roast payload. Staleness was dropped
   // in favour of on-demand re-roasting.
   const columns = comparison.columns.map((column) => {
-    const roast = roastBySubject.get(column.id);
+    const roasts = roastsBySubject.get(column.id) ?? [];
+    const roast = roasts[0];
     // kind="profile_roast" rows always hold a ProfileRoastResult payload.
     const overall =
       (roast && profileRoastOrNull(roast.output)?.overall) ?? null;
     const roastStatus = roast
       ? {
           roasted: true as const,
+          lens: profileRoastLensFromScope(roast.scope),
+          /** Every roaster that has roasted this profile, newest first. */
+          lenses: roasts.map((r) => profileRoastLensFromScope(r.scope)),
           tone: roast.tone,
           updatedAt: roast.updatedAt,
           tagline: overall?.tagline ?? null,
@@ -171,15 +236,17 @@ export async function getComparison(comparisonId: string, userId: string) {
         }
       : {
           roasted: false as const,
+          lens: null,
+          lenses: [] as ProfileRoastLensKey[],
           tone: null,
           updatedAt: null,
           tagline: null,
           headline: null,
         };
-    return { ...column, roastStatus };
+    return withProviderDetails({ ...column, roastStatus });
   });
 
-  return { ...comparison, columns };
+  return { ...withIdentity(comparison), columns };
 }
 
 /**
@@ -192,6 +259,7 @@ export async function getPublicComparison(shareKey: string) {
       eq(profileComparisonTable.isPublic, true),
     ),
     with: {
+      user: { columns: identityColumns },
       columns: {
         orderBy: (columns, { asc }) => [asc(columns.order)],
         with: {
@@ -231,18 +299,18 @@ export async function getPublicComparison(shareKey: string) {
   );
 
   return {
-    ...comparison,
+    ...withIdentity(comparison, "public"),
     columns: comparison.columns.map((column) => {
       const roast = roastByColumn.get(column.id);
       const overall =
         (roast && profileRoastOrNull(roast.output)?.overall) ?? null;
-      return {
+      return withProviderDetails({
         ...column,
         publishedRoast:
           roast?.shareKey && overall
             ? { shareKey: roast.shareKey, tagline: overall.tagline }
             : null,
-      };
+      });
     }),
   };
 }
@@ -255,6 +323,7 @@ export async function listComparisons(userId: string) {
     where: eq(profileComparisonTable.userId, userId),
     orderBy: (table, { desc }) => [desc(table.updatedAt)],
     with: {
+      user: { columns: identityColumns },
       columns: {
         orderBy: (columns, { asc }) => [asc(columns.order)],
         with: {
@@ -270,7 +339,7 @@ export async function listComparisons(userId: string) {
     },
   });
 
-  return comparisons;
+  return comparisons.map((comparison) => withIdentity(comparison));
 }
 
 // ---- ADMIN (read-only, unscoped) ----------------------------------
@@ -576,35 +645,22 @@ export async function updateComparison(data: {
   userId: string;
   name?: string | null;
   profileName?: string | null;
-  defaultBio?: string | null;
   age?: number | null;
-  city?: string | null;
-  state?: string | null;
-  country?: string | null;
-  nationality?: string | null;
-  hometown?: string | null;
-  heightCm?: number | null;
-  educationLevel?: (typeof educationLevelEnum.enumValues)[number] | null;
   isPublic?: boolean;
 }) {
-  const updateData: Record<string, unknown> = {};
-  if (data.name !== undefined) updateData.name = data.name;
-  if (data.profileName !== undefined) updateData.profileName = data.profileName;
-  if (data.defaultBio !== undefined) updateData.defaultBio = data.defaultBio;
-  if (data.age !== undefined) updateData.age = data.age;
-  if (data.city !== undefined) updateData.city = data.city;
-  if (data.state !== undefined) updateData.state = data.state;
-  if (data.country !== undefined) updateData.country = data.country;
-  if (data.nationality !== undefined) updateData.nationality = data.nationality;
-  if (data.hometown !== undefined) updateData.hometown = data.hometown;
-  if (data.heightCm !== undefined) updateData.heightCm = data.heightCm;
-  if (data.educationLevel !== undefined)
-    updateData.educationLevel = data.educationLevel;
-  if (data.isPublic !== undefined) updateData.isPublic = data.isPublic;
-
+  // Name and age belong to the user, so every comparison shows the edit.
+  await setUserIdentity(data.userId, {
+    displayName: data.profileName,
+    age: data.age,
+  });
   const [comparison] = await db
     .update(profileComparisonTable)
-    .set(updateData)
+    .set({
+      name: data.name,
+      profileName: data.profileName,
+      age: data.age,
+      isPublic: data.isPublic,
+    })
     .where(
       and(
         eq(profileComparisonTable.id, data.id),
@@ -650,6 +706,7 @@ export async function addColumn(data: {
   comparisonId: string;
   userId: string;
   dataProvider: DataProvider;
+  prefill?: boolean;
   bio?: string;
   title?: string;
 }) {
@@ -665,31 +722,41 @@ export async function addColumn(data: {
     throw new Error("Comparison not found or unauthorized");
   }
 
-  // Get the highest order number for existing columns
   const existingColumns = await db.query.comparisonColumnTable.findMany({
     where: eq(comparisonColumnTable.comparisonId, data.comparisonId),
-    orderBy: (table, { desc }) => [desc(table.order)],
-    limit: 1,
+    orderBy: (table, { asc }) => [asc(table.order)],
   });
+  const order = (existingColumns.at(-1)?.order ?? -1) + 1;
 
-  const order = (existingColumns[0]?.order ?? -1) + 1;
-
-  const [column] = await db
-    .insert(comparisonColumnTable)
-    .values({
-      comparisonId: data.comparisonId,
+  // An explicit blank column never borrows another profile's information.
+  // Saved Raya details and photos are only prefilled into private comparisons.
+  const useSource =
+    data.prefill !== false &&
+    !(data.dataProvider === "RAYA" && comparison.isPublic);
+  const prefill = useSource
+    ? await prefillColumn(data.userId, data.dataProvider)
+    : undefined;
+  const [first] = existingColumns;
+  const fields =
+    useSource && first && data.dataProvider !== "RAYA"
+      ? profileFieldsOf(first)
+      : prefill?.fields;
+  const photoAttachmentIds =
+    data.prefill && prefill?.raya?.photoUrls.length
+      ? (await registerRayaPhotos(data.userId, prefill.raya.photoUrls)).map(
+          (p) => p.attachmentId,
+        )
+      : [];
+  return withTransaction((tx) =>
+    insertColumn(tx, data.userId, comparison.id, order, {
       dataProvider: data.dataProvider,
-      bio: data.bio,
+      fields,
+      bio: data.bio ?? prefill?.fields.bio,
       title: data.title,
-      order,
-    })
-    .returning();
-
-  if (!column) {
-    throw new Error("Failed to create column");
-  }
-
-  return column;
+      providerDetails: prefill?.providerDetails,
+      photoAttachmentIds,
+    }),
+  );
 }
 
 /**
@@ -729,10 +796,13 @@ export async function duplicateColumn(data: {
     const [column] = await tx
       .insert(comparisonColumnTable)
       .values({
+        ...profileFieldsOf(source),
         comparisonId: source.comparisonId,
+        sourceColumnId: source.id,
         dataProvider: source.dataProvider,
         bio: source.bio,
         title: source.title ? `${source.title} (copy)` : "Copy",
+        providerDetails: source.providerDetails,
         order,
       })
       .returning();
@@ -748,6 +818,7 @@ export async function duplicateColumn(data: {
           type: c.type,
           attachmentId: c.attachmentId,
           caption: c.caption,
+          crop: c.crop,
           prompt: c.prompt,
           answer: c.answer,
           order: c.order,
@@ -769,6 +840,11 @@ export async function updateColumn(data: {
   title?: string;
   order?: number;
   completed?: boolean;
+  fields?: ColumnProfileFields;
+  /** Also write `fields` to every other column of the comparison. */
+  applyFieldsToAll?: boolean;
+  /** Untrusted; validated against the column's own app. */
+  providerDetails?: unknown;
 }) {
   // Verify ownership
   const column = await db.query.comparisonColumnTable.findFirst({
@@ -785,6 +861,11 @@ export async function updateColumn(data: {
   const [updated] = await db
     .update(comparisonColumnTable)
     .set({
+      ...data.fields,
+      providerDetails:
+        data.providerDetails === undefined
+          ? column.providerDetails
+          : parseProviderDetails(column.dataProvider, data.providerDetails),
       bio: data.bio !== undefined ? data.bio : column.bio,
       title: data.title !== undefined ? data.title : column.title,
       order: data.order !== undefined ? data.order : column.order,
@@ -801,6 +882,19 @@ export async function updateColumn(data: {
 
   if (!updated) {
     throw new Error("Failed to update column");
+  }
+
+  // "Save to all": each column keeps its own copy, nothing inherits.
+  // App-only details never spread; other apps don't have them.
+  // "Save to all" copies only the values that are set: a field left empty
+  // clears this card but never wipes another card's value.
+  const sharedFields =
+    data.applyFieldsToAll && data.fields ? setFieldsOf(data.fields) : null;
+  if (sharedFields && Object.keys(sharedFields).length > 0) {
+    await db
+      .update(comparisonColumnTable)
+      .set(sharedFields)
+      .where(eq(comparisonColumnTable.comparisonId, column.comparisonId));
   }
 
   return updated;
@@ -879,6 +973,17 @@ export async function addContentToColumn(data: {
   prompt?: string;
   answer?: string;
 }) {
+  if (data.type === "photo") {
+    if (!data.attachmentId) throw new Error("A gallery photo is required");
+    const [photo] = await addPhotosToColumn({
+      userId: data.userId,
+      columnId: data.columnId,
+      photos: [{ attachmentId: data.attachmentId, caption: data.caption }],
+    });
+    if (!photo) throw new Error("Failed to add photo");
+    return photo;
+  }
+  if (data.attachmentId) throw new Error("A prompt cannot reference a photo");
   // Verify ownership
   const column = await db.query.comparisonColumnTable.findFirst({
     where: eq(comparisonColumnTable.id, data.columnId),
@@ -967,21 +1072,26 @@ export async function addPhotosToColumn(data: {
       throw new Error("Column not found or unauthorized");
     }
 
-    // Verify every attachment belongs to this user and isn't soft-deleted, so a
-    // caller can't link someone else's blob into their column (mirrors the
-    // ownership guard in createFriendColumn).
-    const attachmentIds = data.photos.map((p) => p.attachmentId);
-    const owned = await tx.query.attachmentTable.findMany({
-      where: and(
-        inArray(attachmentTable.id, attachmentIds),
-        eq(attachmentTable.uploadedBy, data.userId),
-        isNull(attachmentTable.deletedAt),
-      ),
-      columns: { id: true },
-    });
-    const ownedIds = new Set(owned.map((a) => a.id));
-    if (data.photos.some((p) => !ownedIds.has(p.attachmentId))) {
-      throw new Error("Some photos are invalid or not yours");
+    await assertGalleryOwnership(
+      tx,
+      data.userId,
+      data.photos.map((p) => p.attachmentId),
+    );
+
+    const [existing] = await tx
+      .select({ photos: sql<number>`count(*)::int` })
+      .from(comparisonColumnContentTable)
+      .where(
+        and(
+          eq(comparisonColumnContentTable.columnId, data.columnId),
+          eq(comparisonColumnContentTable.type, "photo"),
+        ),
+      );
+    if ((existing?.photos ?? 0) + data.photos.length > MAX_PROFILE_PHOTOS) {
+      throw new DomainError({
+        code: "BAD_REQUEST",
+        message: `A profile can hold up to ${MAX_PROFILE_PHOTOS} photos.`,
+      });
     }
 
     const startOrder = (column.content[0]?.order ?? -1) + 1;
@@ -1042,6 +1152,97 @@ export async function reorderContent(data: {
 }
 
 /**
+ * Make a column's photos exactly these attachments, in this order. Photos
+ * already on the column keep their caption, and their crop unless one is
+ * given; the rest must be the user's gallery photos. Prompts follow the
+ * photos in their current order.
+ */
+export async function setColumnPhotos(data: {
+  columnId: string;
+  userId: string;
+  photos: Array<{ attachmentId: string; crop?: PhotoCrop | null }>;
+}) {
+  const ids = [...new Set(data.photos.map((p) => p.attachmentId))];
+  const cropOf = new Map(data.photos.map((p) => [p.attachmentId, p.crop]));
+  if (ids.length > MAX_PROFILE_PHOTOS) {
+    throw new DomainError({
+      code: "BAD_REQUEST",
+      message: `A profile can hold up to ${MAX_PROFILE_PHOTOS} photos.`,
+    });
+  }
+
+  await withTransaction(async (tx) => {
+    const column = await tx.query.comparisonColumnTable.findFirst({
+      where: eq(comparisonColumnTable.id, data.columnId),
+      with: {
+        comparison: true,
+        content: { orderBy: (content, { asc }) => [asc(content.order)] },
+      },
+    });
+    if (column?.comparison.userId !== data.userId) {
+      throw new Error("Column not found or unauthorized");
+    }
+
+    // The first row for each attachment stays; every other photo row goes.
+    const photos = column.content.filter((c) => c.type === "photo");
+    const kept = new Map<string, string>();
+    for (const p of photos) {
+      if (p.attachmentId && ids.includes(p.attachmentId)) {
+        if (!kept.has(p.attachmentId)) kept.set(p.attachmentId, p.id);
+      }
+    }
+    const removed = photos.filter(
+      (p) => !p.attachmentId || kept.get(p.attachmentId) !== p.id,
+    );
+    if (removed.length > 0) {
+      await tx.delete(comparisonColumnContentTable).where(
+        inArray(
+          comparisonColumnContentTable.id,
+          removed.map((p) => p.id),
+        ),
+      );
+    }
+
+    const added = ids.filter((id) => !kept.has(id));
+    if (added.length > 0) {
+      await assertGalleryOwnership(tx, data.userId, added);
+      const rows = await tx
+        .insert(comparisonColumnContentTable)
+        .values(
+          added.map((attachmentId) => ({
+            columnId: data.columnId,
+            type: "photo" as const,
+            attachmentId,
+            order: 0,
+          })),
+        )
+        .returning();
+      for (const row of rows) kept.set(row.attachmentId!, row.id);
+    }
+
+    const sequence = [
+      ...ids.map((id) => kept.get(id)!),
+      ...column.content.filter((c) => c.type !== "photo").map((c) => c.id),
+    ];
+    const attachmentOf = new Map([...kept].map(([a, id]) => [id, a]));
+    for (const [order, id] of sequence.entries()) {
+      const crop = cropOf.get(attachmentOf.get(id) ?? "");
+      await tx
+        .update(comparisonColumnContentTable)
+        .set(
+          crop === undefined
+            ? { order }
+            : // A crop that changes nothing shows the photo uncropped.
+              { order, crop: crop && !isCenteredCrop(crop) ? crop : null },
+        )
+        .where(eq(comparisonColumnContentTable.id, id));
+    }
+  });
+
+  return { success: true };
+}
+
+/**
  * Reorder photos within a column (legacy wrapper)
  */
 export async function reorderPhotos(data: {
@@ -1063,6 +1264,7 @@ export async function updateContent(data: {
   contentId: string;
   userId: string;
   caption?: string;
+  crop?: PhotoCrop | null;
   prompt?: string;
   answer?: string;
 }) {
@@ -1085,7 +1287,18 @@ export async function updateContent(data: {
   const [updated] = await db
     .update(comparisonColumnContentTable)
     .set({
-      caption: data.caption !== undefined ? data.caption : content.caption,
+      // An empty caption removes it; undefined leaves it as it is.
+      caption:
+        data.caption !== undefined
+          ? data.caption.trim() || null
+          : content.caption,
+      // Null, or a crop that changes nothing, shows the photo uncropped.
+      crop:
+        data.crop !== undefined
+          ? data.crop && !isCenteredCrop(data.crop)
+            ? data.crop
+            : null
+          : content.crop,
       prompt: data.prompt !== undefined ? data.prompt : content.prompt,
       answer: data.answer !== undefined ? data.answer : content.answer,
     })
@@ -1148,16 +1361,17 @@ export async function deletePhotoFromColumn(data: {
 export async function createFeedback(data: {
   contentId?: string;
   columnId?: string;
+  comparisonId?: string;
   authorId: string;
   rating?: number;
   body?: string;
 }) {
   // Validate that exactly one target is provided
-  if (!data.contentId && !data.columnId) {
-    throw new Error("Must provide either contentId or columnId");
-  }
-  if (data.contentId && data.columnId) {
-    throw new Error("Cannot provide both contentId and columnId");
+  const targets = [data.contentId, data.columnId, data.comparisonId].filter(
+    Boolean,
+  );
+  if (targets.length !== 1) {
+    throw new Error("Provide exactly one of contentId, columnId, comparisonId");
   }
   // Validate that at least rating or body is provided
   if (data.rating === undefined && !data.body) {
@@ -1184,6 +1398,14 @@ export async function createFeedback(data: {
     if (!content.column?.comparison?.isPublic) {
       throw new Error("Comparison is not public");
     }
+  } else if (data.comparisonId) {
+    const comparison = await db.query.profileComparisonTable.findFirst({
+      where: eq(profileComparisonTable.id, data.comparisonId),
+      columns: { isPublic: true },
+    });
+    if (!comparison?.isPublic) {
+      throw new Error("Comparison is not public");
+    }
   } else if (data.columnId) {
     const column = await db.query.comparisonColumnTable.findFirst({
       where: eq(comparisonColumnTable.id, data.columnId),
@@ -1204,6 +1426,7 @@ export async function createFeedback(data: {
     .values({
       contentId: data.contentId ?? null,
       columnId: data.columnId ?? null,
+      comparisonId: data.comparisonId ?? null,
       authorId: data.authorId,
       rating: data.rating ?? null,
       body: data.body ?? null,
@@ -1372,11 +1595,9 @@ export async function getFeedbackForComparison(comparisonId: string) {
   const columnIds = columns.map((col) => col.id);
   const contentIds = columns.flatMap((col) => col.content.map((c) => c.id));
 
-  if (columnIds.length === 0 && contentIds.length === 0) {
-    return [];
-  }
-
-  const conditions = [];
+  const conditions = [
+    eq(profileComparisonFeedbackTable.comparisonId, comparisonId),
+  ];
   if (columnIds.length > 0) {
     conditions.push(
       inArray(profileComparisonFeedbackTable.columnId, columnIds),
@@ -1475,6 +1696,8 @@ export async function getForFriendCreation(shareKey: string) {
     where: and(
       eq(attachmentTable.uploadedBy, comparison.userId),
       eq(attachmentTable.resourceType, "user_photo"),
+      // Imported Raya photos are not offered to friends through other links.
+      sql`${attachmentTable.metadata}->>'source' is distinct from 'raya'`,
       isNull(attachmentTable.deletedAt),
     ),
     orderBy: (table, { desc }) => [desc(table.createdAt)],
@@ -1485,11 +1708,7 @@ export async function getForFriendCreation(shareKey: string) {
       id: comparison.id,
       name: comparison.name,
       profileName: comparison.profileName,
-      defaultBio: comparison.defaultBio,
       age: comparison.age,
-      city: comparison.city,
-      state: comparison.state,
-      country: comparison.country,
       shareKey: comparison.shareKey,
       // The friend's version inherits the app the comparison is built around
       // so the preview + published column match the other columns.
@@ -1552,6 +1771,8 @@ export async function createFriendColumn(data: {
       inArray(attachmentTable.id, data.photoAttachmentIds),
       eq(attachmentTable.uploadedBy, comparison.userId),
       eq(attachmentTable.resourceType, "user_photo"),
+      // Imported Raya photos are not offered to friends through other links.
+      sql`${attachmentTable.metadata}->>'source' is distinct from 'raya'`,
       isNull(attachmentTable.deletedAt),
     ),
   });
@@ -1872,6 +2093,8 @@ async function importTinderPhotosAsAttachments(
   const attachments = await db.query.attachmentTable.findMany({
     where: and(
       inArray(attachmentTable.url, urls),
+      eq(attachmentTable.uploadedBy, userId),
+      eq(attachmentTable.resourceType, "user_photo"),
       isNull(attachmentTable.deletedAt),
     ),
   });
@@ -1894,6 +2117,9 @@ async function importTinderPhotosAsAttachments(
 export async function createFromTinderMedia(data: {
   userId: string;
   tinderId: string;
+  name?: string;
+  /** The app the first profile is for. Defaults to Tinder. */
+  dataProvider?: DataProvider;
 }) {
   const photoAttachmentIds = await importTinderPhotosAsAttachments(
     data.userId,
@@ -1902,8 +2128,10 @@ export async function createFromTinderMedia(data: {
 
   return createComparison({
     userId: data.userId,
-    name: "My Tinder profile",
-    columns: [{ dataProvider: "TINDER", photoAttachmentIds }],
+    name: data.name ?? "My Tinder profile",
+    columns: [
+      { dataProvider: data.dataProvider ?? "TINDER", photoAttachmentIds },
+    ],
   });
 }
 
@@ -1928,10 +2156,118 @@ export async function importTinderMediaToLibrary(data: {
   return { photoCount: photoAttachmentIds.length };
 }
 
+/**
+ * Start a user's first comparison: one column per app they are on, as their
+ * profile looks today. Each column is prefilled from the user's uploads
+ * (profile fields, and photos for Tinder and Raya); with no upload it starts empty.
+ */
+export async function startFromApps(data: {
+  userId: string;
+  apps: DataProvider[];
+  name?: string;
+}) {
+  const tinder = await db.query.tinderProfileTable.findFirst({
+    where: eq(tinderProfileTable.userId, data.userId),
+    orderBy: [desc(tinderProfileTable.createdAt)],
+    columns: { tinderId: true, ageAtUpload: true },
+  });
+
+  // A Tinder upload without photos still makes an empty Tinder column.
+  const tinderPhotoIds =
+    tinder && data.apps.includes("TINDER")
+      ? await importTinderPhotosAsAttachments(
+          data.userId,
+          tinder.tinderId,
+        ).catch(() => [])
+      : [];
+
+  const columns = await Promise.all(
+    data.apps.map(async (dataProvider) => {
+      const prefill = await prefillColumn(data.userId, dataProvider);
+      const rayaPhotos = prefill.raya?.photoUrls;
+      const photoAttachmentIds = rayaPhotos?.length
+        ? (await registerRayaPhotos(data.userId, rayaPhotos)).map(
+            (p) => p.attachmentId,
+          )
+        : dataProvider === "TINDER"
+          ? tinderPhotoIds
+          : [];
+      return {
+        dataProvider,
+        age: prefill.raya?.age,
+        bio: prefill.fields.bio,
+        fields: prefill.fields,
+        providerDetails: prefill.providerDetails,
+        photoAttachmentIds,
+      };
+    }),
+  );
+
+  return createComparison({
+    userId: data.userId,
+    name: data.name,
+    age:
+      columns.find((c) => c.age != null)?.age ??
+      tinder?.ageAtUpload ??
+      undefined,
+    columns,
+  });
+}
+
+/**
+ * The public demo comparison shown on an empty Profile Compare page. Swap the
+ * id for a dedicated copy so edits to the owner's own comparison don't change
+ * what new users see.
+ */
+const DEMO_COMPARISON_ID = "prc_8bfdedaa32a042cb9afce87e8ec0b855";
+
+export async function getDemoComparison() {
+  const comparison = await db.query.profileComparisonTable.findFirst({
+    where: and(
+      eq(profileComparisonTable.id, DEMO_COMPARISON_ID),
+      eq(profileComparisonTable.isPublic, true),
+    ),
+    columns: {
+      shareKey: true,
+      profileName: true,
+      age: true,
+    },
+    with: {
+      columns: {
+        orderBy: (columns, { asc }) => [asc(columns.order)],
+        columns: { id: true, dataProvider: true, city: true, heightCm: true },
+        with: {
+          content: {
+            orderBy: (content, { asc }) => [asc(content.order)],
+            where: (content, { eq }) => eq(content.type, "photo"),
+            limit: 1,
+            with: { attachment: { columns: { url: true } } },
+          },
+        },
+      },
+    },
+  });
+  if (!comparison) return null;
+
+  const { columns, ...profile } = comparison;
+  return {
+    ...profile,
+    city: columns[0]?.city ?? null,
+    heightCm: columns[0]?.heightCm ?? null,
+    profiles: columns.map((column) => ({
+      id: column.id,
+      dataProvider: column.dataProvider,
+      photoUrl: column.content[0]?.attachment?.url ?? null,
+    })),
+  };
+}
+
 export const ProfileComparisonService = {
   create: createComparison,
   createFromTinderMedia,
   importTinderMediaToLibrary,
+  startFromApps,
+  getDemo: getDemoComparison,
   get: getComparison,
   getPublic: getPublicComparison,
   list: listComparisons,
@@ -1946,6 +2282,7 @@ export const ProfileComparisonService = {
   addPhotoToColumn, // legacy
   addPhotosToColumn,
   updateContent,
+  setColumnPhotos,
   reorderContent,
   reorderPhotos, // legacy
   deleteContentFromColumn,

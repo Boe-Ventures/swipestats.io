@@ -2,6 +2,7 @@ import { Ghost, Heart, Hexagon, House, Users } from "lucide-react";
 import type { ComponentType } from "react";
 
 import type { DataProvider } from "@/server/db/schema";
+import { MAX_PROFILE_PHOTOS } from "@/lib/profile-compare/profile-fields";
 import { RayaIcon, TinderIcon } from "./brand-icons";
 
 export const DISPLAY_MODES = ["stack", "flow", "platform"] as const;
@@ -23,6 +24,8 @@ export interface ProviderConfig {
    * renders this image full-bleed instead of `icon` on a colored background.
    */
   iconImage?: string;
+  /** The app has no bio, so the card hides the field unless one is already set. */
+  noBio?: boolean;
   defaultDisplayMode: DisplayMode;
   supportedModes: DisplayMode[];
   description: string;
@@ -46,6 +49,7 @@ export const PROVIDER_CONFIGS: Record<DataProvider, ProviderConfig> = {
     accentColor: "#B185DB",
     icon: House,
     iconImage: "/images/brand/hinge.jpg",
+    noBio: true,
     defaultDisplayMode: "flow",
     supportedModes: ["flow", "stack", "platform"],
     description: "Profile-based dating - flow view recommended",
@@ -122,6 +126,16 @@ export const PROVIDER_CONFIGS: Record<DataProvider, ProviderConfig> = {
     description: "Membership-based dating",
   },
 };
+
+/** Photo slots per app, as the apps allow them. */
+const MAX_PHOTOS: Partial<Record<DataProvider, number>> = {
+  TINDER: 9,
+  RAYA: MAX_PROFILE_PHOTOS,
+};
+
+export function maxPhotosFor(provider: DataProvider | "FRIEND"): number {
+  return provider === "FRIEND" ? 6 : (MAX_PHOTOS[provider] ?? 6);
+}
 
 export function getProviderConfig(
   provider: DataProvider | "FRIEND",

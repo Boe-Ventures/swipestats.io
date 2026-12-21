@@ -1,13 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
-import {
-  Upload,
-  Loader2,
-  Sparkles,
-  Wand2,
-  Image as ImageIcon,
-} from "lucide-react";
+import { Upload, Sparkles, Wand2, Image as ImageIcon } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { SimpleDialog } from "@/components/ui/dialog";
@@ -44,6 +38,7 @@ import {
   composeProviderLabel,
   type ComposeProvider,
 } from "../compose-providers";
+import { Spinner } from "@/components/ui/spinner";
 
 interface PhotoLibraryDialogProps {
   open: boolean;
@@ -237,7 +232,7 @@ export function PhotoLibraryDialog({
                       disabled={composeMutation.isPending}
                     >
                       {composeMutation.isPending ? (
-                        <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                        <Spinner className="mr-2 h-4 w-4" />
                       ) : (
                         <Wand2 className="mr-2 h-4 w-4" />
                       )}
@@ -272,7 +267,7 @@ export function PhotoLibraryDialog({
                 disabled={analyzingIds.size > 0}
               >
                 {analyzingIds.size > 0 ? (
-                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                  <Spinner className="mr-2 h-4 w-4" />
                 ) : (
                   <Sparkles className="mr-2 h-4 w-4" />
                 )}
@@ -286,7 +281,7 @@ export function PhotoLibraryDialog({
               disabled={isUploading}
             >
               {isUploading ? (
-                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                <Spinner className="mr-2 h-4 w-4" />
               ) : (
                 <Upload className="mr-2 h-4 w-4" />
               )}
