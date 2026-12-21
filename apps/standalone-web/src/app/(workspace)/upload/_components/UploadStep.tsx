@@ -32,7 +32,7 @@ export function UploadStep({
       >
         {state === "done" ? <Check className="size-3.5" strokeWidth={3} /> : n}
       </span>
-      <div className="flex min-w-0 flex-col gap-3">
+      <div className="@container flex min-w-0 flex-col gap-3">
         <div className="flex min-h-7 items-center justify-between gap-3">
           <h2
             className={cn(

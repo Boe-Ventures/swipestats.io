@@ -116,7 +116,7 @@ export function RayaFileStep({
           <div
             {...getRootProps()}
             className={cn(
-              "flex flex-col items-start gap-4 rounded-[14px] border-[1.5px] border-dashed bg-gray-50 p-5 transition-colors sm:flex-row sm:items-center sm:p-6 dark:bg-transparent",
+              "flex flex-col items-start gap-4 rounded-[14px] border-[1.5px] border-dashed bg-gray-50 p-5 transition-colors @md:flex-row @md:items-center @md:p-6 dark:bg-transparent",
               isDragActive && "border-primary bg-primary/5",
             )}
           >

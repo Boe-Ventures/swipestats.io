@@ -127,7 +127,7 @@ export function NewsletterSignup({
         <div className={cn("relative flex", inputWrapClassName)}>
           <input
             type="email"
-            required={!accountEmail}
+            required={!(mounted && accountEmail)}
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             placeholder={placeholder}
