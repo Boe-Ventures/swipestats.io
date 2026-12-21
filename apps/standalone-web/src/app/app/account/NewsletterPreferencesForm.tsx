@@ -4,9 +4,9 @@ import { useState, useEffect } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useDomain } from "@/domain/react";
 import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
-import { Field, FieldDescription, FieldLabel } from "@/components/ui/form-new";
+import { FieldLabel } from "@/components/ui/form-new";
+import { Switch } from "@/components/ui/switch";
 import { toast } from "sonner";
 import { Mail, Loader2, Info } from "lucide-react";
 import { useNewsletter } from "@/hooks/useNewsletter";
@@ -15,52 +15,35 @@ import { isAnonymousEmail } from "@/lib/utils/auth";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import type { TopicKey } from "@/server/clients/resend.client";
 import { keysOf, recordFromKeys } from "@/lib/utils/guards";
+import { SettingRow, SettingsFooter } from "./settings-ui";
 
-const TOPIC_INFO: Record<TopicKey, { name: string; description: string }> = {
-  "newsletter-general": {
-    name: "General Newsletter",
-    description:
-      "Dating tips, product updates, research, and other SwipeStats content",
-  },
-  "waitlist-profile-compare": {
-    name: "Profile Comparisons",
-    description: "Get notified when Profile Comparison feature launches",
-  },
-  "waitlist-bumble": {
-    name: "Bumble Support",
-    description: "Get notified when Bumble integration is available",
-  },
-  "waitlist-message-analysis": {
-    name: "Message Analysis",
-    description: "Get notified when Messages & Conversations feature launches",
-  },
-  // Not shown in form UI (yet)
-  "newsletter-dating-tips": {
-    name: "Dating Tips",
-    description: "Weekly dating tips",
-  },
-  "newsletter-product-updates": {
-    name: "Product Updates",
-    description: "New features",
-  },
-  "newsletter-research": {
-    name: "Research",
-    description: "Studies and statistics",
-  },
-  "waitlist-directory-profiles": {
-    name: "Directory Profiles",
-    description: "Get notified when Directory Profiles feature launches",
-  },
-};
-
-// Topics to show in the form
-const VISIBLE_TOPICS = [
-  "newsletter-general",
-  "waitlist-profile-compare",
+// Topics to show in the form. Profile Comparisons has shipped, so its launch
+// alert is hidden here; anyone subscribed stays subscribed (see handleSave).
+const NEWSLETTER_TOPIC = "newsletter-general" satisfies TopicKey;
+const LAUNCH_TOPICS = [
   "waitlist-bumble",
   "waitlist-message-analysis",
 ] as const satisfies readonly TopicKey[];
+const VISIBLE_TOPICS = [NEWSLETTER_TOPIC, ...LAUNCH_TOPICS] as const;
 type VisibleTopic = (typeof VISIBLE_TOPICS)[number];
+const isVisibleTopic = (topic: TopicKey): topic is VisibleTopic =>
+  VISIBLE_TOPICS.some((visible) => visible === topic);
+
+/** Row copy for each topic shown. */
+const TOPIC_ROW: Record<VisibleTopic, { name: string; description: string }> = {
+  "newsletter-general": {
+    name: "The SwipeStats newsletter",
+    description: "About one email a week",
+  },
+  "waitlist-bumble": {
+    name: "Bumble imports",
+    description: "When Bumble exports can be uploaded",
+  },
+  "waitlist-message-analysis": {
+    name: "Message analysis",
+    description: "When conversations get their own insights",
+  },
+};
 
 export function NewsletterPreferencesForm() {
   const domain = useDomain();
@@ -143,8 +126,15 @@ export function NewsletterPreferencesForm() {
     const selectedTopics = keysOf(localTopics).filter(
       (topic) => localTopics[topic],
     );
+    // The update replaces the whole set, so keep every subscribed topic this
+    // form does not show.
+    const unshownTopics = subscribedTopics.filter(
+      (topic) => !isVisibleTopic(topic),
+    );
 
-    updateTopicsMutation.mutate({ topics: selectedTopics });
+    updateTopicsMutation.mutate({
+      topics: [...selectedTopics, ...unshownTopics],
+    });
   };
 
   const hasChanges =
@@ -156,53 +146,63 @@ export function NewsletterPreferencesForm() {
 
   if (!isRealUser) {
     return (
-      <div className="space-y-4">
-        {requestSent ? (
-          <Alert variant="success">
-            <Info className="h-4 w-4" />
-            <AlertDescription>
-              If that email can receive SwipeStats updates, a preferences link
-              is on its way.
-            </AlertDescription>
-          </Alert>
-        ) : (
-          <form
-            className="space-y-3"
-            onSubmit={(event) => {
-              event.preventDefault();
-              requestPreferenceLinkMutation.mutate({ email: preferenceEmail });
-            }}
-          >
-            <div className="space-y-2">
-              <FieldLabel>Email address</FieldLabel>
-              <Input
-                type="email"
-                value={preferenceEmail}
-                onChange={(event) => setPreferenceEmail(event.target.value)}
-                placeholder="you@example.com"
-                required
-              />
-            </div>
-            <Button
-              type="submit"
-              loading={requestPreferenceLinkMutation.isPending}
-              disabled={!preferenceEmail}
+      <SettingRow
+        label="Newsletter"
+        description="Research, dating tips and product updates."
+      >
+        <div className="max-w-[420px] space-y-3">
+          {requestSent ? (
+            <Alert variant="success">
+              <Info className="h-4 w-4" />
+              <AlertDescription>
+                If that email can receive SwipeStats updates, a preferences link
+                is on its way.
+              </AlertDescription>
+            </Alert>
+          ) : (
+            <form
+              className="space-y-2"
+              onSubmit={(event) => {
+                event.preventDefault();
+                requestPreferenceLinkMutation.mutate({
+                  email: preferenceEmail,
+                });
+              }}
             >
-              Send preferences link
-            </Button>
-          </form>
-        )}
+              <FieldLabel htmlFor="preference-email">Email address</FieldLabel>
+              <div className="flex flex-wrap gap-2">
+                <Input
+                  id="preference-email"
+                  type="email"
+                  value={preferenceEmail}
+                  onChange={(event) => setPreferenceEmail(event.target.value)}
+                  placeholder="you@example.com"
+                  required
+                  className="min-w-0 flex-1 basis-48"
+                />
+                <Button
+                  type="submit"
+                  variant="outline"
+                  loading={requestPreferenceLinkMutation.isPending}
+                  disabled={!preferenceEmail}
+                >
+                  Send preferences link
+                </Button>
+              </div>
+            </form>
+          )}
 
-        {localStorageEmail && (
-          <Alert variant="info">
-            <Info className="h-4 w-4" />
-            <AlertDescription>
-              {localStorageEmail} is saved on this device for form prefilling.
-              For security, preference changes now use an emailed link.
-            </AlertDescription>
-          </Alert>
-        )}
-      </div>
+          {localStorageEmail && (
+            <Alert variant="info">
+              <Info className="h-4 w-4" />
+              <AlertDescription>
+                {localStorageEmail} is saved on this device for form prefilling.
+                For security, preference changes now use an emailed link.
+              </AlertDescription>
+            </Alert>
+          )}
+        </div>
+      </SettingRow>
     );
   }
 
@@ -216,81 +216,88 @@ export function NewsletterPreferencesForm() {
 
   if (!topicsData?.isSubscribed && topicsData?.email) {
     return (
-      <div className="flex flex-col items-center justify-center space-y-4 py-8 text-center">
-        <div className="bg-muted flex h-12 w-12 items-center justify-center rounded-full">
-          <Mail className="text-muted-foreground h-6 w-6" />
+      <SettingRow
+        label="Newsletter"
+        description="Research, dating tips and product updates."
+      >
+        <div className="flex flex-wrap items-center gap-3">
+          <span className="bg-muted text-muted-foreground flex size-8 items-center justify-center rounded-full">
+            <Mail className="size-4" aria-hidden="true" />
+          </span>
+          <div className="min-w-0 flex-1">
+            <p className="text-sm font-medium">Not subscribed</p>
+            <p className="text-muted-foreground text-[13px]">
+              You&apos;re not currently subscribed to our newsletter
+            </p>
+          </div>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => {
+              // Trigger subscribe with all visible topics
+              updateTopicsMutation.mutate({
+                topics: [...VISIBLE_TOPICS],
+              });
+            }}
+            disabled={updateTopicsMutation.isPending}
+          >
+            Subscribe
+          </Button>
         </div>
-        <div>
-          <p className="font-medium">Not subscribed</p>
-          <p className="text-muted-foreground text-sm">
-            You&apos;re not currently subscribed to our newsletter
-          </p>
-        </div>
-        <Button
-          onClick={() => {
-            // Trigger subscribe with all visible topics
-            updateTopicsMutation.mutate({
-              topics: [...VISIBLE_TOPICS],
-            });
-          }}
-          disabled={updateTopicsMutation.isPending}
-        >
-          Subscribe to Newsletter
-        </Button>
-      </div>
+      </SettingRow>
     );
   }
 
-  return (
-    <div className="space-y-4">
-      {/* Topics Selection */}
-      <div className="space-y-3">
-        {VISIBLE_TOPICS.map((topic) => {
-          const info = TOPIC_INFO[topic];
-          return (
-            <Field
-              key={topic}
-              orientation="horizontal"
-              className="grid-cols-[auto_1fr] items-start gap-3"
-            >
-              <Checkbox
-                id={topic}
-                checked={localTopics?.[topic] ?? false}
-                onCheckedChange={() => handleToggle(topic)}
-                className="mt-0.5"
-              />
-              <div className="min-w-0 space-y-0.5">
-                <FieldLabel htmlFor={topic} className="cursor-pointer">
-                  {info.name}
-                </FieldLabel>
-                <FieldDescription className="text-xs">
-                  {info.description}
-                </FieldDescription>
-              </div>
-            </Field>
-          );
-        })}
+  const toggle = (topic: VisibleTopic) => (
+    <div key={topic} className="flex items-center gap-4 py-1">
+      <div className="min-w-0 flex-1">
+        <label htmlFor={topic} className="text-sm font-medium">
+          {TOPIC_ROW[topic].name}
+        </label>
+        <p className="text-muted-foreground text-[13px]">
+          {TOPIC_ROW[topic].description}
+        </p>
       </div>
-
-      {/* Save Button - Always visible like other forms */}
-      <Button
-        onClick={handleSave}
-        disabled={!hasChanges || updateTopicsMutation.isPending}
-      >
-        {updateTopicsMutation.isPending ? (
-          <>
-            <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-            Saving...
-          </>
-        ) : (
-          "Save Changes"
-        )}
-      </Button>
-
-      <p className="text-muted-foreground text-xs">
-        You can manage your email preferences at any time. Unsubscribing from
-        all topics will remove you from our mailing list.
-      </p>
+      <Switch
+        id={topic}
+        checked={localTopics?.[topic] ?? false}
+        onCheckedChange={() => handleToggle(topic)}
+      />
     </div>
+  );
+
+  return (
+    <>
+      <SettingRow
+        label="Newsletter"
+        description="Research, dating tips and product updates."
+      >
+        {toggle(NEWSLETTER_TOPIC)}
+      </SettingRow>
+      <SettingRow
+        label="Launch alerts"
+        description="One email when it ships, then nothing."
+      >
+        <div className="flex flex-col gap-2.5">{LAUNCH_TOPICS.map(toggle)}</div>
+      </SettingRow>
+      <SettingsFooter
+        action={
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={handleSave}
+            loading={updateTopicsMutation.isPending}
+            disabled={!hasChanges || updateTopicsMutation.isPending}
+          >
+            Save
+          </Button>
+        }
+      >
+        <p className="text-muted-foreground text-xs">
+          Unsubscribing from every topic removes you from our mailing list.
+        </p>
+      </SettingsFooter>
+    </>
   );
 }

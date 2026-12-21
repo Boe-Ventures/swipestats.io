@@ -25,8 +25,8 @@ export default function SignUpPage() {
           <p className={`ss-label ${inkRose}`}>Private by default</p>
           <p className="ss-display text-[72px]">No email needed.</p>
           <p className="ss-lede">
-            A username and password are all it takes. We give your account a
-            temporary address, so nothing ties it to you unless you choose to.
+            Just a username and password. Nothing ties the account to you unless
+            you add an email.
           </p>
           <ul className="flex flex-col">
             {FIELDS.map((f) => (

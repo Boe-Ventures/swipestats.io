@@ -1,5 +1,7 @@
 "use client";
 
+import type * as React from "react";
+
 import { LogOut, User, Settings, Sun, Moon, Monitor } from "lucide-react";
 
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -69,9 +71,18 @@ function ThemeSwitcher() {
 
 interface UserDropdownProps {
   user: Session["user"];
+  /** Replaces the default avatar button, e.g. a sidebar row. */
+  trigger?: React.ReactElement;
+  side?: "top" | "bottom" | "right";
+  align?: "start" | "end";
 }
 
-export function UserDropdown({ user }: UserDropdownProps) {
+export function UserDropdown({
+  user,
+  trigger,
+  side,
+  align = "end",
+}: UserDropdownProps) {
   const { trackEvent } = useAnalytics();
 
   const handleSignOut = async () => {
@@ -101,15 +112,22 @@ export function UserDropdown({ user }: UserDropdownProps) {
     <DropdownMenu>
       <DropdownMenuTrigger
         render={
-          <Button variant="ghost" className="relative h-8 w-8 rounded-full">
-            <Avatar className="h-8 w-8">
-              <AvatarImage src={user.image || undefined} alt={displayName} />
-              <AvatarFallback>{getInitials()}</AvatarFallback>
-            </Avatar>
-          </Button>
+          trigger ?? (
+            <Button variant="ghost" className="relative h-8 w-8 rounded-full">
+              <Avatar className="h-8 w-8">
+                <AvatarImage src={user.image || undefined} alt={displayName} />
+                <AvatarFallback>{getInitials()}</AvatarFallback>
+              </Avatar>
+            </Button>
+          )
         }
       />
-      <DropdownMenuContent className="w-56" align="end" keepMounted>
+      <DropdownMenuContent
+        className="w-56"
+        side={side}
+        align={align}
+        keepMounted
+      >
         <DropdownMenuGroup>
           <DropdownMenuLabel className="font-normal">
             <div className="flex flex-col space-y-1">

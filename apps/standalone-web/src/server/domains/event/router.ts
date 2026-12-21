@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { DomainError } from "@/server/domains/error";
 import { z } from "zod";
 
@@ -27,6 +28,7 @@ export const eventRouter = {
     .input(
       z.object({
         name: z.string().min(1).max(255),
+        idempotencyKey: z.string().min(1).max(128).optional(),
         type: z.enum(eventTypeEnum.enumValues),
         startDate: z.date(),
         endDate: z.date().optional(),
@@ -42,10 +44,13 @@ export const eventRouter = {
         });
       }
 
+      const id = input.idempotencyKey
+        ? `evt_${createHash("sha256").update(`${ctx.session.user.id}:${input.idempotencyKey}`).digest("hex").slice(0, 32)}`
+        : createId("evt");
       const [newEvent] = await ctx.db
         .insert(eventTable)
         .values({
-          id: createId("evt"),
+          id,
           name: input.name,
           type: input.type,
           startDate: input.startDate,
@@ -53,8 +58,31 @@ export const eventRouter = {
           locationId: input.locationId ?? null,
           userId: ctx.session.user.id,
         })
+        .onConflictDoNothing({ target: eventTable.id })
         .returning();
 
+      if (!newEvent && input.idempotencyKey) {
+        const existing = await ctx.db.query.eventTable.findFirst({
+          where: and(
+            eq(eventTable.id, id),
+            eq(eventTable.userId, ctx.session.user.id),
+          ),
+        });
+        if (
+          existing?.name === input.name &&
+          existing.type === input.type &&
+          existing.startDate.getTime() === input.startDate.getTime() &&
+          (existing.endDate?.getTime() ?? null) ===
+            (input.endDate?.getTime() ?? null) &&
+          existing.locationId === (input.locationId ?? null)
+        )
+          return existing;
+        throw new DomainError({
+          code: "CONFLICT",
+          message:
+            "This event was already created with different details. List your events and update it instead.",
+        });
+      }
       if (!newEvent) {
         throw new DomainError({
           code: "INTERNAL_SERVER_ERROR",
@@ -121,8 +149,13 @@ export const eventRouter = {
 
       const [updatedEvent] = await ctx.db
         .update(eventTable)
-        .set(updates)
-        .where(eq(eventTable.id, id))
+        .set({ ...updates, updatedAt: new Date() })
+        .where(
+          and(
+            eq(eventTable.id, id),
+            eq(eventTable.userId, ctx.session.user.id),
+          ),
+        )
         .returning();
 
       if (!updatedEvent) {

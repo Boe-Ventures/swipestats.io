@@ -517,9 +517,6 @@ export function AddEventDialog({
             <div className="py-8 text-center">
               <Calendar className="text-muted-foreground/50 mx-auto mb-4 h-12 w-12" />
               <h3 className="mb-2 text-lg font-semibold">No events yet</h3>
-              <p className="text-muted-foreground mb-4 text-sm">
-                Track important moments that shaped your dating journey
-              </p>
               <Button onClick={handleAddNewClick}>Add Your First Event</Button>
             </div>
           )}

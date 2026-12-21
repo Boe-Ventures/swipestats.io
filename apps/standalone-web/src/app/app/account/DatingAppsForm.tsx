@@ -1,12 +1,14 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Button } from "@/components/ui/button";
-import { Switch } from "@/components/ui/switch";
+import { Plus } from "lucide-react";
+import { Chip } from "@/components/ui/chip";
 import { Input } from "@/components/ui/input";
 import { Field, FieldLabel } from "@/components/ui/form-new";
 import { useDomain } from "@/domain/react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useSaveGroupEntry } from "./save-group";
+import { SaveStatus, SettingRow } from "./settings-ui";
 
 export function DatingAppsForm() {
   const domain = useDomain();
@@ -40,8 +42,7 @@ export function DatingAppsForm() {
     }
   }, [user]);
 
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
+  const save = () => {
     updateDatingApps.mutate({
       activeOnTinder,
       activeOnHinge,
@@ -54,89 +55,86 @@ export function DatingAppsForm() {
     });
   };
 
+  const dirty =
+    !!user &&
+    (activeOnTinder !== user.activeOnTinder ||
+      activeOnHinge !== user.activeOnHinge ||
+      activeOnBumble !== user.activeOnBumble ||
+      activeOnHappn !== user.activeOnHappn ||
+      activeOnOther !== user.activeOnOther ||
+      otherApps !== (user.otherDatingApps?.join(", ") ?? ""));
+
+  useSaveGroupEntry({ dirty, pending: updateDatingApps.isPending, save });
+
+  const apps = [
+    { name: "Tinder", on: activeOnTinder, set: setActiveOnTinder },
+    { name: "Hinge", on: activeOnHinge, set: setActiveOnHinge },
+    { name: "Bumble", on: activeOnBumble, set: setActiveOnBumble },
+    { name: "Happn", on: activeOnHappn, set: setActiveOnHappn },
+  ];
+
   return (
-    <form onSubmit={handleSubmit} className="space-y-6">
-      <div className="space-y-4">
-        <Field orientation="horizontal">
-          <FieldLabel htmlFor="tinder">Tinder</FieldLabel>
-          <Switch
-            id="tinder"
-            checked={activeOnTinder}
-            onCheckedChange={setActiveOnTinder}
-          />
-        </Field>
-
-        <Field orientation="horizontal">
-          <FieldLabel htmlFor="hinge">Hinge</FieldLabel>
-          <Switch
-            id="hinge"
-            checked={activeOnHinge}
-            onCheckedChange={setActiveOnHinge}
-          />
-        </Field>
-
-        <Field orientation="horizontal">
-          <FieldLabel htmlFor="bumble">Bumble</FieldLabel>
-          <Switch
-            id="bumble"
-            checked={activeOnBumble}
-            onCheckedChange={setActiveOnBumble}
-          />
-        </Field>
-
-        <Field orientation="horizontal">
-          <FieldLabel htmlFor="happn">Happn</FieldLabel>
-          <Switch
-            id="happn"
-            checked={activeOnHappn}
-            onCheckedChange={setActiveOnHappn}
-          />
-        </Field>
-
-        <Field orientation="horizontal">
-          <FieldLabel htmlFor="other">Other Apps</FieldLabel>
-          <Switch
-            id="other"
-            checked={activeOnOther}
-            onCheckedChange={setActiveOnOther}
-          />
-        </Field>
+    <SettingRow
+      label="Apps you use"
+      description="Including ones we can't import yet."
+    >
+      <form
+        onSubmit={(event) => {
+          event.preventDefault();
+          save();
+        }}
+        className="space-y-3"
+      >
+        <div
+          role="group"
+          aria-label="Dating apps you use"
+          className="flex flex-wrap gap-2"
+        >
+          {apps.map((app) => (
+            <Chip
+              key={app.name}
+              variant="choice"
+              selected={app.on}
+              onClick={() => app.set(!app.on)}
+            >
+              {app.name}
+            </Chip>
+          ))}
+          <Chip
+            variant="choice"
+            selected={activeOnOther}
+            onClick={() => setActiveOnOther(!activeOnOther)}
+            className={activeOnOther ? undefined : "text-muted-foreground"}
+          >
+            {!activeOnOther && <Plus aria-hidden="true" />}
+            Other
+          </Chip>
+        </div>
 
         {activeOnOther && (
-          <div className="space-y-2">
-            <Field>
-              <FieldLabel
-                htmlFor="otherApps"
-                className="text-muted-foreground text-sm"
-              >
-                List other apps (comma-separated)
-              </FieldLabel>
-              <Input
-                id="otherApps"
-                type="text"
-                value={otherApps}
-                onChange={(e) => setOtherApps(e.target.value)}
-                placeholder="e.g., OkCupid, Match, Feeld"
-              />
-            </Field>
-          </div>
+          <Field className="max-w-[360px]">
+            <FieldLabel
+              htmlFor="otherApps"
+              className="text-muted-foreground text-xs font-normal"
+            >
+              Other apps, separated by commas
+            </FieldLabel>
+            <Input
+              id="otherApps"
+              type="text"
+              value={otherApps}
+              onChange={(e) => setOtherApps(e.target.value)}
+              placeholder="e.g., OkCupid, Match, Feeld"
+            />
+          </Field>
         )}
-      </div>
 
-      <Button type="submit" disabled={updateDatingApps.isPending}>
-        {updateDatingApps.isPending ? "Saving..." : "Save Changes"}
-      </Button>
-
-      {updateDatingApps.isSuccess && (
-        <p className="text-sm text-green-600 dark:text-green-400">
-          Dating apps updated successfully!
-        </p>
-      )}
-      {updateDatingApps.isError && (
-        <p className="text-destructive text-sm">
-          Error: {updateDatingApps.error.message}
-        </p>
-      )}
-    </form>
+        <SaveStatus
+          success={updateDatingApps.isSuccess}
+          error={updateDatingApps.error}
+          successText="Dating apps updated."
+        />
+      </form>
+    </SettingRow>
   );
 }

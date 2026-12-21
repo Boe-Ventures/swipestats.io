@@ -101,7 +101,6 @@ export function SignInForm() {
       <div className="flex flex-col gap-6">
         <div className="flex flex-col gap-3">
           <h1 className="ss-title text-[34px] sm:text-[40px]">Sign in</h1>
-          <p className="ss-body">Pick up where your last upload left off.</p>
         </div>
 
         {error && (
@@ -212,8 +211,7 @@ export function SignInForm() {
             Continue as a guest
           </Button>
           <p className="text-muted-foreground text-[13px] leading-5">
-            Upload and explore with no account. Save your results whenever you
-            want them on another device.
+            No account needed. You can save your results later.
           </p>
         </div>
 

@@ -1,0 +1,239 @@
+"use client";
+
+import Link from "next/link";
+import type * as React from "react";
+import {
+  BarChart3,
+  Briefcase,
+  Columns2,
+  Flame,
+  Heart,
+  Image as ImageIcon,
+  LayoutDashboard,
+  Plus,
+  Sparkles,
+  Trophy,
+  Users,
+} from "lucide-react";
+
+import {
+  SidebarGroup,
+  SidebarGroupContent,
+  SidebarGroupLabel,
+  SidebarMenu,
+  SidebarMenuBadge,
+  SidebarMenuButton,
+  SidebarMenuItem,
+} from "@/components/ui/sidebar";
+import { SwipeStatsMark } from "@/components/ui/SwipeStatsMark";
+
+/**
+ * The app's navigation, shared by the /app sidebar and the marketing hero's
+ * picture of the app, so the two can't drift apart.
+ */
+
+type NavItem = {
+  label: string;
+  icon: React.ComponentType<React.ComponentProps<"svg">>;
+  /** No href means the page doesn't exist yet: shown with a Soon badge. */
+  href?: string;
+  /** Opens the chat panel instead of navigating. */
+  action?: "chat";
+  /** Overrides the default "path starts with href" active check. */
+  activeWhen?: (pathname: string) => boolean;
+  tail?: string;
+};
+
+export type AppNavGroup = { label?: string; items: NavItem[] };
+
+/** An uploaded app: `null` means none uploaded, `undefined` not known yet. */
+type UploadedApp = { href: string; matches?: number } | null | undefined;
+
+function HingeIcon(props: React.ComponentProps<"svg">) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={2}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      {...props}
+    >
+      <path d="M7 4v16" />
+      <path d="M17 4v16" />
+      <path d="M7 12h10" />
+    </svg>
+  );
+}
+
+const nf = new Intl.NumberFormat("en-US");
+
+function appItem(
+  label: string,
+  icon: NavItem["icon"],
+  app: UploadedApp,
+  uploadHref: string,
+): NavItem {
+  if (app === null) return { label, icon, href: uploadHref, tail: "Upload" };
+  return {
+    label,
+    icon,
+    href: app?.href ?? uploadHref,
+    tail: app?.matches != null ? nf.format(app.matches) : undefined,
+  };
+}
+
+export function appNavGroups({
+  tinder,
+  hinge,
+}: {
+  tinder: UploadedApp;
+  hinge: UploadedApp;
+}): AppNavGroup[] {
+  return [
+    {
+      items: [
+        { label: "Dashboard", icon: LayoutDashboard, href: "/app/dashboard" },
+        { label: "Ask SwipeStats", icon: Sparkles, action: "chat" },
+      ],
+    },
+    {
+      label: "Insights",
+      items: [
+        appItem("Tinder", Flame, tinder, "/upload/tinder"),
+        appItem("Hinge", HingeIcon, hinge, "/upload/hinge"),
+        { label: "Add an app", icon: Plus, href: "/upload" },
+      ],
+    },
+    {
+      label: "Tools",
+      items: [
+        {
+          label: "Profile Compare",
+          icon: Columns2,
+          href: "/app/profile-compare",
+          activeWhen: (p) =>
+            p === "/app/profile-compare" ||
+            p.startsWith("/app/profile-compare/prc_"),
+        },
+        { label: "SwipeRank", icon: Trophy, href: "/app/swipe-rank" },
+        {
+          label: "Photos",
+          icon: ImageIcon,
+          href: "/app/profile-compare/photos",
+        },
+        {
+          label: "Love Stories",
+          icon: Heart,
+          href: "/app/love-stories",
+          tail: "Beta",
+        },
+      ],
+    },
+    {
+      label: "Dating services",
+      items: [
+        { label: "Services", icon: Briefcase, href: "/dating-services" },
+        { label: "Profile directory", icon: Users, href: "/directory" },
+        { label: "SwipeRank board", icon: BarChart3, href: "/leaderboard" },
+      ],
+    },
+  ];
+}
+
+function isActive(pathname: string, item: NavItem) {
+  if (item.activeWhen) return item.activeWhen(pathname);
+  const href = item.href?.split("?")[0];
+  if (!href) return false;
+  return pathname === href || pathname.startsWith(`${href}/`);
+}
+
+/** The logo row. With `href` unset it is a picture, not a link. */
+export function AppNavBrand({ href }: { href?: string }) {
+  return (
+    <SidebarMenu>
+      <SidebarMenuItem>
+        <SidebarMenuButton
+          size="lg"
+          render={href ? <Link href={href} /> : <div />}
+          className="group-data-[collapsible=icon]:p-0! hover:bg-transparent"
+        >
+          <SwipeStatsMark tile className="size-8! shrink-0" />
+          <span className="text-[20px] font-extrabold tracking-[-0.03em] group-data-[collapsible=icon]:hidden">
+            SwipeStats
+          </span>
+        </SidebarMenuButton>
+      </SidebarMenuItem>
+    </SidebarMenu>
+  );
+}
+
+/**
+ * The grouped menu. `inert` renders it as a picture (no links, no focus),
+ * for the marketing hero.
+ */
+export function AppNavMenu({
+  groups,
+  pathname,
+  inert = false,
+  onChat,
+  chatOpen = false,
+}: {
+  groups: AppNavGroup[];
+  pathname: string;
+  inert?: boolean;
+  onChat?: () => void;
+  chatOpen?: boolean;
+}) {
+  return groups.map((group, gi) => (
+    <SidebarGroup key={group.label ?? gi}>
+      {group.label && (
+        <SidebarGroupLabel className="font-mono text-[11px] tracking-[0.08em] uppercase">
+          {group.label}
+        </SidebarGroupLabel>
+      )}
+      <SidebarGroupContent>
+        <SidebarMenu>
+          {group.items.map((item) => {
+            const chat = item.action === "chat";
+            const active = chat ? chatOpen : isActive(pathname, item);
+            const Icon = item.icon;
+            const soon = !item.href && !chat;
+            return (
+              <SidebarMenuItem key={item.label}>
+                <SidebarMenuButton
+                  isActive={active}
+                  tooltip={inert ? undefined : item.label}
+                  disabled={soon && !inert}
+                  aria-disabled={soon || undefined}
+                  onClick={chat && !inert ? onChat : undefined}
+                  render={
+                    inert ? (
+                      <div />
+                    ) : item.href ? (
+                      <Link
+                        href={item.href}
+                        aria-current={active ? "page" : undefined}
+                      />
+                    ) : undefined
+                  }
+                  className="text-muted-foreground data-active:text-foreground data-active:[&>svg]:text-primary font-medium"
+                >
+                  <Icon />
+                  <span>{item.label}</span>
+                </SidebarMenuButton>
+                {(soon || item.tail) && (
+                  <SidebarMenuBadge className="text-muted-foreground font-mono text-[11px] font-medium">
+                    {soon ? "Soon" : item.tail}
+                  </SidebarMenuBadge>
+                )}
+              </SidebarMenuItem>
+            );
+          })}
+        </SidebarMenu>
+      </SidebarGroupContent>
+    </SidebarGroup>
+  ));
+}

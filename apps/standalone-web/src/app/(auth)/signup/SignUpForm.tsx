@@ -102,10 +102,6 @@ export function SignUpForm() {
     <div className="flex flex-col gap-6">
       <div className="flex flex-col gap-3">
         <h1 className="ss-title text-[34px] sm:text-[40px]">Create account</h1>
-        <p className="ss-body">
-          Keep your insights, add life events and come back after your next
-          upload.
-        </p>
       </div>
 
       {error && (

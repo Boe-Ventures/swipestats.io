@@ -20,14 +20,9 @@ export default function SignInPage() {
     <AuthShell
       aside={
         <>
-          <p className={`ss-label ${inkRose}`}>
-            Demo profile · Tinder · all time
-          </p>
+          <p className={`ss-label ${inkRose}`}>Tinder · all time</p>
           <p className="ss-display text-[72px]">19.9%</p>
-          <p className="ss-lede">
-            match rate, from 38,608 swipes. Sign in to keep your own numbers,
-            add life events and compare against 12,000+ profiles.
-          </p>
+          <p className="ss-lede">match rate, from 38,608 swipes.</p>
           <div className="ss-cells grid-cols-3">
             {DEMO.map((s) => (
               <div key={s.label} className="flex flex-col gap-2 px-5 py-[18px]">
