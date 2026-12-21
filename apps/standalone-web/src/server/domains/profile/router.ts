@@ -14,8 +14,12 @@ import {
   getTinderProfile,
   replaceTinderProfileRevision,
 } from "@/server/services/profile/profile.service";
+import { saveBrowserBlurredPhoto } from "@/server/services/profile/blurred-photo.service";
 import { resolveTinderUploadTarget } from "@/server/services/profile/tinder-upload-target";
-import { absorbProfileIntoNew } from "@/server/services/profile/additive.service";
+import {
+  absorbProfileIntoNew,
+  additiveUpdateProfile,
+} from "@/server/services/profile/additive.service";
 import { trackServerEvent } from "@/server/services/analytics.service";
 import { captureException } from "@/server/clients/posthog.client";
 import { getTinderObservedUsageRange } from "@/lib/profile.utils";
@@ -191,6 +195,26 @@ export const profileRouter = {
         where: eq(tinderUsageTable.tinderProfileId, input.tinderId),
         orderBy: (usage, { asc }) => [asc(usage.dateStamp)],
       });
+    }),
+
+  // One photo the uploader's browser face-blurred, sent after the upload.
+  saveBlurredPhoto: publicProcedure
+    .input(
+      z.object({
+        provider: z.enum(["tinder", "hinge"]),
+        profileId: z.string().min(1),
+        url: z.string().url(),
+        // About 10 MB of JPEG once decoded.
+        jpegBase64: z.string().min(1).max(14_000_000),
+        faceCount: z.number().int().min(0).max(100),
+      }),
+    )
+    .handler(async ({ context: ctx, input }) => {
+      const userId = ctx.session?.user.id;
+      if (!userId) {
+        throw new DomainError({ code: "UNAUTHORIZED", message: "Sign in" });
+      }
+      return saveBrowserBlurredPhoto({ ...input, userId });
     }),
 
   // Context is advisory. Mutations verify the export before resolving ownership.
@@ -462,7 +486,9 @@ export const profileRouter = {
               "This export is from a different Tinder account. Refresh the upload step to review the merge.",
           });
         }
-        const result = await replaceTinderProfileRevision({
+        // A newer export of the same account can cover a shorter window than
+        // an earlier one, so add to the saved history instead of replacing it.
+        const result = await additiveUpdateProfile({
           tinderId: target.tinderId,
           verifiedTinderId: input.tinderId,
           verifiedTinderJson,
@@ -600,7 +626,8 @@ export const profileRouter = {
           // account-create instant identifies the same owned Tinder account
           // across historical raw timestamp spellings. Preserve the existing
           // public ID and replace its complete derived projection.
-          const result = await replaceTinderProfileRevision({
+          // Add to the saved history: a newer export can cover less of it.
+          const result = await additiveUpdateProfile({
             tinderId: existingUserProfile.tinderId,
             verifiedTinderId: input.tinderId,
             blobUrl: input.blobUrl,

@@ -62,10 +62,10 @@ export function BumbleEducationalContent() {
       {/* Bumble Waitlist Card */}
       <div className="rounded-2xl bg-yellow-500 px-5 py-8 sm:rounded-3xl sm:px-10 sm:py-12 lg:flex lg:items-center lg:p-16">
         <div className="lg:w-0 lg:flex-1">
-          <h2 className="dark:text-foreground text-2xl font-bold tracking-tight text-gray-900 sm:text-3xl">
+          <h2 className="text-foreground text-2xl font-bold tracking-tight sm:text-3xl">
             Bumble is coming soon
           </h2>
-          <p className="dark:text-foreground mt-3 max-w-3xl text-base text-gray-800 sm:text-lg">
+          <p className="text-foreground mt-3 max-w-3xl text-base sm:text-lg">
             We&apos;re working on it! Leave your email to get notified when
             Bumble support is ready.
           </p>
@@ -117,7 +117,7 @@ export function BumbleEducationalContent() {
               />
               <Button
                 type="submit"
-                className="bg-gray-900 text-white hover:bg-gray-800"
+                className="bg-ink text-white hover:bg-gray-800"
               >
                 Notify me
               </Button>
@@ -130,11 +130,11 @@ export function BumbleEducationalContent() {
             </div>
           )}
 
-          <p className="dark:text-muted-foreground mt-3 text-sm text-gray-700">
+          <p className="text-muted-foreground mt-3 text-sm">
             We care about your data. Read our{" "}
             <Link
               href="/privacy"
-              className="dark:text-foreground font-medium text-gray-900 underline"
+              className="text-foreground font-medium underline"
             >
               Privacy Policy
             </Link>
@@ -144,8 +144,8 @@ export function BumbleEducationalContent() {
       </div>
 
       {/* How it works */}
-      <div className="dark:border-border dark:bg-card rounded-lg border border-gray-200 bg-white p-4 shadow-sm sm:p-6">
-        <h2 className="dark:text-foreground mb-4 text-lg font-semibold text-gray-900">
+      <div className="dark:bg-card border-border rounded-lg border bg-white p-4 shadow-sm sm:p-6">
+        <h2 className="text-foreground mb-4 text-lg font-semibold">
           How it will work
         </h2>
 
@@ -156,7 +156,7 @@ export function BumbleEducationalContent() {
               1
             </span>
             <div className="flex-1 space-y-0.5">
-              <p className="dark:text-foreground text-sm font-medium text-gray-900">
+              <p className="text-foreground text-sm font-medium">
                 Request your data from{" "}
                 <a
                   href="https://support.bumble.com/hc/en-us/requests/new"
@@ -167,7 +167,7 @@ export function BumbleEducationalContent() {
                   Bumble&apos;s contact form
                 </a>
               </p>
-              <p className="dark:text-muted-foreground text-xs text-gray-500">
+              <p className="text-muted-foreground text-xs">
                 Select &quot;Request my data&quot; - processing can take up to
                 30 days
               </p>
@@ -180,10 +180,10 @@ export function BumbleEducationalContent() {
               2
             </span>
             <div className="flex-1 space-y-0.5">
-              <p className="dark:text-foreground text-sm font-medium text-gray-900">
+              <p className="text-foreground text-sm font-medium">
                 Upload your file. We strip identifying info first
               </p>
-              <p className="dark:text-muted-foreground text-xs text-gray-500">
+              <p className="text-muted-foreground text-xs">
                 Your name, email, and phone are removed in your browser before
                 anything is sent to us
               </p>
@@ -196,10 +196,10 @@ export function BumbleEducationalContent() {
               3
             </span>
             <div className="flex-1 space-y-0.5">
-              <p className="dark:text-foreground text-sm font-medium text-gray-900">
+              <p className="text-foreground text-sm font-medium">
                 Explore your insights
               </p>
-              <p className="dark:text-muted-foreground text-xs text-gray-500">
+              <p className="text-muted-foreground text-xs">
                 See your swipe patterns, match rates, and how you stack up
                 against others
               </p>
@@ -229,8 +229,8 @@ export function BumbleEducationalContent() {
         </div>
 
         {/* Additional help */}
-        <div className="dark:border-border mt-4 border-t border-gray-200 pt-3">
-          <p className="dark:text-muted-foreground text-xs text-gray-500">
+        <div className="border-border mt-4 border-t pt-3">
+          <p className="text-muted-foreground text-xs">
             <strong>Note:</strong> If your Bumble profile has been deleted for
             more than 28 days, data retrieval may not be possible.
           </p>

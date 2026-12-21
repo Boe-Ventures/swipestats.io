@@ -1,0 +1,115 @@
+"use client";
+
+import { useEffect, useState } from "react";
+
+export interface BlurredPhoto {
+  status: "blurring" | "done" | "failed";
+  /** Object URL of the blurred copy, for the page's preview. */
+  previewUrl?: string;
+  file?: File;
+  faceCount?: number;
+}
+
+/**
+ * A photo from the export, keyed by the URL the payload holds for it: the
+ * export's own file, or a link to fetch when the export has only links.
+ */
+export interface PhotoSource {
+  key: string;
+  file: File | string;
+}
+
+async function loadPhoto(file: File | string): Promise<File> {
+  if (typeof file !== "string") return file;
+  let response: Response;
+  try {
+    response = await fetch(file, { cache: "no-store" });
+  } catch {
+    // The page's <img> may have cached a copy without CORS headers, at the
+    // CDN or here; a distinct URL fetches a fresh one that has them.
+    const fresh = new URL(file);
+    fresh.searchParams.set("cors", "1");
+    response = await fetch(fresh, { cache: "no-store" });
+  }
+  if (!response.ok) throw new Error(`Photo fetch failed: ${response.status}`);
+  const blob = await response.blob();
+  return new File([blob], "photo", { type: blob.type || "image/jpeg" });
+}
+
+/**
+ * Face-blurs the export's own photo files in this browser, one at a time.
+ * The blurred copies are what leave the browser as the shareable version.
+ */
+export function useBlurredPhotos(sources: PhotoSource[]) {
+  const [photos, setPhotos] = useState<ReadonlyMap<string, BlurredPhoto>>(
+    new Map(),
+  );
+  const signature = sources.map((s) => s.key).join("|");
+
+  useEffect(() => {
+    if (sources.length === 0) {
+      setPhotos(new Map());
+      return;
+    }
+    let cancelled = false;
+    const previews: string[] = [];
+    setPhotos(
+      new Map(sources.map((s) => [s.key, { status: "blurring" as const }])),
+    );
+    const set = (key: string, photo: BlurredPhoto) => {
+      if (cancelled) return;
+      setPhotos((prev) => new Map(prev).set(key, photo));
+    };
+
+    void (async () => {
+      // Loaded on demand: TensorFlow.js and the detector stay out of the bundle.
+      const { blurFacesInBrowser } =
+        await import("@/lib/face-blur/blur-faces-in-browser");
+      for (const source of sources) {
+        if (cancelled) return;
+        try {
+          const result = await blurFacesInBrowser(await loadPhoto(source.file));
+          const previewUrl = URL.createObjectURL(result.file);
+          previews.push(previewUrl);
+          set(source.key, {
+            status: "done",
+            previewUrl,
+            file: result.file,
+            faceCount: result.faceCount,
+          });
+        } catch (error) {
+          console.error("Face blur failed for one photo", error);
+          set(source.key, { status: "failed" });
+        }
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+      for (const url of previews) URL.revokeObjectURL(url);
+    };
+    // `signature` stands in for `sources`, which is rebuilt every render.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [signature]);
+
+  const values = [...photos.values()];
+  return {
+    photos,
+    /** Blurred preview URL per payload photo URL, for `PhotoStrip`. */
+    previews: new Map(
+      [...photos].flatMap(([key, photo]) =>
+        photo.previewUrl ? [[key, photo.previewUrl] as const] : [],
+      ),
+    ) as ReadonlyMap<string, string>,
+    /** The finished copies, ready for `saveBlurredPhotos`. */
+    uploads: [...photos].flatMap(([url, photo]) =>
+      photo.file
+        ? [{ url, file: photo.file, faceCount: photo.faceCount ?? 0 }]
+        : [],
+    ),
+    blurring: values.filter((p) => p.status === "blurring").length,
+    done: values.filter((p) => p.status === "done").length,
+    failed: values.filter((p) => p.status === "failed").length,
+    total: sources.length,
+  };
+}

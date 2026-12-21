@@ -1,4 +1,8 @@
 import { syncHingeSubscriptionEvents } from "./hinge-subscription-events";
+import {
+  fillUserIdentity,
+  identityFromHinge,
+} from "@/server/services/user-identity.service";
 import { eq } from "drizzle-orm";
 import {
   mergeHingeCsvActivity,
@@ -7,6 +11,10 @@ import {
 
 import type { AnonymizedHingeDataJSON } from "@/lib/interfaces/HingeDataJSON";
 import { withTransaction, type TransactionClient } from "@/server/db";
+import {
+  deleteBlurredCopies,
+  deleteMediaRowsInTx,
+} from "@/server/services/profile/blurred-photo.service";
 import { queueTextRedactionInTx } from "../research/queue";
 import {
   hingeProfileTable,
@@ -224,6 +232,7 @@ export async function additiveUpdateHingeProfile(data: {
   const jsonString = JSON.stringify(anonymizedHingeJson);
   const jsonSizeMB = (jsonString.length / 1024 / 1024).toFixed(2);
 
+  const orphanedCopies: string[] = [];
   const result = await withTransaction(async (tx) => {
     await lockTransientUploadForMutationInTx(tx, data.transientUpload);
     await lockHingeProviderMutationsInTx(tx);
@@ -491,11 +500,11 @@ export async function additiveUpdateHingeProfile(data: {
     let newMediaInput: ReturnType<typeof transformHingeMediaToDb> = [];
 
     if (!archive.policy.sharePhotos) {
-      const removedMedia = await tx
-        .delete(mediaTable)
-        .where(eq(mediaTable.hingeProfileId, data.hingeId))
-        .returning({ id: mediaTable.id });
-      removedPhotoCount = removedMedia.length;
+      removedPhotoCount = await deleteMediaRowsInTx(
+        tx,
+        eq(mediaTable.hingeProfileId, data.hingeId),
+        orphanedCopies,
+      );
     } else {
       const existingMedia = await tx.query.mediaTable.findMany({
         where: eq(mediaTable.hingeProfileId, data.hingeId),
@@ -576,6 +585,7 @@ export async function additiveUpdateHingeProfile(data: {
         !profilePrivacyChanged,
     };
   });
+  await deleteBlurredCopies(orphanedCopies);
   await cleanupCommittedTransientUpload(data.transientUpload?.id);
 
   const totalTime = Date.now() - startTime;
@@ -656,6 +666,7 @@ export async function absorbHingeProfileIntoNew(data: {
   const jsonSizeMB = (jsonString.length / 1024 / 1024).toFixed(2);
   console.log(`   JSON size: ${jsonSizeMB} MB`);
 
+  const orphanedCopies: string[] = [];
   const result = await withTransaction(async (tx) => {
     await lockTransientUploadForMutationInTx(tx, data.transientUpload);
     await lockHingeProviderMutationsInTx(tx);
@@ -743,6 +754,11 @@ export async function absorbHingeProfileIntoNew(data: {
     if (!insertedProfile) {
       throw new Error(`Failed to insert profile: ${data.newHingeId}`);
     }
+    await fillUserIdentity(
+      tx,
+      insertedProfile.userId,
+      identityFromHinge(insertedProfile),
+    );
     console.log(`   ✓ New profile inserted (${Date.now() - profileStart}ms)`);
 
     // 5. Transfer all data from old → new profile ID
@@ -766,9 +782,11 @@ export async function absorbHingeProfileIntoNew(data: {
     let transferredPhotoCount = 0;
     let transferredPromptCount = 0;
     if (!archive.policy.sharePhotos) {
-      await tx
-        .delete(mediaTable)
-        .where(eq(mediaTable.hingeProfileId, data.oldHingeId));
+      await deleteMediaRowsInTx(
+        tx,
+        eq(mediaTable.hingeProfileId, data.oldHingeId),
+        orphanedCopies,
+      );
     } else {
       const transferredMedia = await tx
         .update(mediaTable)
@@ -917,6 +935,7 @@ export async function absorbHingeProfileIntoNew(data: {
       promptCount: transferredPromptCount + promptsInput.length,
     };
   });
+  await deleteBlurredCopies(orphanedCopies);
   await cleanupCommittedTransientUpload(data.transientUpload?.id);
 
   const totalTime = Date.now() - startTime;

@@ -36,7 +36,7 @@ function StepCircle({
         href={step.href ?? "#"}
         className={cn(
           sizeClasses,
-          "flex flex-shrink-0 items-center justify-center rounded-full bg-rose-600 text-white transition-colors hover:bg-rose-700",
+          "bg-primary hover:bg-primary/90 flex flex-shrink-0 items-center justify-center rounded-full text-white transition-colors",
         )}
       >
         <Check className={iconSize} />
@@ -50,10 +50,10 @@ function StepCircle({
       <div
         className={cn(
           sizeClasses,
-          "dark:bg-card flex flex-shrink-0 items-center justify-center rounded-full border-2 border-rose-600 bg-white",
+          "dark:bg-card border-primary flex flex-shrink-0 items-center justify-center rounded-full border-2 bg-white",
         )}
       >
-        <span className={cn(dotSize, "rounded-full bg-rose-600")} />
+        <span className={cn(dotSize, "bg-primary rounded-full")} />
         <span className="sr-only">{step.name}</span>
       </div>
     );
@@ -63,7 +63,7 @@ function StepCircle({
     <div
       className={cn(
         sizeClasses,
-        "dark:border-border dark:bg-card flex flex-shrink-0 items-center justify-center rounded-full border-2 border-gray-300 bg-white",
+        "dark:bg-card border-border flex flex-shrink-0 items-center justify-center rounded-full border-2 bg-white",
       )}
     >
       <span className="sr-only">{step.name}</span>
@@ -115,8 +115,8 @@ export function UploadStepper({ currentStep = 1 }: UploadStepperProps) {
                   className={cn(
                     "h-0.5 w-12",
                     index < currentStepIndex
-                      ? "bg-rose-600"
-                      : "dark:bg-accent bg-gray-200",
+                      ? "bg-primary"
+                      : "dark:bg-accent bg-border",
                   )}
                 />
               )}
@@ -132,8 +132,8 @@ export function UploadStepper({ currentStep = 1 }: UploadStepperProps) {
                   className={cn(
                     "text-center text-[10px] font-medium whitespace-nowrap",
                     step.status === "current" || step.status === "complete"
-                      ? "dark:text-foreground text-gray-900"
-                      : "dark:text-muted-foreground text-gray-500",
+                      ? "text-foreground"
+                      : "text-muted-foreground",
                   )}
                 >
                   {step.name}
@@ -159,8 +159,8 @@ export function UploadStepper({ currentStep = 1 }: UploadStepperProps) {
                   className={cn(
                     "h-0.5 w-20",
                     index < currentStepIndex
-                      ? "bg-rose-600"
-                      : "dark:bg-accent bg-gray-200",
+                      ? "bg-primary"
+                      : "dark:bg-accent bg-border",
                   )}
                 />
               )}
@@ -177,8 +177,8 @@ export function UploadStepper({ currentStep = 1 }: UploadStepperProps) {
                   className={cn(
                     "text-center text-xs font-medium whitespace-nowrap",
                     step.status === "current" || step.status === "complete"
-                      ? "dark:text-foreground text-gray-900"
-                      : "dark:text-muted-foreground text-gray-500",
+                      ? "text-foreground"
+                      : "text-muted-foreground",
                   )}
                 >
                   {step.name}

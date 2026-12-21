@@ -1,4 +1,8 @@
 import { syncHingeSubscriptionEvents } from "./hinge-subscription-events";
+import {
+  fillUserIdentity,
+  identityFromHinge,
+} from "@/server/services/user-identity.service";
 import { hingeCsvUploadMetrics } from "@/lib/hinge/csv-activity";
 import { eq, inArray, or } from "drizzle-orm";
 import type {
@@ -6,6 +10,10 @@ import type {
   PromptEntry,
 } from "@/lib/interfaces/HingeDataJSON";
 import { withTransaction, db } from "@/server/db";
+import {
+  deleteBlurredCopies,
+  deleteMediaRowsInTx,
+} from "@/server/services/profile/blurred-photo.service";
 import {
   hingeProfileTable,
   userTable,
@@ -222,6 +230,7 @@ export async function createHingeProfile(data: {
     if (!profile) {
       throw new Error(`Failed to insert Hinge profile ${data.hingeId}.`);
     }
+    await fillUserIdentity(tx, profile.userId, identityFromHinge(profile));
     console.log(`   ✓ Profile inserted (${Date.now() - profileStart}ms)`);
 
     // Insert photos/media (respects consent - Media will be empty array if filtered)
@@ -475,6 +484,7 @@ export async function updateHingeProfile(data: {
   // 5. Execute transaction to update all data
   const txStart = Date.now();
   console.log(`\n💾 [5/5] Starting database transaction...`);
+  const orphanedCopies: string[] = [];
   const profile = await withTransaction(async (tx) => {
     await lockTransientUploadForMutationInTx(tx, data.transientUpload);
     await lockHingeProviderMutationsInTx(tx);
@@ -557,9 +567,11 @@ export async function updateHingeProfile(data: {
     await tx
       .delete(hingeInteractionTable)
       .where(eq(hingeInteractionTable.hingeProfileId, data.hingeId));
-    await tx
-      .delete(mediaTable)
-      .where(eq(mediaTable.hingeProfileId, data.hingeId));
+    await deleteMediaRowsInTx(
+      tx,
+      eq(mediaTable.hingeProfileId, data.hingeId),
+      orphanedCopies,
+    );
     await tx
       .delete(profileMetaTable)
       .where(eq(profileMetaTable.hingeProfileId, data.hingeId));
@@ -716,6 +728,7 @@ export async function updateHingeProfile(data: {
     );
     return profile;
   });
+  await deleteBlurredCopies(orphanedCopies);
   await cleanupCommittedTransientUpload(data.transientUpload?.id);
 
   console.log(`\n✅ Transaction completed in ${Date.now() - txStart}ms`);

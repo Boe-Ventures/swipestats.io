@@ -164,6 +164,73 @@ describe("reconcileTinderMatches", () => {
     expect(result.messagesToInsert).toHaveLength(1);
     expect(result.matchesToUpdate[0]?.metrics.totalMessageCount).toBe(2);
   });
+
+  test("follows a conversation Tinder relabelled, never a reused label", () => {
+    // The 2025 conversation was "Match 7" before and is "Match 2" now; the old
+    // "Match 2" is an unrelated 2016 conversation.
+    const relabelled = newMatch("generated-relabelled", "Match 2");
+    const unrelatedReuse = newMatch("generated-reuse", "Match 7");
+    const result = reconcileTinderMatches(
+      [
+        {
+          id: "saved-2016",
+          tinderMatchId: "Match 2",
+          order: 0,
+          messages: [
+            existingMessage({
+              id: "saved-2016-message",
+              matchId: "saved-2016",
+              at: "2016-05-01T00:00:00.000Z",
+              content: "old conversation",
+            }),
+          ],
+        },
+        {
+          id: "saved-2025",
+          tinderMatchId: "Match 7",
+          order: 1,
+          messages: [
+            existingMessage({
+              id: "saved-2025-message",
+              matchId: "saved-2025",
+              at: "2025-04-01T00:00:00.000Z",
+              content: "already saved",
+            }),
+          ],
+        },
+      ],
+      [relabelled, unrelatedReuse],
+      [
+        newMessage({
+          id: "export-known",
+          matchId: relabelled.id,
+          at: "2025-04-01T00:00:00.000Z",
+          content: "already saved",
+        }),
+        newMessage({
+          id: "export-new",
+          matchId: relabelled.id,
+          at: "2025-04-02T00:00:00.000Z",
+          content: "new since last export",
+        }),
+        newMessage({
+          id: "export-other-person",
+          matchId: unrelatedReuse.id,
+          at: "2026-02-01T00:00:00.000Z",
+          content: "different person",
+        }),
+      ],
+    );
+
+    expect(result.messagesToInsert.map((m) => [m.id, m.matchId])).toEqual([
+      ["export-new", "saved-2025"],
+      ["export-other-person", "generated-reuse"],
+    ]);
+    expect(result.matchesToInsert.map((m) => m.id)).toEqual([
+      "generated-reuse",
+    ]);
+    expect(result.matchesToUpdate.map((m) => m.id)).toEqual(["saved-2025"]);
+  });
 });
 describe("planTinderMediaReconciliation", () => {
   test("removes existing media when photo consent is withdrawn", () => {

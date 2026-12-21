@@ -3,7 +3,7 @@ import { z } from "zod";
 import { geolocation } from "@vercel/functions";
 import { headers } from "next/headers";
 
-import { eq, desc } from "drizzle-orm";
+import { and, desc, eq, isNotNull, or } from "drizzle-orm";
 import {
   userTable,
   tinderProfileTable,
@@ -11,9 +11,11 @@ import {
   rayaProfileTable,
   originalAnonymizedFileTable,
   attachmentTable,
+  mediaTable,
 } from "@/server/db/schema";
 import { protectedProcedure } from "../procedure";
 
+import { rayaPhotoUrl } from "@/lib/profile-compare/raya-photos";
 import { BlobService } from "@/server/services/blob.service";
 import { getContinentFromCountry } from "@/lib/utils/continent";
 import { withTransaction } from "@/server/db";
@@ -183,7 +185,7 @@ export const userRouter = {
     }
 
     // Resolve every user-owned blob before deleting the rows that reference it.
-    const [allFiles, attachments] = await Promise.all([
+    const [allFiles, attachments, blurredPhotos] = await Promise.all([
       ctx.db.query.originalAnonymizedFileTable.findMany({
         where: eq(originalAnonymizedFileTable.userId, userId),
         columns: { blobUrl: true },
@@ -192,6 +194,28 @@ export const userRouter = {
         where: eq(attachmentTable.uploadedBy, userId),
         columns: { url: true },
       }),
+      // Face-blurred photo copies we stored for the user's Tinder and Hinge
+      // profiles.
+      ctx.db
+        .select({ url: mediaTable.swipeRankAnonymizedUrl })
+        .from(mediaTable)
+        .leftJoin(
+          tinderProfileTable,
+          eq(tinderProfileTable.tinderId, mediaTable.tinderProfileId),
+        )
+        .leftJoin(
+          hingeProfileTable,
+          eq(hingeProfileTable.hingeId, mediaTable.hingeProfileId),
+        )
+        .where(
+          and(
+            or(
+              eq(tinderProfileTable.userId, userId),
+              eq(hingeProfileTable.userId, userId),
+            ),
+            isNotNull(mediaTable.swipeRankAnonymizedUrl),
+          ),
+        ),
     ]);
 
     // Delete all user's blobs from Vercel storage
@@ -200,7 +224,13 @@ export const userRouter = {
         ...allFiles
           .map((file) => file.blobUrl)
           .filter((url): url is string => url !== null),
-        ...attachments.map((attachment) => attachment.url),
+        ...blurredPhotos
+          .map((photo) => photo.url)
+          .filter((url): url is string => url !== null),
+        // Only the reference is ours to remove for photos hosted by Raya.
+        ...attachments
+          .map((attachment) => attachment.url)
+          .filter((url) => !rayaPhotoUrl.safeParse(url).success),
       ]),
     ];
     if (blobUrls.length > 0) {

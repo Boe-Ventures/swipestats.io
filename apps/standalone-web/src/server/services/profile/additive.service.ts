@@ -1,10 +1,18 @@
 import { and, eq, inArray, sql } from "drizzle-orm";
+import {
+  fillUserIdentity,
+  identityFromTinder,
+} from "@/server/services/user-identity.service";
 import { formatDistance } from "date-fns";
 
 import type { AnonymizedTinderDataJSON } from "@/lib/interfaces/TinderDataJSON";
 import { normalizeTinderUsageDateKey } from "@/lib/profile.utils";
 import { assertTinderProfileIdMatchesExport } from "@/lib/upload/tinder-profile-id";
 import { withTransaction, type TransactionClient } from "@/server/db";
+import {
+  deleteBlurredCopies,
+  deleteMediaRowsInTx,
+} from "@/server/services/profile/blurred-photo.service";
 import {
   aiOutputTable,
   jobTable,
@@ -523,6 +531,7 @@ export async function absorbProfileIntoNew(data: {
   ).toFixed(2);
   console.log(`   JSON size: ${jsonSizeMB} MB`);
 
+  const orphanedCopies: string[] = [];
   const profile = await withTransaction(async (tx) => {
     await lockTinderProviderMutationsInTx(tx);
     await lockTransientUploadForMutationInTx(tx, data.transientUpload);
@@ -673,6 +682,13 @@ export async function absorbProfileIntoNew(data: {
         daysInProfilePeriod: combinedDaysInPeriod,
       })
       .returning();
+    if (insertedProfile) {
+      await fillUserIdentity(
+        tx,
+        insertedProfile.userId,
+        identityFromTinder(insertedProfile),
+      );
+    }
     console.log(`   ✓ New profile inserted (${Date.now() - profileStart}ms)`);
 
     // 5. Transfer all data from old → new profile ID
@@ -716,9 +732,11 @@ export async function absorbProfileIntoNew(data: {
       data.consentPhotos ?? true,
     );
     if (mediaPlan.removeExisting) {
-      await tx
-        .delete(mediaTable)
-        .where(eq(mediaTable.tinderProfileId, data.oldTinderId));
+      await deleteMediaRowsInTx(
+        tx,
+        eq(mediaTable.tinderProfileId, data.oldTinderId),
+        orphanedCopies,
+      );
     } else {
       await tx
         .update(mediaTable)
@@ -872,6 +890,7 @@ export async function absorbProfileIntoNew(data: {
       usageDays: newUsage.length,
     };
   });
+  await deleteBlurredCopies(orphanedCopies);
 
   const totalTime = Date.now() - startTime;
   invalidatePublicSwipeRankCache();
@@ -956,6 +975,7 @@ export async function additiveUpdateProfile(data: {
     1024
   ).toFixed(2);
 
+  const orphanedCopies: string[] = [];
   const profile = await withTransaction(async (tx) => {
     await lockTinderProviderMutationsInTx(tx);
     await lockTransientUploadForMutationInTx(tx, data.transientUpload);
@@ -1048,11 +1068,11 @@ export async function additiveUpdateProfile(data: {
     const newPhotosInput = mediaPlan.rowsToInsert;
     let removedPhotoCount = 0;
     if (mediaPlan.removeExisting) {
-      const removedMedia = await tx
-        .delete(mediaTable)
-        .where(eq(mediaTable.tinderProfileId, data.tinderId))
-        .returning({ id: mediaTable.id });
-      removedPhotoCount = removedMedia.length;
+      removedPhotoCount = await deleteMediaRowsInTx(
+        tx,
+        eq(mediaTable.tinderProfileId, data.tinderId),
+        orphanedCopies,
+      );
     } else {
       if (newPhotosInput.length > 0) {
         await tx.insert(mediaTable).values(newPhotosInput);
@@ -1201,6 +1221,7 @@ export async function additiveUpdateProfile(data: {
         newPhotosInput.length === 0,
     };
   });
+  await deleteBlurredCopies(orphanedCopies);
 
   const totalTime = Date.now() - startTime;
   console.log(`\n✅ Additive update complete for ${data.tinderId}`);
@@ -1249,18 +1270,20 @@ function tinderMessageFingerprint(
   message: ExistingTinderMessage | MessageInsert,
 ): string {
   // REVIEW(provider assumption): Tinder supplies no stable message ID. We
-  // treat equal timestamp/content/type occurrences as the same outgoing
-  // message and retain multiplicity. `to` is deliberately excluded because it
-  // is a provider-local match reference that can be reindexed across exports,
-  // not message identity. Edited or deleted messages remain as historical rows
-  // because a later export may be a truncated view.
-  return JSON.stringify([
-    message.sentDate.getTime(),
-    message.contentRaw,
-    message.type ?? null,
-    message.gifUrl ?? null,
-    message.messageType,
-  ]);
+  // treat equal timestamp and raw content as the same outgoing message and
+  // retain multiplicity. Type and GIF fields are excluded: Tinder re-types
+  // messages between exports (seen in 2026 exports), and `to` is a
+  // provider-local match reference that can be reindexed. Edited or deleted
+  // messages remain as historical rows because a later export may be a
+  // truncated view.
+  return tinderConversationMessageKey(message);
+}
+
+/** Which conversation a message belongs to, across export vintages. */
+function tinderConversationMessageKey(
+  message: Pick<MessageInsert, "sentDate" | "contentRaw">,
+): string {
+  return JSON.stringify([message.sentDate.getTime(), message.contentRaw]);
 }
 
 /** Merge a newer Tinder export without dropping old or repeated messages. */
@@ -1290,15 +1313,63 @@ export function reconcileTinderMatches(
     newMessagesByMatchId.set(message.matchId, messages);
   }
 
-  const existingByTinderMatchId = new Map<string, ExistingTinderMatch>();
+  // REVIEW(provider assumption): Tinder's `match_id` is a "Match N" label that
+  // Tinder renumbers between exports and reuses across years, so it does not
+  // identify a conversation. A conversation is the saved match that already
+  // holds the most of its messages (same instant and raw text). Only a match
+  // with no messages, which has nothing to compare, falls back to its label.
+  const existingMatchIdsByMessage = new Map<string, string[]>();
+  for (const match of existingMatches) {
+    for (const message of match.messages) {
+      const key = tinderConversationMessageKey(message);
+      const ids = existingMatchIdsByMessage.get(key) ?? [];
+      ids.push(match.id);
+      existingMatchIdsByMessage.set(key, ids);
+    }
+  }
+  const existingById = new Map(existingMatches.map((m) => [m.id, m]));
+  const emptyExistingByLabel = new Map<string, ExistingTinderMatch>();
   for (const match of existingMatches) {
     if (
       match.tinderMatchId &&
-      !existingByTinderMatchId.has(match.tinderMatchId)
+      match.messages.length === 0 &&
+      !emptyExistingByLabel.has(match.tinderMatchId)
     ) {
-      existingByTinderMatchId.set(match.tinderMatchId, match);
+      emptyExistingByLabel.set(match.tinderMatchId, match);
     }
   }
+  const findExistingMatch = (
+    newMatch: MatchInsert,
+    messages: MessageInsert[],
+  ): ExistingTinderMatch | undefined => {
+    if (messages.length === 0) {
+      return newMatch.tinderMatchId
+        ? emptyExistingByLabel.get(newMatch.tinderMatchId)
+        : undefined;
+    }
+    const votes = new Map<string, number>();
+    for (const message of messages) {
+      for (const id of existingMatchIdsByMessage.get(
+        tinderConversationMessageKey(message),
+      ) ?? []) {
+        votes.set(id, (votes.get(id) ?? 0) + 1);
+      }
+    }
+    let best: ExistingTinderMatch | undefined;
+    let bestVotes = 0;
+    for (const [id, count] of votes) {
+      const candidate = existingById.get(id);
+      if (
+        candidate &&
+        (count > bestVotes ||
+          (count === bestVotes && best && candidate.order < best.order))
+      ) {
+        best = candidate;
+        bestVotes = count;
+      }
+    }
+    return best;
+  };
 
   const matchesToInsert: MatchInsert[] = [];
   const messagesToInsert: MessageInsert[] = [];
@@ -1320,10 +1391,8 @@ export function reconcileTinderMatches(
     ) + 1;
 
   for (const newMatch of newMatches) {
-    const existingMatch = newMatch.tinderMatchId
-      ? existingByTinderMatchId.get(newMatch.tinderMatchId)
-      : undefined;
     const matchMessages = newMessagesByMatchId.get(newMatch.id) ?? [];
+    const existingMatch = findExistingMatch(newMatch, matchMessages);
 
     if (!existingMatch) {
       // REVIEW(provider assumption): Tinder does not expose a match timestamp

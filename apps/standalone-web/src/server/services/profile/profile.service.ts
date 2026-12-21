@@ -1,4 +1,8 @@
 import { and, eq } from "drizzle-orm";
+import {
+  fillUserIdentity,
+  identityFromTinder,
+} from "@/server/services/user-identity.service";
 
 import type {
   AnonymizedTinderDataJSON,
@@ -6,6 +10,10 @@ import type {
 } from "@/lib/interfaces/TinderDataJSON";
 import { assertTinderProfileIdMatchesExport } from "@/lib/upload/tinder-profile-id";
 import { withTransaction, db } from "@/server/db";
+import {
+  deleteBlurredCopies,
+  deleteMediaRowsInTx,
+} from "@/server/services/profile/blurred-photo.service";
 import { insertedRow } from "@/server/db/returning";
 import {
   accountTable,
@@ -381,6 +389,7 @@ export async function createTinderProfile(data: {
     const profile = insertedRow(
       await tx.insert(tinderProfileTable).values(profileData).returning(),
     );
+    await fillUserIdentity(tx, profile.userId, identityFromTinder(profile));
     console.log(`   ✓ Profile inserted (${Date.now() - profileStart}ms)`);
 
     // Insert photos/media (respects consent - Photos will be empty array if filtered)
@@ -613,6 +622,7 @@ export async function replaceTinderProfileRevision(data: {
     data.tinderId,
   );
 
+  const orphanedCopies: string[] = [];
   const result = await withTransaction(async (tx) => {
     await lockTinderProviderMutationsInTx(tx);
     await lockTransientUploadForMutationInTx(tx, data.transientUpload);
@@ -717,9 +727,11 @@ export async function replaceTinderProfileRevision(data: {
     await tx
       .delete(tinderUsageTable)
       .where(eq(tinderUsageTable.tinderProfileId, data.tinderId));
-    await tx
-      .delete(mediaTable)
-      .where(eq(mediaTable.tinderProfileId, data.tinderId));
+    await deleteMediaRowsInTx(
+      tx,
+      eq(mediaTable.tinderProfileId, data.tinderId),
+      orphanedCopies,
+    );
     await tx
       .delete(profileMetaTable)
       .where(eq(profileMetaTable.tinderProfileId, data.tinderId));
@@ -791,6 +803,7 @@ export async function replaceTinderProfileRevision(data: {
     );
     return profile;
   });
+  await deleteBlurredCopies(orphanedCopies);
 
   return {
     profile: result,
@@ -812,6 +825,7 @@ export async function replaceTinderProfileRevision(data: {
 export async function resetTinderProfile(tinderId: string): Promise<void> {
   console.log(`\n🗑️  Resetting profile: ${tinderId}`);
 
+  const orphanedCopies: string[] = [];
   await withTransaction(async (tx) => {
     await lockTinderProviderMutationsInTx(tx);
     await lockTinderProfileUploadInTx(tx, tinderId);
@@ -824,7 +838,11 @@ export async function resetTinderProfile(tinderId: string): Promise<void> {
     await tx
       .delete(tinderUsageTable)
       .where(eq(tinderUsageTable.tinderProfileId, tinderId));
-    await tx.delete(mediaTable).where(eq(mediaTable.tinderProfileId, tinderId));
+    await deleteMediaRowsInTx(
+      tx,
+      eq(mediaTable.tinderProfileId, tinderId),
+      orphanedCopies,
+    );
     await tx
       .delete(profileMetaTable)
       .where(eq(profileMetaTable.tinderProfileId, tinderId));
@@ -835,6 +853,7 @@ export async function resetTinderProfile(tinderId: string): Promise<void> {
       .delete(tinderProfileTable)
       .where(eq(tinderProfileTable.tinderId, tinderId));
   });
+  await deleteBlurredCopies(orphanedCopies);
 
   invalidatePublicSwipeRankCache();
   console.log(`✅ Profile reset complete: ${tinderId}\n`);

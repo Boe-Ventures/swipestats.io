@@ -58,6 +58,12 @@ const config: NextConfig = {
     remotePatterns: [
       {
         protocol: "https",
+        hostname: "media.rayatheapp.com",
+        pathname: "/large/*",
+        search: "",
+      },
+      {
+        protocol: "https",
         hostname: "images.unsplash.com",
         pathname: "/**",
       },

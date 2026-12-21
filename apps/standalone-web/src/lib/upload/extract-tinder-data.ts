@@ -164,6 +164,10 @@ function sanitizeCountry(
   return undefined;
 }
 
+function isOwnMessage(message: { from: string }): boolean {
+  return message.from === "You";
+}
+
 /**
  * Build the exact public-blob contract from known analytical inputs.
  *
@@ -242,7 +246,10 @@ function createAnonymizedTinderData(
     },
     Messages: tinderJson.Messages.map((match) => ({
       match_id: match.match_id,
-      messages: match.messages.map((message) => ({
+      // REVIEW(provider assumption): exports from late 2026 also carry the
+      // match's messages, marked by a `from` other than "You". That text is
+      // the other person's, so only the uploader's own messages are kept.
+      messages: match.messages.filter(isOwnMessage).map((message) => ({
         to: message.to,
         message: message.message,
         sent_date: message.sent_date,

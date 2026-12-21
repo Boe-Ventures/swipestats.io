@@ -21,8 +21,8 @@ export function HingeEducationalContent() {
       </div>
 
       {/* How it works */}
-      <div className="dark:border-border dark:bg-card rounded-lg border border-gray-200 bg-white p-4 shadow-sm sm:p-6">
-        <h2 className="dark:text-foreground mb-4 text-lg font-semibold text-gray-900">
+      <div className="dark:bg-card border-border rounded-lg border bg-white p-4 shadow-sm sm:p-6">
+        <h2 className="text-foreground mb-4 text-lg font-semibold">
           How it works
         </h2>
 
@@ -33,10 +33,10 @@ export function HingeEducationalContent() {
               1
             </span>
             <div className="flex-1 space-y-0.5">
-              <p className="dark:text-foreground text-sm font-medium text-gray-900">
+              <p className="text-foreground text-sm font-medium">
                 Request your data from the Hinge app
               </p>
-              <p className="dark:text-muted-foreground text-xs text-gray-500">
+              <p className="text-muted-foreground text-xs">
                 Go to Settings → Account → Download My Data. You&apos;ll receive
                 it via email within 24-48 hours.
               </p>
@@ -49,10 +49,10 @@ export function HingeEducationalContent() {
               2
             </span>
             <div className="flex-1 space-y-0.5">
-              <p className="dark:text-foreground text-sm font-medium text-gray-900">
+              <p className="text-foreground text-sm font-medium">
                 Upload your file. We strip identifying info first
               </p>
-              <p className="dark:text-muted-foreground text-xs text-gray-500">
+              <p className="text-muted-foreground text-xs">
                 Your name, email, and phone are removed in your browser before
                 anything is sent to us
               </p>
@@ -65,10 +65,10 @@ export function HingeEducationalContent() {
               3
             </span>
             <div className="flex-1 space-y-0.5">
-              <p className="dark:text-foreground text-sm font-medium text-gray-900">
+              <p className="text-foreground text-sm font-medium">
                 Explore your insights
               </p>
-              <p className="dark:text-muted-foreground text-xs text-gray-500">
+              <p className="text-muted-foreground text-xs">
                 See your activity patterns, match rates, and how you compare to
                 others
               </p>
@@ -98,11 +98,11 @@ export function HingeEducationalContent() {
         </div>
 
         {/* Detailed instructions */}
-        <details className="dark:border-border mt-4 border-t border-gray-200 pt-3">
-          <summary className="dark:text-muted-foreground dark:hover:text-foreground cursor-pointer text-xs font-semibold text-gray-700 hover:text-gray-900">
+        <details className="border-border mt-4 border-t pt-3">
+          <summary className="text-muted-foreground hover:text-foreground cursor-pointer text-xs font-semibold">
             Step-by-step instructions for the Hinge app
           </summary>
-          <ol className="dark:text-muted-foreground mt-2 ml-4 list-decimal space-y-1 text-xs text-gray-600">
+          <ol className="text-muted-foreground mt-2 ml-4 list-decimal space-y-1 text-xs">
             <li>Sign in to the Hinge app</li>
             <li>Tap your Photo Icon on the far right of the navigation bar</li>
             <li>Tap Account Settings</li>

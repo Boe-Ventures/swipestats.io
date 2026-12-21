@@ -16,8 +16,8 @@ export function RayaEducationalContent() {
         </Button>
       </div>
 
-      <div className="dark:border-border dark:bg-card rounded-lg border border-gray-200 bg-white p-4 shadow-sm sm:p-6">
-        <h2 className="dark:text-foreground mb-4 text-lg font-semibold text-gray-900">
+      <div className="dark:bg-card border-border rounded-lg border bg-white p-4 shadow-sm sm:p-6">
+        <h2 className="text-foreground mb-4 text-lg font-semibold">
           How it works
         </h2>
         <ol className="space-y-4">
@@ -36,24 +36,20 @@ export function RayaEducationalContent() {
             ],
           ].map(([title, description], index) => (
             <li key={title} className="flex gap-3 sm:gap-4">
-              <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-gray-900 text-sm font-bold text-white sm:h-8 sm:w-8 sm:text-base">
+              <span className="bg-ink flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-sm font-bold text-white sm:h-8 sm:w-8 sm:text-base">
                 {index + 1}
               </span>
               <div className="flex-1 space-y-0.5">
-                <p className="dark:text-foreground text-sm font-medium text-gray-900">
-                  {title}
-                </p>
-                <p className="dark:text-muted-foreground text-xs text-gray-500">
-                  {description}
-                </p>
+                <p className="text-foreground text-sm font-medium">{title}</p>
+                <p className="text-muted-foreground text-xs">{description}</p>
               </div>
             </li>
           ))}
         </ol>
 
-        <div className="dark:bg-muted mt-4 flex items-start gap-2 rounded-md bg-gray-100 p-3">
-          <ShieldCheck className="dark:text-foreground h-5 w-5 shrink-0 text-gray-900" />
-          <p className="dark:text-muted-foreground text-xs text-gray-700">
+        <div className="bg-muted mt-4 flex items-start gap-2 rounded-md p-3">
+          <ShieldCheck className="text-foreground h-5 w-5 shrink-0" />
+          <p className="text-muted-foreground text-xs">
             <strong>Format-aware privacy:</strong> Raya does not include
             conversation IDs or received messages in this export. SwipeStats
             keeps only daily sent-message counts and never uploads message

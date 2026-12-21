@@ -88,8 +88,9 @@ const tinderMaximumAgePreferenceSchema = z.union([
 
 // REVIEW(provider assumption): Tinder's exported `to` field is a zero-based,
 // provider-local match reference, not a message-direction flag. Historical
-// rows reach well beyond 1 and are constant within a thread. The surrounding
-// Messages collection contains uploader-authored messages (`from: "You"`).
+// rows reach well beyond 1 and are constant within a thread. Late-2026
+// exports also include the match's messages; extraction keeps only
+// `from: "You"`.
 const tinderMatchReferenceSchema = z
   .number()
   .int()
