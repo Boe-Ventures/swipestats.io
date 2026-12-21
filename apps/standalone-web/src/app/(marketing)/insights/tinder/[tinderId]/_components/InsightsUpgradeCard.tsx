@@ -109,7 +109,7 @@ export function InsightsUpgradeCard() {
                 <h4 className="flex-none text-sm font-semibold text-pink-600 dark:text-pink-400">
                   What&apos;s included
                 </h4>
-                <div className="h-px flex-auto bg-gray-200 dark:bg-gray-700" />
+                <div className="bg-border h-px flex-auto" />
               </div>
 
               <ul className="grid gap-3">
@@ -131,15 +131,15 @@ export function InsightsUpgradeCard() {
 
             {/* Right section - Pricing */}
             <div>
-              <div className="rounded-2xl bg-white/50 p-6 text-center shadow-sm backdrop-blur-sm dark:bg-gray-900/50">
+              <div className="bg-card/50 rounded-2xl p-6 text-center shadow-sm backdrop-blur-sm">
                 {/* Billing period toggle */}
-                <div className="mb-4 inline-flex rounded-lg bg-gray-200 p-1 dark:bg-gray-800">
+                <div className="bg-border mb-4 inline-flex rounded-lg p-1">
                   <button
                     onClick={() => setSelectedPeriod("monthly")}
                     className={cn(
                       "rounded-md px-3 py-1 text-xs font-medium transition-colors",
                       selectedPeriod === "monthly"
-                        ? "bg-white shadow-sm dark:bg-gray-700"
+                        ? "bg-card shadow-sm"
                         : "text-muted-foreground hover:text-foreground",
                     )}
                   >
@@ -150,7 +150,7 @@ export function InsightsUpgradeCard() {
                     className={cn(
                       "rounded-md px-3 py-1 text-xs font-medium transition-colors",
                       selectedPeriod === "lifetime"
-                        ? "bg-white shadow-sm dark:bg-gray-700"
+                        ? "bg-card shadow-sm"
                         : "text-muted-foreground hover:text-foreground",
                     )}
                   >

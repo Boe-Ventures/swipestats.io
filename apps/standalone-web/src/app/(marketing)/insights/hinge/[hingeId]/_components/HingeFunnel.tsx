@@ -2,19 +2,23 @@
 
 import { getWeMetStats } from "@/lib/types/hinge-profile";
 import { formatPercent } from "@/lib/hinge/insights-summary";
+import { readyRealConversationsCount } from "@/lib/real-conversations/contract";
+import { RealConversationsPrompt } from "../../../_shared/RealConversationsPrompt";
 import { useHingeInsights } from "../HingeInsightsProvider";
 import { HingeSection } from "./HingeInsightsSummary";
 
 const n = (v: number) => v.toLocaleString("en-US");
 
 export function HingeFunnel() {
-  const { profile, summary } = useHingeInsights();
+  const { profile, summary, meta, hingeId, isOwner } = useHingeInsights();
   if (!profile || !summary || summary.conversations === 0) return null;
 
   // Each step must be a subset of the one before it. Many matches start with
   // their like, so likes cannot head the chain; CSV-only exports have no
   // matches, so the chain then starts at conversations.
   const dates = getWeMetStats(profile).yes;
+  // The AI estimate of chats where the other person replied, once it is run.
+  const real = readyRealConversationsCount(meta);
   const fromMatches =
     summary.matches > 0 && summary.conversations <= summary.matches;
   const steps = [
@@ -32,6 +36,9 @@ export function HingeFunnel() {
       value: summary.conversations,
       color: "var(--data-sent)",
     },
+    ...(real !== null && real <= summary.conversations
+      ? [{ label: "Real, est.", value: real, color: "var(--data-received)" }]
+      : []),
     ...(dates > 0
       ? [{ label: "Dates", value: dates, color: "var(--data-event)" }]
       : []),
@@ -47,6 +54,8 @@ export function HingeFunnel() {
             ? `Of ${n(summary.matches)} matches, ${n(summary.conversations)} became a conversation`
             : `${n(summary.conversations)} conversations`}
           {dates > 0 ? ` and ${n(dates)} a date` : ""}.
+          {real !== null &&
+            ` About ${n(real)} look two-way, an AI estimate from your own messages.`}
         </>
       }
     >
@@ -83,6 +92,15 @@ export function HingeFunnel() {
           );
         })}
       </div>
+      {real === null && isOwner && meta && (
+        <RealConversationsPrompt
+          provider="HINGE"
+          profileId={hingeId}
+          status={meta.realConversationsStatus}
+          conversationsWithMessages={meta.conversationsWithMessages}
+          className="mt-4"
+        />
+      )}
     </HingeSection>
   );
 }

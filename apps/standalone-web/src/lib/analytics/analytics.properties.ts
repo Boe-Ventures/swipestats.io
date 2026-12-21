@@ -330,6 +330,12 @@ export const SERVER_EVENT_PROPERTIES: EventPropertyRegistry<ServerEventPropertie
       photoCount: { type: "number", required: true },
       promptCount: { type: "number", required: true },
     },
+    dating_life_roast_generated: {
+      comparisonId: { type: "string", required: true },
+      profileCount: { type: "number", required: true },
+      tone: { type: "enum", required: true, values: ROAST_TONE },
+      lens: { type: "string", required: true },
+    },
     roast_published: {
       columnId: { type: "string", required: true },
       shareKey: {

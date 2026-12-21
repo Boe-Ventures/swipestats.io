@@ -2,6 +2,7 @@
 
 import { FunnelAiDemo } from "./FunnelAiDemo";
 import { Skeleton } from "@/components/ui/skeleton";
+import { readyRealConversationsCount } from "@/lib/real-conversations/contract";
 import { useTheme } from "@/components/ui/theme";
 import { useDemoProfile } from "../InsightsShowcase";
 import {
@@ -19,7 +20,11 @@ function DemoFunnel() {
   return (
     <>
       <TinderInsightsFunnelSVG
-        globalMeta={{ ...meta, combinedSwipesTotal }}
+        globalMeta={{
+          ...meta,
+          combinedSwipesTotal,
+          realConversations: readyRealConversationsCount(meta),
+        }}
         customData={undefined}
         hasCustomData={false}
         variant="neutral"

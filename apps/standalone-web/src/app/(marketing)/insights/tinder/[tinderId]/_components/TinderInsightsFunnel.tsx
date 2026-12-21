@@ -16,17 +16,19 @@ import { Label } from "@/components/ui/label";
 import { toast } from "@/components/ui/toast";
 import { useTheme } from "@/components/ui/theme";
 import { useTinderProfile } from "../TinderProfileProvider";
+import { RealConversationsPrompt } from "../../../_shared/RealConversationsPrompt";
 import { useDomain } from "@/domain/react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { type FunnelVariant } from "./funnel-colors";
 import { TinderInsightsFunnelSVG } from "./TinderInsightsFunnelSVG";
+import { readyRealConversationsCount } from "@/lib/real-conversations/contract";
 
 export function TinderInsightsFunnel({
   variant = "neutral",
 }: {
   variant?: FunnelVariant;
 } = {}) {
-  const { profile, meta, tinderId, readonly } = useTinderProfile();
+  const { profile, meta, tinderId, readonly, isOwner } = useTinderProfile();
   const domain = useDomain();
   const { resolvedTheme } = useTheme();
 
@@ -96,6 +98,7 @@ export function TinderInsightsFunnel({
   const globalMeta = {
     ...meta,
     combinedSwipesTotal,
+    realConversations: readyRealConversationsCount(meta),
   };
 
   const customData = customDataQuery.data;
@@ -146,6 +149,22 @@ export function TinderInsightsFunnel({
             variant={variant}
             theme={resolvedTheme}
           />
+
+          {globalMeta.realConversations !== null ? (
+            <p className="text-muted-foreground mx-6 mt-4 text-center text-xs">
+              Exports include only the messages you sent. Real conversations are
+              matches where your messages suggest the other person replied,
+              estimated by AI from your own messages.
+            </p>
+          ) : isOwner ? (
+            <RealConversationsPrompt
+              provider="TINDER"
+              profileId={tinderId}
+              status={meta.realConversationsStatus}
+              conversationsWithMessages={meta.conversationsWithMessages}
+              className="mx-6 mt-4"
+            />
+          ) : null}
 
           {!hasCustomData && !readonly && (
             <div className="bg-muted/50 m-6 rounded-lg border border-dashed p-4">

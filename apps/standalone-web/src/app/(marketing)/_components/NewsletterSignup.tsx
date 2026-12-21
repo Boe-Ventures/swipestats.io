@@ -6,7 +6,7 @@ import { cn } from "@/components/ui/lib/utils";
 import type { NewsletterSource, TopicKey } from "@/lib/validators";
 import { useNewsletter } from "@/hooks/useNewsletter";
 
-/** Shared newsletter and waitlist form, including signed-in subscriptions. */
+/** Shared newsletter and waitlist form: an email field for everyone. */
 type SuccessState = { alreadySubscribed: boolean; email?: string };
 
 export type NewsletterSignupProps = {
@@ -20,15 +20,14 @@ export type NewsletterSignupProps = {
   groupClassName?: string;
   inputClassName?: string;
   buttonClassName?: string;
-  /** Button class for logged-in "real" users (button-only, no email field). */
-  realButtonClassName?: string;
+  /** Sizing of the box around the input (it holds the account-email hint). */
+  inputWrapClassName?: string;
   errorClassName?: string;
   /** Rendered under the form (e.g. a privacy line). */
   footer?: React.ReactNode;
 
   // copy
   buttonLabel?: string;
-  realButtonLabel?: string;
   loadingLabel?: string;
   placeholder?: string;
 
@@ -47,11 +46,10 @@ export function NewsletterSignup({
   groupClassName = "flex gap-x-4",
   inputClassName,
   buttonClassName,
-  realButtonClassName,
+  inputWrapClassName = "min-w-0 flex-[1_1_200px]",
   errorClassName = "mt-3 text-sm text-rose-300",
   footer,
   buttonLabel = "Notify me",
-  realButtonLabel,
   loadingLabel = "…",
   placeholder = "Enter your email",
   successClassName,
@@ -60,7 +58,7 @@ export function NewsletterSignup({
 }: NewsletterSignupProps) {
   const {
     subscribe,
-    userState,
+    accountEmail,
     isSubscribedToTopic,
     email: subscribedEmail,
     isLoading,
@@ -76,11 +74,11 @@ export function NewsletterSignup({
     if (subscribedEmail && !email) setEmail(subscribedEmail);
   }, [subscribedEmail, email]);
 
-  // The server can't see the session, so render the guest form until mounted
-  // to keep the first client render identical to the server's.
+  // The server can't see the session, so the account hint waits until
+  // mounted to keep the first client render identical to the server's.
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
-  const isRealUser = mounted && userState === "real";
+  const hintEmail = mounted && !email && !submitting ? accountEmail : undefined;
   const alreadySubscribed = !isLoading && isSubscribedToTopic(topic);
   const showSuccess = justSubscribed || alreadySubscribed;
 
@@ -104,7 +102,7 @@ export function NewsletterSignup({
     setError(null);
     try {
       await subscribe({
-        email: isRealUser ? undefined : email,
+        email,
         topic,
         source,
       });
@@ -123,34 +121,40 @@ export function NewsletterSignup({
   return (
     <form onSubmit={handleSubmit} className={formClassName}>
       <div className={groupClassName}>
-        {!isRealUser && (
+        {/* Always an email field: most signed-in sessions are guests with no
+            real address, so the form never assumes one. A registered user
+            gets a one-tap hint to use their account email. */}
+        <div className={cn("relative flex", inputWrapClassName)}>
           <input
             type="email"
-            required
+            required={!accountEmail}
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             placeholder={placeholder}
             aria-label="Email address"
             autoComplete="email"
             disabled={submitting}
-            className={inputClassName}
+            className={cn("w-full", inputClassName)}
           />
-        )}
+          {hintEmail && (
+            <button
+              type="button"
+              onClick={() => setEmail(hintEmail)}
+              className="absolute inset-y-0 right-2 my-auto h-7 max-w-[62%] truncate rounded-full bg-current/10 px-2.5 text-xs font-medium opacity-75 transition hover:opacity-100"
+            >
+              Use {hintEmail}
+            </button>
+          )}
+        </div>
         <button
           type="submit"
           disabled={submitting}
           className={cn(
-            isRealUser
-              ? (realButtonClassName ?? buttonClassName)
-              : buttonClassName,
+            buttonClassName,
             submitting && "cursor-wait opacity-60",
           )}
         >
-          {submitting
-            ? loadingLabel
-            : isRealUser
-              ? (realButtonLabel ?? buttonLabel)
-              : buttonLabel}
+          {submitting ? loadingLabel : buttonLabel}
         </button>
       </div>
       {footer}
@@ -167,28 +171,25 @@ export function ExportNewsletter({
   return (
     <div
       id={source === "design_system" ? undefined : "newsletter"}
-      className="flex scroll-mt-24 flex-col items-center justify-between gap-5 text-center lg:flex-row lg:text-left"
+      className="flex w-full max-w-[400px] scroll-mt-24 flex-col gap-3"
     >
-      <div>
-        <h3 className="text-lg font-semibold tracking-tight">
-          Waiting for your export?
-        </h3>
-        <p className="mt-1 text-[15px] text-balance text-(--ink-muted-foreground)">
-          We&apos;ll remind you to upload in 3 days, then send a data-backed
-          dating tip each week.
+      <div className="flex flex-col gap-1.5">
+        <p className="ss-label m-0">Newsletter</p>
+        <p className="text-ink-muted-foreground m-0 text-sm">
+          New research and one data-backed dating tip a week.
         </p>
       </div>
       <NewsletterSignup
         topic="newsletter-general"
         source={source}
-        buttonLabel="Remind me"
+        buttonLabel="Subscribe"
         placeholder="Your email"
-        formClassName="w-full max-w-[400px]"
-        groupClassName="flex justify-center gap-2 lg:justify-end"
-        inputClassName="h-11 min-w-0 flex-1 rounded-[10px] border border-white/20 bg-white/5 px-3 text-base text-white placeholder:text-white/60 focus:border-rose-500 focus:outline-none"
-        buttonClassName="h-11 flex-none rounded-[10px] bg-white px-4 text-sm font-semibold text-gray-950 transition hover:bg-gray-100"
-        errorClassName="mt-2 text-sm text-rose-300"
-        successClassName="flex items-center justify-center gap-2 text-sm text-white"
+        formClassName="w-full"
+        groupClassName="flex gap-2"
+        inputClassName="border-ink-border bg-ink-foreground/5 text-ink-foreground placeholder:text-ink-muted-foreground focus:border-primary h-11 min-w-0 flex-1 rounded-[10px] border px-3 text-base focus:outline-none"
+        buttonClassName="bg-ink-foreground text-ink hover:bg-ink-foreground/90 h-11 flex-none rounded-[10px] px-4 text-sm font-semibold transition"
+        errorClassName="mt-2 text-sm text-brand-700"
+        successClassName="text-ink-foreground flex items-center gap-2 text-sm"
         successLabel="You're subscribed to the SwipeStats newsletter."
       />
     </div>

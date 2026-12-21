@@ -10,7 +10,7 @@ import { Prose } from "@/components/mdx/Prose";
 import { cn } from "@/components/ui/lib/utils";
 import { posts } from "@velite";
 import { ArticleRail } from "../_components/ArticleRail";
-import { BlogFooterCta } from "../_components/BlogFooterCta";
+import { UploadCtaBand } from "@/app/(marketing)/_components/UploadCtaBand";
 import { PostCard, formatPostDate, toCardData } from "../_components/post-card";
 
 export const dynamic = "force-static";
@@ -299,7 +299,13 @@ export default async function BlogPostPage({
         </div>
       </section>
 
-      <BlogFooterCta />
+      <UploadCtaBand
+        className="pt-6"
+        label="Free · about a minute"
+        title="That was everyone else. Now it's you."
+        medium="blog_footer_cta"
+        campaign="blog_conversion"
+      />
       <div className="pb-28" />
     </div>
   );

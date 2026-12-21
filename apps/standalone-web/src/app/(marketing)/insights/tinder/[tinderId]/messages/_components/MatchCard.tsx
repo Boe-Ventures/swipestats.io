@@ -16,10 +16,10 @@ import {
   MessageSquare,
   Image as ImageIcon,
   Smile,
-  Loader2,
 } from "lucide-react";
 import { format } from "date-fns";
 import { MessageThread } from "./MessageThread";
+import { Spinner } from "@/components/ui/spinner";
 
 interface MatchCardProps {
   match: Match;
@@ -132,7 +132,7 @@ export function MatchCard({ match }: MatchCardProps) {
         <CardContent className="border-t pt-6">
           {messagesQuery.isLoading ? (
             <div className="flex items-center justify-center py-8">
-              <Loader2 className="text-muted-foreground h-6 w-6 animate-spin" />
+              <Spinner className="text-muted-foreground h-6 w-6" />
             </div>
           ) : messages.length > 0 ? (
             <MessageThread messages={messages} />

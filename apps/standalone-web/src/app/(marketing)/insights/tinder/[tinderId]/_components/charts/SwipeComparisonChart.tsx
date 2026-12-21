@@ -43,6 +43,7 @@ import {
   getProfileColor,
   getProfileLabel,
 } from "../../compare/utils/profileColors";
+import { Spinner } from "@/components/ui/spinner";
 
 // Semantic color palette for metrics
 const METRIC_COLORS = {
@@ -394,7 +395,7 @@ export function SwipeComparisonChart() {
                   className="flex items-center gap-2 rounded-full border-2 border-dashed px-4 py-2 text-sm font-medium opacity-60"
                   style={{ borderColor: color }}
                 >
-                  <div className="h-3 w-3 animate-spin rounded-full border-2 border-current border-t-transparent" />
+                  <Spinner className="size-3" />
                   <span>{label}</span>
                   <span className="text-muted-foreground text-xs">
                     Loading...

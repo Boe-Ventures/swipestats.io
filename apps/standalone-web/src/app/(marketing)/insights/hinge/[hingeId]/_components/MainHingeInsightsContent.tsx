@@ -1,5 +1,6 @@
 "use client";
 
+import { InsightsChatTrigger } from "@/components/assistant/InsightsChatShell";
 import { Users } from "lucide-react";
 import { ButtonLink } from "@/components/ui/button";
 import { ShareButton } from "@/components/ShareButton";
@@ -24,7 +25,8 @@ export function MainHingeInsightsContent() {
   }
 
   const actions = (
-    <div className="flex gap-2">
+    <div className="flex flex-wrap gap-2">
+      <InsightsChatTrigger />
       <ShareButton
         title="My Hinge Stats"
         text="Check out my Hinge analytics!"

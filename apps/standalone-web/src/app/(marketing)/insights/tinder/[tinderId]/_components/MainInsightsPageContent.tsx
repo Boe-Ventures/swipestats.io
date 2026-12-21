@@ -1,5 +1,7 @@
 "use client";
 
+import { InsightsChatTrigger } from "@/components/assistant/InsightsChatShell";
+
 import { Users } from "lucide-react";
 import { ButtonLink } from "@/components/ui/button";
 import { useTinderProfile } from "../TinderProfileProvider";
@@ -31,7 +33,8 @@ export function MainInsightsPageContent() {
   }
 
   const actions = (
-    <div className="flex gap-2">
+    <div className="flex flex-wrap gap-2">
+      <InsightsChatTrigger />
       <ShareButton
         title="My SwipeStats"
         text="Check out my Tinder analytics!"

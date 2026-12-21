@@ -219,9 +219,9 @@ export function SwipeRankCard() {
 
       <CardContent className="space-y-5 p-6">
         <div className="grid gap-4 lg:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)]">
-          <div className="rounded-xl bg-slate-950 p-5 text-white">
+          <div className="bg-ink rounded-xl p-5 text-white">
             <div className="flex items-center justify-between gap-3">
-              <p className="text-sm font-medium text-slate-300">
+              <p className="text-muted-foreground/50 text-sm font-medium">
                 {formatSwipeRankPeriodLabel(selected.period)} match yield
               </p>
               <Badge
@@ -243,11 +243,11 @@ export function SwipeRankCard() {
             <p className="mt-5 text-5xl font-bold tracking-tight tabular-nums">
               {formatMatchYield(selected.matchRate)}
             </p>
-            <p className="mt-3 text-sm text-slate-300">
+            <p className="text-muted-foreground/50 mt-3 text-sm">
               {selected.matchRateNumerator.toLocaleString()} matches /{" "}
               {selected.matchRateDenominator.toLocaleString()} right swipes
             </p>
-            <p className="dark:text-muted-foreground mt-1 text-xs text-slate-400">
+            <p className="dark:text-muted-foreground text-muted-foreground/70 mt-1 text-xs">
               {selected.activeDays.toLocaleString()} active days ·{" "}
               {selected.observedDays.toLocaleString()} observed days
             </p>
@@ -290,7 +290,7 @@ export function SwipeRankCard() {
                 days.
               </p>
               <div className="mt-4 grid gap-3 sm:grid-cols-2">
-                <div className="dark:bg-background rounded-lg bg-slate-50 p-3 text-sm">
+                <div className="dark:bg-background bg-muted rounded-lg p-3 text-sm">
                   <span className="font-semibold tabular-nums">
                     {selected.matchRateDenominator.toLocaleString()}
                   </span>{" "}
@@ -298,7 +298,7 @@ export function SwipeRankCard() {
                   {selected.eligibility.minimumRateDenominator.toLocaleString()}{" "}
                   right swipes
                 </div>
-                <div className="dark:bg-background rounded-lg bg-slate-50 p-3 text-sm">
+                <div className="dark:bg-background bg-muted rounded-lg p-3 text-sm">
                   <span className="font-semibold tabular-nums">
                     {selected.activeDays.toLocaleString()}
                   </span>{" "}

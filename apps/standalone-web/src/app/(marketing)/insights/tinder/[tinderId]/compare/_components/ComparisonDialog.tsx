@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useMemo } from "react";
-import { Plus, Loader2, Heart, Sparkles, Crown, BarChart3 } from "lucide-react";
+import { Plus, Heart, Sparkles, Crown, BarChart3 } from "lucide-react";
 
 import { SimpleDialog } from "@/components/ui/dialog";
 import { Button, ButtonLink } from "@/components/ui/button";
@@ -17,6 +17,7 @@ import {
   isDemoProfile,
   getDemoProfileLabel,
 } from "@/lib/constants/demoProfiles";
+import { Spinner } from "@/components/ui/spinner";
 
 export function ComparisonDialog() {
   const [open, setOpen] = useState(false);
@@ -102,7 +103,7 @@ export function ComparisonDialog() {
         <div className="flex items-center justify-center py-16">
           <div className="flex flex-col items-center gap-4">
             <div className="relative">
-              <Loader2 className="text-primary h-12 w-12 animate-spin" />
+              <Spinner className="text-primary h-12 w-12" />
               <Sparkles className="text-primary/40 absolute top-1/2 left-1/2 h-6 w-6 -translate-x-1/2 -translate-y-1/2 animate-pulse" />
             </div>
             <p className="text-muted-foreground text-sm font-medium">

@@ -258,7 +258,7 @@ function Faq() {
       className="border-border border-t pt-24 pb-28 max-[720px]:py-16"
     >
       <div className="ss-wrap flex flex-wrap gap-x-24 gap-y-12">
-        <div className="flex max-w-[380px] flex-[1_1_300px] flex-col gap-5">
+        <div className="flex max-w-[380px] flex-[1_1_300px] flex-col gap-5 self-start lg:sticky lg:top-28">
           <p className="ss-label ss-label-rose">FAQ</p>
           <h2 className="ss-title">Requesting your data, explained.</h2>
         </div>

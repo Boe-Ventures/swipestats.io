@@ -62,14 +62,14 @@ export default async function RayaInsightsPage({
       <div className="mx-auto max-w-6xl px-4 py-10 sm:px-6 lg:px-8">
         <header className="flex flex-wrap items-end justify-between gap-5">
           <div>
-            <div className="dark:text-muted-foreground flex items-center gap-2 font-mono text-xs tracking-wider text-gray-500 uppercase">
-              <span className="inline-block h-2 w-2 rounded-full bg-gray-950 dark:bg-gray-100" />
+            <div className="text-muted-foreground flex items-center gap-2 font-mono text-xs tracking-wider uppercase">
+              <span className="bg-ink inline-block h-2 w-2 rounded-full" />
               Raya data
             </div>
-            <h1 className="dark:text-foreground mt-2 text-4xl font-bold tracking-tight text-gray-950 sm:text-5xl">
+            <h1 className="text-foreground mt-2 text-4xl font-bold tracking-tight sm:text-5xl">
               Your Raya activity
             </h1>
-            <p className="dark:text-muted-foreground mt-3 text-gray-600">
+            <p className="text-muted-foreground mt-3">
               {format(profile.firstDayOnApp, "MMM d, yyyy")} –{" "}
               {format(profile.lastDayOnApp, "MMM d, yyyy")} ·{" "}
               {profile.daysInProfilePeriod.toLocaleString()} days
@@ -107,21 +107,21 @@ export default async function RayaInsightsPage({
           />
         </section>
 
-        <section className="dark:border-border dark:bg-card mt-6 rounded-2xl border border-gray-200 bg-white p-5 shadow-sm sm:p-7">
+        <section className="dark:bg-card border-border mt-6 rounded-2xl border bg-white p-5 shadow-sm sm:p-7">
           <div className="flex flex-wrap items-end justify-between gap-3">
             <div>
-              <h2 className="dark:text-foreground text-xl font-semibold text-gray-950">
+              <h2 className="text-foreground text-xl font-semibold">
                 Monthly activity
               </h2>
-              <p className="dark:text-muted-foreground mt-1 text-sm text-gray-500">
+              <p className="text-muted-foreground mt-1 text-sm">
                 Likes and passes are sourced from social activity; matched
                 outcomes come from Raya&apos;s match-state export.
               </p>
             </div>
-            <div className="dark:text-muted-foreground flex gap-4 text-xs text-gray-500">
-              <Legend color="bg-gray-950 dark:bg-gray-100" label="Likes" />
-              <Legend color="bg-gray-300" label="Passes" />
-              <Legend color="bg-rose-500" label="Matches" />
+            <div className="text-muted-foreground flex gap-4 text-xs">
+              <Legend color="bg-ink" label="Likes" />
+              <Legend color="bg-border" label="Passes" />
+              <Legend color="bg-primary" label="Matches" />
             </div>
           </div>
 
@@ -133,10 +133,8 @@ export default async function RayaInsightsPage({
         </section>
 
         <section className="mt-6 grid gap-4 lg:grid-cols-2">
-          <div className="dark:border-border dark:bg-card rounded-2xl border border-gray-200 bg-white p-6 shadow-sm">
-            <h2 className="dark:text-foreground font-semibold text-gray-950">
-              Profile context
-            </h2>
+          <div className="dark:bg-card border-border rounded-2xl border bg-white p-6 shadow-sm">
+            <h2 className="text-foreground font-semibold">Profile context</h2>
             <dl className="mt-4 grid grid-cols-2 gap-4 text-sm">
               <ProfileFact label="Gender" value={profile.genderStr} />
               <ProfileFact
@@ -158,9 +156,9 @@ export default async function RayaInsightsPage({
             </dl>
           </div>
 
-          <div className="rounded-2xl border border-gray-800 bg-gray-950 p-6 text-white shadow-sm">
+          <div className="bg-ink rounded-2xl border border-gray-800 p-6 text-white shadow-sm">
             <h2 className="font-semibold">What this export cannot tell us</h2>
-            <p className="mt-3 text-sm leading-6 text-gray-300">
+            <p className="text-muted-foreground/50 mt-3 text-sm leading-6">
               Raya supplies sent messages without recipient or conversation
               identifiers. SwipeStats therefore does not guess at conversations,
               replies, ghosting, or response rates. Location coordinates and all
@@ -213,19 +211,15 @@ function MetricCard({
   detail: string;
 }) {
   return (
-    <div className="dark:border-border dark:bg-card rounded-2xl border border-gray-200 bg-white p-5 shadow-sm">
-      <div className="dark:bg-muted dark:text-foreground flex h-9 w-9 items-center justify-center rounded-lg bg-gray-100 text-gray-900 [&_svg]:h-4 [&_svg]:w-4">
+    <div className="dark:bg-card border-border rounded-2xl border bg-white p-5 shadow-sm">
+      <div className="bg-muted text-foreground flex h-9 w-9 items-center justify-center rounded-lg [&_svg]:h-4 [&_svg]:w-4">
         {icon}
       </div>
-      <p className="dark:text-foreground mt-5 text-3xl font-semibold tracking-tight text-gray-950">
+      <p className="text-foreground mt-5 text-3xl font-semibold tracking-tight">
         {value.toLocaleString()}
       </p>
-      <p className="dark:text-foreground mt-1 text-sm font-medium text-gray-800">
-        {label}
-      </p>
-      <p className="dark:text-muted-foreground mt-1 text-xs text-gray-500">
-        {detail}
-      </p>
+      <p className="text-foreground mt-1 text-sm font-medium">{label}</p>
+      <p className="text-muted-foreground mt-1 text-xs">{detail}</p>
     </div>
   );
 }
@@ -237,17 +231,14 @@ function ActivityRow({ activity }: { activity: MonthlyActivity }) {
 
   return (
     <div className="grid items-center gap-2 sm:grid-cols-[90px_1fr_210px] sm:gap-4">
-      <p className="dark:text-muted-foreground font-mono text-xs text-gray-600">
+      <p className="text-muted-foreground font-mono text-xs">
         {format(new Date(`${activity.month}-01T00:00:00Z`), "MMM yyyy")}
       </p>
-      <div className="dark:bg-muted flex h-3 overflow-hidden rounded-full bg-gray-100">
-        <div
-          className="bg-gray-950 dark:bg-gray-100"
-          style={{ width: `${likeWidth}%` }}
-        />
-        <div className="bg-gray-300" style={{ width: `${passWidth}%` }} />
+      <div className="bg-muted flex h-3 overflow-hidden rounded-full">
+        <div className="bg-ink" style={{ width: `${likeWidth}%` }} />
+        <div className="bg-border" style={{ width: `${passWidth}%` }} />
       </div>
-      <p className="dark:text-muted-foreground text-xs text-gray-500 sm:text-right">
+      <p className="text-muted-foreground text-xs sm:text-right">
         {total.toLocaleString()} swipes · {activity.matches} matches ·{" "}
         {activity.messagesSent} messages
       </p>
@@ -266,10 +257,8 @@ function Legend({ color, label }: { color: string; label: string }) {
 function ProfileFact({ label, value }: { label: string; value: string }) {
   return (
     <div>
-      <dt className="dark:text-muted-foreground text-xs text-gray-500">
-        {label}
-      </dt>
-      <dd className="dark:text-foreground mt-1 text-gray-900">{value}</dd>
+      <dt className="text-muted-foreground text-xs">{label}</dt>
+      <dd className="text-foreground mt-1">{value}</dd>
     </div>
   );
 }

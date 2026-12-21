@@ -93,6 +93,13 @@
   --sidebar-ring: var(--ring);
 }
 
+/* A dark band on a light page keeps the page's red, so its buttons match the
+   header instead of turning dark mode's pink. */
+.light .dark.ss-ink {
+  --primary: oklch(0.586 0.253 17.585); /* rose-600 */
+  --primary-foreground: oklch(1 0 0);
+}
+
 @theme inline {
   --text-2xs: 0.6875rem;
   --text-2xs--line-height: 1rem;
@@ -268,11 +275,44 @@
     text-decoration: underline;
     text-underline-offset: 4px;
   }
+  /* The footer waits under the page and is uncovered as main scrolls
+     away. Only where the whole footer fits on screen, or its top would
+     never show. */
+  .ss-footer-reveal {
+    position: relative;
+  }
+  @media (min-width: 1024px) and (min-height: 780px) {
+    .ss-footer-reveal {
+      position: sticky;
+      bottom: 0;
+      z-index: 0;
+    }
+  }
+  /* FAQ answers slide open where the browser can size to auto; elsewhere
+     they open at once. */
+  .ss-faq {
+    interpolate-size: allow-keywords;
+  }
+  .ss-faq details::details-content {
+    block-size: 0;
+    overflow: clip;
+    transition:
+      block-size 0.3s ease,
+      content-visibility 0.3s allow-discrete;
+  }
+  .ss-faq details[open]::details-content {
+    block-size: auto;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .ss-faq details::details-content {
+      transition: none;
+    }
+  }
   .ss-ink {
     background: var(--ink);
     color: var(--ink-foreground);
   }
-  .ss-ink .ss-label,
+  .ss-ink .ss-label:not(.ss-label-rose),
   .ss-ink .ss-body,
   .ss-ink .ss-lede {
     color: var(--ink-muted-foreground);

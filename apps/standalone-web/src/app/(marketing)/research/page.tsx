@@ -5,6 +5,7 @@ import { GridBg, marketingButton } from "../_components/marketing-ui";
 import { FaqList } from "../_components/FaqList";
 import { InsightsShowcase } from "../InsightsShowcase";
 import { PublishedWorkGrid } from "./PublishedWork";
+import { DataPaths } from "../_components/DataPaths";
 import { ResearchFinalCta } from "./ResearchFinalCta";
 import { ResearchPricingSection } from "./ResearchPricingSection";
 import { SAMPLE_DOWNLOAD } from "./sample";
@@ -430,7 +431,7 @@ function Faq() {
       className="border-border scroll-mt-20 border-t pt-24 pb-28 max-[720px]:py-16"
     >
       <div className="ss-wrap flex flex-wrap gap-x-24 gap-y-12">
-        <div className="flex max-w-[380px] min-w-0 flex-[1_1_300px] flex-col gap-5">
+        <div className="flex max-w-[380px] min-w-0 flex-[1_1_300px] flex-col gap-5 self-start lg:sticky lg:top-28">
           <p className="ss-label ss-label-rose">FAQ</p>
           <h2 className="ss-title">Questions, answered.</h2>
           <p className="ss-body">
@@ -459,6 +460,7 @@ export default function ResearchPage() {
       <Demo />
       <UseCases />
       <ResearchPricingSection />
+      <DataPaths current="research" />
       <Faq />
       <ResearchFinalCta />
     </>

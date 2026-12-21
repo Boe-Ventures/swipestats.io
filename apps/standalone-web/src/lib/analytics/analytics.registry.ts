@@ -214,6 +214,11 @@ export const SERVER_EVENT_REGISTRY = {
     description: "Profile roast generated for a comparison column.",
     status: "live",
   },
+  dating_life_roast_generated: {
+    category: "Roast (Profile)",
+    description: "Roast across every profile in a comparison generated.",
+    status: "live",
+  },
   roast_published: {
     category: "Roast (Profile)",
     description: "Profile roast made public for the share page.",

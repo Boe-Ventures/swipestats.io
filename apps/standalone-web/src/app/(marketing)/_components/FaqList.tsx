@@ -1,9 +1,11 @@
+import { ChevronDown } from "lucide-react";
+
 import { cn } from "@/components/ui/lib/utils";
 
 /**
- * Golden FAQ accordion - native <details> with a plus→× chevron. Shared
- * across marketing pages (golden home; extract target for research / how-to,
- * which currently inline the same markup).
+ * The marketing FAQ: each question a rounded card that lightens when open.
+ * Native <details>, so it works without JavaScript and search engines read
+ * every answer; `.ss-faq` animates the opening where the browser can.
  */
 export function FaqList({
   items,
@@ -15,30 +17,21 @@ export function FaqList({
   className?: string;
 }) {
   return (
-    <div
-      className={cn("dark:border-border border-t border-gray-200", className)}
-    >
+    <div className={cn("ss-faq flex flex-col gap-2", className)}>
       {items.map((item, i) => (
         <details
           key={item.q}
           open={openFirst && i === 0}
-          className="group dark:border-border border-b border-gray-200"
+          className="group bg-muted/55 open:bg-muted hover:bg-muted rounded-2xl transition-colors"
         >
-          <summary className="dark:text-foreground flex cursor-pointer list-none items-center justify-between gap-5 py-[22px] text-[16.5px] font-semibold text-gray-900 [&::-webkit-details-marker]:hidden">
+          <summary className="text-foreground flex cursor-pointer list-none items-center justify-between gap-5 px-6 py-5 text-[16.5px] font-semibold max-sm:px-5 [&::-webkit-details-marker]:hidden">
             {item.q}
-            <svg
-              className="h-[22px] w-[22px] flex-none text-rose-600 transition-transform group-open:rotate-45 dark:text-rose-400"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2.5"
-              strokeLinecap="round"
+            <ChevronDown
+              className="text-muted-foreground size-[18px] flex-none transition-transform duration-300 group-open:rotate-180"
               aria-hidden
-            >
-              <path d="M12 5v14M5 12h14" />
-            </svg>
+            />
           </summary>
-          <div className="dark:text-muted-foreground max-w-[760px] pb-6 text-[14.5px] leading-[1.7] text-gray-600">
+          <div className="text-muted-foreground max-w-[720px] px-6 pb-6 text-[15px] leading-[1.7] max-sm:px-5">
             {item.a}
           </div>
         </details>

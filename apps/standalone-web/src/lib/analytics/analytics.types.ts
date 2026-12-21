@@ -100,6 +100,7 @@ export type ServerAnalyticsEventName =
   // ─────────────────────────────────────────────────
   | "roast_generated" // Profile roast generated (vision AI, per column)
   | "roast_published" // Profile roast made public / shared
+  | "dating_life_roast_generated" // Roast across all profiles of a comparison
   | "stats_roast_generated" // Profile-level stats roast generated
   | "stats_roast_shared" // Stats roast made public / shared
 
@@ -402,6 +403,13 @@ export type ServerEventPropertiesDefinition = {
     tone: "helpful" | "mild" | "spicy";
     photoCount: number;
     promptCount: number;
+  };
+
+  dating_life_roast_generated: {
+    comparisonId: string;
+    profileCount: number;
+    tone: "helpful" | "mild" | "spicy";
+    lens: string;
   };
 
   roast_published: {

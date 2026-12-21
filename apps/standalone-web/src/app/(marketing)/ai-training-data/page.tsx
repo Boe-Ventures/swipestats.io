@@ -2,8 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowRight, Check, Download } from "lucide-react";
 
-import { cn } from "@/components/ui/lib/utils";
-import { CtaBand } from "../_components/CtaBand";
+import { CtaSplit } from "../_components/CtaSplit";
+import { DataPaths } from "../_components/DataPaths";
 import { FaqList } from "../_components/FaqList";
 import { marketingButton } from "../_components/marketing-ui";
 import { marketingOgImage } from "@/lib/og-images";
@@ -13,9 +13,9 @@ const CONTACT_HREF =
   "mailto:kris@swipestats.io?subject=AI%20training%20data%20inquiry";
 
 const ogImage = marketingOgImage({
-  title: "Real human interaction data for AI",
+  title: "Real dating behavior for AI",
   subtitle:
-    "Consent-based dating-app behavior and conversation data for training and evaluation.",
+    "One JSON line per person: profile, daily activity, computed metrics and redacted messages.",
   path: "/ai-training-data",
   screenshot: "/images/og/screenshots/research.jpg",
 });
@@ -23,7 +23,7 @@ const ogImage = marketingOgImage({
 export const metadata: Metadata = {
   title: "AI Training & Evaluation Data",
   description:
-    "Custom, consent-based dating-app datasets for conversational AI training, domain evaluation, social reasoning, and safety work.",
+    "Consent-based dating-app data for fine-tuning, evals and agents: one JSON line per person with profile, daily activity, computed metrics and redacted messages.",
   alternates: { canonical: "/ai-training-data" },
   openGraph: {
     title: "AI Training & Evaluation Data | SwipeStats",
@@ -50,7 +50,7 @@ export const metadata: Metadata = {
 
 /* ---------------------------------------------------------------- hero */
 
-/** Token colours for the JSONL card. The card is ink in both themes. */
+/** Token colours for the code cards. The cards are ink in both themes. */
 function K({ children }: { children: string }) {
   return (
     <span className="text-[oklch(0.78_0.12_13)]">&quot;{children}&quot;</span>
@@ -68,44 +68,51 @@ function C({ children }: { children: string }) {
 const recordFacts = [
   ["Source", "GDPR exports"],
   ["Format", "JSONL"],
-  ["PII", "Redacted"],
-  ["License", "Custom"],
+  ["Text", "Redacted"],
+  ["License", "AI use"],
 ];
 
-/** One conversation record, trimmed to the fields a model team scopes. */
+/** One person's record, trimmed for the card. Field names match the export. */
 function HeroRecordCard() {
   return (
     <div className="ss-ink min-w-0 flex-[1_1_440px] overflow-hidden rounded-[20px]">
       <div className="flex flex-wrap justify-between gap-x-4 gap-y-1 border-b border-(--ink-border) px-5 py-3.5">
         <span className="ss-mono text-[12px] text-(--ink-muted-foreground)">
-          custom-ai-dataset.jsonl
+          swipestats.jsonl
         </span>
         <span className="ss-mono text-[12px] text-(--ink-muted-foreground)">
-          approved fields · sample record
+          one line per person
         </span>
       </div>
       <pre className="ss-mono m-0 overflow-x-auto px-6 py-5 text-[13px] leading-[1.75] [tab-size:2]">
         {"{\n  "}
+        <K>type</K>: <V>&quot;profile&quot;</V>
+        {",\n  "}
         <K>profile</K>
         {": { "}
-        <K>ageAtUpload</K>: <V>27</V>, <K>country</K>: <V>&quot;NO&quot;</V>
+        <K>ageAtUpload</K>: <V>27</V>, <K>city</K>: <V>&quot;Oslo&quot;</V>
+        {", "}
+        <C>{"/* +35 */"}</C>
         {" },\n  "}
-        <K>conversation</K>
-        {": {\n    "}
-        <K>primaryLanguage</K>: <V>&quot;en&quot;</V>
-        {",\n    "}
-        <K>totalMessageCount</K>: <V>18</V>
-        {",\n    "}
-        <K>responseTimeMedianSeconds</K>: <V>420</V>
-        {",\n    "}
+        <K>meta</K>
+        {": { "}
+        <K>matchRate</K>: <V>0.12</V>, <K>ghostedCount</K>: <V>41</V>
+        {", "}
+        <C>{"/* +22 */"}</C>
+        {" },\n  "}
+        <K>usage</K>
+        {": [\n    { "}
+        <K>dateStampRaw</K>: <V>&quot;2024-03-02&quot;</V>, <K>swipeLikes</K>:{" "}
+        <V>13</V>, <K>matches</K>: <V>2</V>
+        {" },\n    "}
+        <C>{"/* one row per active day, often years */"}</C>
+        {"\n  ],\n  "}
         <K>messages</K>
-        {": [\n      { "}
-        <K>order</K>: <V>1</V>, <K>messageType</K>: <V>&quot;TEXT&quot;</V>
-        {",\n        "}
+        {": [\n    { "}
         <K>content</K>: <V>&quot;Hi [NAME], climbing at [PLACE]?&quot;</V>
-        {" },\n      "}
-        <C>{"/* +17 more, in order with timestamps */"}</C>
-        {"\n    ]\n  }\n}"}
+        {" },\n    "}
+        <C>{"/* in order, with timestamps */"}</C>
+        {"\n  ]\n}"}
       </pre>
       <dl className="m-0 grid grid-cols-2 gap-px border-t border-(--ink-border) bg-(--ink-border) sm:grid-cols-4">
         {recordFacts.map(([label, value]) => (
@@ -133,19 +140,20 @@ function Hero() {
             AI training &amp; evaluation data
           </p>
           <h1 className="ss-display text-[clamp(40px,4.6vw,64px)]">
-            Real human interaction data for models that need social context.
+            Real dating behavior, one JSON line per person.
           </h1>
           <p className="ss-lede">
-            Custom datasets built from consent-based dating-app exports, with
-            profile context, longitudinal behavior, conversation structure, and
-            approved redacted text.
+            Each line is one person&apos;s history on a dating app: their
+            profile, years of daily swipes and matches, computed conversation
+            metrics and their redacted messages. Load the file, give it to your
+            model, and let it work out what matters.
           </p>
           <div className="flex flex-wrap gap-3">
             <a
               href={CONTACT_HREF}
               className={marketingButton({ variant: "primary", size: "lg" })}
             >
-              Discuss your dataset
+              Get an AI license
               <ArrowRight className="h-4 w-4" aria-hidden />
             </a>
             <Link
@@ -154,12 +162,12 @@ function Hero() {
               className={marketingButton({ variant: "ghost", size: "lg" })}
             >
               <Download className="h-4 w-4" aria-hidden />
-              Download sample
+              Download the sample
             </Link>
           </div>
           <p className="ss-mono text-muted-foreground m-0 max-w-[560px] text-[12.5px] leading-5">
-            Model-training and evaluation rights are scoped through a custom
-            agreement. Field availability depends on the approved use case.
+            Training and evaluation need an AI license. The research tiers cover
+            analysis and publishing.
           </p>
         </div>
         <HeroRecordCard />
@@ -198,24 +206,24 @@ function Stats() {
 
 const useCases = [
   {
-    eyebrow: "Post-training",
-    title: "Adapt models to real social conversation",
-    body: "Use naturally occurring dialogue structure, message direction, timing, and language context to develop systems that handle human conversation with more nuance.",
+    eyebrow: "Fine-tuning",
+    title: "Teach a model how people actually date",
+    body: "Train a coach or assistant on real openers, reply timing and conversations that went somewhere, instead of what people say they do in surveys.",
   },
   {
-    eyebrow: "Evaluation",
-    title: "Build domain-specific tests",
-    body: "Create held-out evaluations for social reasoning, conversation continuity, ambiguous intent, and privacy-preserving behavior in a high-context domain.",
+    eyebrow: "Evals",
+    title: "Test against real outcomes",
+    body: "Hold out profiles and check your model: can it predict a match rate, spot a conversation about to die, or write an opener that gets a reply?",
   },
   {
-    eyebrow: "Trust & safety",
-    title: "Study sensitive interaction patterns",
-    body: "Develop approved datasets for moderation, redaction, and safety research with explicit provenance and a documented handling boundary.",
+    eyebrow: "Simulation",
+    title: "Seed synthetic users from real ones",
+    body: "Give simulated daters the swipe rhythm, pickiness and messaging habits of real people, so product tests behave like a real market.",
   },
   {
-    eyebrow: "Behavior modeling",
-    title: "Connect language to longitudinal context",
-    body: "Pair conversation structure with activity, match history, response timing, and profile context for richer modeling and analysis.",
+    eyebrow: "Agents",
+    title: "Put a person in the context window",
+    body: "A record is one person's structured history. Hand it to an agent and ask what is going on, or what they should change.",
   },
 ];
 
@@ -225,12 +233,12 @@ function UseCases() {
       <div className="ss-wrap flex flex-col gap-12">
         <div className="flex flex-wrap items-end justify-between gap-x-16 gap-y-6">
           <div className="flex max-w-[640px] flex-col gap-5">
-            <p className="ss-label ss-label-rose">Built for model teams</p>
-            <h2 className="ss-title">A domain dataset with real context.</h2>
+            <p className="ss-label ss-label-rose">What teams build</p>
+            <h2 className="ss-title">Behavior you can&apos;t scrape.</h2>
           </div>
           <p className="ss-body max-w-[440px]">
-            SwipeStats supports custom training and evaluation work where
-            conversational structure, provenance, and behavioral context matter.
+            Dating apps never publish this. Each record comes from a person who
+            requested their own data from the app and chose to share it.
           </p>
         </div>
         <div className="ss-cells grid-cols-1 sm:grid-cols-2 lg:grid-cols-4">
@@ -250,58 +258,56 @@ function UseCases() {
   );
 }
 
-/* ---------------------------------------------------------------- layers */
+/* ---------------------------------------------------------------- record */
 
 const layers = [
   {
-    title: "Profile context",
-    fields: "Age, geography, interests, preferences, and account history.",
-  },
-  {
-    title: "Longitudinal behavior",
+    key: "profile",
     fields:
-      "Daily usage, swipes, matches, activity windows, and response timing.",
+      "Age, gender, location, interests, education, job and the age and gender filters they searched with.",
   },
   {
-    title: "Conversation structure",
+    key: "meta",
     fields:
-      "Message order, direction, language, duration, and engagement metadata.",
+      "Computed totals and rates: likes, passes, matches, match rate, messages sent and received, response time, ghosting.",
   },
   {
-    title: "Approved text fields",
-    fields: "Redacted profile and message text where the engagement allows it.",
+    key: "usage[]",
+    fields:
+      "One row per active day: app opens, likes, passes, matches and messages, often across several years.",
+  },
+  {
+    key: "messages[]",
+    fields:
+      "The uploader's messages to each match, in order with timestamps. Names, numbers, handles and places are replaced with tags like [NAME].",
   },
 ];
 
-function Layers() {
+function Record() {
   return (
     <section className="py-28 max-[720px]:py-16">
       <div className="ss-wrap flex flex-wrap gap-x-24 gap-y-12">
         <div className="flex max-w-[420px] min-w-0 flex-[1_1_320px] flex-col gap-5">
-          <p className="ss-label ss-label-rose">Dataset layers</p>
-          <h2 className="ss-title">Scope the fields around the objective.</h2>
+          <p className="ss-label ss-label-rose">What&apos;s in a line</p>
+          <h2 className="ss-title">You get the whole record.</h2>
           <p className="ss-body">
-            Every delivery begins with a field review. The resulting schema
-            includes the minimum data required for the approved training or
-            evaluation workflow.
+            No field picking up front. Every line has the same four parts, so
+            you can stream the file straight into a training job or a prompt.
           </p>
           <Link href={SAMPLE_DOWNLOAD} target="_blank" className="ss-link">
-            Inspect the public sample →
+            Open the free sample →
           </Link>
         </div>
         <dl className="m-0 flex min-w-0 flex-[2_1_520px] flex-col">
-          {layers.map((layer, i) => (
+          {layers.map((layer) => (
             <div
-              key={layer.title}
+              key={layer.key}
               className="border-border flex flex-wrap items-baseline gap-x-6 gap-y-2 border-t py-[22px] last:border-b"
             >
-              <dt className="flex w-[260px] items-baseline gap-5 text-[17px] font-semibold tracking-[-0.01em]">
-                <span className="ss-mono text-primary text-[13px] font-normal">
-                  {String(i + 1).padStart(2, "0")}
-                </span>
-                {layer.title}
+              <dt className="ss-mono text-primary w-[160px] text-[15px]">
+                {layer.key}
               </dt>
-              <dd className="ss-body m-0 min-w-0 flex-[1_1_240px]">
+              <dd className="ss-body m-0 min-w-0 flex-[1_1_280px]">
                 {layer.fields}
               </dd>
             </div>
@@ -315,11 +321,10 @@ function Layers() {
 /* ---------------------------------------------------------------- governance */
 
 const safeguards = [
-  "Source data comes from user-submitted official dating-app exports",
-  "Pseudonymous identifiers replace platform and account identifiers",
-  "PII-redacted fields are used for standard text deliveries",
-  "Allowed model uses, retention, and redistribution are defined in writing",
-  "Dataset limitations and field coverage accompany the delivery",
+  "Every record starts as an official data export the person requested and uploaded",
+  "Platform and account IDs are replaced with hashed ones",
+  "Message text is redacted before export; photos, account links and original bios are left out",
+  "The license says which models you may train, how long you keep the data and who else may see it",
 ];
 
 function Governance() {
@@ -327,36 +332,29 @@ function Governance() {
     <section className="ss-ink dark py-28 max-[720px]:py-16">
       <div className="ss-wrap flex flex-wrap gap-x-24 gap-y-12">
         <div className="flex max-w-[480px] min-w-0 flex-[1_1_320px] flex-col gap-5">
-          <p className="ss-label ss-label-rose">Provenance &amp; governance</p>
+          <p className="ss-label ss-label-rose">Where it comes from</p>
           <h2 className="ss-title">
-            A documented boundary for sensitive human context.
+            Shared on purpose, cleaned before export.
           </h2>
           <p className="ss-body">
-            Dating conversations need a higher handling standard. We scope each
-            engagement around provenance, privacy controls, intended model use,
-            and delivery requirements.
+            Dating conversations are personal, so the rules are written down
+            before you get a file.
           </p>
         </div>
-        <div className="flex min-w-0 flex-[1_1_480px] flex-col gap-6">
-          <ul className="m-0 flex list-none flex-col p-0">
-            {safeguards.map((item) => (
-              <li
-                key={item}
-                className="flex gap-4 border-t border-(--ink-border) py-[18px] last:border-b"
-              >
-                <Check
-                  className="text-primary mt-1 size-[18px] flex-none"
-                  aria-hidden
-                />
-                <span className="text-[16px] leading-[26px]">{item}</span>
-              </li>
-            ))}
-          </ul>
-          <p className="ss-body text-[14px] leading-[22px]">
-            Final suitability, legal terms, and security requirements are
-            reviewed for each customer and intended model use.
-          </p>
-        </div>
+        <ul className="m-0 flex min-w-0 flex-[1_1_480px] list-none flex-col p-0">
+          {safeguards.map((item) => (
+            <li
+              key={item}
+              className="flex gap-4 border-t border-(--ink-border) py-[18px] last:border-b"
+            >
+              <Check
+                className="text-primary mt-1 size-[18px] flex-none"
+                aria-hidden
+              />
+              <span className="text-[16px] leading-[26px]">{item}</span>
+            </li>
+          ))}
+        </ul>
       </div>
     </section>
   );
@@ -366,20 +364,16 @@ function Governance() {
 
 const steps = [
   {
-    title: "Define the model objective",
-    body: "Share the intended training, evaluation, safety, or research workflow.",
+    title: "Try the sample",
+    body: "One free record with the same schema as the full export. Point your pipeline at it.",
   },
   {
-    title: "Review fields and coverage",
-    body: "We confirm available cohorts, languages, time ranges, text fields, and sample size.",
+    title: "Tell us what you're building",
+    body: "One email: the model, the use and roughly how much data. We reply with terms and a price.",
   },
   {
-    title: "Agree the data boundary",
-    body: "The license records permitted model uses, retention, security, and redistribution terms.",
-  },
-  {
-    title: "Receive a documented export",
-    body: "Delivery includes versioned JSONL, a schema guide, coverage notes, and citation metadata.",
+    title: "Get the full file",
+    body: "Versioned JSONL, a schema guide and a citation line. Newer data whenever you want a refresh.",
   },
 ];
 
@@ -388,14 +382,14 @@ function Process() {
     <section className="py-28 max-[720px]:py-16">
       <div className="ss-wrap flex flex-col gap-12">
         <div className="flex max-w-[720px] flex-col gap-5">
-          <p className="ss-label ss-label-rose">Custom delivery</p>
-          <h2 className="ss-title">From model objective to usable dataset.</h2>
+          <p className="ss-label ss-label-rose">How it works</p>
+          <h2 className="ss-title">From sample to training run.</h2>
         </div>
-        <div className="ss-cells grid-cols-1 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="ss-cells grid-cols-1 sm:grid-cols-3">
           {steps.map((step, i) => (
             <div
               key={step.title}
-              className="flex flex-col gap-4 p-8 max-sm:p-6 lg:min-h-60"
+              className="flex flex-col gap-4 p-8 max-sm:p-6 lg:min-h-56"
             >
               <p className="ss-mono text-primary m-0 text-[44px] font-medium">
                 {String(i + 1).padStart(2, "0")}
@@ -414,20 +408,24 @@ function Process() {
 
 const faqs = [
   {
-    q: "Can we use the data to train or fine-tune a model?",
-    a: "Potentially. AI training and evaluation are licensed through a custom agreement that names the approved model use, fields, retention period, and redistribution boundary.",
+    q: "Can we train or fine-tune a model on it?",
+    a: "Yes, with an AI license. The research tiers cover analysis and publishing; training, fine-tuning and evals need the AI license, which names the models, how long you keep the data and who else may see it.",
   },
   {
-    q: "Does the dataset include conversation text?",
-    a: "Conversation structure and derived metrics are broadly available. Redacted message text can be considered for approved custom engagements after a field and privacy review.",
+    q: "Do we have to choose fields?",
+    a: "No. You get the whole record for every person. If you would rather leave something out, tell us and we will drop it from your export.",
   },
   {
-    q: "Does a delivery contain raw personal information?",
-    a: "Standard text deliveries use redacted fields and pseudonymous identifiers. The final schema and handling requirements are documented before delivery.",
+    q: "Is there message text?",
+    a: "Yes: the uploader's messages to each match, in order with timestamps. Names, phone numbers, social handles and places are replaced with tags like [NAME] before export.",
   },
   {
-    q: "Can we request a particular cohort or language?",
-    a: "Yes, subject to coverage and privacy thresholds. We inventory the requested slice before confirming a dataset size or delivery date.",
+    q: "What personal information is left out?",
+    a: "Photos, account links and original bios are excluded, and platform and account IDs are replaced with hashed ones.",
+  },
+  {
+    q: "Can we ask for a particular group or language?",
+    a: "Yes, as long as there is enough data for it. We check what is available before confirming a size or delivery date.",
   },
 ];
 
@@ -438,9 +436,9 @@ function Faq() {
       className="border-border scroll-mt-20 border-t py-28 max-[720px]:py-16"
     >
       <div className="ss-wrap flex flex-wrap gap-x-24 gap-y-12">
-        <div className="flex max-w-[380px] min-w-0 flex-[1_1_300px] flex-col gap-5">
+        <div className="flex max-w-[380px] min-w-0 flex-[1_1_300px] flex-col gap-5 self-start lg:sticky lg:top-28">
           <p className="ss-label ss-label-rose">FAQ</p>
-          <h2 className="ss-title">Before you scope a dataset.</h2>
+          <h2 className="ss-title">Before you train on it.</h2>
           <p className="ss-body">
             Something else?{" "}
             <a href={CONTACT_HREF} className="ss-link">
@@ -459,39 +457,67 @@ function Faq() {
 
 /* ---------------------------------------------------------------- final cta */
 
+/** The whole pitch in four lines of Python. */
+function LoadSnippet() {
+  return (
+    <div className="ss-ink border-ink-border w-full max-w-[560px] overflow-hidden rounded-[20px] border bg-[color-mix(in_oklch,var(--ink-foreground)_5%,var(--ink))] shadow-[0_24px_64px_-20px_oklch(0_0_0/.5)]">
+      <div className="border-b border-(--ink-border) px-5 py-3.5">
+        <span className="ss-mono text-[12px] text-(--ink-muted-foreground)">
+          train.py
+        </span>
+      </div>
+      <pre className="ss-mono m-0 overflow-x-auto px-6 py-5 text-[13px] leading-[1.8]">
+        <V>import</V>
+        {" json\n\nrows = [json.loads(line) "}
+        <V>for</V>
+        {" line "}
+        <V>in</V>
+        {" open("}
+        <K>swipestats.jsonl</K>
+        {")]\npeople = [r "}
+        <V>for</V>
+        {" r "}
+        <V>in</V>
+        {" rows "}
+        <V>if</V>
+        {" r["}
+        <K>type</K>
+        {"] == "}
+        <K>profile</K>
+        {"]\n\n"}
+        <C>{"# one person, everything, straight into the prompt"}</C>
+        {"\nprompt = json.dumps(people[0])"}
+      </pre>
+    </div>
+  );
+}
+
 function FinalCta() {
   return (
-    <section className="pb-28 max-[720px]:pb-16">
-      <div className="ss-wrap">
-        <CtaBand
-          center
-          bars
-          eyebrow="Custom AI datasets"
-          title="Bring us the model objective."
-          lead="We’ll confirm the available fields, privacy boundary, sample size, and licensing path for your training or evaluation work."
-          actions={
-            <>
-              <a
-                href={CONTACT_HREF}
-                className={marketingButton({ variant: "primary", size: "lg" })}
-              >
-                Discuss your dataset
-              </a>
-              <Link
-                href="/research"
-                className={cn(
-                  marketingButton({ variant: "bare", size: "lg" }),
-                  "border border-white/20 bg-white/5 hover:bg-white/10",
-                )}
-              >
-                Explore all research data
-                <ArrowRight className="size-4" aria-hidden />
-              </Link>
-            </>
-          }
-        />
-      </div>
-    </section>
+    <CtaSplit
+      label="AI license"
+      title="Tell us what you're training."
+      lead="Send the model and the use. We reply with terms, a price and a delivery date."
+      actions={
+        <>
+          <a
+            href={CONTACT_HREF}
+            className={marketingButton({ variant: "primary", size: "lg" })}
+          >
+            Get an AI license
+          </a>
+          <Link
+            href={SAMPLE_DOWNLOAD}
+            target="_blank"
+            className={marketingButton({ variant: "ink", size: "lg" })}
+          >
+            <Download className="size-4" aria-hidden />
+            Download the sample
+          </Link>
+        </>
+      }
+      visual={<LoadSnippet />}
+    />
   );
 }
 
@@ -501,9 +527,10 @@ export default function AITrainingDataPage() {
       <Hero />
       <Stats />
       <UseCases />
-      <Layers />
+      <Record />
       <Governance />
       <Process />
+      <DataPaths current="ai" />
       <Faq />
       <FinalCta />
     </>

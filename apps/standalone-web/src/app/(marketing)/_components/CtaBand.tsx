@@ -34,7 +34,7 @@ export function CtaBand({
   return (
     <div
       className={cn(
-        "relative isolate overflow-hidden rounded-[28px] bg-gray-950 p-16 text-gray-100 [clip-path:inset(0_round_28px)] max-[720px]:p-8",
+        "bg-ink text-ink-foreground relative isolate overflow-hidden rounded-[28px] p-16 [clip-path:inset(0_round_28px)] max-[720px]:p-8",
         center && "text-center",
         className,
       )}
@@ -42,7 +42,7 @@ export function CtaBand({
       <div
         aria-hidden
         className={cn(
-          "pointer-events-none absolute h-[720px] w-[720px] rounded-full blur-[10px] [background:radial-gradient(circle,oklch(0.586_0.253_17.585/0.5),transparent_65%)]",
+          "pointer-events-none absolute h-[720px] w-[720px] rounded-full blur-[10px] [background:radial-gradient(circle,color-mix(in_oklch,var(--primary)_50%,transparent),transparent_65%)]",
           glow === "top-right"
             ? "-top-[220px] -right-[140px]"
             : "-bottom-[240px] -left-[120px]",
@@ -61,7 +61,7 @@ export function CtaBand({
             {ACTIVITY_BARS.map((height, i) => (
               <span
                 key={i}
-                className="flex-1 rounded-t-sm bg-linear-to-t from-rose-600/5 to-rose-500"
+                className="from-primary/5 to-primary flex-1 rounded-t-sm bg-linear-to-t"
                 style={{
                   height: `${height}%`,
                   opacity: 1 - i / ACTIVITY_BARS.length,
@@ -77,13 +77,13 @@ export function CtaBand({
         )}
       >
         {eyebrow && (
-          <Eyebrow className={cn("text-rose-500", center && "justify-center")}>
+          <Eyebrow className={cn("text-primary", center && "justify-center")}>
             {eyebrow}
           </Eyebrow>
         )}
         <h2
           className={cn(
-            "text-[clamp(30px,4vw,46px)] leading-[1.06] font-bold tracking-[-0.03em] text-balance text-white",
+            "text-ink-foreground text-[clamp(30px,4vw,46px)] leading-[1.06] font-bold tracking-[-0.03em] text-balance",
             eyebrow && "mt-3.5",
           )}
         >
@@ -92,7 +92,7 @@ export function CtaBand({
         {lead && (
           <p
             className={cn(
-              "dark:text-muted-foreground mt-4 text-[clamp(17px,2vw,20px)] leading-[1.6] text-gray-400",
+              "text-ink-muted-foreground mt-4 text-[clamp(17px,2vw,20px)] leading-[1.6]",
               center && "mx-auto max-w-[520px]",
             )}
           >

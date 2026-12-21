@@ -1,12 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { withInternalUtm } from "@/lib/cta-links";
-import { ArrowRight, Check, Database, Upload } from "lucide-react";
-import { cn } from "@/components/ui/lib/utils";
+import { Check, Database, Upload } from "lucide-react";
 import { marketingButton } from "./_components/marketing-ui";
-import { CtaBand } from "./_components/CtaBand";
 import { FaqList } from "./_components/FaqList";
 import { HeroDashboard } from "./_components/HeroDashboard";
+import { UploadCtaBand } from "./_components/UploadCtaBand";
 import { ProfileCompareBand } from "./_components/ProfileCompareBand";
 import { HomeFunnel } from "./_components/HomeFunnel";
 import { PlusPricingCard } from "./_components/PlusPricingCard";
@@ -370,7 +369,7 @@ function Faq() {
       className="border-border border-t py-28 max-[720px]:py-16"
     >
       <div className="ss-wrap flex flex-wrap gap-x-24 gap-y-12">
-        <div className="flex max-w-[380px] flex-[1_1_300px] flex-col gap-5">
+        <div className="flex max-w-[380px] flex-[1_1_300px] flex-col gap-5 self-start lg:sticky lg:top-28">
           <p className="ss-label ss-label-rose">FAQ</p>
           <h2 className="ss-title">The honest answers.</h2>
           <p className="ss-body">
@@ -384,53 +383,6 @@ function Faq() {
         <div className="min-w-0 flex-[2_1_520px]">
           <FaqList items={faqs} />
         </div>
-      </div>
-    </section>
-  );
-}
-
-/* ----------------------------------------------------------------- final cta */
-
-function FinalCta() {
-  return (
-    <section className="pb-28 max-[720px]:pb-16">
-      <div className="ss-wrap">
-        <CtaBand
-          center
-          bars
-          eyebrow="Free · No account needed"
-          title="That was a demo. Now see yours."
-          lead="Request your export from Tinder, Hinge or Raya, then upload it here. Your name stays out of it."
-          actions={
-            <>
-              <Link
-                href={withInternalUtm(UPLOAD, {
-                  medium: "homepage_final",
-                  campaign: "upload_data",
-                  content: "upload",
-                })}
-                className={marketingButton({ variant: "primary", size: "lg" })}
-              >
-                <Upload className="size-4" aria-hidden />
-                Upload your data
-              </Link>
-              <Link
-                href={withInternalUtm(`${HOW_TO}#providers`, {
-                  medium: "homepage_final",
-                  campaign: "upload_data",
-                  content: "request_instructions",
-                })}
-                className={cn(
-                  marketingButton({ variant: "bare", size: "lg" }),
-                  "border border-white/20 bg-white/5 hover:bg-white/10",
-                )}
-              >
-                How to get your data
-                <ArrowRight className="size-4" aria-hidden />
-              </Link>
-            </>
-          }
-        />
       </div>
     </section>
   );
@@ -454,7 +406,12 @@ export default function HomePage() {
       <InTheNews />
       <Pricing />
       <Faq />
-      <FinalCta />
+      <UploadCtaBand
+        label="Free · No account needed"
+        title="Your swipes, explained."
+        medium="home_final_cta"
+        campaign="upload_data"
+      />
     </>
   );
 }

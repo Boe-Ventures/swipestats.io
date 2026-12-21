@@ -1,14 +1,12 @@
 "use client";
 
+import { AppNavBrand, AppNavMenu, appNavGroups } from "@/components/app-nav";
 import {
-  ChartColumn,
-  Heart,
-  LayoutDashboard,
-  MessageSquare,
-  Users,
-} from "lucide-react";
-
-import { SwipeStatsMark } from "@/components/ui/SwipeStatsMark";
+  Sidebar,
+  SidebarContent,
+  SidebarHeader,
+  SidebarProvider,
+} from "@/components/ui/sidebar";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useDemoProfile } from "../InsightsShowcase";
 import { TinderProfileProvider } from "../insights/tinder/[tinderId]/TinderProfileProvider";
@@ -25,14 +23,6 @@ const DEMO_PHOTOS = [
   "/demo/profile-photo-1.jpg",
   "/demo/profile-photo-2.jpg",
   "/demo/profile-photo-4.jpg",
-];
-
-const NAV = [
-  { label: "Dashboard", icon: LayoutDashboard, current: true },
-  { label: "Insights", icon: ChartColumn },
-  { label: "Messages", icon: MessageSquare },
-  { label: "Profile Compare", icon: Users },
-  { label: "Love Stories", icon: Heart },
 ];
 
 function DemoPhotos() {
@@ -84,25 +74,30 @@ export function HeroDashboard() {
           <span className="w-12" />
         </div>
         <div className="flex min-h-[640px]">
-          <aside className="hidden w-[212px] flex-none flex-col gap-5 border-r px-3 py-4 md:flex">
-            <span className="flex items-center gap-2 px-1.5">
-              <SwipeStatsMark tile className="size-6" />
-              <span className="text-base font-extrabold tracking-tight">
-                SwipeStats
-              </span>
-            </span>
-            <ul className="flex flex-col gap-0.5">
-              {NAV.map(({ label, icon: Icon, current }) => (
-                <li
-                  key={label}
-                  className={`flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm font-medium ${current ? "bg-muted text-foreground" : "text-muted-foreground"}`}
-                >
-                  <Icon className="size-4" aria-hidden />
-                  {label}
-                </li>
-              ))}
-            </ul>
-          </aside>
+          <SidebarProvider
+            keyboardShortcut={false}
+            className="hidden min-h-0 w-auto flex-none md:flex"
+            style={{ "--sidebar-width": "232px" }}
+          >
+            <Sidebar collapsible="none" className="border-r">
+              <SidebarHeader className="px-3 pt-4">
+                <AppNavBrand />
+              </SidebarHeader>
+              <SidebarContent className="px-1">
+                <AppNavMenu
+                  groups={appNavGroups({
+                    tinder: {
+                      href: "#",
+                      matches: demoData?.profile.profileMeta[0]?.matchesTotal,
+                    },
+                    hinge: undefined,
+                  })}
+                  pathname="/app/dashboard"
+                  inert
+                />
+              </SidebarContent>
+            </Sidebar>
+          </SidebarProvider>
           <div className="min-w-0 flex-1 space-y-4 p-4 sm:p-6">
             {demoData ? (
               <TinderProfileProvider

@@ -1,6 +1,6 @@
 "use client";
 
-import { XCircle, Loader2 } from "lucide-react";
+import { XCircle } from "lucide-react";
 import { useTinderProfile } from "../../TinderProfileProvider";
 import { useComparison } from "../../ComparisonProvider";
 import { getProfileColor, getProfileLabel } from "../utils/profileColors";
@@ -9,6 +9,7 @@ import {
   getGlobalMeta,
   type TinderProfileWithUsage,
 } from "@/lib/types/profile";
+import { Spinner } from "@/components/ui/spinner";
 
 export function ProfileCards() {
   const { profile, tinderId, usage, meta: _meta } = useTinderProfile();
@@ -89,7 +90,7 @@ export function ProfileCards() {
             className="flex items-center gap-2 rounded-full border-2 border-dashed px-4 py-2 opacity-60 transition-all"
             style={{ borderColor: color }}
           >
-            <Loader2 className="h-3 w-3 animate-spin" style={{ color }} />
+            <Spinner className="h-3 w-3" style={{ color }} />
             <span className="font-medium">{label}</span>
             <button
               onClick={() => removeComparisonId(tinderId)}

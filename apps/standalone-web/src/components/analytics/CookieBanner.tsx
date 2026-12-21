@@ -73,7 +73,7 @@ export const CookieBanner = ({
     <section
       aria-label="Cookie choices"
       className={cn(
-        "bg-card text-foreground rounded-panel fixed inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-50 flex flex-col gap-3 border p-4 shadow-lg transition-all duration-500 sm:right-auto sm:bottom-4 sm:left-4 sm:w-90",
+        "bg-card text-foreground rounded-panel fixed inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-40 flex flex-col gap-3 border p-4 shadow-lg transition-all duration-500 sm:right-auto sm:bottom-4 sm:left-4 sm:w-90",
         isAnimatingOut || !isOpen
           ? "pointer-events-none translate-y-4 opacity-0"
           : "translate-y-0 opacity-100",

@@ -130,7 +130,7 @@ export function ResearchFinalCta() {
           </a>
           <a
             href="mailto:kris@swipestats.io?subject=Research%20dataset%20inquiry"
-            className={marketingButton({ variant: "ghost", size: "lg" })}
+            className={marketingButton({ variant: "ink", size: "lg" })}
           >
             Discuss your study
             <ArrowRight className="size-4" aria-hidden />

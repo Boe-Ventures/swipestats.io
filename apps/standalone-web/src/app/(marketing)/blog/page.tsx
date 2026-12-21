@@ -8,7 +8,7 @@ import { cn } from "@/components/ui/lib/utils";
 import { marketingButton } from "../_components/marketing-ui";
 
 import { posts as allPosts } from "@velite";
-import { BlogFooterCta } from "./_components/BlogFooterCta";
+import { UploadCtaBand } from "@/app/(marketing)/_components/UploadCtaBand";
 import { BlogIndex } from "./_components/BlogIndex";
 import { postMetaLine, toCardData } from "./_components/post-card";
 
@@ -210,7 +210,13 @@ export default function BlogPage() {
         </div>
       </section>
 
-      <BlogFooterCta />
+      <UploadCtaBand
+        className="pt-6"
+        label="Free · about a minute"
+        title="That was everyone else. Now it's you."
+        medium="blog_footer_cta"
+        campaign="blog_conversion"
+      />
       <div className="pb-28" />
     </>
   );

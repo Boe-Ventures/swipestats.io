@@ -380,7 +380,7 @@ function Faq() {
       className="border-border border-t py-24 max-[720px]:py-16"
     >
       <div className="ss-wrap flex flex-wrap gap-x-24 gap-y-12">
-        <div className="flex max-w-[380px] flex-[1_1_300px] flex-col gap-5">
+        <div className="flex max-w-[380px] flex-[1_1_300px] flex-col gap-5 self-start lg:sticky lg:top-28">
           <p className="ss-label ss-label-rose">FAQ</p>
           <h2 className="ss-title">Before you start.</h2>
         </div>
@@ -478,12 +478,12 @@ function RollItem({
   );
 }
 
-// Three columns of the camera roll, the middle one dropped, fading out at
-// the bottom of the card.
+// Three columns of the camera roll: every demo photo plus one prompt, the
+// middle column dropped, cut off at the bottom of the band.
 const CTA_COLUMNS = [
   [0, 3],
-  [1, 4],
-  [2, 6],
+  [1, 2],
+  [5, 7],
 ];
 
 function FinalCta() {
@@ -495,11 +495,12 @@ function FinalCta() {
       actions={
         <StartLink placement="footer">Build my profile for free</StartLink>
       }
+      bleed
       hideVisualOnPhones
       visual={
         <div
           aria-hidden
-          className="grid h-[400px] w-full max-w-[520px] grid-cols-3 gap-3 overflow-hidden [mask-image:linear-gradient(to_bottom,black_70%,transparent)]"
+          className="bg-background grid h-[400px] w-full max-w-[600px] grid-cols-3 gap-3 overflow-hidden rounded-t-[20px] p-4 pb-0"
         >
           {CTA_COLUMNS.map((column, c) => (
             <div key={c} className="flex flex-col gap-3">

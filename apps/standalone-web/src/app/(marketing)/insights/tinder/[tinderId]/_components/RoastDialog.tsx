@@ -181,7 +181,7 @@ export function RoastDialog({ open, onOpenChange }: RoastDialogProps) {
         <div className="space-y-6 p-6">
           <DialogHeader>
             <DialogTitle className="flex items-center justify-center gap-2 text-2xl font-black text-white">
-              <Flame className="h-6 w-6 text-rose-500" />
+              <Flame className="text-primary h-6 w-6" />
               Your AI Roast
             </DialogTitle>
           </DialogHeader>
@@ -208,7 +208,7 @@ export function RoastDialog({ open, onOpenChange }: RoastDialogProps) {
             <div className="space-y-5 py-6 text-center">
               <div className="relative mx-auto grid h-16 w-16 place-items-center rounded-2xl bg-gradient-to-br from-rose-400 to-rose-600 shadow-lg shadow-rose-500/40">
                 <Flame className="h-8 w-8 text-white" />
-                <span className="absolute inset-0 animate-ping rounded-2xl ring-2 ring-rose-400/50" />
+                <span className="ring-primary/50 absolute inset-0 animate-ping rounded-2xl ring-2" />
               </div>
               <div className="space-y-1">
                 <p className="text-lg font-bold text-white">Pick your heat</p>
@@ -223,7 +223,7 @@ export function RoastDialog({ open, onOpenChange }: RoastDialogProps) {
                   </p>
                   <Button
                     onClick={() => openUpgradeModal({ feature: "aiRoast" })}
-                    className="bg-rose-600 text-white hover:bg-rose-500"
+                    className="bg-primary hover:bg-primary text-white"
                   >
                     Upgrade to Get Roasted
                   </Button>
@@ -235,7 +235,7 @@ export function RoastDialog({ open, onOpenChange }: RoastDialogProps) {
                       key={t.key}
                       type="button"
                       onClick={() => runRoast(t.key)}
-                      className="group flex flex-col items-center gap-1.5 rounded-xl border border-white/10 bg-white/5 p-4 text-center transition-colors hover:border-rose-400/60 hover:bg-rose-500/10 focus-visible:ring-2 focus-visible:ring-rose-400 focus-visible:outline-none"
+                      className="group hover:border-primary/60 hover:bg-primary/10 focus-visible:ring-primary flex flex-col items-center gap-1.5 rounded-xl border border-white/10 bg-white/5 p-4 text-center transition-colors focus-visible:ring-2 focus-visible:outline-none"
                     >
                       <span className="text-2xl transition-transform group-hover:scale-110">
                         {t.emoji}
@@ -290,7 +290,7 @@ export function RoastDialog({ open, onOpenChange }: RoastDialogProps) {
                     className={cn(
                       "border-white/15 bg-white/5 text-white hover:bg-white/15 hover:text-white",
                       activeTone === t.key &&
-                        "border-rose-400/60 bg-rose-500/20 text-white",
+                        "border-primary/60 bg-primary/20 text-white",
                     )}
                   >
                     {activeTone === t.key ? (
@@ -357,7 +357,7 @@ export function RoastDialog({ open, onOpenChange }: RoastDialogProps) {
                           onClick={() =>
                             openUpgradeModal({ feature: "aiRoast" })
                           }
-                          className="bg-rose-600 text-white hover:bg-rose-500"
+                          className="bg-primary hover:bg-primary text-white"
                           size="sm"
                         >
                           Unlock with SwipeStats+
@@ -394,7 +394,7 @@ export function RoastDialog({ open, onOpenChange }: RoastDialogProps) {
 
               {/* Share section - owner only */}
               {isOwner && (
-                <section className="space-y-3 rounded-2xl border border-rose-500/30 bg-rose-500/10 p-4">
+                <section className="border-primary/30 bg-primary/10 space-y-3 rounded-2xl border p-4">
                   <p className="text-center text-sm font-semibold text-white/80">
                     Share your roast 🔥
                   </p>
@@ -402,7 +402,7 @@ export function RoastDialog({ open, onOpenChange }: RoastDialogProps) {
                     <Button
                       onClick={handleShare}
                       disabled={makePublicMutation.isPending}
-                      className="flex-1 border border-white/20 bg-black text-white hover:bg-zinc-900"
+                      className="hover:bg-ink flex-1 border border-white/20 bg-black text-white"
                       size="sm"
                     >
                       <Share2 className="mr-2 h-4 w-4" />

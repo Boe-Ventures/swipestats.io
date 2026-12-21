@@ -140,13 +140,13 @@ function BenchmarkMetric({
         <p className="text-muted-foreground mt-1 text-xs">{description}</p>
       </div>
 
-      <div className="mt-4 rounded-lg bg-slate-950 p-4 text-white">
-        <p className="dark:text-muted-foreground text-xs font-medium text-slate-400">
+      <div className="bg-ink mt-4 rounded-lg p-4 text-white">
+        <p className="dark:text-muted-foreground text-muted-foreground/70 text-xs font-medium">
           You
         </p>
         <p className="mt-1 text-3xl font-bold tabular-nums">{format(value)}</p>
         {placement.rank !== null && placement.fieldSize !== null && (
-          <p className="mt-2 text-xs text-slate-300">
+          <p className="text-muted-foreground/50 mt-2 text-xs">
             {placement.isHypothetical ? "Would place" : "Places"} #
             {placement.rank.toLocaleString()} against{" "}
             {placement.fieldSize.toLocaleString()} profiles
@@ -161,7 +161,7 @@ function BenchmarkMetric({
       </div>
 
       {suppressed ? (
-        <p className="text-muted-foreground dark:bg-background mt-4 rounded-lg bg-slate-50 p-3 text-xs">
+        <p className="text-muted-foreground dark:bg-background bg-muted mt-4 rounded-lg p-3 text-xs">
           Distribution hidden until this field reaches the privacy minimum.
         </p>
       ) : (

@@ -2,7 +2,6 @@ import Link from "next/link";
 
 import { CookiePreferencesLink } from "@/components/analytics/CookieBanner";
 import { SwipeStatsMark } from "@/components/ui/SwipeStatsMark";
-import { withInternalUtm } from "@/lib/cta-links";
 
 import { ExportNewsletter } from "./_components/NewsletterSignup";
 
@@ -56,22 +55,14 @@ const linkClass =
 
 export default function Footer() {
   return (
-    <footer className="ss-ink pt-20 pb-10">
-      <div className="ss-wrap flex flex-col gap-16">
-        <div className="flex flex-col gap-5">
-          <ExportNewsletter />
-          <Link
-            href={withInternalUtm("/upload", {
-              medium: "footer",
-              campaign: "upload_data",
-              content: "upload",
-            })}
-            className="text-ink-muted-foreground hover:text-ink-foreground self-center text-sm underline-offset-4 hover:underline lg:self-start"
-          >
-            Got your file? Upload your data →
-          </Link>
-        </div>
-        <hr className="ss-rule" />
+    // On tall desktop screens the page scrolls up off the footer, which
+    // waits underneath (`.ss-footer-reveal`, with `main` above it).
+    <footer className="ss-ink ss-footer-reveal isolate overflow-hidden pt-20 max-[720px]:pt-14">
+      <div
+        aria-hidden
+        className="pointer-events-none absolute -top-[320px] -right-[200px] -z-10 size-[680px] rounded-full opacity-70 blur-[10px] [background:radial-gradient(circle,color-mix(in_oklch,var(--brand-500)_36%,transparent),transparent_65%)] max-[720px]:size-[420px] max-[720px]:opacity-50"
+      />
+      <div className="ss-wrap flex flex-col gap-14">
         <div className="flex flex-wrap justify-between gap-12">
           <div className="flex max-w-[360px] flex-[1_1_280px] flex-col gap-4">
             <Link href="/" className="flex items-center gap-2.5">
@@ -84,6 +75,7 @@ export default function Footer() {
               Your Tinder, Hinge and Raya exports, turned into charts. Free,
               anonymous and open source.
             </p>
+            <ExportNewsletter />
           </div>
           <nav
             aria-label="Footer"
@@ -141,6 +133,16 @@ export default function Footer() {
             ))}
           </div>
         </div>
+        <p
+          aria-hidden
+          className="m-0 -mt-2 pb-12 text-center text-[clamp(64px,16.6vw,226px)] leading-[0.9] font-extrabold tracking-[-0.055em] whitespace-nowrap select-none max-[720px]:pb-8"
+        >
+          {/* px widens the painted box so the tight tracking keeps the last
+              glyph inside it (bg-clip-text) */}
+          <span className="from-ink-foreground/90 via-ink-foreground/45 to-ink-foreground/15 bg-linear-to-b bg-clip-text px-[0.08em] text-transparent">
+            SwipeStats
+          </span>
+        </p>
       </div>
     </footer>
   );

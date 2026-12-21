@@ -73,17 +73,12 @@ export function NewsletterCard({
           topic="newsletter-general"
           source="blog_newsletter_card"
           buttonLabel={buttonText}
-          realButtonLabel={buttonText}
           loadingLabel="…"
           placeholder="you@example.com"
           formClassName="pt-1.5"
           groupClassName="flex flex-wrap gap-2.5"
           inputClassName="border-border bg-background focus-visible:outline-primary h-12 min-w-0 flex-[1_1_200px] rounded-full border px-[18px] text-[15px] outline-offset-2 focus-visible:outline-2"
           buttonClassName={marketingButton({ variant: "primary", size: "lg" })}
-          realButtonClassName={marketingButton({
-            variant: "primary",
-            size: "lg",
-          })}
           errorClassName="text-primary mt-2 text-sm"
           renderSuccess={({ alreadySubscribed }) => (
             <div className="flex min-h-12 items-center gap-2.5 pt-1.5 text-[15px] font-semibold">

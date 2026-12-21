@@ -3,7 +3,7 @@ import Link from "next/link";
 
 export function DirectoryCTA() {
   return (
-    <div className="relative isolate overflow-hidden bg-gray-900 px-6 pt-16 shadow-2xl sm:rounded-3xl sm:px-16 md:pt-24 lg:flex lg:gap-x-20 lg:px-24 lg:pt-0">
+    <div className="bg-ink relative isolate overflow-hidden px-6 pt-16 shadow-2xl sm:rounded-3xl sm:px-16 md:pt-24 lg:flex lg:gap-x-20 lg:px-24 lg:pt-0">
       {/* Background decoration */}
       <svg
         viewBox="0 0 1024 1024"
@@ -30,14 +30,14 @@ export function DirectoryCTA() {
         <h2 className="text-3xl font-semibold tracking-tight text-balance text-white sm:text-4xl">
           Explore Dating Profiles Worldwide
         </h2>
-        <p className="mt-6 text-lg/8 text-pretty text-gray-300">
+        <p className="text-muted-foreground/50 mt-6 text-lg/8 text-pretty">
           Browse thousands of real dating profiles, see their stats, and compare
           yourself with others on our interactive global map.
         </p>
         <div className="mt-10 flex items-center justify-center gap-x-6 lg:justify-start">
           <Link
             href="/directory"
-            className="rounded-md bg-white px-3.5 py-2.5 text-sm font-semibold text-gray-900 shadow-sm hover:bg-gray-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+            className="text-foreground hover:bg-muted rounded-md bg-white px-3.5 py-2.5 text-sm font-semibold shadow-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
           >
             Browse Directory
           </Link>

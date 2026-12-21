@@ -4,7 +4,7 @@ import { BlurredPhoto } from "@/components/BlurredPhoto";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { withInternalUtm } from "@/lib/cta-links";
-import { ArrowRight, LayoutGrid, Loader2 } from "lucide-react";
+import { ArrowRight, LayoutGrid } from "lucide-react";
 
 import { useDomain } from "@/domain/react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -12,6 +12,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { toast } from "@/components/ui/toast";
 import { useTinderProfile } from "../TinderProfileProvider";
+import { Spinner } from "@/components/ui/spinner";
 
 /**
  * CTA promoting the Visual Profile Compare feature.
@@ -116,8 +117,8 @@ export function ProfileCompareCtaCard() {
     <Card className="shadow-lg transition-shadow hover:shadow-xl">
       <CardContent className="flex flex-col p-8">
         <div className="mb-4 flex items-center gap-3">
-          <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-rose-100 dark:bg-rose-950">
-            <LayoutGrid className="h-5 w-5 text-rose-600 dark:text-rose-400" />
+          <div className="bg-brand-100 flex h-10 w-10 items-center justify-center rounded-lg">
+            <LayoutGrid className="text-primary h-5 w-5" />
           </div>
           <h3 className="text-2xl font-bold tracking-tight">
             {existingComparison
@@ -179,11 +180,11 @@ export function ProfileCompareCtaCard() {
               }
             }}
             disabled={createMutation.isPending || comparisonsQuery.isFetching}
-            className="bg-rose-600 text-white hover:bg-rose-500"
+            className="bg-primary hover:bg-primary text-white"
           >
             {createMutation.isPending || comparisonsQuery.isLoading ? (
               <>
-                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                <Spinner className="mr-2 h-4 w-4" />
                 {createMutation.isPending ? "Building…" : "Checking…"}
               </>
             ) : (

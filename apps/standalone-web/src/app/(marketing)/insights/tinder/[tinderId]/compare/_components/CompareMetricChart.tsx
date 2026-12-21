@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { Area, AreaChart, CartesianGrid, XAxis, YAxis } from "recharts";
-import { BarChart3, Calendar as CalendarIcon, Loader2 } from "lucide-react";
+import { BarChart3, Calendar as CalendarIcon } from "lucide-react";
 import { cn } from "@/components/ui";
 import {
   Card,
@@ -31,6 +31,7 @@ import {
   type TimeGranularity,
 } from "@/lib/utils/aggregateUsage";
 import { getProfileColor, getProfileLabel } from "../utils/profileColors";
+import { Spinner } from "@/components/ui/spinner";
 
 type MetricKey =
   | "matches"
@@ -252,7 +253,7 @@ export function CompareMetricChart({ metric, title }: CompareMetricChartProps) {
         <CardContent className="px-6">
           <div className="flex min-h-[300px] flex-col items-center justify-center space-y-4 text-center">
             <div className="bg-muted rounded-full p-4">
-              <Loader2 className="text-muted-foreground h-8 w-8 animate-spin" />
+              <Spinner className="text-muted-foreground h-8 w-8" />
             </div>
             <div className="space-y-2">
               <h3 className="text-foreground text-lg font-semibold">
@@ -419,7 +420,7 @@ export function CompareMetricChart({ metric, title }: CompareMetricChartProps) {
                 className="flex items-center gap-2 rounded-full border-2 border-dashed px-4 py-2 text-sm font-medium opacity-60"
                 style={{ borderColor: color }}
               >
-                <div className="h-3 w-3 animate-spin rounded-full border-2 border-current border-t-transparent" />
+                <Spinner className="size-3" />
                 <span>{label}</span>
                 <span className="text-muted-foreground text-xs">
                   Loading...
