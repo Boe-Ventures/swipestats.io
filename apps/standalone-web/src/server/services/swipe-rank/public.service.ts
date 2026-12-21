@@ -12,6 +12,7 @@ import { db } from "@/server/db";
 import type { Gender } from "@/server/db/schema";
 
 import { SWIPE_RANK_METRIC_VERSION } from "./constants";
+import { swipeRankProfileStruckSql } from "./eligibility";
 import {
   assertClosedSwipeRankPeriod,
   type SwipeRankPeriodBounds,
@@ -38,6 +39,11 @@ export interface PublicSwipeRankEntry {
   seasonsRanked: number;
   observedHistoryDays: number;
   photoCount: number;
+  /**
+   * Face-blurred copies that passed the privacy review, in source order.
+   * Source photos are never exposed; an empty list means none are ready.
+   */
+  blurredPhotoUrls: string[];
 }
 
 /** A board row for its owner's view: also the rank within the rows shown. */
@@ -89,6 +95,7 @@ interface LeaderboardRow extends Record<string, unknown> {
   seasons_ranked: number | string | null;
   observed_history_days: number | string | null;
   photo_count: number | string | null;
+  blurred_photo_urls: string[] | null;
   as_of: string | Date;
   minimum_rate_denominator: number | string;
   minimum_active_days: number | string;
@@ -160,6 +167,7 @@ function publicFieldConditions(filters: BoardFilters) {
     : undefined;
   return sql`profile.is_synthetic = false
     AND profile.is_swipe_rank_excluded = false
+    AND NOT ${swipeRankProfileStruckSql(sql`profile.id`, SWIPE_RANK_METRIC_VERSION)}
     ${filters.gender ? sql`AND profile.gender = ${filters.gender}` : sql``}
     ${ageBand ? sql`AND entry.age_in_period BETWEEN ${ageBand.min} AND ${ageBand.max}` : sql``}
     ${filters.interestedIn !== undefined ? sql`AND profile.interested_in IS NOT DISTINCT FROM ${filters.interestedIn}` : sql``}`;
@@ -237,6 +245,7 @@ async function readSwipeRankBoard(input: {
         profile.country,
         season_counts.seasons_ranked,
         profile_media.photo_count,
+        profile_media.blurred_photo_urls,
         row_number() OVER (ORDER BY entry.rank, entry.profile_id) AS row_number,
         rank() OVER (ORDER BY entry.metric_value DESC) AS field_rank
       FROM selected_snapshot snapshot
@@ -244,7 +253,13 @@ async function readSwipeRankBoard(input: {
       JOIN swipe_rank_profile profile ON profile.id = entry.profile_id
       JOIN season_counts ON season_counts.profile_id = entry.profile_id
       LEFT JOIN LATERAL (
-        SELECT count(*)::bigint AS photo_count
+        SELECT
+          count(*)::bigint AS photo_count,
+          array_agg(media.swipe_rank_anonymized_url ORDER BY media.id)
+            FILTER (
+              WHERE media.swipe_rank_image_review_status = 'APPROVED'
+                AND media.swipe_rank_anonymized_url IS NOT NULL
+            ) AS blurred_photo_urls
         FROM media
         WHERE media.tinder_profile_id = profile.provider_profile_id
           AND media.type IN ('image', 'photo')
@@ -289,7 +304,8 @@ async function readSwipeRankBoard(input: {
       paged.country,
       paged.seasons_ranked,
       paged.observed_history_days,
-      paged.photo_count
+      paged.photo_count,
+      paged.blurred_photo_urls
     FROM stats
     LEFT JOIN paged ON true
     ORDER BY paged.row_number NULLS LAST
@@ -336,6 +352,7 @@ async function readSwipeRankBoard(input: {
             seasonsRanked: Number(row.seasons_ranked ?? 1),
             observedHistoryDays: Number(row.observed_history_days ?? 0),
             photoCount: Number(row.photo_count ?? 0),
+            blurredPhotoUrls: row.blurred_photo_urls ?? [],
             fieldRank: Number(row.field_rank ?? row.rank),
           } satisfies OwnerSwipeRankEntry,
         ];

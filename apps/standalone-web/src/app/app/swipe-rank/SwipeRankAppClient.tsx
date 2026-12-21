@@ -1,9 +1,16 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import Image from "next/image";
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowRight, ChevronDown, UserRound } from "lucide-react";
+import {
+  ArrowRight,
+  ChevronLeft,
+  ChevronRight,
+  ImageIcon,
+  UserRound,
+} from "lucide-react";
 
 import { ButtonLink } from "@/components/ui/button";
 import { cn } from "@/components/ui/lib/utils";
@@ -19,7 +26,6 @@ import {
 import {
   formatMatchYield,
   formatSwipeRankPeriodLabel,
-  formatSwipeRankTopShare,
   swipeRankPeriodKey,
   type SwipeRankPeriodKind,
 } from "@/lib/swipe-rank/format";
@@ -124,7 +130,32 @@ function Segmented<T extends string>({
   );
 }
 
-function SeasonSelect({
+function StepButton({
+  label,
+  disabled,
+  onClick,
+  children,
+}: {
+  label: string;
+  disabled: boolean;
+  onClick: () => void;
+  children: React.ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      disabled={disabled}
+      onClick={onClick}
+      className="text-foreground hover:bg-muted grid size-[38px] place-items-center rounded-full transition-colors disabled:pointer-events-none disabled:opacity-30"
+    >
+      {children}
+    </button>
+  );
+}
+
+/** Steps through the published seasons, newest first in `seasons`. */
+function SeasonStepper({
   seasons,
   index,
   onChange,
@@ -133,26 +164,40 @@ function SeasonSelect({
   index: number;
   onChange: (index: number) => void;
 }) {
-  if (seasons.length === 0) return null;
+  const season = seasons[index];
+  if (!season) return null;
   return (
-    <label className="bg-background relative inline-flex min-h-11 items-center rounded-lg border">
-      <span className="sr-only">Season</span>
-      <select
-        value={index}
-        onChange={(event) => onChange(Number(event.target.value))}
-        className="min-h-11 cursor-pointer appearance-none bg-transparent pr-10 pl-3.5 text-sm leading-none font-medium outline-none"
+    <div
+      role="group"
+      aria-label="Season"
+      className="bg-background inline-flex items-center rounded-full border p-[3px]"
+    >
+      <StepButton
+        label="Earlier season"
+        disabled={index >= seasons.length - 1}
+        onClick={() => onChange(index + 1)}
       >
-        {seasons.map((season, i) => (
-          <option key={swipeRankPeriodKey(season.period)} value={i}>
-            {formatSwipeRankPeriodLabel(season.period)}
-          </option>
-        ))}
-      </select>
-      <ChevronDown
-        className="pointer-events-none absolute right-3 size-4"
-        aria-hidden
-      />
-    </label>
+        <ChevronLeft className="size-4" aria-hidden />
+      </StepButton>
+      <span
+        aria-live="polite"
+        className="flex min-w-[168px] items-center justify-center gap-2 px-1 text-sm leading-none font-semibold"
+      >
+        {formatSwipeRankPeriodLabel(season.period)}
+        {index === 0 && (
+          <span className="ss-mono bg-primary/10 text-primary rounded-full px-1.5 py-1 text-[10px] leading-none">
+            Latest
+          </span>
+        )}
+      </span>
+      <StepButton
+        label="Later season"
+        disabled={index === 0}
+        onClick={() => onChange(index - 1)}
+      >
+        <ChevronRight className="size-4" aria-hidden />
+      </StepButton>
+    </div>
   );
 }
 
@@ -225,7 +270,11 @@ export function SwipeRankAppClient() {
         value={kind}
         onChange={pickKind}
       />
-      <SeasonSelect seasons={seasons} index={index} onChange={setSeasonIndex} />
+      <SeasonStepper
+        seasons={seasons}
+        index={index}
+        onChange={setSeasonIndex}
+      />
     </div>
   );
 
@@ -254,7 +303,12 @@ export function SwipeRankAppClient() {
             />
           </div>
           <aside className="flex max-w-[380px] min-w-0 flex-[1_1_300px] flex-col gap-5">
-            <History kind={kind} seasons={seasons} />
+            <History
+              kind={kind}
+              seasons={seasons}
+              index={index}
+              onSelect={setSeasonIndex}
+            />
             <TopWithPhotos
               period={season.period}
               onOpenBoard={() => setFullBoardRequest((count) => count + 1)}
@@ -306,6 +360,8 @@ function Header({
   );
 }
 
+const TITLE = "SwipeRank";
+
 function OwnerHeader({
   kind,
   season,
@@ -324,8 +380,9 @@ function OwnerHeader({
   if (failed) {
     return (
       <Header
-        label="SwipeRank · Tinder"
-        title="SwipeRank could not be loaded right now."
+        label="Tinder"
+        title={TITLE}
+        sub="SwipeRank could not be loaded right now."
         actions={controls}
       />
     );
@@ -334,26 +391,25 @@ function OwnerHeader({
   if (!season || !placement) {
     return (
       <Header
-        label="SwipeRank · Tinder"
-        title={
+        label="Tinder"
+        title={TITLE}
+        sub={
           hasAnySeason
-            ? "No ranked season of this length yet."
-            : "Your first rank appears after a full month is published."
+            ? "No ranked season of this length yet. Ranks publish on the 1st, for the season that just closed."
+            : "Your first rank appears after a full month is published, on the 1st."
         }
-        sub="Ranks publish on the 1st, for the season that just closed."
         actions={controls}
       />
     );
   }
 
   const label = formatSwipeRankPeriodLabel(season.period);
-  const kicker = `SwipeRank · Tinder · ${label}`;
   if (season.excludedFromSwipeRank) {
     return (
       <Header
-        label={kicker}
-        title="This profile is not included in SwipeRank."
-        sub="Your activity and private insights are unchanged. It is left out of published ranks and benchmarks."
+        label="Tinder"
+        title={TITLE}
+        sub="This profile is left out of published ranks and benchmarks. Your activity and private insights are unchanged."
         actions={controls}
       />
     );
@@ -364,9 +420,13 @@ function OwnerHeader({
     return (
       <div className="flex flex-col gap-6">
         <Header
-          label={kicker}
-          title={`Not ranked in ${label}.`}
-          sub={`A ${kind.toLowerCase()} needs at least ${n(season.eligibility.minimumRateDenominator)} right swipes and ${season.eligibility.minimumActiveDays} active days.`}
+          label="Tinder"
+          title={TITLE}
+          sub={
+            season.eligibility.reason === "MATCHES_EXCEED_LIKES"
+              ? "Not ranked: your export shows more matches than right swipes in at least one season, so this profile stays off every board."
+              : `Not ranked in ${label}. A ${kind.toLowerCase()} needs at least ${n(season.eligibility.minimumRateDenominator)} right swipes and ${season.eligibility.minimumActiveDays} active days.`
+          }
           actions={controls}
         />
         <Cells
@@ -391,18 +451,12 @@ function OwnerHeader({
     );
   }
 
-  const share = formatSwipeRankTopShare(topShare)?.toLowerCase();
+  const topNow = Math.max(1, Math.round(topShare));
   const before = rankedTopShare(previous);
+  const topBefore = before === null ? null : Math.max(1, Math.round(before));
   const previousLabel = previous
     ? formatSwipeRankPeriodLabel(previous.period)
     : null;
-  const trend =
-    before === null || !previousLabel
-      ? ""
-      : Math.round(before) === Math.round(topShare)
-        ? `, the same as ${previousLabel}`
-        : `, ${topShare < before ? "up" : "down"} from ${Math.round(before)}% in ${previousLabel}`;
-
   const previousRank =
     before === null ? null : (previous?.placement?.global.rank ?? null);
   const placeChange =
@@ -412,17 +466,13 @@ function OwnerHeader({
 
   return (
     <div className="flex flex-col gap-6">
-      <Header
-        label={kicker}
-        title={`You're in the ${share} for ${label}${trend}.`}
-        actions={controls}
-      />
+      <Header label="Tinder" title={TITLE} actions={controls} />
       <Cells
         cells={[
           {
             k: "Your rank",
             v: `#${placement.global.rank === null ? "N/A" : n(placement.global.rank)}`,
-            d: `of ${n(placement.global.fieldSize)} · Top ${Math.max(1, Math.round(topShare))}%`,
+            d: `of ${n(placement.global.fieldSize)} · Top ${topNow}%`,
           },
           {
             k: "Match rate",
@@ -448,6 +498,10 @@ function OwnerHeader({
               placeChange === null || !previous?.placement
                 ? "No ranked season before this one"
                 : `places · was #${n(previousRank ?? 0)} of ${n(previous.placement.global.fieldSize)}`,
+            trend:
+              topBefore === null
+                ? undefined
+                : { from: `Top ${topBefore}%`, to: `Top ${topNow}%` },
           },
         ]}
       />
@@ -458,7 +512,14 @@ function OwnerHeader({
 function Cells({
   cells,
 }: {
-  cells: { k: string; v: string; d?: string; rose?: boolean }[];
+  cells: {
+    k: string;
+    v: string;
+    d?: string;
+    rose?: boolean;
+    /** A before → after line, e.g. "Top 12% → Top 8%". */
+    trend?: { from: string; to: string };
+  }[];
 }) {
   return (
     <div className="ss-cells grid-cols-[repeat(auto-fit,minmax(200px,1fr))]">
@@ -471,6 +532,16 @@ function Cells({
           {cell.d && (
             <p className="ss-mono text-muted-foreground m-0 text-xs">
               {cell.d}
+            </p>
+          )}
+          {cell.trend && (
+            <p className="ss-mono m-0 flex items-center gap-1.5 text-xs">
+              <span className="text-muted-foreground">{cell.trend.from}</span>
+              <ArrowRight
+                className="text-muted-foreground size-3"
+                aria-label="to"
+              />
+              <span className="font-semibold">{cell.trend.to}</span>
             </p>
           )}
         </div>
@@ -760,16 +831,7 @@ function BoardLine({ row, best }: { row: BoardRow; best: number }) {
       >
         <span className="ss-num pl-1 text-lg">{n(rank)}</span>
         <div className="flex min-w-0 items-center gap-3">
-          <div
-            className="bg-muted text-muted-foreground grid size-10 flex-none place-items-center rounded-full"
-            title={
-              entry.photoCount
-                ? `${swipeRankPhotosLabel(entry.photoCount)} on this profile`
-                : "No photos shared"
-            }
-          >
-            <UserRound className="size-[18px]" aria-hidden />
-          </div>
+          <Avatar entry={entry} />
           <div className="min-w-0">
             <p
               className={cn(
@@ -824,49 +886,93 @@ function BoardLine({ row, best }: { row: BoardRow; best: number }) {
 
 /* ------------------------------------------------------------ aside */
 
+function Avatar({ entry }: { entry: PublicSwipeRankEntry }) {
+  const photo = entry.blurredPhotoUrls[0];
+  return (
+    <div
+      className="bg-muted text-muted-foreground relative grid size-10 flex-none place-items-center overflow-hidden rounded-full"
+      title={
+        entry.photoCount
+          ? `${swipeRankPhotosLabel(entry.photoCount)} on this profile`
+          : "No photos shared"
+      }
+    >
+      {photo ? (
+        <Image src={photo} alt="" fill sizes="40px" className="object-cover" />
+      ) : (
+        <UserRound className="size-[18px]" aria-hidden />
+      )}
+    </div>
+  );
+}
+
 function History({
   kind,
   seasons,
+  index,
+  onSelect,
 }: {
   kind: SwipeRankPeriodKind;
   seasons: SwipeRankSeason[];
+  index: number;
+  onSelect: (index: number) => void;
 }) {
   return (
-    <div className="bg-background flex flex-col gap-3.5 rounded-[14px] border p-[22px]">
-      <p className="m-0 font-semibold">
+    <div className="bg-background flex flex-col gap-1.5 rounded-[14px] border p-[22px] pb-4">
+      <p className="m-0 mb-2 font-semibold">
         {seasons.length < 2 ? "Your seasons" : HISTORY_TITLE[kind]}
       </p>
-      {[...seasons].reverse().map((season) => {
-        const share = rankedTopShare(season);
-        return (
-          <div
-            key={swipeRankPeriodKey(season.period)}
-            className="grid grid-cols-[72px_minmax(0,1fr)_76px] items-center gap-3"
-          >
-            <span className="ss-mono text-muted-foreground text-xs">
-              {shortPeriod(season.period)}
-            </span>
-            <div className="bg-muted h-2 overflow-hidden rounded-full">
-              <i
-                className="bg-primary block h-full rounded-full"
-                style={{
-                  width: `${share === null ? 0 : Math.max(2, 100 - share)}%`,
-                }}
-              />
-            </div>
-            <span
+      {seasons
+        .map((season, i) => ({ season, i }))
+        .reverse()
+        .map(({ season, i }) => {
+          const share = rankedTopShare(season);
+          const selected = i === index;
+          return (
+            <button
+              key={swipeRankPeriodKey(season.period)}
+              type="button"
+              aria-pressed={selected}
+              onClick={() => onSelect(i)}
               className={cn(
-                "ss-num text-right text-[15px]",
-                share === null && "text-muted-foreground text-xs font-medium",
+                "-mx-2 grid grid-cols-[72px_minmax(0,1fr)_76px] items-center gap-3 rounded-lg px-2 py-1.5 text-left transition-colors",
+                selected ? "bg-muted" : "hover:bg-muted/60",
               )}
             >
-              {share === null
-                ? "Not ranked"
-                : `Top ${Math.max(1, Math.round(share))}%`}
-            </span>
-          </div>
-        );
-      })}
+              <span
+                className={cn(
+                  "ss-mono text-xs",
+                  selected
+                    ? "text-foreground font-semibold"
+                    : "text-muted-foreground",
+                )}
+              >
+                {shortPeriod(season.period)}
+              </span>
+              <span className="bg-muted-foreground/15 block h-2 overflow-hidden rounded-full">
+                <i
+                  className={cn(
+                    "block h-full rounded-full",
+                    selected ? "bg-primary" : "bg-primary/55",
+                  )}
+                  style={{
+                    width: `${share === null ? 0 : Math.max(2, 100 - share)}%`,
+                  }}
+                />
+              </span>
+              <span
+                className={cn(
+                  "ss-num text-right text-[15px]",
+                  share === null && "text-muted-foreground text-xs font-medium",
+                )}
+              >
+                {share === null
+                  ? "Not ranked"
+                  : `Top ${Math.max(1, Math.round(share))}%`}
+              </span>
+            </button>
+          );
+        })}
     </div>
   );
 }
@@ -877,6 +983,14 @@ function shortPeriod(period: Period) {
   if (period.kind !== "MONTH") return label;
   const [month, year] = label.split(" ");
   return `${month?.slice(0, 3)} ${year}`;
+}
+
+const PHOTO_SLOTS = 3;
+const PHOTO_SCAN = 10;
+
+interface TopPhoto {
+  entry: PublicSwipeRankEntry;
+  photo: string;
 }
 
 function TopWithPhotos({
@@ -892,49 +1006,104 @@ function TopWithPhotos({
       input: { period, page: 1 },
     }),
   );
-  const top = board.data?.entries.slice(0, 8) ?? [];
-  const withPhotos = top.filter((entry) => entry.photoCount > 0);
+  const top = board.data?.entries.slice(0, PHOTO_SCAN) ?? [];
+  const withPhotos: TopPhoto[] = top.flatMap((entry) => {
+    const photo = entry.blurredPhotoUrls[0];
+    return photo ? [{ entry, photo }] : [];
+  });
+  const slots = Array.from(
+    { length: PHOTO_SLOTS },
+    (_, i) => withPhotos[i] ?? null,
+  );
+  const empty = withPhotos.length === 0;
 
   return (
     <div className="bg-background flex flex-col gap-3.5 rounded-[14px] border p-[22px]">
       <div className="flex items-baseline justify-between gap-2">
-        <p className="m-0 font-semibold">Top profiles with photos</p>
-        {top.length > 0 && (
+        <p className="m-0 font-semibold">Top profiles</p>
+        {!board.isLoading && !empty && (
           <span className="ss-mono text-muted-foreground text-xs">
             {withPhotos.length} of the top {top.length}
           </span>
         )}
       </div>
-      <div className="grid grid-cols-3 gap-2">
+      <div className="grid grid-cols-3 grid-rows-2 gap-2">
         {board.isLoading
-          ? Array.from({ length: 3 }, (_, i) => (
-              <Skeleton key={i} className="aspect-[4/5] rounded-[10px]" />
-            ))
-          : withPhotos.slice(0, 3).map((entry) => (
-              <div key={entry.entryKey} className="flex flex-col gap-1.5">
-                <div className="bg-muted text-muted-foreground relative grid aspect-[4/5] place-items-center overflow-hidden rounded-[10px]">
-                  <UserRound className="size-6" strokeWidth={1.5} aria-hidden />
-                  <span className="ss-mono bg-background text-foreground absolute top-1.5 left-1.5 rounded-full px-1.5 py-1 text-[11px] leading-none">
-                    #{entry.rank}
-                  </span>
-                  <span className="ss-mono absolute right-1.5 bottom-1.5 text-[10px] leading-none">
-                    {swipeRankPhotosLabel(entry.photoCount)}
-                  </span>
-                </div>
-                <span className="ss-mono text-muted-foreground text-[11px]">
-                  {swipeRankWhoLabel(entry)} ·{" "}
-                  {swipeRankPercent(entry.matchYieldPercent)}
-                </span>
-              </div>
-            ))}
+          ? [
+              <Skeleton
+                key="lead"
+                className="col-span-2 row-span-2 aspect-[4/5] rounded-[10px]"
+              />,
+              <Skeleton key="a" className="rounded-[10px]" />,
+              <Skeleton key="b" className="rounded-[10px]" />,
+            ]
+          : slots.map((slot, i) =>
+              slot ? (
+                <PhotoTile key={slot.entry.entryKey} lead={i === 0} {...slot} />
+              ) : (
+                <PhotoPlaceholder key={`empty-${i}`} lead={i === 0} />
+              ),
+            )}
       </div>
       <p className="text-muted-foreground m-0 text-[13px] leading-[19px]">
-        Photos are coming to the board, with every face blurred first. Profiles
-        without photos still rank.
+        {empty
+          ? "Photos from the top of the board show here once their faces are blurred."
+          : "Faces blurred. Profiles without photos still rank."}
       </p>
       <div>
         <PageButton onClick={onOpenBoard}>Open the full board</PageButton>
       </div>
+    </div>
+  );
+}
+
+function PhotoTile({ entry, photo, lead }: TopPhoto & { lead: boolean }) {
+  return (
+    <figure
+      className={cn(
+        "bg-muted relative m-0 overflow-hidden rounded-[10px]",
+        lead ? "col-span-2 row-span-2 aspect-[4/5]" : "min-h-0",
+      )}
+    >
+      <Image
+        src={photo}
+        alt={`Face-blurred photo, ${swipeRankWhoLabel(entry)}, rank ${entry.rank}`}
+        fill
+        sizes={lead ? "240px" : "120px"}
+        className="object-cover"
+      />
+      <span className="ss-mono bg-background text-foreground absolute top-1.5 left-1.5 rounded-full px-1.5 py-1 text-[11px] leading-none">
+        #{entry.rank}
+      </span>
+      <figcaption
+        className={cn(
+          "absolute inset-x-0 bottom-0 bg-linear-to-t from-black/75 to-transparent text-white",
+          lead ? "px-3 pt-8 pb-2.5" : "px-2 pt-5 pb-1.5",
+        )}
+      >
+        {lead && (
+          <span className="block truncate text-[13px] font-semibold">
+            {swipeRankWhoLabel(entry)} · {swipeRankPlaceLabel(entry)}
+          </span>
+        )}
+        <span className={cn("ss-mono block", lead ? "text-xs" : "text-[11px]")}>
+          {swipeRankPercent(entry.matchYieldPercent)}
+        </span>
+      </figcaption>
+    </figure>
+  );
+}
+
+function PhotoPlaceholder({ lead }: { lead: boolean }) {
+  return (
+    <div
+      aria-hidden
+      className={cn(
+        "text-muted-foreground/60 grid place-items-center rounded-[10px] border border-dashed",
+        lead ? "col-span-2 row-span-2 aspect-[4/5]" : "min-h-0",
+      )}
+    >
+      <ImageIcon className={lead ? "size-7" : "size-4"} strokeWidth={1.5} />
     </div>
   );
 }

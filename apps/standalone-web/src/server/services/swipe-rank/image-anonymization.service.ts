@@ -9,6 +9,7 @@ import { deleteBlob, uploadBlob } from "@/server/services/blob.service";
 import { anonymizeImageBuffer } from "@/server/services/image-anonymization.service";
 
 import { SWIPE_RANK_METRIC_VERSION } from "./constants";
+import { swipeRankProfileStruckSql } from "./eligibility";
 import type { ClosedSwipeRankPeriodBounds } from "./periods";
 
 const MAX_PROFILE_IMAGES = 9;
@@ -146,7 +147,6 @@ export async function listLatestSwipeRankImageTargets(limit: number) {
         WHERE media.tinder_profile_id = profile.provider_profile_id
           AND media.type IN ('image', 'photo')
           AND media.swipe_rank_image_review_status IS NULL
-          AND media.swipe_rank_anonymized_url IS NULL
       )
     ORDER BY
       tinder.created_at DESC,
@@ -201,10 +201,10 @@ export async function listSwipeRankPeriodImageTargets(
           count(*)::integer AS source_image_count,
           count(*) FILTER (
             WHERE media.swipe_rank_image_review_status IS NULL
-              AND media.swipe_rank_anonymized_url IS NULL
           )::integer AS pending_image_count,
-          count(media.swipe_rank_anonymized_url)::integer
-            AS approved_image_count,
+          count(*) FILTER (
+            WHERE media.swipe_rank_image_review_status = 'APPROVED'
+          )::integer AS approved_image_count,
           count(*) FILTER (
             WHERE media.swipe_rank_image_review_status = 'NEEDS_REVIEW'
           )::integer AS needs_review_image_count,
@@ -217,6 +217,7 @@ export async function listSwipeRankPeriodImageTargets(
       ) profile_media ON true
       WHERE profile.is_synthetic = false
         AND profile.is_swipe_rank_excluded = false
+        AND NOT ${swipeRankProfileStruckSql(sql`profile.id`, SWIPE_RANK_METRIC_VERSION)}
     ), ranked AS (
       SELECT
         field.*,
@@ -244,12 +245,13 @@ export async function listUnfinishedSwipeRankSourceMedia(
   providerProfileId: string,
 ) {
   const result = await db.execute<SourceMediaRow>(sql`
-    SELECT id, url
+    -- A copy the uploader's browser already face-blurred is the better
+    -- source: provider URLs expire.
+    SELECT id, COALESCE(swipe_rank_anonymized_url, url) AS url
     FROM media
     WHERE tinder_profile_id = ${providerProfileId}
       AND type IN ('image', 'photo')
       AND swipe_rank_image_review_status IS NULL
-      AND swipe_rank_anonymized_url IS NULL
     ORDER BY id
     LIMIT ${MAX_PROFILE_IMAGES}
   `);

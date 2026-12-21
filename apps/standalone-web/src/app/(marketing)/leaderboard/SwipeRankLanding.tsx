@@ -772,7 +772,7 @@ function RankCard() {
       role="img"
       aria-label="Demo SwipeRank card: top 20%, rank 96 of 486 in November 2026, match rate 21.4%."
     >
-      <div className="ss-ink dark flex flex-col gap-[22px] rounded-[20px] p-5 shadow-[0_24px_64px_-20px_oklch(0_0_0/.35)] sm:p-7">
+      <div className="ss-ink dark border-ink-border flex flex-col gap-[22px] rounded-[20px] border bg-[color-mix(in_oklch,var(--ink-foreground)_5%,var(--ink))] p-5 shadow-[0_24px_64px_-20px_oklch(0_0_0/.5)] sm:p-7">
         <div className="flex items-center justify-between gap-3">
           <div className="flex items-center gap-3">
             <Avatar photo={YOU.photo} size={42} />
