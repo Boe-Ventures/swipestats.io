@@ -1,3 +1,5 @@
+import type { AssistantRun } from "@/lib/assistant";
+import type { UIMessage } from "ai";
 import type {
   PersonFields as LovePersonFields,
   ProfileFields as LoveProfileFields,
@@ -16,6 +18,7 @@ import {
   unique,
   uniqueIndex,
 } from "drizzle-orm/pg-core";
+import type { AnyPgColumn } from "drizzle-orm/pg-core";
 
 import { createId } from "./utils";
 // Roast payload types are inferred from canonical zod schemas in this leaf
@@ -23,8 +26,10 @@ import { createId } from "./utils";
 import type {
   StatsRoastResult,
   ProfileRoastResult,
+  DatingLifeRoastResult,
 } from "@/lib/ai/roast-schemas";
 import type { ConsentRecord } from "@/lib/analytics/consent";
+import type { PhotoCrop } from "@/lib/photo-crop";
 import type {
   HingeThreadOrigin,
   HingeThreadState,
@@ -38,6 +43,10 @@ import type {
   CatalogSubmissionData,
 } from "@/lib/catalog";
 import type { InquiryData, InquiryKind } from "@/lib/inquiries";
+import type {
+  MatchConversationEstimate,
+  RealConversationsStatus,
+} from "@/lib/real-conversations/contract";
 import type { RoastTone } from "@/server/services/roast-tone";
 import type { TopicKey } from "@/server/clients/resend.constants";
 import type { PhotoAnalysis } from "@/lib/photo-analysis";
@@ -46,11 +55,60 @@ import type {
   AnonymizedTinderUser,
 } from "@/lib/interfaces/TinderDataJSON";
 import type { AnonymizedHingeDataJSON } from "@/lib/interfaces/HingeDataJSON";
+import type {
+  Cannabis,
+  Children,
+  DatingIntention,
+  Drinking,
+  FamilyPlans,
+  Pet,
+  Politics,
+  ProviderDetails,
+  RelationshipType,
+  Religion,
+  Smoking,
+  Workout,
+  ZodiacSign,
+} from "@/lib/profile-compare/profile-fields";
 
 /** Tinder export user fields, without the optional `undefined`. */
 type TinderUserJson = Required<AnonymizedTinderUser>;
 
 // ---- ENUMS --------------------------------------------------------
+
+// Private assistant history. Account deletion removes conversations and usage.
+export const assistantThreadTable = pgTable(
+  "assistant_thread",
+  (t) => ({
+    id: t.uuid().primaryKey(),
+    userId: t
+      .text()
+      .notNull()
+      .references(() => userTable.id, { onDelete: "cascade" }),
+    title: t.text().notNull().default("New conversation"),
+    messages: t.jsonb().$type<UIMessage[]>().notNull().default([]),
+    version: t.integer().notNull().default(0),
+    activeTurnId: t.uuid(),
+    activeAt: t.timestamp({ withTimezone: true }),
+    lastRun: t.jsonb().$type<AssistantRun>(),
+    createdAt: t.timestamp({ withTimezone: true }).notNull().defaultNow(),
+    updatedAt: t.timestamp({ withTimezone: true }).notNull().defaultNow(),
+  }),
+  (t) => [index("assistant_thread_user_updated_idx").on(t.userId, t.updatedAt)],
+);
+
+export const assistantDailyUsageTable = pgTable(
+  "assistant_daily_usage",
+  (t) => ({
+    userId: t
+      .text()
+      .notNull()
+      .references(() => userTable.id, { onDelete: "cascade" }),
+    day: t.date().notNull(),
+    turns: t.integer().notNull().default(0),
+  }),
+  (t) => [primaryKey({ columns: [t.userId, t.day] })],
+);
 
 export const dataProviderEnum = pgEnum("DataProvider", [
   "TINDER",
@@ -311,6 +369,8 @@ export const userTable = pgTable("user", (t) => ({
   banned: t.boolean().default(false),
   banReason: t.text(),
   banExpires: t.timestamp(),
+  // One complimentary chat reply, independent of saved conversations.
+  assistantFreeReplyUsedAt: t.timestamp({ withTimezone: true }),
   // SwipeStats-specific fields
   activeOnTinder: t.boolean().default(false).notNull(),
   activeOnHinge: t.boolean().default(false).notNull(),
@@ -321,6 +381,17 @@ export const userTable = pgTable("user", (t) => ({
   currentHotness: t.integer(),
   currentHappiness: t.integer(),
   timeZone: t.text(),
+  // Who the user is, shared by every comparison and upload. Uploads fill
+  // empty fields only; the user's own edits win. Age is either a birth date
+  // or an age reported on a date (it grows from there), as in Homi.
+  displayName: t.text(),
+  birthDate: t.date({ mode: "date" }),
+  reportedAge: t.integer(),
+  ageReportedAt: t.timestamp(),
+  gender: genderEnum(),
+  nationality: t.text(),
+  heightCm: t.integer(),
+  hometown: t.text(),
   city: t.text(),
   country: t.text(),
   region: t.text(), // state/province (e.g., "California", "Bavaria")
@@ -867,6 +938,9 @@ export const matchTable = pgTable(
     longestGapHours: t.integer(),
     didMatchReply: t.boolean(),
     lastMessageFrom: t.text(), // 'USER' or 'MATCH'
+    // AI-estimated "real conversation" receipt (server-only; never returned to
+    // public viewers). See src/lib/real-conversations/contract.ts.
+    conversationEstimate: t.jsonb().$type<MatchConversationEstimate>(),
     tinderMatchId: t.text(),
     tinderProfileId: t
       .text()
@@ -1032,6 +1106,20 @@ export const profileMetaTable = pgTable(
     averageMessagesPerConversation: t.doublePrecision(),
     medianMessagesPerConversation: t.integer(), // Robust to outlier conversations
 
+    // "Real conversations": messaged matches whose outgoing thread shows the
+    // other person took part. AI-estimated because exports omit replies.
+    // Every insert starts PENDING (app-side default, so rows that predate the
+    // column stay NULL until the explicit backfill requests them). Each
+    // profile_meta recompute inserts a fresh row, which resets the estimate.
+    // NULL until the owner asks for an estimate from the insights page.
+    realConversationsStatus: t.text().$type<RealConversationsStatus>(),
+    realConversationsCount: t.integer(),
+    realConversationsUnclearCount: t.integer(),
+    realConversationsAttempts: t.integer().default(0).notNull(),
+    realConversationsClaimedAt: t.timestamp(),
+    realConversationsVersion: t.text(),
+    realConversationsComputedAt: t.timestamp(),
+
     computedAt: t.timestamp().notNull(),
   }),
   (table) => [
@@ -1056,6 +1144,14 @@ export const profileMetaTable = pgTable(
     check(
       "profile_meta_conversation_counts",
       sql`${table.conversationCount} >= 0 AND ${table.conversationsWithMessages} >= 0 AND ${table.conversationsWithMessages} <= ${table.conversationCount} AND ${table.ghostedCount} = ${table.conversationCount} - ${table.conversationsWithMessages}`,
+    ),
+    check(
+      "profile_meta_real_conversations",
+      sql`(${table.realConversationsStatus} IS NULL OR ${table.realConversationsStatus} IN ('PENDING', 'RUNNING', 'READY', 'FAILED')) AND (${table.realConversationsStatus} IS DISTINCT FROM 'READY' OR ${table.realConversationsCount} IS NOT NULL) AND (${table.realConversationsCount} IS NULL OR (${table.realConversationsCount} >= 0 AND coalesce(${table.realConversationsUnclearCount}, 0) >= 0 AND ${table.realConversationsCount} + coalesce(${table.realConversationsUnclearCount}, 0) <= ${table.conversationsWithMessages}))`,
+    ),
+    index("profile_meta_real_conversations_queue_idx").on(
+      table.realConversationsStatus,
+      table.computedAt,
     ),
     // Historical imports can contain negative response intervals. Add a check
     // only after those rows and the source calculation have been normalized.
@@ -2359,8 +2455,10 @@ export const profileComparisonTable = pgTable(
       .notNull(),
     name: t.text(),
     profileName: t.text(),
-    defaultBio: t.text(),
     age: t.integer(),
+    // Deprecated: moved to comparison_column. No longer read or written;
+    // dropped in the contract migration (shared dev keeps old Previews working).
+    defaultBio: t.text(),
     city: t.text(),
     state: t.text(),
     country: t.text(),
@@ -2406,6 +2504,43 @@ export const comparisonColumnTable = pgTable(
     order: t.integer().notNull(),
     bio: t.text(),
     title: t.text(),
+    // The column this one was copied from, e.g. "Tinder v2" from "Tinder".
+    sourceColumnId: t
+      .text()
+      .references((): AnyPgColumn => comparisonColumnTable.id, {
+        onDelete: "set null",
+      }),
+
+    // The profile as this app shows it. Fields most apps have are typed,
+    // nullable columns holding our own value lists (profile-fields.ts); an
+    // upload only prefills them. Null means the app doesn't ask or it's unset.
+    heightCm: t.integer(),
+    city: t.text(),
+    hometown: t.text(),
+    jobTitle: t.text(),
+    company: t.text(),
+    school: t.text(),
+    educationLevel: educationLevelEnum(),
+    languages: t.text().array(),
+    verified: t.boolean().default(false).notNull(),
+    datingIntention: t.text().$type<DatingIntention>(),
+    relationshipType: t.text().$type<RelationshipType>(),
+    zodiac: t.text().$type<ZodiacSign>(),
+    familyPlans: t.text().$type<FamilyPlans>(),
+    children: t.text().$type<Children>(),
+    religion: t.text().$type<Religion>(),
+    politics: t.text().$type<Politics>(),
+    drinking: t.text().$type<Drinking>(),
+    smoking: t.text().$type<Smoking>(),
+    cannabis: t.text().$type<Cannabis>(),
+    workout: t.text().$type<Workout>(),
+    pets: t.text().array().$type<Pet[]>(),
+    interests: t.text().array(),
+    // Fields only this column's app has, typed per app by ProviderDetailsMap.
+    // Writes validate it against `dataProvider`; read it through
+    // withProviderDetails() so `dataProvider` narrows it.
+    providerDetails: t.jsonb().$type<ProviderDetails>().default({}).notNull(),
+
     // Internal "mark as done" flag for the user. Nullable timestamp instead of
     // a boolean so we also capture *when* the column was marked complete.
     // null = not done, a timestamp = done.
@@ -2449,6 +2584,9 @@ export const comparisonColumnContentTable = pgTable(
       .text()
       .references(() => attachmentTable.id, { onDelete: "cascade" }),
     caption: t.text(),
+    // How this app shows the photo: the point held and the zoom. Null shows
+    // it uncropped, filling the frame from its middle.
+    crop: t.jsonb().$type<PhotoCrop>(),
 
     // For prompts: required prompt + answer, optional photo attachment
     prompt: t.text(), // "My ideal Sunday is..."
@@ -2480,9 +2618,11 @@ export const profileComparisonFeedbackTable = pgTable(
       .text()
       .primaryKey()
       .$defaultFn(() => createId("pcf")),
-    // Polymorphic target - exactly one must be set
+    // Polymorphic target - exactly one must be set. comparisonId is a note on
+    // the whole comparison ("Comment on everything").
     contentId: t.text(),
     columnId: t.text(),
+    comparisonId: t.text(),
     // Author - always required (anonymous users get userId via Better Auth)
     authorId: t
       .text()
@@ -2520,6 +2660,12 @@ export const profileComparisonFeedbackTable = pgTable(
       columns: [table.columnId],
       foreignColumns: [comparisonColumnTable.id],
     }).onDelete("cascade"),
+    foreignKey({
+      name: "pcf_comparison_fk",
+      columns: [table.comparisonId],
+      foreignColumns: [profileComparisonTable.id],
+    }).onDelete("cascade"),
+    index("pcf_comparison_id_idx").on(table.comparisonId),
   ],
 );
 
@@ -2527,6 +2673,62 @@ export type ProfileComparisonFeedback =
   typeof profileComparisonFeedbackTable.$inferSelect;
 export type ProfileComparisonFeedbackInsert =
   typeof profileComparisonFeedbackTable.$inferInsert;
+
+// A friend's verdict on one library photo, shared by every version that uses
+// it: rated once, it keeps that rating in each version. One row per friend per
+// photo per comparison. Comments stay in profile_comparison_feedback.
+export const photoVerdictRatings = [-1, 1, 2] as const; // not for me, good, love it
+export type PhotoVerdictRating = (typeof photoVerdictRatings)[number];
+export const photoVerdictSuggestions = ["keep", "cut", "crop", "move"] as const;
+export type PhotoVerdictSuggestion = (typeof photoVerdictSuggestions)[number];
+
+export const comparisonPhotoVerdictTable = pgTable(
+  "comparison_photo_verdict",
+  (t) => ({
+    id: t
+      .text()
+      .primaryKey()
+      .$defaultFn(() => createId("cpv")),
+    comparisonId: t
+      .text()
+      .references(() => profileComparisonTable.id, { onDelete: "cascade" })
+      .notNull(),
+    attachmentId: t
+      .text()
+      .references(() => attachmentTable.id, { onDelete: "cascade" })
+      .notNull(),
+    authorId: t
+      .text()
+      .references(() => userTable.id, { onDelete: "cascade" })
+      .notNull(),
+    rating: t.smallint().$type<PhotoVerdictRating>(),
+    suggestion: t.text().$type<PhotoVerdictSuggestion>(),
+    // For "crop": the framing the friend suggests.
+    crop: t.jsonb().$type<PhotoCrop>(),
+    // For "move": the 1-based slot the friend suggests.
+    position: t.smallint(),
+    createdAt: t
+      .timestamp()
+      .$defaultFn(() => new Date())
+      .notNull(),
+    updatedAt: t
+      .timestamp()
+      .$defaultFn(() => new Date())
+      .$onUpdate(() => new Date())
+      .notNull(),
+  }),
+  (table) => [
+    uniqueIndex("cpv_comparison_attachment_author_unique").on(
+      table.comparisonId,
+      table.attachmentId,
+      table.authorId,
+    ),
+    index("cpv_attachment_id_idx").on(table.attachmentId),
+  ],
+);
+
+export type ComparisonPhotoVerdict =
+  typeof comparisonPhotoVerdictTable.$inferSelect;
 
 // ---- ROAST TABLE --------------------------------------------------
 
@@ -2543,7 +2745,7 @@ export type ProfileComparisonFeedbackInsert =
 //    (kind, subject, scope); regenerating OVERWRITES it (a user expects one
 //    current version, not a history).
 //  - The subject is an EXCLUSIVE ARC of typed FKs: exactly one of
-//    `tinderProfileId` / `hingeProfileId` / `columnId` is set (enforced by the
+//    `tinderProfileId` / `hingeProfileId` / `columnId` / `comparisonId` is set (enforced by the
 //    `ai_output_one_subject` CHECK). Each FK is `onDelete: cascade`, so deleting
 //    the subject deletes its artifacts - no app-layer prune to forget. `kind`
 //    is still the discriminant and is NOT derivable from which FK is set (a
@@ -2559,13 +2761,14 @@ export type ProfileComparisonFeedbackInsert =
 
 // Re-exported so existing importers keep `import { StatsRoastResult } from
 // "@/server/db/schema"`. Definitions live in the zod leaf (imported above).
-export type { StatsRoastResult, ProfileRoastResult };
+export type { StatsRoastResult, ProfileRoastResult, DatingLifeRoastResult };
 
 /** The `output` payload each `kind` stores (validated by zod at write time). */
 export type AiOutputPayloadByKind = {
   tinder_roast: StatsRoastResult;
   hinge_roast: StatsRoastResult;
   profile_roast: ProfileRoastResult;
+  dating_life_roast: DatingLifeRoastResult;
 };
 
 export type AiOutputKind = keyof AiOutputPayloadByKind;
@@ -2589,6 +2792,10 @@ export type AiOutputInput =
       providerKey: string;
       steer: string | null;
       lens?: ProfileRoastLensKey;
+    }
+  | {
+      columnIds: string[];
+      lens: ProfileRoastLensKey;
     };
 
 export const aiOutputTable = pgTable(
@@ -2617,6 +2824,10 @@ export const aiOutputTable = pgTable(
     columnId: t
       .text()
       .references(() => comparisonColumnTable.id, { onDelete: "cascade" }),
+    // A whole comparison, for reads across all its profiles.
+    comparisonId: t
+      .text()
+      .references(() => profileComparisonTable.id, { onDelete: "cascade" }),
     // "" = the whole subject; a period like "2024" / "2024-01" for recaps. Part
     // of the uniqueness key. NOT NULL (empty string, never NULL) so the unique
     // index treats it as one slot - NULLs would be distinct and break overwrite.
@@ -2649,7 +2860,7 @@ export const aiOutputTable = pgTable(
     // Exactly one subject FK is set - the exclusive arc.
     check(
       "ai_output_one_subject",
-      sql`num_nonnulls(${table.tinderProfileId}, ${table.hingeProfileId}, ${table.columnId}) = 1`,
+      sql`num_nonnulls(${table.tinderProfileId}, ${table.hingeProfileId}, ${table.columnId}, ${table.comparisonId}) = 1`,
     ),
     // One artifact per (kind, subject, scope) - the upsert overwrites in place.
     // NULLS NOT DISTINCT so the two unused arc columns (always NULL for a given
@@ -2661,11 +2872,13 @@ export const aiOutputTable = pgTable(
         table.tinderProfileId,
         table.hingeProfileId,
         table.columnId,
+        table.comparisonId,
       )
       .nullsNotDistinct(),
     index("ai_output_user_id_idx").on(table.userId),
     index("ai_output_share_key_idx").on(table.shareKey),
     index("ai_output_column_id_idx").on(table.columnId),
+    index("ai_output_comparison_id_idx").on(table.comparisonId),
   ],
 );
 
@@ -3174,6 +3387,20 @@ export const profileComparisonFeedbackRelations = relations(
     author: one(userTable, {
       fields: [profileComparisonFeedbackTable.authorId],
       references: [userTable.id],
+    }),
+  }),
+);
+
+export const comparisonPhotoVerdictRelations = relations(
+  comparisonPhotoVerdictTable,
+  ({ one }) => ({
+    author: one(userTable, {
+      fields: [comparisonPhotoVerdictTable.authorId],
+      references: [userTable.id],
+    }),
+    attachment: one(attachmentTable, {
+      fields: [comparisonPhotoVerdictTable.attachmentId],
+      references: [attachmentTable.id],
     }),
   }),
 );

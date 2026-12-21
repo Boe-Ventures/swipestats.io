@@ -1,0 +1,1 @@
+ALTER TABLE "comparison_column_content" ADD COLUMN "crop" jsonb;

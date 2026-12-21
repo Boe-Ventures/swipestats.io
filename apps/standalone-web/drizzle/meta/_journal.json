@@ -183,6 +183,69 @@
       "when": 1795785962109,
       "tag": "0025_love_stories_tattoo_coverage",
       "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1796358664130,
+      "tag": "0026_assistant_threads",
+      "breakpoints": true
+    },
+    {
+      "idx": 27,
+      "version": "7",
+      "when": 1796385068134,
+      "tag": "0027_assistant_free_reply_and_run",
+      "breakpoints": true
+    },
+    {
+      "idx": 28,
+      "version": "7",
+      "when": 1797512174856,
+      "tag": "0028_real_conversations",
+      "breakpoints": true
+    },
+    {
+      "idx": 29,
+      "version": "7",
+      "when": 1797603776254,
+      "tag": "0029_profile_compare_column_fields",
+      "breakpoints": true
+    },
+    {
+      "idx": 30,
+      "version": "7",
+      "when": 1797603962531,
+      "tag": "0030_profile_compare_copy_fields_to_columns",
+      "breakpoints": true
+    },
+    {
+      "idx": 31,
+      "version": "7",
+      "when": 1797770750832,
+      "tag": "0031_profile_photo_crop",
+      "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "7",
+      "when": 1797776844757,
+      "tag": "0032_ai_output_comparison_subject",
+      "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "7",
+      "when": 1797793199314,
+      "tag": "0033_user_identity_and_column_source",
+      "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "7",
+      "when": 1797807783928,
+      "tag": "0034_profile_compare_photo_verdicts",
+      "breakpoints": true
     }
   ]
 }
