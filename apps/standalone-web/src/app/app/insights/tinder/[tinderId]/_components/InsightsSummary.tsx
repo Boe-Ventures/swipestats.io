@@ -1,6 +1,8 @@
 "use client";
 
-import { format } from "date-fns";
+import { differenceInYears, format } from "date-fns";
+
+import { InsightsPageHeader } from "@/app/app/insights/_shared/InsightsPageHeader";
 
 import { useTinderProfile } from "../TinderProfileProvider";
 
@@ -20,15 +22,12 @@ export function InsightsSummary({
   if (!meta) return null;
 
   const swipes = meta.swipeLikesTotal + meta.swipePassesTotal;
-  const perMatch =
-    meta.matchesTotal > 0
-      ? Math.max(1, Math.round(meta.swipeLikesTotal / meta.matchesTotal))
-      : null;
   const chatShare =
     meta.matchesTotal > 0
       ? meta.conversationsWithMessages / meta.matchesTotal
       : 0;
-  const period = `${format(profile.firstDayOnApp, "MMM yyyy")} to ${format(profile.lastDayOnApp, "MMM yyyy")}`;
+  const years = differenceInYears(profile.lastDayOnApp, profile.firstDayOnApp);
+  const period = `${format(profile.firstDayOnApp, "MMM yyyy")} to ${format(profile.lastDayOnApp, "MMM yyyy")}${years > 0 ? ` · ${years} ${years === 1 ? "year" : "years"}` : ""}`;
 
   const cells = [
     {
@@ -65,22 +64,7 @@ export function InsightsSummary({
           </p>
         </div>
       ) : (
-        <div className="flex flex-wrap items-end justify-between gap-6">
-          <div className="flex max-w-3xl flex-col gap-4">
-            <p className="ss-label">Tinder · {period}</p>
-            <h1 className="ss-title">
-              {n(meta.matchesTotal)} matches from {n(meta.swipeLikesTotal)}{" "}
-              right swipes.
-            </h1>
-            {perMatch && (
-              <p className="ss-lede">
-                About one match for every {perMatch} right{" "}
-                {perMatch === 1 ? "swipe" : "swipes"}.
-              </p>
-            )}
-          </div>
-          {actions}
-        </div>
+        <InsightsPageHeader app="Tinder" period={period} actions={actions} />
       )}
       <div className="ss-cells grid-cols-2 lg:grid-cols-4">
         {cells.map((c) => (

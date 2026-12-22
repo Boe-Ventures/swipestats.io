@@ -1,6 +1,8 @@
 "use client";
 
 import { format } from "date-fns";
+
+import { InsightsPageHeader } from "@/app/app/insights/_shared/InsightsPageHeader";
 import { formatPercent } from "@/lib/hinge/insights-summary";
 import { useHingeInsights } from "../HingeInsightsProvider";
 
@@ -62,15 +64,7 @@ export function HingeInsightsSummary({
 
   return (
     <div className="flex flex-col gap-7">
-      <header className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <p className="ss-label">Insights{period ? ` · ${period}` : ""}</p>
-          <h1 className="text-foreground mt-1.5 text-[clamp(30px,4vw,44px)] leading-[1.03] font-bold tracking-[-0.035em]">
-            Hinge
-          </h1>
-        </div>
-        {actions}
-      </header>
+      <InsightsPageHeader app="Hinge" period={period} actions={actions} />
       <div className="ss-cells grid-cols-2 lg:grid-cols-4">
         {cells.map((c) => (
           <div

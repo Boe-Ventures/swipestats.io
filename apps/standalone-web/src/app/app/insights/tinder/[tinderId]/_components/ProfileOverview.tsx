@@ -156,7 +156,7 @@ export function ProfileOverview({
           </div>
         </div>
       </CardContent>
-      {footer}
+      {footer && <div className="mt-auto -mb-6">{footer}</div>}
     </Card>
   );
 }

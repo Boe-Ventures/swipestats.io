@@ -136,7 +136,7 @@ export function TinderInsightsFunnelSVG({
       return { startY: 0, height: 2000 + rowShift };
     }
     // For neutral variant, crop top and bottom whitespace
-    const startY = 220; // Start just above first bubble at Y=300
+    const startY = 260; // Just above the first bubble at Y=300
     // The estimate row carries a two-line caption, so it needs extra room
     // when it is the last row.
     if (hasCustomData) {

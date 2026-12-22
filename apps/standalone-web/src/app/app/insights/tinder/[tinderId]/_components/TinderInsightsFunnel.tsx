@@ -16,7 +16,8 @@ import { Label } from "@/components/ui/label";
 import { toast } from "@/components/ui/toast";
 import { useTheme } from "@/components/ui/theme";
 import { useTinderProfile } from "../TinderProfileProvider";
-import { RealConversationsPrompt } from "@/app/app/insights/_shared/RealConversationsPrompt";
+import { FunnelAiFlow } from "@/app/app/insights/_shared/FunnelAiFlow";
+import { useRealConversationsEstimate } from "@/app/app/insights/_shared/useRealConversationsEstimate";
 import { useDomain } from "@/domain/react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { type FunnelVariant } from "./funnel-colors";
@@ -31,6 +32,11 @@ export function TinderInsightsFunnel({
   const { profile, meta, tinderId, readonly, isOwner } = useTinderProfile();
   const domain = useDomain();
   const { resolvedTheme } = useTheme();
+  const estimate = useRealConversationsEstimate({
+    provider: "TINDER",
+    profileId: tinderId,
+    initialStatus: meta?.realConversationsStatus ?? null,
+  });
 
   const [dialogOpen, setDialogOpen] = useState(false);
   const [formData, setFormData] = useState({
@@ -110,11 +116,11 @@ export function TinderInsightsFunnel({
         <CardHeader>
           <div className="flex items-start justify-between gap-4">
             <div className="space-y-1.5">
-              <CardTitle>Your Tinder Insights</CardTitle>
-              <CardDescription>
+              <CardTitle>Swipe funnel</CardTitle>
+              <CardDescription className="ss-mono text-xs">
                 {hasCustomData
-                  ? "Observed app activity alongside your reported outcomes"
-                  : "Observed swipes, matches, and exported conversations"}
+                  ? "Swipes · matches · conversations · outcomes"
+                  : "Swipes · matches · exported conversations"}
               </CardDescription>
             </div>
             {!readonly && (
@@ -126,7 +132,7 @@ export function TinderInsightsFunnel({
                   className="shrink-0"
                 >
                   <Edit2 className="mr-2 h-4 w-4" />
-                  {hasCustomData ? "Edit" : "Add"} Outcomes
+                  {hasCustomData ? "Edit" : "Add"} outcomes
                 </Button>
                 {/* <Button
                   variant="outline"
@@ -150,29 +156,26 @@ export function TinderInsightsFunnel({
             theme={resolvedTheme}
           />
 
-          {globalMeta.realConversations !== null ? (
-            <p className="text-muted-foreground mx-6 mt-4 text-center text-xs">
-              Exports include only the messages you sent. Real conversations are
-              matches where your messages suggest the other person replied,
-              estimated by AI from your own messages.
+          {/* The next stages, until the owner runs the estimate. Once it is
+              ready the chart above draws the real-chats stage itself. */}
+          {isOwner &&
+            globalMeta.realConversations === null &&
+            meta.conversationsWithMessages > 0 && (
+              <FunnelAiFlow
+                messages={meta.conversationsWithMessages}
+                swipes={combinedSwipesTotal}
+                theme={resolvedTheme}
+                chats={null}
+                furthered={null}
+                phase={estimate.running ? "loading" : "idle"}
+                onPlay={estimate.start}
+                loadingLabel="Reading your messages…"
+              />
+            )}
+          {estimate.failed && !estimate.running && (
+            <p className="text-destructive pb-4 text-center text-xs">
+              The last run did not finish. Try again.
             </p>
-          ) : isOwner ? (
-            <RealConversationsPrompt
-              provider="TINDER"
-              profileId={tinderId}
-              status={meta.realConversationsStatus}
-              conversationsWithMessages={meta.conversationsWithMessages}
-              className="mx-6 mt-4"
-            />
-          ) : null}
-
-          {!hasCustomData && !readonly && (
-            <div className="bg-muted/50 m-6 rounded-lg border border-dashed p-4">
-              <p className="text-muted-foreground text-center text-sm">
-                💡 Add your real-world outcomes above to see the complete
-                journey beyond matches
-              </p>
-            </div>
           )}
         </CardContent>
       </Card>

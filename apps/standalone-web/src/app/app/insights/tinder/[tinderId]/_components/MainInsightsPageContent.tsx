@@ -2,7 +2,7 @@
 
 import { InsightsChatTrigger } from "@/components/assistant/InsightsChatShell";
 
-import { ArrowRight, Users } from "lucide-react";
+import { Users } from "lucide-react";
 import { ButtonLink } from "@/components/ui/button";
 import { useTinderProfile } from "../TinderProfileProvider";
 import { DataRequestCTA } from "@/app/app/insights/_shared/DataRequestCTA";
@@ -21,7 +21,11 @@ import { AiRoastCard } from "./AiRoastCard";
 import { SwipeRankCard } from "./SwipeRankCard";
 import { ShareButton } from "@/components/ShareButton";
 import { InsightsSummary } from "./InsightsSummary";
-import { ProfilePhotoGallery } from "./ProfilePhotoGallery";
+import {
+  ProfileCompareRow,
+  ProfileFacts,
+  ProfilePhotoGallery,
+} from "./ProfilePhotoGallery";
 
 export function MainInsightsPageContent() {
   const { usageLoading, tinderId, isOwner, isAnonymous } = useTinderProfile();
@@ -61,24 +65,13 @@ export function MainInsightsPageContent() {
         <ProfileOverview
           className="w-full"
           showStats={false}
-          photos={<ProfilePhotoGallery />}
-          footer={
-            isOwner ? (
-              <div className="flex items-center justify-between gap-3 border-t px-6 pt-4">
-                <p className="text-muted-foreground text-sm">
-                  Test which photo should lead
-                </p>
-                <ButtonLink
-                  href="/app/profile-compare"
-                  variant="outline"
-                  size="sm"
-                >
-                  Profile Compare
-                  <ArrowRight className="size-4" />
-                </ButtonLink>
-              </div>
-            ) : undefined
+          photos={
+            <>
+              <ProfilePhotoGallery />
+              <ProfileFacts />
+            </>
           }
+          footer={isOwner ? <ProfileCompareRow /> : undefined}
         />
       </div>
 
