@@ -149,6 +149,13 @@ const config: NextConfig = {
         destination: "/insights/tinder/:tinderId",
         permanent: true, // 308 redirect for SEO
       },
+      // Hinge insights moved into the app. Nothing public lives at the old
+      // address yet, so old links land on the owner's page (after sign-in).
+      {
+        source: "/insights/hinge/:path*",
+        destination: "/app/insights/hinge/:path*",
+        permanent: false,
+      },
       // /app has no index page - redirect to dashboard
       {
         source: "/app",

@@ -178,7 +178,7 @@ export function SwipeRankCard() {
       <CardHeader className="dark:via-card border-b bg-gradient-to-r from-amber-50 via-white to-rose-50 p-6 dark:from-amber-950/40 dark:to-rose-950/40">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="min-w-0 flex-1 basis-64">
-            <CardTitle className="flex items-center gap-2 text-2xl">
+            <CardTitle className="flex items-center gap-2">
               <Trophy className="h-6 w-6 text-amber-500" />
               SwipeRank
             </CardTitle>

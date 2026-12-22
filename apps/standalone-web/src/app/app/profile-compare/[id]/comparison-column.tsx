@@ -619,8 +619,8 @@ export function ComparisonColumn({
               {chat && (
                 <Button
                   variant="ghost"
-                  size="icon"
-                  className="text-muted-foreground hover:text-primary h-8 w-8"
+                  size="icon-sm"
+                  className="text-muted-foreground hover:text-primary"
                   aria-label={`Ask SwipeStats about ${displayName}`}
                   title="Ask SwipeStats"
                   onClick={() =>
@@ -638,8 +638,8 @@ export function ComparisonColumn({
                   render={
                     <Button
                       variant="ghost"
-                      size="icon"
-                      className="text-muted-foreground h-8 w-8"
+                      size="icon-sm"
+                      className="text-muted-foreground"
                     >
                       <MoreVertical className="h-4 w-4" />
                       <span className="sr-only">Column options</span>

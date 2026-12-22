@@ -82,7 +82,7 @@ export function QuickActionsCard() {
   return (
     <Card className="shadow-lg transition-shadow duration-300 hover:shadow-xl">
       <CardHeader>
-        <CardTitle className="text-lg font-semibold">Quick Actions</CardTitle>
+        <CardTitle>Quick Actions</CardTitle>
       </CardHeader>
       <CardContent>
         <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">

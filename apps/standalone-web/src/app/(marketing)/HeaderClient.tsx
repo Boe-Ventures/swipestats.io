@@ -65,8 +65,8 @@ export default function HeaderClient({ navigation }: HeaderClientProps) {
           <ButtonLink
             href="/app/dashboard"
             variant="default"
-            size="sm"
-            className="h-7 px-2.5 py-1.5 text-xs font-semibold"
+            size="xs"
+            className="font-semibold"
           >
             Dashboard
           </ButtonLink>
@@ -75,16 +75,16 @@ export default function HeaderClient({ navigation }: HeaderClientProps) {
             <ButtonLink
               href="/signin"
               variant="ghost"
-              size="sm"
-              className="dark:text-foreground hidden h-7 px-2 py-1.5 text-xs font-semibold text-gray-900 min-[375px]:inline-flex"
+              size="xs"
+              className="hidden font-semibold min-[375px]:inline-flex"
             >
               Sign in
             </ButtonLink>
             <ButtonLink
               href="/signup"
               variant="default"
-              size="sm"
-              className="h-7 px-2.5 py-1.5 text-xs font-semibold"
+              size="xs"
+              className="font-semibold"
             >
               Get started
             </ButtonLink>

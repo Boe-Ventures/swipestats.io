@@ -94,7 +94,7 @@ export function useHingeSubmit({
           }),
         ),
       ]);
-      router.push(`/insights/hinge/${data.hingeId}`);
+      router.push(`/app/insights/hinge/${data.hingeId}`);
     },
     onError: (err: { message?: string; code?: string }) => {
       console.error("Error uploading profile:", err);

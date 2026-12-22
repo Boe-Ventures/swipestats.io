@@ -78,8 +78,8 @@ export function ProfileComparisonCard({
                 href={`/share/profile-compare/${comparison.shareKey}`}
                 target="_blank"
                 variant="ghost"
-                size="icon"
-                className="text-muted-foreground h-8 w-8"
+                size="icon-sm"
+                className="text-muted-foreground"
                 aria-label="Open share link"
                 title="Open share link"
               >
@@ -88,8 +88,8 @@ export function ProfileComparisonCard({
             ) : null}
             <Button
               variant="ghost"
-              size="icon"
-              className="text-muted-foreground hover:text-destructive h-8 w-8"
+              size="icon-sm"
+              className="text-muted-foreground hover:text-destructive"
               aria-label="Delete comparison"
               title="Delete comparison"
               onClick={() => onDelete(comparison.id)}

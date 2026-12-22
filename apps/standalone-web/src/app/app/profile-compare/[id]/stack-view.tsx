@@ -199,9 +199,9 @@ export function StackView({
               <div className="absolute right-5 bottom-3 z-20 flex items-center gap-2">
                 {onFeedbackClick && currentPhoto && (
                   <Button
-                    size="icon"
+                    size="icon-sm"
                     variant="secondary"
-                    className="h-8 w-8 border-0 bg-black/70 text-white hover:bg-black/80"
+                    className="border-0 bg-black/70 text-white hover:bg-black/80"
                     onClick={(e) => {
                       e.stopPropagation();
                       onFeedbackClick(currentPhoto.id);

@@ -146,7 +146,7 @@ export function PhotoGalleryCard({
 
       {/* Info */}
       <CardHeader className="gap-2 p-4">
-        <CardTitle className="line-clamp-1 text-sm">
+        <CardTitle className="line-clamp-1 text-sm tracking-normal">
           {analysis?.name || photo.originalFilename}
         </CardTitle>
 

@@ -104,7 +104,7 @@ export default function CountryGeographyPage() {
       {/* Filters */}
       <Card>
         <CardHeader>
-          <CardTitle className="text-base">Filters</CardTitle>
+          <CardTitle>Filters</CardTitle>
         </CardHeader>
         <CardContent>
           <div className="grid gap-4 sm:grid-cols-3">
@@ -248,7 +248,7 @@ export default function CountryGeographyPage() {
                           href={`/directory?country=${encodeURIComponent(country)}&${groupBy}=${encodeURIComponent(location.location)}`}
                           target="_blank"
                         >
-                          <Button variant="ghost" size="sm" className="h-8">
+                          <Button variant="ghost" size="sm">
                             View
                           </Button>
                         </Link>

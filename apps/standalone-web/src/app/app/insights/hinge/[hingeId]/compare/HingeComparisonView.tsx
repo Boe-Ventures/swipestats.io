@@ -84,7 +84,7 @@ export function HingeComparisonView({
       <section className="bg-card rounded-xl border p-5">
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
-            <h2 className="text-xl font-semibold">
+            <h2 className="ss-heading">
               {HINGE_COMPARISON_METRICS[metric].label}
             </h2>
             <p className="text-muted-foreground mt-1 text-sm">

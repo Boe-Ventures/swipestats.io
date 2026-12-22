@@ -177,7 +177,7 @@ export function CompareMessagesMetaTable() {
     return (
       <Card className="overflow-hidden shadow-lg transition-shadow duration-300 hover:shadow-xl">
         <CardHeader>
-          <CardTitle className="text-xl font-semibold">Messages meta</CardTitle>
+          <CardTitle>Messages meta</CardTitle>
           <CardDescription>
             Messaging patterns and conversation insights
           </CardDescription>
@@ -205,7 +205,7 @@ export function CompareMessagesMetaTable() {
     return (
       <Card className="overflow-hidden shadow-lg transition-shadow duration-300 hover:shadow-xl">
         <CardHeader>
-          <CardTitle className="text-xl font-semibold">Messages meta</CardTitle>
+          <CardTitle>Messages meta</CardTitle>
           <CardDescription>
             Messaging patterns and conversation insights
           </CardDescription>
@@ -234,7 +234,7 @@ export function CompareMessagesMetaTable() {
     <Card className="overflow-hidden shadow-lg transition-shadow duration-300 hover:shadow-xl">
       <CardHeader className="space-y-6">
         <div className="space-y-1">
-          <CardTitle className="text-xl font-semibold">Messages meta</CardTitle>
+          <CardTitle>Messages meta</CardTitle>
           <CardDescription>
             Messaging patterns and conversation insights
           </CardDescription>

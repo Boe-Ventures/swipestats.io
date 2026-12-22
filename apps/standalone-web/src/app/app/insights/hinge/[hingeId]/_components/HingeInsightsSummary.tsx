@@ -7,7 +7,7 @@ import { useHingeInsights } from "../HingeInsightsProvider";
 const n = (v: number) => v.toLocaleString("en-US");
 const month = (day: string) => format(new Date(`${day}T00:00:00Z`), "MMM yyyy");
 
-/** Headline, the four numbers and the period, from the daily series. */
+/** Page header and the four numbers, from the daily series. */
 export function HingeInsightsSummary({
   actions,
 }: {
@@ -20,17 +20,6 @@ export function HingeInsightsSummary({
     summary.firstDay && summary.lastDay
       ? `${month(summary.firstDay)} to ${month(summary.lastDay)}`
       : null;
-  // CSV exports record conversations, not matches, so lead with whichever exists.
-  const outcome =
-    summary.matches > 0
-      ? `${n(summary.matches)} matches`
-      : summary.conversations > 0
-        ? `${n(summary.conversations)} conversations`
-        : null;
-  const headline =
-    summary.likes > 0 && outcome
-      ? `${n(summary.likes)} likes, ${outcome}.`
-      : "Your Hinge Stats";
   const receivedFrom = profile.insights.messagesReceivedFrom;
   const likesPerDay =
     summary.activeDays > 0 ? summary.likes / summary.activeDays : null;
@@ -73,19 +62,15 @@ export function HingeInsightsSummary({
 
   return (
     <div className="flex flex-col gap-7">
-      <div className="flex flex-wrap items-end justify-between gap-6">
-        <div className="flex max-w-3xl flex-col gap-4">
-          <p className="ss-label">Hinge{period ? ` · ${period}` : ""}</p>
-          <h1 className="ss-title">{headline}</h1>
-          {summary.likedMatches > 0 && (
-            <p className="ss-lede">
-              {n(summary.likedMatches)} of your {n(summary.matchableLikes)}{" "}
-              likes became a match.
-            </p>
-          )}
+      <header className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <p className="ss-label">Insights{period ? ` · ${period}` : ""}</p>
+          <h1 className="text-foreground mt-1.5 text-[clamp(30px,4vw,44px)] leading-[1.03] font-bold tracking-[-0.035em]">
+            Hinge
+          </h1>
         </div>
         {actions}
-      </div>
+      </header>
       <div className="ss-cells grid-cols-2 lg:grid-cols-4">
         {cells.map((c) => (
           <div
@@ -124,7 +109,7 @@ export function HingeSection({
     <section className="bg-card flex min-w-0 flex-col gap-4 self-stretch rounded-xl border p-5 sm:p-6">
       <div className="flex flex-col gap-1">
         <div className="flex items-baseline justify-between gap-3">
-          <h2 className="text-base font-semibold">{title}</h2>
+          <h2 className="ss-heading">{title}</h2>
           {aside && (
             <span className="ss-mono text-muted-foreground text-xs">
               {aside}

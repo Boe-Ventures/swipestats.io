@@ -185,9 +185,7 @@ export function DatingFunnel() {
         <CardHeader>
           <div className="flex items-center justify-between">
             <div>
-              <CardTitle className="text-xl font-semibold">
-                Your Dating Funnel
-              </CardTitle>
+              <CardTitle>Your Dating Funnel</CardTitle>
               <p className="text-muted-foreground mt-1 text-sm">
                 Observed counts; conversation records come from a separate
                 export ledger
@@ -249,8 +247,7 @@ export function DatingFunnel() {
                   {hasOutcomes && (
                     <Button
                       variant="ghost"
-                      size="icon"
-                      className="h-6 w-6"
+                      size="icon-xs"
                       onClick={() => setShowExtendedFunnel(!showExtendedFunnel)}
                     >
                       {showExtendedFunnel ? (

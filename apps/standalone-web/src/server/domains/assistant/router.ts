@@ -65,7 +65,7 @@ export const assistantRouter = {
         ...profiles.hinge.map((p) => ({
           id: p.hingeId,
           provider: "HINGE" as const,
-          href: `/insights/hinge/${p.hingeId}`,
+          href: `/app/insights/hinge/${p.hingeId}`,
           updatedAt: p.updatedAt.toISOString(),
         })),
       ];

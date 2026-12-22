@@ -130,7 +130,7 @@ export function HingeScenarioNotice({
         {ready?.range && <HistoryTimeline saved={ready.range} file={file} />}
         {savedHingeId && (
           <Link
-            href={`/insights/hinge/${savedHingeId}`}
+            href={`/app/insights/hinge/${savedHingeId}`}
             className="text-primary mt-2 inline-block font-semibold hover:underline"
           >
             Just want to look? Open your insights

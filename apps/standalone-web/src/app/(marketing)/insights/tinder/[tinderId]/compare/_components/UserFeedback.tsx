@@ -90,7 +90,7 @@ export function UserFeedback({ tinderId }: { tinderId: string }) {
           <div className="mb-4 flex items-center justify-center">
             <CheckCircleIcon className="text-primary h-16 w-16" />
           </div>
-          <CardTitle className="text-center text-2xl sm:text-3xl">
+          <CardTitle className="text-center">
             Thank You for Your Feedback!
           </CardTitle>
         </CardHeader>

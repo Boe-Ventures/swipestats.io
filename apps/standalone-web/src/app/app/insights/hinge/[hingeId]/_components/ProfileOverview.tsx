@@ -39,7 +39,7 @@ export function ProfileOverview({ className }: { className?: string }) {
         <div className="flex items-start justify-between gap-3">
           <div className="flex-1">
             <div className="flex items-center gap-2">
-              <h2 className="text-xl font-bold">
+              <h2 className="ss-heading">
                 {genderDisplay.text}, {age}
               </h2>
               {profile.selfieVerified && (

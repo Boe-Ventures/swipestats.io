@@ -24,9 +24,7 @@ export default function ResetPasswordPage() {
 
         <Card>
           <CardHeader>
-            <CardTitle className="text-center text-2xl">
-              Reset Password
-            </CardTitle>
+            <CardTitle className="text-center">Reset Password</CardTitle>
             <p className="dark:text-muted-foreground text-center text-sm text-gray-600">
               Enter your new password below
             </p>

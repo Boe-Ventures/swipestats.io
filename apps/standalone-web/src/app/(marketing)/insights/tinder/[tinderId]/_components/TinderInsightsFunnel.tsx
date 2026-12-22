@@ -16,7 +16,7 @@ import { Label } from "@/components/ui/label";
 import { toast } from "@/components/ui/toast";
 import { useTheme } from "@/components/ui/theme";
 import { useTinderProfile } from "../TinderProfileProvider";
-import { RealConversationsPrompt } from "../../../_shared/RealConversationsPrompt";
+import { RealConversationsPrompt } from "@/app/app/insights/_shared/RealConversationsPrompt";
 import { useDomain } from "@/domain/react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { type FunnelVariant } from "./funnel-colors";

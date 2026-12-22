@@ -32,7 +32,7 @@ import {
 import { Label } from "@/components/ui/label";
 import { useTinderProfile } from "../../TinderProfileProvider";
 import { useComparison } from "../../ComparisonProvider";
-import { GranularitySelector } from "../../../../_shared/GranularitySelector";
+import { GranularitySelector } from "@/app/app/insights/_shared/GranularitySelector";
 import { ComparisonDialog } from "../../compare/_components/ComparisonDialog";
 import {
   aggregateUsageData,
@@ -288,9 +288,7 @@ export function SwipeComparisonChart() {
       <CardHeader className="space-y-6">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
           <div className="space-y-1">
-            <CardTitle className="text-xl font-semibold">
-              Swipe Activity Comparison
-            </CardTitle>
+            <CardTitle>Swipe Activity Comparison</CardTitle>
             <CardDescription>
               {granularity.charAt(0).toUpperCase() + granularity.slice(1)}{" "}
               matches and swipes with multi-profile comparison

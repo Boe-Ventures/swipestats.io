@@ -49,9 +49,7 @@ export function MatchCard({ match }: MatchCardProps) {
         <div className="flex items-start justify-between gap-4">
           <div className="flex-1 space-y-2">
             <div className="flex items-center gap-2">
-              <CardTitle className="text-lg">
-                Match #{match.order + 1}
-              </CardTitle>
+              <CardTitle>Match #{match.order + 1}</CardTitle>
               {!hasMessages && (
                 <Badge variant="secondary" className="text-xs">
                   No exported messages

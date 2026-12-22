@@ -1,6 +1,6 @@
 "use client";
 
-import { ActivityChart } from "../../../../_shared/ActivityChart";
+import { ActivityChart } from "@/app/app/insights/_shared/ActivityChart";
 import { useTinderProfile } from "../../TinderProfileProvider";
 
 export function MasterActivityChart() {

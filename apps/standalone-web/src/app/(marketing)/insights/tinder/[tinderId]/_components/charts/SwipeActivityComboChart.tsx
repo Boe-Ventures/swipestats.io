@@ -31,8 +31,8 @@ import {
 } from "@/components/ui/select";
 
 import { useTinderProfile } from "../../TinderProfileProvider";
-import { ActivityTooltipContent } from "../../../../_shared/ActivityTooltipContent";
-import { GranularitySelector } from "../../../../_shared/GranularitySelector";
+import { ActivityTooltipContent } from "@/app/app/insights/_shared/ActivityTooltipContent";
+import { GranularitySelector } from "@/app/app/insights/_shared/GranularitySelector";
 import {
   aggregateUsageData,
   type TimeGranularity,
@@ -255,9 +255,7 @@ export function SwipeActivityComboChart() {
       <CardHeader className="space-y-6">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
           <div className="space-y-1">
-            <CardTitle className="text-xl font-semibold">
-              Swipe Activity
-            </CardTitle>
+            <CardTitle>Swipe Activity</CardTitle>
             <CardDescription>
               {granularity.charAt(0).toUpperCase() + granularity.slice(1)}{" "}
               matches, swipes, and app opens

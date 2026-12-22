@@ -11,7 +11,7 @@ export function ActionCard() {
   return (
     <Card className="shadow-lg transition-shadow duration-300 hover:shadow-xl">
       <CardHeader>
-        <CardTitle className="text-xl font-semibold">Quick Actions</CardTitle>
+        <CardTitle>Quick Actions</CardTitle>
       </CardHeader>
       <CardContent>
         <div className="space-y-3">

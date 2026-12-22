@@ -193,9 +193,9 @@ export function FlowView({
                             </div>
                             {onFeedbackClick && (
                               <Button
-                                size="icon"
+                                size="icon-sm"
                                 variant="secondary"
-                                className="h-8 w-8 border-0 bg-black/70 text-white hover:bg-black/80"
+                                className="border-0 bg-black/70 text-white hover:bg-black/80"
                                 onClick={(e) => {
                                   e.stopPropagation();
                                   onFeedbackClick(item.id);
@@ -229,9 +229,9 @@ export function FlowView({
                         {onFeedbackClick && (
                           <div className="absolute top-3 right-3">
                             <Button
-                              size="icon"
+                              size="icon-sm"
                               variant="secondary"
-                              className="dark:hover:bg-accent bg-muted text-muted-foreground hover:bg-border h-8 w-8 border-0"
+                              className="dark:hover:bg-accent bg-muted text-muted-foreground hover:bg-border border-0"
                               onClick={(e) => {
                                 e.stopPropagation();
                                 onFeedbackClick(item.id);

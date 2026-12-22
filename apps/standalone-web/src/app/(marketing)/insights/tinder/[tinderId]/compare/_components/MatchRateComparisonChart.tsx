@@ -170,9 +170,7 @@ export function MatchRateComparisonChart() {
     return (
       <Card className="overflow-hidden shadow-lg transition-shadow duration-300 hover:shadow-xl">
         <CardHeader>
-          <CardTitle className="text-xl font-semibold">
-            Match Yield Over Time
-          </CardTitle>
+          <CardTitle>Match Yield Over Time</CardTitle>
           <CardDescription>
             {granularity.charAt(0).toUpperCase() + granularity.slice(1)} match
             rate comparison
@@ -204,9 +202,7 @@ export function MatchRateComparisonChart() {
     return (
       <Card className="overflow-hidden shadow-lg transition-shadow duration-300 hover:shadow-xl">
         <CardHeader>
-          <CardTitle className="text-xl font-semibold">
-            Match Yield Over Time
-          </CardTitle>
+          <CardTitle>Match Yield Over Time</CardTitle>
           <CardDescription>
             {granularity.charAt(0).toUpperCase() + granularity.slice(1)} match
             rate comparison
@@ -250,9 +246,7 @@ export function MatchRateComparisonChart() {
       <CardHeader className="space-y-6">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
           <div className="space-y-1">
-            <CardTitle className="text-xl font-semibold">
-              Match Yield Over Time
-            </CardTitle>
+            <CardTitle>Match Yield Over Time</CardTitle>
             <CardDescription>
               {granularity.charAt(0).toUpperCase() + granularity.slice(1)} match
               rate (matches / right swipes)

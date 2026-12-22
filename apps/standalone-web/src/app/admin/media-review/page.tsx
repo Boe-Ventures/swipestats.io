@@ -154,7 +154,7 @@ export default function AdminMediaReviewPage() {
                         >
                           {profile.platform === "tinder" ? "Tinder" : "Hinge"}
                         </Badge>
-                        <CardTitle className="text-base">
+                        <CardTitle>
                           {profile.genderStr ?? "Unknown"},{" "}
                           {profile.ageAtUpload ?? "?"}
                         </CardTitle>
@@ -178,15 +178,11 @@ export default function AdminMediaReviewPage() {
                           href={
                             profile.platform === "tinder"
                               ? `/admin/insights/tinder/${profile.profileId}`
-                              : `/insights/hinge/${profile.profileId}`
+                              : `/app/insights/hinge/${profile.profileId}`
                           }
                           target="_blank"
                         >
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            className="h-7 gap-1 text-xs"
-                          >
+                          <Button variant="ghost" size="xs">
                             <ExternalLink className="h-3 w-3" />
                             Profile
                           </Button>

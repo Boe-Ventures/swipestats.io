@@ -192,7 +192,7 @@ export function CohortBenchmarksSection() {
     return (
       <Card>
         <CardHeader>
-          <CardTitle className="flex items-center gap-2 text-2xl">
+          <CardTitle className="flex items-center gap-2">
             <SlidersHorizontal className="h-5 w-5" />
             How you compare
             <Badge variant="secondary">Plus</Badge>
@@ -307,7 +307,7 @@ function PaidCohortBenchmarks() {
       <CardHeader className="border-b">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
-            <CardTitle className="flex items-center gap-2 text-2xl">
+            <CardTitle className="flex items-center gap-2">
               <SlidersHorizontal className="h-5 w-5" />
               How you compare
             </CardTitle>
@@ -331,7 +331,7 @@ function PaidCohortBenchmarks() {
             >
               <SelectTrigger
                 aria-label="Comparison month"
-                className="w-full data-[size=default]:h-11 sm:w-[180px]"
+                className="w-full sm:w-[180px]"
               >
                 <SelectValue />
               </SelectTrigger>

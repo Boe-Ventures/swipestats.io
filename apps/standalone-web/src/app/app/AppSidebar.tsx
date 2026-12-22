@@ -5,7 +5,7 @@ import { useEffect } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
-import { ChevronsUpDown } from "lucide-react";
+import { ChevronsUpDown, Settings } from "lucide-react";
 
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { AppNavBrand, AppNavMenu, appNavGroups } from "@/components/app-nav";
@@ -69,7 +69,7 @@ export function AppSidebar({ session }: { session: Session | null }) {
           ? undefined
           : hinge
             ? {
-                href: `/insights/hinge/${hinge.hingeId}`,
+                href: `/app/insights/hinge/${hinge.hingeId}`,
                 matches: hinge.profileMeta[0]?.matchesTotal,
               }
             : null,
@@ -118,6 +118,7 @@ export function AppSidebar({ session }: { session: Session | null }) {
 
   const user = session.user;
   const isGuest = user.isAnonymous ?? false;
+  const settingsActive = pathname.startsWith("/app/account");
   const displayName = isGuest ? "Guest" : user.name || user.email || "You";
   const initials = isGuest
     ? "G"
@@ -160,6 +161,24 @@ export function AppSidebar({ session }: { session: Session | null }) {
 
       <SidebarFooter className="px-3 pb-4">
         <SidebarMenu>
+          {!isGuest && (
+            <SidebarMenuItem>
+              <SidebarMenuButton
+                isActive={settingsActive}
+                tooltip="Settings"
+                render={
+                  <Link
+                    href="/app/account"
+                    aria-current={settingsActive ? "page" : undefined}
+                  />
+                }
+                className="text-muted-foreground data-active:text-foreground data-active:[&>svg]:text-primary font-medium"
+              >
+                <Settings />
+                <span>Settings</span>
+              </SidebarMenuButton>
+            </SidebarMenuItem>
+          )}
           <SidebarMenuItem>
             <UserDropdown
               user={user}

@@ -494,7 +494,7 @@ export function ActivityChart({
         <CardHeader className="space-y-5 px-4 sm:space-y-6 sm:px-6">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
             <div className="space-y-1">
-              <CardTitle className="text-xl font-semibold">{title}</CardTitle>
+              <CardTitle>{title}</CardTitle>
               <CardDescription>
                 {granularity.charAt(0).toUpperCase() + granularity.slice(1)}{" "}
                 {description}
@@ -503,19 +503,6 @@ export function ActivityChart({
             <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
               <FormProvider {...form}>
                 <div className="grid grid-cols-2 items-center gap-2 sm:flex sm:flex-wrap">
-                  {/* Add Event Button (only when not readonly) */}
-                  {!readonly && (
-                    <Button
-                      type="button"
-                      variant="outline"
-                      onClick={() => setEventDialogOpen(true)}
-                      className="col-span-2 gap-2"
-                    >
-                      <Plus className="h-4 w-4" />
-                      Add Event
-                    </Button>
-                  )}
-
                   {/* Granularity */}
                   <Controller
                     control={form.control}
@@ -625,6 +612,19 @@ export function ActivityChart({
                         </Field>
                       )}
                     />
+                  )}
+
+                  {/* Add Event Button (only when not readonly) */}
+                  {!readonly && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={() => setEventDialogOpen(true)}
+                      className="col-span-2 gap-2"
+                    >
+                      <Plus className="h-4 w-4" />
+                      Add Event
+                    </Button>
                   )}
                 </div>
               </FormProvider>

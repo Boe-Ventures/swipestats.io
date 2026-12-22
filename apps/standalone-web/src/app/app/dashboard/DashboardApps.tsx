@@ -3,7 +3,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { formatDistanceToNow } from "date-fns";
-import { ArrowRight, Plus, RefreshCw, ShieldCheck } from "lucide-react";
+import { ArrowRight, Plus, RefreshCw } from "lucide-react";
 
 import { ButtonLink } from "@/components/ui/button";
 import { cn } from "@/components/ui/lib/utils";
@@ -223,16 +223,7 @@ export function DashboardApps({ profiles }: { profiles: UploadedProfiles }) {
 
   return (
     <section className="flex min-w-0 flex-col gap-3">
-      <SectionTitle
-        aside={
-          <span className="text-muted-foreground flex items-center gap-1.5 font-mono text-xs">
-            <ShieldCheck className="size-3.5" />
-            Identifiers stripped before upload
-          </span>
-        }
-      >
-        Your apps
-      </SectionTitle>
+      <SectionTitle>Your apps</SectionTitle>
       <div className={cn(cardClass, "overflow-hidden")}>
         {tinder ? (
           <AppRow
@@ -260,7 +251,7 @@ export function DashboardApps({ profiles }: { profiles: UploadedProfiles }) {
           <AppRow
             provider="HINGE"
             updatedAt={hinge.updatedAt}
-            insightHref={`/insights/hinge/${hinge.hingeId}`}
+            insightHref={`/app/insights/hinge/${hinge.hingeId}`}
             updateHref="/upload/hinge?update=true"
             stats={[
               {

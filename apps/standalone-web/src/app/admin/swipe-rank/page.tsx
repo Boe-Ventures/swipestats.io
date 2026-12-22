@@ -287,7 +287,7 @@ export default function AdminSwipeRankPage() {
 
       <Card>
         <CardHeader>
-          <CardTitle className="flex items-center gap-2 text-base">
+          <CardTitle className="flex items-center gap-2">
             <Filter className="h-4 w-4" />
             Dynamic cohort filters
           </CardTitle>
@@ -357,7 +357,7 @@ export default function AdminSwipeRankPage() {
       {(exclusionsQuery.data?.length ?? 0) > 0 && (
         <Card className="border-amber-200 dark:border-amber-800">
           <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-base">
+            <CardTitle className="flex items-center gap-2">
               <Ban className="h-4 w-4 text-amber-700 dark:text-amber-400" />
               Held from SwipeRank
             </CardTitle>

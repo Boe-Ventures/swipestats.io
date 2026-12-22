@@ -7,7 +7,7 @@ import { MatchRateComparisonChart } from "./MatchRateComparisonChart";
 import { CompareMessagesMetaTable } from "./CompareMessagesMetaTable";
 import { ProfileCards } from "./ProfileCards";
 import { SwipestatsPlusCard } from "./SwipestatsPlusCard";
-import { DataRequestCTA } from "../../../../_shared/DataRequestCTA";
+import { DataRequestCTA } from "@/app/app/insights/_shared/DataRequestCTA";
 import { DirectoryCTA } from "../../_components/DirectoryCTA";
 
 export function CompareInsightsContent() {

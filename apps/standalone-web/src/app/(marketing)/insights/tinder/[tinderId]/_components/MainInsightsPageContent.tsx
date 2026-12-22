@@ -5,7 +5,7 @@ import { InsightsChatTrigger } from "@/components/assistant/InsightsChatShell";
 import { Users } from "lucide-react";
 import { ButtonLink } from "@/components/ui/button";
 import { useTinderProfile } from "../TinderProfileProvider";
-import { DataRequestCTA } from "../../../_shared/DataRequestCTA";
+import { DataRequestCTA } from "@/app/app/insights/_shared/DataRequestCTA";
 import { DirectoryCtaCard } from "./DirectoryCtaCard";
 import { MasterActivityChart } from "./charts/MasterActivityChart";
 import { MessagesMetaCard } from "./MessagesMetaCard";

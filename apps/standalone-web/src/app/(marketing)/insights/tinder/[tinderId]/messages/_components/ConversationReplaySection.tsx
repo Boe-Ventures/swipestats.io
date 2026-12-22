@@ -41,7 +41,7 @@ function HighlightCard({
           <p className="text-muted-foreground text-xs font-semibold tracking-wide uppercase">
             {title}
           </p>
-          <CardTitle className="text-xl">
+          <CardTitle>
             {metric ? `Match #${metric.matchOrder}` : "Not enough data"}
           </CardTitle>
         </div>
@@ -117,9 +117,7 @@ export function ConversationReplaySection() {
         <CardHeader className="pb-3">
           <div className="flex items-center gap-2">
             <Sparkles className="text-primary size-5" />
-            <CardTitle className="text-lg">
-              What your openers have in common
-            </CardTitle>
+            <CardTitle>What your openers have in common</CardTitle>
           </div>
         </CardHeader>
         <CardContent>
