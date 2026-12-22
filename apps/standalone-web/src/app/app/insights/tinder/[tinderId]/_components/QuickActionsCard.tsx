@@ -21,7 +21,7 @@ export function QuickActionsCard() {
       label: "View Journey",
       icon: Route,
       onClick: () => {
-        router.push(`/insights/tinder/${tinderId}/journey`);
+        router.push(`/app/insights/tinder/${tinderId}/journey`);
       },
       color:
         "hover:bg-pink-50 hover:text-pink-700 dark:hover:bg-pink-950 dark:hover:text-pink-300",
@@ -39,7 +39,7 @@ export function QuickActionsCard() {
       label: "Compare Profiles",
       icon: BarChart3,
       onClick: () => {
-        router.push(`/insights/tinder/${tinderId}/compare`);
+        router.push(`/app/insights/tinder/${tinderId}/compare`);
       },
       color:
         "hover:bg-purple-50 hover:text-purple-700 dark:hover:bg-purple-950 dark:hover:text-purple-300",

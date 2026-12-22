@@ -9,13 +9,13 @@ import {
 } from "@/components/ui/sidebar";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useDemoProfile } from "../InsightsShowcase";
-import { TinderProfileProvider } from "../insights/tinder/[tinderId]/TinderProfileProvider";
-import { MasterActivityChart } from "../insights/tinder/[tinderId]/_components/charts/MasterActivityChart";
+import { TinderProfileProvider } from "@/app/app/insights/tinder/[tinderId]/TinderProfileProvider";
+import { MasterActivityChart } from "@/app/app/insights/tinder/[tinderId]/_components/charts/MasterActivityChart";
 import {
   InsightsSummary,
   MatchStallCard,
-} from "../insights/tinder/[tinderId]/_components/InsightsSummary";
-import { ProfileOverview } from "../insights/tinder/[tinderId]/_components/ProfileOverview";
+} from "@/app/app/insights/tinder/[tinderId]/_components/InsightsSummary";
+import { ProfileOverview } from "@/app/app/insights/tinder/[tinderId]/_components/ProfileOverview";
 
 /** The founder's own photos, faces blurred with the same service real uploads use. */
 const DEMO_PHOTOS = [

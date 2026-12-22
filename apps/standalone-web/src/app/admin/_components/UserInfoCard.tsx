@@ -137,7 +137,7 @@ export function UserInfoCard({ user, tinderId }: UserInfoCardProps) {
         {/* Link to Public Page */}
         <div className="border-t pt-4">
           <Link
-            href={`/insights/tinder/${tinderId}`}
+            href={`/app/insights/tinder/${tinderId}`}
             target="_blank"
             className="inline-flex items-center gap-2 text-sm text-blue-600 hover:text-blue-800 dark:text-blue-400 dark:hover:text-blue-200"
           >

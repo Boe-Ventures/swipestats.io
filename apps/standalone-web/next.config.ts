@@ -146,14 +146,14 @@ const config: NextConfig = {
       // Legacy insights URL redirect
       {
         source: "/insights/:tinderId",
-        destination: "/insights/tinder/:tinderId",
+        destination: "/app/insights/tinder/:tinderId",
         permanent: true, // 308 redirect for SEO
       },
-      // Hinge insights moved into the app. Nothing public lives at the old
-      // address yet, so old links land on the owner's page (after sign-in).
+      // Insights live in the app. Nothing public is served at the old
+      // addresses, so old links land on the page in the app (after sign-in).
       {
-        source: "/insights/hinge/:path*",
-        destination: "/app/insights/hinge/:path*",
+        source: "/insights/:provider(tinder|hinge|raya)/:path*",
+        destination: "/app/insights/:provider/:path*",
         permanent: false,
       },
       // /app has no index page - redirect to dashboard

@@ -47,7 +47,7 @@ export function RayaScenarioNotice({
           </p>
         )}
         <Link
-          href={`/insights/raya/${scenario.rayaId}`}
+          href={`/app/insights/raya/${scenario.rayaId}`}
           className="text-primary mt-2 inline-block font-semibold hover:underline"
         >
           Just want to look? Open your insights

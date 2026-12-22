@@ -85,7 +85,7 @@ export async function getOpeningLineAnalysis(
     .limit(10_001);
   return {
     provider: input.provider,
-    href: `/insights/${input.provider.toLowerCase()}/${input.profileId}${tinder ? "/messages" : ""}`,
+    href: `/app/insights/${input.provider.toLowerCase()}/${input.profileId}${tinder ? "/messages" : ""}`,
     ...buildOpeningLineAnalysis(rows.slice(0, 10_000)),
     truncated: rows.length > 10_000,
     scope:

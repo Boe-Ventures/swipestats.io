@@ -57,8 +57,8 @@ export function DirectoryActivityFeed({
 
   const profileHref = (profile: DirectoryProfile) =>
     profile.platform === "tinder"
-      ? `/insights/tinder/${profile.id}`
-      : `/insights/hinge/${profile.id}`;
+      ? `/app/insights/tinder/${profile.id}`
+      : `/app/insights/hinge/${profile.id}`;
 
   if (recentProfiles.length === 0) {
     return null;

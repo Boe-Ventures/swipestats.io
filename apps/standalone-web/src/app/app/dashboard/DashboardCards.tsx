@@ -377,7 +377,7 @@ export function WhileYouWait() {
       title: "See a dashboard filled in",
       body: "Every chart and stat, using a real anonymized Tinder profile.",
       cta: "Open the demo",
-      href: `/insights/tinder/${DEMO_PROFILE_IDS[0]}`,
+      href: `/app/insights/tinder/${DEMO_PROFILE_IDS[0]}`,
     },
     {
       icon: Sparkles,

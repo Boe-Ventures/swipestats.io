@@ -24,10 +24,12 @@ export function ProfileOverview({
   className,
   showStats = true,
   photos,
+  footer,
 }: {
   className?: string;
   showStats?: boolean;
   photos?: React.ReactNode;
+  footer?: React.ReactNode;
 }) {
   const { profile, meta } = useTinderProfile();
 
@@ -40,13 +42,11 @@ export function ProfileOverview({
   const age = profile.ageAtUpload;
 
   return (
-    <Card
-      className={`gap-5 self-stretch shadow-lg transition-shadow hover:shadow-xl ${className ?? ""}`}
-    >
+    <Card className={`gap-5 self-stretch ${className ?? ""}`}>
       <CardHeader className="pb-0">
         <div className="flex items-start justify-between gap-3">
           <div className="flex-1">
-            <h2 className="text-xl font-bold">
+            <h2 className="ss-heading">
               {genderDisplay.text}, {age}
             </h2>
           </div>
@@ -75,7 +75,7 @@ export function ProfileOverview({
         </div>
       </CardHeader>
 
-      <CardContent className="space-y-5">
+      <CardContent className="flex flex-1 flex-col gap-5">
         {photos}
 
         {/* Main Stats - Compact Row */}
@@ -156,6 +156,7 @@ export function ProfileOverview({
           </div>
         </div>
       </CardContent>
+      {footer}
     </Card>
   );
 }

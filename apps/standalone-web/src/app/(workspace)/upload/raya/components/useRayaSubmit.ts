@@ -49,7 +49,7 @@ export function useRayaSubmit({
         void queryClient.invalidateQueries({
           queryKey: domain.user.getUploadedProfiles.key(),
         });
-        router.push(`/insights/raya/${rayaId}`);
+        router.push(`/app/insights/raya/${rayaId}`);
       },
       onError: (mutationError) => {
         console.error("Error saving Raya profile:", mutationError);

@@ -58,7 +58,7 @@ export function AppSidebar({ session }: { session: Session | null }) {
           ? undefined
           : tinder
             ? {
-                href: `/insights/tinder/${tinder.tinderId}`,
+                href: `/app/insights/tinder/${tinder.tinderId}`,
                 matches: tinder.profileMeta[0]?.matchesTotal,
               }
             : null,

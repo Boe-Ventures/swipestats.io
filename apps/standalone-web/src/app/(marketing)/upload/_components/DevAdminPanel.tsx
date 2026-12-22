@@ -108,14 +108,14 @@ export function DevAdminPanel({
       {userProfileId && (
         <div className="mb-3 flex flex-col gap-2">
           <Link
-            href={`/insights/${provider}/${userProfileId}`}
+            href={`/app/insights/${provider}/${userProfileId}`}
             className="rounded bg-blue-600 px-3 py-1.5 text-center text-xs font-medium text-white hover:bg-blue-700"
           >
             View Your Profile Insights
           </Link>
           {provider === "tinder" && (
             <Link
-              href={`/insights/tinder/${userProfileId}/classic`}
+              href={`/app/insights/tinder/${userProfileId}/classic`}
               className="rounded bg-purple-600 px-3 py-1.5 text-center text-xs font-medium text-white hover:bg-purple-700"
             >
               View Classic Insights

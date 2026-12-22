@@ -1,11 +1,11 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { TinderProfileProvider } from "./insights/tinder/[tinderId]/TinderProfileProvider";
-import { MasterActivityChart } from "./insights/tinder/[tinderId]/_components/charts/MasterActivityChart";
-import { TinderInsightsFunnel } from "./insights/tinder/[tinderId]/_components/TinderInsightsFunnel";
-import { ProfileOverview } from "./insights/tinder/[tinderId]/_components/ProfileOverview";
-import { MessagesMetaCard } from "./insights/tinder/[tinderId]/_components/MessagesMetaCard";
+import { TinderProfileProvider } from "@/app/app/insights/tinder/[tinderId]/TinderProfileProvider";
+import { MasterActivityChart } from "@/app/app/insights/tinder/[tinderId]/_components/charts/MasterActivityChart";
+import { TinderInsightsFunnel } from "@/app/app/insights/tinder/[tinderId]/_components/TinderInsightsFunnel";
+import { ProfileOverview } from "@/app/app/insights/tinder/[tinderId]/_components/ProfileOverview";
+import { MessagesMetaCard } from "@/app/app/insights/tinder/[tinderId]/_components/MessagesMetaCard";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import type {

@@ -39,7 +39,7 @@ export function CompareInsightsPageContent() {
             <ButtonLink
               variant="outline"
               size="sm"
-              href={`/insights/tinder/${tinderId}`}
+              href={`/app/insights/tinder/${tinderId}`}
               className="gap-2"
             >
               <BarChart3 className="h-4 w-4" />

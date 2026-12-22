@@ -48,8 +48,8 @@ export function ProfileCard({
 }: ProfileCardProps) {
   const profileHref =
     profile.platform === "tinder"
-      ? `/insights/tinder/${profile.id}`
-      : `/insights/hinge/${profile.id}`;
+      ? `/app/insights/tinder/${profile.id}`
+      : `/app/insights/hinge/${profile.id}`;
 
   // Format match rate as percentage
   const matchRate = profile.matchRate

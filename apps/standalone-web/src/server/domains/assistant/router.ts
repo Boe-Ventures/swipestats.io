@@ -59,7 +59,7 @@ export const assistantRouter = {
         ...profiles.tinder.map((p) => ({
           id: p.tinderId,
           provider: "TINDER" as const,
-          href: `/insights/tinder/${p.tinderId}`,
+          href: `/app/insights/tinder/${p.tinderId}`,
           updatedAt: p.updatedAt.toISOString(),
         })),
         ...profiles.hinge.map((p) => ({
@@ -107,7 +107,7 @@ export const assistantRouter = {
       return {
         provider: input.provider,
         available: await profileShape(ctx.db, input.provider, input.profileId),
-        href: `/insights/${input.provider.toLowerCase()}/${input.profileId}`,
+        href: `/app/insights/${input.provider.toLowerCase()}/${input.profileId}`,
         period: meta
           ? {
               from: meta.from.toISOString(),
@@ -174,7 +174,7 @@ export const assistantRouter = {
       if (!range?.last || !latest)
         return {
           months: [],
-          href: `/insights/tinder/${input.profileId}`,
+          href: `/app/insights/tinder/${input.profileId}`,
           coverage: "No daily activity is available in this export.",
         };
       const start = new Date(
@@ -246,7 +246,7 @@ export const assistantRouter = {
           messagesSent: month.observedDays ? month.messagesSent : null,
           matchRate: month.likes ? month.matches / month.likes : null,
         })),
-        href: `/insights/tinder/${input.profileId}`,
+        href: `/app/insights/tinder/${input.profileId}`,
         coverage:
           "Missing months are gaps, not zeros; partially observed months are not complete calendar months. Match rate is observed matches / likes and does not track individual-like conversion. Pass until for months before the latest export.",
       };

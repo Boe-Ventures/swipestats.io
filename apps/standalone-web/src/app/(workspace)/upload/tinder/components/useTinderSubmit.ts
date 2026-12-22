@@ -78,7 +78,7 @@ export function useTinderSubmit({
         await saveBlurredPhotos("tinder", data.tinderId, blurredPhotos);
       }
       setPhase("opening");
-      router.push(`/insights/tinder/${data.tinderId}`);
+      router.push(`/app/insights/tinder/${data.tinderId}`);
     },
     onError: (err: { message?: string; code?: string }) => {
       console.error("Error uploading profile:", err);

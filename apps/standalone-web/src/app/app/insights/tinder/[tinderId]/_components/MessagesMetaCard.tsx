@@ -62,7 +62,7 @@ export function MessagesMetaCard() {
   const realConversations = readyRealConversationsCount(globalMeta);
 
   const handleAnalyze = () => {
-    router.push(`/insights/tinder/${tinderId}/messages`);
+    router.push(`/app/insights/tinder/${tinderId}/messages`);
   };
 
   const messageMetrics = getTinderMessageUiMetrics(globalMeta);

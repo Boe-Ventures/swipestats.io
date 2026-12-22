@@ -229,7 +229,7 @@ export function DashboardApps({ profiles }: { profiles: UploadedProfiles }) {
           <AppRow
             provider="TINDER"
             updatedAt={tinder.updatedAt}
-            insightHref={`/insights/tinder/${tinder.tinderId}`}
+            insightHref={`/app/insights/tinder/${tinder.tinderId}`}
             updateHref="/upload/tinder?update=true"
             stats={[
               {
@@ -271,7 +271,7 @@ export function DashboardApps({ profiles }: { profiles: UploadedProfiles }) {
           <AppRow
             provider="RAYA"
             updatedAt={raya.updatedAt}
-            insightHref={`/insights/raya/${raya.rayaId}`}
+            insightHref={`/app/insights/raya/${raya.rayaId}`}
             updateHref="/upload/raya"
             stats={[
               {

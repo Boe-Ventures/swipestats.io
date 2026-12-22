@@ -8,8 +8,8 @@ import { useDemoProfile } from "../InsightsShowcase";
 import {
   TinderProfileProvider,
   useTinderProfile,
-} from "../insights/tinder/[tinderId]/TinderProfileProvider";
-import { TinderInsightsFunnelSVG } from "../insights/tinder/[tinderId]/_components/TinderInsightsFunnelSVG";
+} from "@/app/app/insights/tinder/[tinderId]/TinderProfileProvider";
+import { TinderInsightsFunnelSVG } from "@/app/app/insights/tinder/[tinderId]/_components/TinderInsightsFunnelSVG";
 
 function DemoFunnel() {
   const { meta } = useTinderProfile();

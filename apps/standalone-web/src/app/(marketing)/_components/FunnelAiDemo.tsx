@@ -2,12 +2,12 @@
 
 import { useEffect, useId, useRef, useState } from "react";
 import { LoaderCircle } from "lucide-react";
-import { getFunnelColors } from "../insights/tinder/[tinderId]/_components/funnel-colors";
+import { getFunnelColors } from "@/app/app/insights/tinder/[tinderId]/_components/funnel-colors";
 import {
   calculateBubbleDimensions,
   calculateStageWidth,
   createTransitionPath,
-} from "../insights/tinder/[tinderId]/_components/funnel-path-utils";
+} from "@/app/app/insights/tinder/[tinderId]/_components/funnel-path-utils";
 import styles from "./FunnelAiDemo.module.css";
 
 // Rounded estimates from local AI passes over the demo profile's 1,265

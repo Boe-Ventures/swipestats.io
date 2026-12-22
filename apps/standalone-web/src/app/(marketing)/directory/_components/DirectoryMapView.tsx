@@ -137,8 +137,8 @@ export function DirectoryMapView({
 
   const profileHref = (profile: DirectoryProfile) =>
     profile.platform === "tinder"
-      ? `/insights/tinder/${profile.id}`
-      : `/insights/hinge/${profile.id}`;
+      ? `/app/insights/tinder/${profile.id}`
+      : `/app/insights/hinge/${profile.id}`;
 
   const formatMatchRate = (rate: number | null) =>
     rate ? `${(rate * 100).toFixed(1)}%` : "N/A";

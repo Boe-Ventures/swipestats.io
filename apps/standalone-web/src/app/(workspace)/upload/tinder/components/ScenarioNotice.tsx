@@ -74,7 +74,7 @@ export function ScenarioNotice({
         {saved && <HistoryTimeline saved={saved} file={file} />}
         {savedTinderId && (
           <Link
-            href={`/insights/tinder/${savedTinderId}`}
+            href={`/app/insights/tinder/${savedTinderId}`}
             className="text-primary mt-2 inline-block font-semibold hover:underline"
           >
             Just want to look? Open your insights
