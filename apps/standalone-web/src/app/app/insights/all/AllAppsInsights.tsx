@@ -26,6 +26,19 @@ const APPS = {
 } as const;
 type AppKey = keyof typeof APPS;
 
+type AppRow = {
+  app: AppKey;
+  href: string;
+  period: readonly [Date | null, Date | null];
+  likes: number;
+  matches: number;
+  likedMatches: number;
+  matchableLikes: number;
+  conversations: number;
+  messagesSent: number;
+};
+type CountKey = Exclude<keyof AppRow, "app" | "href" | "period">;
+
 type Quarter = {
   key: string;
   year: number;
@@ -131,51 +144,43 @@ export function AllAppsInsights() {
       (a, b) => b.tinder + b.hinge - (a.tinder + a.hinge),
     )[0];
 
-    const rows = [
-      t && {
-        app: "tinder" as const,
-        href: `/app/insights/tinder/${tinder!.tinderId}`,
-        period: [tinder!.firstDayOnApp, tinder!.lastDayOnApp] as const,
+    const rows: AppRow[] = [];
+    if (t && tinder) {
+      rows.push({
+        app: "tinder",
+        href: `/app/insights/tinder/${tinder.tinderId}`,
+        period: [tinder.firstDayOnApp, tinder.lastDayOnApp],
         likes: t.swipeLikesTotal,
         matches: t.matchesTotal,
         likedMatches: t.matchesTotal,
         matchableLikes: t.swipeLikesTotal,
         conversations: t.conversationsWithMessages,
         messagesSent: t.messagesSentTotal,
-      },
-      h &&
-        hingeRef && {
-          app: "hinge" as const,
-          href: `/app/insights/hinge/${hingeRef.hingeId}`,
-          period: [
-            h.firstDay ? new Date(h.firstDay) : null,
-            h.lastDay ? new Date(h.lastDay) : null,
-          ] as const,
-          likes: h.likes,
-          matches: h.matches,
-          likedMatches: h.likedMatches,
-          matchableLikes: h.matchableLikes,
-          // Hinge CSV threads are not matches, so the conversation and
-          // message counts here come from matched threads only.
-          conversations: hingeThreads.conversations,
-          messagesSent: hingeThreads.messages,
-        },
-    ].filter(Boolean) as {
-      app: AppKey;
-      href: string;
-      period: readonly [Date | null, Date | null];
-      likes: number;
-      matches: number;
-      likedMatches: number;
-      matchableLikes: number;
-      conversations: number;
-      messagesSent: number;
-    }[];
+      });
+    }
+    if (h && hingeRef) {
+      rows.push({
+        app: "hinge",
+        href: `/app/insights/hinge/${hingeRef.hingeId}`,
+        period: [
+          h.firstDay ? new Date(h.firstDay) : null,
+          h.lastDay ? new Date(h.lastDay) : null,
+        ],
+        likes: h.likes,
+        matches: h.matches,
+        likedMatches: h.likedMatches,
+        matchableLikes: h.matchableLikes,
+        // Hinge CSV threads are not matches, so the conversation and
+        // message counts here come from matched threads only.
+        conversations: hingeThreads.conversations,
+        messagesSent: hingeThreads.messages,
+      });
+    }
 
-    const sum = (k: keyof (typeof rows)[number]) =>
-      rows.reduce((s, r) => s + (r[k] as number), 0);
-    const starts = rows.map((r) => r.period[0]).filter(Boolean) as Date[];
-    const ends = rows.map((r) => r.period[1]).filter(Boolean) as Date[];
+    const sum = (k: CountKey) => rows.reduce((s, r) => s + r[k], 0);
+    const isDate = (d: Date | null): d is Date => d !== null;
+    const starts = rows.map((r) => r.period[0]).filter(isDate);
+    const ends = rows.map((r) => r.period[1]).filter(isDate);
 
     return {
       rows,

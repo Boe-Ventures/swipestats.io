@@ -12,6 +12,14 @@ type App = "tinder" | "hinge";
 
 const LABEL = { tinder: "Tinder", hinge: "Hinge", raya: "Raya" } as const;
 
+type NextItem = {
+  icon: typeof Upload;
+  tone: string;
+  title: string;
+  note: string;
+  href: string;
+};
+
 /**
  * Where to go after reading one app's insights: refresh this app's export,
  * add an app you have not uploaded, and see every app together.
@@ -38,7 +46,7 @@ export function InsightsNextRow({
   );
   const added = have.map((k) => LABEL[k]).join(" · ");
 
-  const items = [
+  const items: NextItem[] = [
     {
       icon: Upload,
       tone: "bg-primary/10 text-primary",
@@ -46,28 +54,25 @@ export function InsightsNextRow({
       note: `${LABEL[app]}${dataTo ? ` · data to ${format(dataTo, "MMM yyyy")}` : ""}`,
       href: `/upload/${app}`,
     },
-    missing && {
+  ];
+  if (missing) {
+    items.push({
       icon: Plus,
       tone: "bg-muted text-foreground",
       title: `Add ${LABEL[missing]}`,
       note: `${added} added`,
       href: `/upload/${missing}`,
-    },
-    data.tinder.length > 0 &&
-      data.hinge.length > 0 && {
-        icon: Layers,
-        tone: "bg-muted text-foreground",
-        title: "All apps",
-        note: "Tinder · Hinge combined",
-        href: "/app/insights/all",
-      },
-  ].filter(Boolean) as {
-    icon: typeof Upload;
-    tone: string;
-    title: string;
-    note: string;
-    href: string;
-  }[];
+    });
+  }
+  if (data.tinder.length > 0 && data.hinge.length > 0) {
+    items.push({
+      icon: Layers,
+      tone: "bg-muted text-foreground",
+      title: "All apps",
+      note: "Tinder · Hinge combined",
+      href: "/app/insights/all",
+    });
+  }
 
   return (
     <section className="flex flex-col gap-3">

@@ -20,7 +20,8 @@ import {
 import { cn } from "@/components/ui/lib/utils";
 import { useTinderProfile } from "../TinderProfileProvider";
 
-type Metric = "all" | "swipes" | "matches" | "messagesSent" | "appOpens";
+type MetricKey = "swipes" | "matches" | "messagesSent" | "appOpens";
+type Metric = "all" | MetricKey;
 
 const METRICS: { key: Exclude<Metric, "all">; label: string; color: string }[] =
   [
@@ -112,12 +113,20 @@ export function ActivityCalendar() {
     }
     const weeks = Math.ceil(cells.length / 7);
     const list = [...days.values()];
-    const totals = Object.fromEntries(
-      METRICS.map((m) => [m.key, list.reduce((s, d) => s + d[m.key], 0)]),
-    ) as Record<Exclude<Metric, "all">, number>;
-    const level = Object.fromEntries(
-      METRICS.map((m) => [m.key, levels(list.map((d) => d[m.key]))]),
-    ) as Record<Exclude<Metric, "all">, (v: number) => number>;
+    const total = (k: MetricKey) => list.reduce((s, d) => s + d[k], 0);
+    const scale = (k: MetricKey) => levels(list.map((d) => d[k]));
+    const totals: Record<MetricKey, number> = {
+      swipes: total("swipes"),
+      matches: total("matches"),
+      messagesSent: total("messagesSent"),
+      appOpens: total("appOpens"),
+    };
+    const level: Record<MetricKey, (v: number) => number> = {
+      swipes: scale("swipes"),
+      matches: scale("matches"),
+      messagesSent: scale("messagesSent"),
+      appOpens: scale("appOpens"),
+    };
 
     // Month labels sit over the week that holds the 1st.
     const months = Array.from({ length: 12 }, (_, m) => ({
