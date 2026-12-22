@@ -28,6 +28,7 @@ export type TinderInsightsProfile = Pick<
   | "region"
   | "userInterests"
   | "interests"
+  | "descriptors"
   | "instagramConnected"
   | "spotifyConnected"
   | "jobTitle"

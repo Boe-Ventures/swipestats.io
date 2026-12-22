@@ -9,6 +9,7 @@ import {
   Flame,
   Heart,
   Image as ImageIcon,
+  Layers,
   LayoutDashboard,
   Plus,
   Sparkles,
@@ -102,6 +103,19 @@ export function appNavGroups({
     {
       label: "Insights",
       items: [
+        ...(tinder && hinge
+          ? [
+              {
+                label: "All apps",
+                icon: Layers,
+                href: "/app/insights/all",
+                tail:
+                  tinder.matches != null && hinge.matches != null
+                    ? nf.format(tinder.matches + hinge.matches)
+                    : undefined,
+              },
+            ]
+          : []),
         appItem("Tinder", Flame, tinder, "/upload/tinder"),
         appItem("Hinge", HingeIcon, hinge, "/upload/hinge"),
         { label: "Add an app", icon: Plus, href: "/upload" },

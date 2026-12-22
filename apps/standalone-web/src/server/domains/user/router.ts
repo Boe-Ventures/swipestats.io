@@ -301,6 +301,7 @@ export const userRouter = {
               messagesSentTotal: true,
               messagesReceivedTotal: true,
               matchRate: true,
+              conversationsWithMessages: true,
             },
             limit: 1,
             orderBy: (profileMeta) => [desc(profileMeta.to)],

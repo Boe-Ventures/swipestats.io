@@ -12,9 +12,10 @@ import { ProfileOverview } from "./ProfileOverview";
 import { HingeWhoLikedFirst } from "./HingeWhoLikedFirst";
 import { HingeLikeHeatmap } from "./HingeLikeHeatmap";
 import { HingeConversationLengths } from "./HingeConversationLengths";
+import { InsightsNextRow } from "@/app/app/insights/_shared/InsightsNextRow";
 
 export function MainHingeInsightsContent() {
-  const { usageLoading, hingeId } = useHingeInsights();
+  const { usageLoading, hingeId, summary, isOwner } = useHingeInsights();
 
   if (usageLoading) {
     return <HingeInsightsSkeleton />;
@@ -53,6 +54,13 @@ export function MainHingeInsightsContent() {
         <HingeLikeHeatmap />
         <HingeConversationLengths />
       </div>
+
+      {isOwner && (
+        <InsightsNextRow
+          app="hinge"
+          dataTo={summary?.lastDay ? new Date(summary.lastDay) : null}
+        />
+      )}
     </div>
   );
 }

@@ -1,0 +1,699 @@
+"use client";
+
+import { useMemo, useState } from "react";
+import Link from "next/link";
+import { useQuery } from "@tanstack/react-query";
+import { ArrowRight, Users } from "lucide-react";
+import { format } from "date-fns";
+
+import { InsightsChatTrigger } from "@/components/assistant/InsightsChatShell";
+import { ButtonLink } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { Skeleton } from "@/components/ui/skeleton";
+import { cn } from "@/components/ui/lib/utils";
+import { useDomain } from "@/domain/react";
+import { summarizeHingeUsage } from "@/lib/hinge/insights-summary";
+
+import { InsightsPageHeader } from "../_shared/InsightsPageHeader";
+
+const n = (v: number) => v.toLocaleString("en-US");
+const pct = (v: number | null) =>
+  v === null ? "N/A" : `${(v * 100).toFixed(1)}%`;
+
+const APPS = {
+  tinder: { label: "Tinder", color: "var(--data-matches)" },
+  hinge: { label: "Hinge", color: "var(--data-opens)" },
+} as const;
+type AppKey = keyof typeof APPS;
+
+type Quarter = {
+  key: string;
+  year: number;
+  q: number;
+  tinder: number;
+  hinge: number;
+};
+
+function quarterOf(dateRaw: string) {
+  const year = Number(dateRaw.slice(0, 4));
+  const month = Number(dateRaw.slice(5, 7));
+  return { year, q: Math.floor((month - 1) / 3) + 1 };
+}
+
+/**
+ * Tinder and Hinge on one page: combined totals, matches per quarter with
+ * which app was in use, and the two apps side by side.
+ */
+export function AllAppsInsights() {
+  const domain = useDomain();
+  const profiles = useQuery(
+    domain.user.getUploadedProfiles.queryOptions({ input: undefined }),
+  );
+  const tinder = profiles.data?.tinder[0];
+  const hingeRef = profiles.data?.hinge[0];
+  const tinderUsage = useQuery(
+    domain.profile.getUsage.queryOptions({
+      input: { tinderId: tinder?.tinderId ?? "" },
+      enabled: !!tinder,
+    }),
+  );
+  const hinge = useQuery(
+    domain.hingeProfile.getWithStats.queryOptions({
+      input: { hingeId: hingeRef?.hingeId ?? "" },
+      enabled: !!hingeRef,
+    }),
+  );
+  const events = useQuery(domain.event.list.queryOptions({ input: undefined }));
+
+  const loading =
+    profiles.isLoading ||
+    (!!tinder && tinderUsage.isLoading) ||
+    (!!hingeRef && hinge.isLoading);
+
+  const data = useMemo(() => {
+    if (loading) return null;
+    const t = tinder?.stats ?? null;
+    const h = hinge.data
+      ? summarizeHingeUsage(hinge.data.insights.usage)
+      : null;
+    const hingeThreads = (hinge.data?.matches ?? []).reduce(
+      (s, m) =>
+        m.messages.length > 0
+          ? {
+              conversations: s.conversations + 1,
+              messages: s.messages + m.messages.length,
+            }
+          : s,
+      { conversations: 0, messages: 0 },
+    );
+    const tUsage = tinderUsage.data ?? [];
+    const hUsage = hinge.data?.insights.usage ?? [];
+
+    // Quarters from the first to the last day either app recorded.
+    const days = [
+      ...tUsage.map((d) => d.dateStampRaw.slice(0, 10)),
+      ...hUsage.map((d) => d.dateStampRaw.slice(0, 10)),
+    ].sort();
+    const quarters: Quarter[] = [];
+    if (days.length) {
+      const first = quarterOf(days[0]!);
+      const last = quarterOf(days.at(-1)!);
+      for (
+        let y = first.year, q = first.q;
+        y < last.year || (y === last.year && q <= last.q);
+        q === 4 ? (y++, (q = 1)) : q++
+      ) {
+        quarters.push({ key: `${y}-Q${q}`, year: y, q, tinder: 0, hinge: 0 });
+      }
+    }
+    const index = new Map(quarters.map((q, i) => [q.key, i]));
+    const add = (app: AppKey, dateRaw: string, v: number, active: boolean) => {
+      const { year, q } = quarterOf(dateRaw);
+      const row = quarters[index.get(`${year}-Q${q}`)!];
+      if (!row) return;
+      row[app] += v;
+      if (active) presence[app].add(row.key);
+    };
+    const presence = { tinder: new Set<string>(), hinge: new Set<string>() };
+    for (const d of tUsage)
+      add(
+        "tinder",
+        d.dateStampRaw,
+        d.matches,
+        d.swipeLikes + d.swipePasses + d.appOpens > 0,
+      );
+    for (const d of hUsage) add("hinge", d.dateStampRaw, d.matches, true);
+
+    const both = quarters.filter(
+      (q) => presence.tinder.has(q.key) && presence.hinge.has(q.key),
+    ).length;
+    const best = [...quarters].sort(
+      (a, b) => b.tinder + b.hinge - (a.tinder + a.hinge),
+    )[0];
+
+    const rows = [
+      t && {
+        app: "tinder" as const,
+        href: `/app/insights/tinder/${tinder!.tinderId}`,
+        period: [tinder!.firstDayOnApp, tinder!.lastDayOnApp] as const,
+        likes: t.swipeLikesTotal,
+        matches: t.matchesTotal,
+        likedMatches: t.matchesTotal,
+        matchableLikes: t.swipeLikesTotal,
+        conversations: t.conversationsWithMessages,
+        messagesSent: t.messagesSentTotal,
+      },
+      h &&
+        hingeRef && {
+          app: "hinge" as const,
+          href: `/app/insights/hinge/${hingeRef.hingeId}`,
+          period: [
+            h.firstDay ? new Date(h.firstDay) : null,
+            h.lastDay ? new Date(h.lastDay) : null,
+          ] as const,
+          likes: h.likes,
+          matches: h.matches,
+          likedMatches: h.likedMatches,
+          matchableLikes: h.matchableLikes,
+          // Hinge CSV threads are not matches, so the conversation and
+          // message counts here come from matched threads only.
+          conversations: hingeThreads.conversations,
+          messagesSent: hingeThreads.messages,
+        },
+    ].filter(Boolean) as {
+      app: AppKey;
+      href: string;
+      period: readonly [Date | null, Date | null];
+      likes: number;
+      matches: number;
+      likedMatches: number;
+      matchableLikes: number;
+      conversations: number;
+      messagesSent: number;
+    }[];
+
+    const sum = (k: keyof (typeof rows)[number]) =>
+      rows.reduce((s, r) => s + (r[k] as number), 0);
+    const starts = rows.map((r) => r.period[0]).filter(Boolean) as Date[];
+    const ends = rows.map((r) => r.period[1]).filter(Boolean) as Date[];
+
+    return {
+      rows,
+      quarters,
+      presence,
+      both,
+      onlyTinder: presence.tinder.size - both,
+      onlyHinge: presence.hinge.size - both,
+      best,
+      start: starts.length ? new Date(Math.min(...starts.map(Number))) : null,
+      end: ends.length ? new Date(Math.max(...ends.map(Number))) : null,
+      totals: {
+        likes: sum("likes"),
+        matches: sum("matches"),
+        likedMatches: sum("likedMatches"),
+        matchableLikes: sum("matchableLikes"),
+        conversations: sum("conversations"),
+        messagesSent: sum("messagesSent"),
+      },
+    };
+  }, [loading, tinder, hingeRef, hinge.data, tinderUsage.data]);
+
+  if (loading || !data) {
+    return (
+      <div className="flex flex-col gap-6">
+        <Skeleton className="h-16 w-72" />
+        <Skeleton className="h-28 w-full" />
+        <Skeleton className="h-96 w-full" />
+      </div>
+    );
+  }
+
+  const { totals } = data;
+  const years =
+    data.start && data.end
+      ? data.end.getFullYear() - data.start.getFullYear()
+      : 0;
+  const period =
+    data.start && data.end
+      ? `${format(data.start, "MMM yyyy")} to ${format(data.end, "MMM yyyy")}${years > 0 ? ` · ${years} years` : ""}`
+      : "No data yet";
+
+  const tiles = [
+    {
+      label: "Likes sent",
+      value: n(totals.likes),
+      note: data.rows.map((r) => APPS[r.app].label).join(" and "),
+    },
+    {
+      label: "Matches",
+      value: n(totals.matches),
+      note: `${n(totals.likedMatches)} from your likes`,
+    },
+    {
+      label: "Match rate",
+      value: pct(
+        totals.matchableLikes
+          ? totals.likedMatches / totals.matchableLikes
+          : null,
+      ),
+      note: `${n(totals.likedMatches)} of ${n(totals.matchableLikes)} likes`,
+      accent: true,
+    },
+    {
+      label: "Conversations",
+      value: n(totals.conversations),
+      note: `${pct(totals.matches ? totals.conversations / totals.matches : null)} of matches`,
+    },
+    {
+      label: "Messages sent",
+      value: n(totals.messagesSent),
+      note: `${totals.conversations ? (totals.messagesSent / totals.conversations).toFixed(1) : "N/A"} per conversation`,
+    },
+  ];
+
+  return (
+    <div className="flex flex-col gap-6 sm:gap-8">
+      <InsightsPageHeader
+        app="All apps"
+        period={period}
+        actions={
+          <div className="flex flex-wrap gap-2">
+            <InsightsChatTrigger />
+            {data.rows[0] && (
+              <ButtonLink
+                href={`${data.rows[0].href}/compare`}
+                variant="outline"
+                size="sm"
+                className="gap-2"
+              >
+                <Users className="h-4 w-4" />
+                <span className="hidden sm:inline">Compare</span>
+              </ButtonLink>
+            )}
+          </div>
+        }
+      />
+
+      <Card className="grid gap-0 py-0 sm:grid-cols-2 lg:grid-cols-5 lg:divide-x">
+        {tiles.map((t) => (
+          <div key={t.label} className="flex flex-col gap-1.5 p-5">
+            <p className="ss-label text-[11px]">{t.label}</p>
+            <p
+              className={cn(
+                "ss-num text-[32px] leading-tight font-bold tracking-tight",
+                t.accent && "text-primary",
+              )}
+            >
+              {t.value}
+            </p>
+            <p className="ss-mono text-muted-foreground text-xs">{t.note}</p>
+          </div>
+        ))}
+      </Card>
+
+      <QuarterChart
+        quarters={data.quarters}
+        presence={data.presence}
+        rows={data.rows}
+        events={events.data ?? []}
+        stats={[
+          ["Quarters on both", n(data.both)],
+          ["Tinder only", n(data.onlyTinder)],
+          ["Hinge only", n(data.onlyHinge)],
+          [
+            "Best quarter",
+            data.best && data.best.tinder + data.best.hinge > 0
+              ? `Q${data.best.q} ${data.best.year} · ${n(data.best.tinder + data.best.hinge)}`
+              : "N/A",
+          ],
+        ]}
+      />
+
+      <section className="flex flex-col gap-3">
+        <div className="flex items-baseline justify-between">
+          <h2 className="text-xl font-semibold tracking-tight">By app</h2>
+          <span className="ss-label text-[11px]">{data.rows.length} apps</span>
+        </div>
+        <Card className="overflow-x-auto py-0">
+          <table className="w-full min-w-[720px] text-sm">
+            <thead className="text-muted-foreground border-b text-left">
+              <tr>
+                <th className="px-5 py-3 font-medium">App</th>
+                <th className="px-5 py-3 font-medium">Period</th>
+                <th className="px-5 py-3 text-right font-medium">Likes sent</th>
+                <th className="px-5 py-3 text-right font-medium">Matches</th>
+                <th className="px-5 py-3 text-right font-medium">
+                  Conversations
+                </th>
+                <th className="px-5 py-3 text-right font-medium">
+                  Messages sent
+                </th>
+                <th className="px-5 py-3" />
+              </tr>
+            </thead>
+            <tbody>
+              {data.rows.map((r) => (
+                <tr key={r.app} className="border-b last:border-0">
+                  <td className="px-5 py-3.5 font-semibold">
+                    <span className="flex items-center gap-2.5">
+                      <span
+                        className="size-2.5 rounded-[3px]"
+                        style={{ background: APPS[r.app].color }}
+                      />
+                      {APPS[r.app].label}
+                    </span>
+                  </td>
+                  <td className="ss-mono px-5 py-3.5 text-xs">
+                    {r.period[0] && r.period[1]
+                      ? `${format(r.period[0], "MMM yyyy")} to ${format(r.period[1], "MMM yyyy")}`
+                      : "N/A"}
+                  </td>
+                  <td className="ss-mono px-5 py-3.5 text-right">
+                    {n(r.likes)}
+                  </td>
+                  <td className="ss-mono px-5 py-3.5 text-right font-semibold">
+                    {n(r.matches)}
+                  </td>
+                  <td className="ss-mono px-5 py-3.5 text-right">
+                    {n(r.conversations)}
+                  </td>
+                  <td className="ss-mono px-5 py-3.5 text-right">
+                    {n(r.messagesSent)}
+                  </td>
+                  <td className="px-5 py-3.5 text-right">
+                    <Link
+                      href={r.href}
+                      className="text-primary inline-flex items-center gap-1 font-semibold hover:underline"
+                    >
+                      Open <ArrowRight className="size-3.5" />
+                    </Link>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </Card>
+      </section>
+
+      <section className="flex flex-col gap-3">
+        <h2 className="text-xl font-semibold tracking-tight">Rates by app</h2>
+        <Card className="grid gap-0 divide-y py-0 md:grid-cols-3 md:divide-x md:divide-y-0">
+          <RateColumn
+            title="Like to match"
+            rows={data.rows.map((r) => ({
+              app: r.app,
+              value: r.matchableLikes
+                ? r.likedMatches / r.matchableLikes
+                : null,
+              note: `${n(r.likedMatches)} of ${n(r.matchableLikes)} likes`,
+            }))}
+          />
+          <RateColumn
+            title="Match to conversation"
+            rows={data.rows.map((r) => ({
+              app: r.app,
+              value: r.matches ? r.conversations / r.matches : null,
+              note: `${n(r.conversations)} of ${n(r.matches)} matches`,
+            }))}
+          />
+          <RateColumn
+            title="Messages per conversation"
+            raw
+            rows={data.rows.map((r) => ({
+              app: r.app,
+              value: r.conversations ? r.messagesSent / r.conversations : null,
+              note: `${n(r.messagesSent)} messages sent`,
+            }))}
+          />
+        </Card>
+      </section>
+    </div>
+  );
+}
+
+function RateColumn({
+  title,
+  rows,
+  raw = false,
+}: {
+  title: string;
+  rows: { app: AppKey; value: number | null; note: string }[];
+  /** A plain number scaled to the largest row, not a share of 100%. */
+  raw?: boolean;
+}) {
+  const max = Math.max(...rows.map((r) => r.value ?? 0), 0);
+  return (
+    <div className="flex flex-col gap-5 p-5">
+      <p className="ss-label text-[11px]">{title}</p>
+      {rows.map((r) => {
+        const width =
+          r.value === null
+            ? 0
+            : raw
+              ? max
+                ? r.value / max
+                : 0
+              : Math.min(r.value, 1);
+        return (
+          <div key={r.app} className="flex flex-col gap-1.5">
+            <div className="flex items-baseline justify-between">
+              <span className="text-sm">{APPS[r.app].label}</span>
+              <span className="ss-num text-2xl font-bold">
+                {r.value === null
+                  ? "N/A"
+                  : raw
+                    ? r.value.toFixed(1)
+                    : pct(r.value)}
+              </span>
+            </div>
+            <div className="bg-muted h-2 overflow-hidden rounded-full">
+              <div
+                className="h-full rounded-full"
+                style={{
+                  width: `${width * 100}%`,
+                  background: APPS[r.app].color,
+                }}
+              />
+            </div>
+            <span className="ss-mono text-muted-foreground text-xs">
+              {r.note}
+            </span>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+function QuarterChart({
+  quarters,
+  presence,
+  rows,
+  events,
+  stats,
+}: {
+  quarters: Quarter[];
+  presence: Record<AppKey, Set<string>>;
+  rows: { app: AppKey; matches: number }[];
+  events: { id: string; name: string; startDate: Date; endDate: Date | null }[];
+  stats: [string, string][];
+}) {
+  const [hover, setHover] = useState<number | null>(null);
+  const max = Math.max(1, ...quarters.map((q) => q.tinder + q.hinge));
+  const step = max > 200 ? 80 : max > 100 ? 40 : max > 40 ? 20 : 10;
+  const top = Math.ceil(max / step) * step;
+  const ticks = Array.from(
+    { length: top / step + 1 },
+    (_, i) => top - i * step,
+  );
+  const count = quarters.length;
+  const pos = (d: Date) => {
+    if (!count) return 0;
+    const first = quarters[0]!;
+    const qi =
+      (d.getFullYear() - first.year) * 4 +
+      Math.floor(d.getMonth() / 3) -
+      (first.q - 1);
+    const within = (d.getMonth() % 3) / 3 + d.getDate() / 90;
+    return Math.max(0, Math.min(1, (qi + within) / count));
+  };
+  const h = hover !== null ? quarters[hover] : null;
+
+  return (
+    <Card className="gap-5 px-6">
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div className="space-y-1">
+          <p className="ss-label text-[11px]">Both apps · quarterly</p>
+          <h2 className="text-lg font-semibold tracking-tight">
+            Matches by quarter
+          </h2>
+        </div>
+        <div className="flex gap-4 text-sm">
+          {rows.map((r) => (
+            <span key={r.app} className="flex items-center gap-1.5">
+              <span
+                className="size-2.5 rounded-[3px]"
+                style={{ background: APPS[r.app].color }}
+              />
+              {APPS[r.app].label}
+              <span className="ss-mono text-muted-foreground text-xs">
+                {n(r.matches)}
+              </span>
+            </span>
+          ))}
+        </div>
+      </div>
+
+      <div className="grid grid-cols-[40px_1fr] gap-x-2">
+        <div className="ss-mono text-muted-foreground relative mt-6 h-56 text-right text-[10px]">
+          {ticks.map((t) => (
+            <span
+              key={t}
+              className="absolute right-0 -translate-y-1/2"
+              style={{ top: `${(1 - t / top) * 100}%` }}
+            >
+              {t}
+            </span>
+          ))}
+        </div>
+        <div className="relative">
+          {/* Life events as bands (spans) or lines (single days). */}
+          <div className="relative h-6">
+            {events.map((e) => {
+              const start = pos(new Date(e.startDate));
+              const end = e.endDate ? pos(new Date(e.endDate)) : start;
+              // A label stops where the next event's label begins.
+              const next = Math.min(
+                1,
+                ...events
+                  .map((o) => pos(new Date(o.startDate)))
+                  .filter((s) => s > start),
+              );
+              return (
+                <span
+                  key={e.id}
+                  className="ss-mono text-data-event absolute top-1 truncate text-[10px] uppercase"
+                  style={{
+                    left: `${start * 100}%`,
+                    maxWidth: `${Math.max(Math.min(next - start, 0.25), end - start, 0.01) * 100 - 0.5}%`,
+                  }}
+                >
+                  {e.name}
+                </span>
+              );
+            })}
+          </div>
+          <div className="relative h-56">
+            {ticks.map((t) => (
+              <div
+                key={t}
+                className="border-border/60 absolute inset-x-0 border-t"
+                style={{ top: `${(1 - t / top) * 100}%` }}
+              />
+            ))}
+            {events.map((e) => {
+              const start = pos(new Date(e.startDate));
+              const end = e.endDate ? pos(new Date(e.endDate)) : null;
+              return end !== null && end > start ? (
+                <div
+                  key={e.id}
+                  className="bg-data-event/10 absolute inset-y-0"
+                  style={{
+                    left: `${start * 100}%`,
+                    width: `${(end - start) * 100}%`,
+                  }}
+                />
+              ) : (
+                <div
+                  key={e.id}
+                  className="border-data-event absolute inset-y-0 border-l border-dashed"
+                  style={{ left: `${start * 100}%` }}
+                />
+              );
+            })}
+            <div className="absolute inset-0 flex items-end gap-[2px]">
+              {quarters.map((q, i) => (
+                <div
+                  key={q.key}
+                  className="relative flex h-full flex-1 flex-col justify-end"
+                  onMouseEnter={() => setHover(i)}
+                  onMouseLeave={() => setHover(null)}
+                >
+                  {q.hinge > 0 && (
+                    <div
+                      className="mx-auto w-[70%] max-w-4 rounded-t-[3px]"
+                      style={{
+                        height: `${(q.hinge / top) * 100}%`,
+                        background: APPS.hinge.color,
+                        borderRadius: q.tinder > 0 ? "3px 3px 0 0" : undefined,
+                        marginBottom: q.tinder > 0 ? 2 : 0,
+                      }}
+                    />
+                  )}
+                  {q.tinder > 0 && (
+                    <div
+                      className={cn(
+                        "mx-auto w-[70%] max-w-4",
+                        q.hinge > 0 ? "" : "rounded-t-[3px]",
+                      )}
+                      style={{
+                        height: `${(q.tinder / top) * 100}%`,
+                        background: APPS.tinder.color,
+                      }}
+                    />
+                  )}
+                  {hover === i && (
+                    <div className="bg-muted/50 pointer-events-none absolute inset-0 -z-10 rounded-sm" />
+                  )}
+                </div>
+              ))}
+            </div>
+            {h && hover !== null && (
+              <div
+                className="bg-popover pointer-events-none absolute top-2 z-10 w-44 -translate-x-1/2 rounded-md border px-3 py-2 text-xs shadow-md"
+                style={{
+                  left: `${Math.min(88, Math.max(12, ((hover + 0.5) / count) * 100))}%`,
+                }}
+              >
+                <p className="mb-1 font-semibold">
+                  Q{h.q} {h.year}
+                </p>
+                {(["tinder", "hinge"] as const).map((app) => (
+                  <p key={app} className="flex justify-between">
+                    <span className="flex items-center gap-1.5">
+                      <span
+                        className="size-2 rounded-[2px]"
+                        style={{ background: APPS[app].color }}
+                      />
+                      {APPS[app].label}
+                    </span>
+                    <span className="ss-mono">{n(h[app])}</span>
+                  </p>
+                ))}
+              </div>
+            )}
+          </div>
+
+          {/* Which app was in use each quarter. */}
+          {(["tinder", "hinge"] as const).map((app) => (
+            <div key={app} className="mt-2 flex gap-[2px]">
+              {quarters.map((q) => (
+                <span
+                  key={q.key}
+                  className="h-1.5 flex-1 rounded-full"
+                  style={{
+                    background: presence[app].has(q.key)
+                      ? APPS[app].color
+                      : "var(--muted)",
+                  }}
+                />
+              ))}
+            </div>
+          ))}
+          <div className="ss-mono text-muted-foreground relative mt-2 h-4 text-[10px]">
+            {quarters.map((q, i) =>
+              q.q === 1 ? (
+                <span
+                  key={q.key}
+                  className="absolute"
+                  style={{ left: `${(i / count) * 100}%` }}
+                >
+                  {q.year}
+                </span>
+              ) : null,
+            )}
+          </div>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-2 gap-4 border-t pt-4 sm:grid-cols-4">
+        {stats.map(([k, v]) => (
+          <div key={k} className="flex flex-col gap-1">
+            <span className="ss-label text-[11px]">{k}</span>
+            <span className="ss-num text-xl font-bold">{v}</span>
+          </div>
+        ))}
+      </div>
+    </Card>
+  );
+}

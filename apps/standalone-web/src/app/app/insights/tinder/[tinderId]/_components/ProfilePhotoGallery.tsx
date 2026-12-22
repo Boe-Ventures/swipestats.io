@@ -1,25 +1,21 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { format, formatDistanceToNowStrict } from "date-fns";
+import { formatDistanceToNowStrict } from "date-fns";
 import { ArrowRight, Columns2 } from "lucide-react";
 
 import { ButtonLink } from "@/components/ui/button";
 import { useDomain } from "@/domain/react";
-import { photoChangeEffect } from "@/lib/photo-change-effect";
 import { useTinderProfile } from "../TinderProfileProvider";
-
-const pct = (n: number) => `${(n * 100).toFixed(1)}%`;
 
 /**
  * The profile's photos in a scrollable row. The owner sees their own
  * originals; visitors only get the reviewed face-blurred copies the server
- * sends them. Below it, the match rate either side of the latest photo
- * change when there is enough data.
+ * sends them.
  */
 export function ProfilePhotoGallery() {
   const domain = useDomain();
-  const { tinderId, usage, events } = useTinderProfile();
+  const { tinderId } = useTinderProfile();
   const mediaQuery = useQuery(
     domain.profile.getMedia.queryOptions({ input: { tinderId } }),
   );
@@ -27,9 +23,8 @@ export function ProfilePhotoGallery() {
     const src = m.url ?? m.blurredUrl;
     return src ? [{ id: m.id, src }] : [];
   });
-  const effect = photoChangeEffect(usage, events);
 
-  if (photos.length === 0 && !effect) return null;
+  if (photos.length === 0) return null;
 
   return (
     <div className="flex flex-col gap-4">
@@ -45,29 +40,6 @@ export function ProfilePhotoGallery() {
               className={`aspect-4/5 w-28 shrink-0 snap-start rounded-[10px] object-cover ${i === 0 ? "ring-primary ring-offset-card ring-2 ring-offset-2" : ""}`}
             />
           ))}
-        </div>
-      )}
-
-      {effect && (
-        <div
-          className="flex items-baseline justify-between gap-3 border-t pt-4"
-          title={`Match rate in the ${effect.windowDays} days before and after the change. Your export does not say which photo a match saw, so this compares the periods, not the photos.`}
-        >
-          <p className="ss-label">
-            {effect.eventType === "NEW_FIRST_PHOTO"
-              ? "New first photo"
-              : "New photos"}{" "}
-            · {format(effect.changedOn, "MMM yyyy")}
-          </p>
-          <p className="flex items-baseline gap-1.5">
-            <span className="ss-num text-muted-foreground text-xl">
-              {pct(effect.before.rate)}
-            </span>
-            <span className="text-muted-foreground text-xs">to</span>
-            <span className="ss-num text-primary text-xl">
-              {pct(effect.after.rate)}
-            </span>
-          </p>
         </div>
       )}
     </div>

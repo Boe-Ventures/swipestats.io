@@ -5,16 +5,13 @@ import { InsightsChatTrigger } from "@/components/assistant/InsightsChatShell";
 import { Users } from "lucide-react";
 import { ButtonLink } from "@/components/ui/button";
 import { useTinderProfile } from "../TinderProfileProvider";
-import { DataRequestCTA } from "@/app/app/insights/_shared/DataRequestCTA";
-import { DirectoryCtaCard } from "./DirectoryCtaCard";
+import { InsightsNextRow } from "@/app/app/insights/_shared/InsightsNextRow";
+import { ActivityCalendar } from "./ActivityCalendar";
 import { MasterActivityChart } from "./charts/MasterActivityChart";
 import { MessagesMetaCard } from "./MessagesMetaCard";
-import { ProfileCompareCtaCard } from "./ProfileCompareCtaCard";
 import { ProfileOverview } from "./ProfileOverview";
 import { TinderInsightsFunnel } from "./TinderInsightsFunnel";
 import { UpgradeAccountCTA } from "./UpgradeAccountCTA";
-import NewsletterCTA from "@/app/(marketing)/NewsletterCTA";
-import { SwipestatsPlusCard } from "../compare/_components/SwipestatsPlusCard";
 import { MainInsightsSkeleton } from "./LoadingSkeletons";
 import { CohortBenchmarksSection } from "./CohortBenchmarksSection";
 import { AiRoastCard } from "./AiRoastCard";
@@ -28,7 +25,8 @@ import {
 } from "./ProfilePhotoGallery";
 
 export function MainInsightsPageContent() {
-  const { usageLoading, tinderId, isOwner, isAnonymous } = useTinderProfile();
+  const { usageLoading, tinderId, profile, isOwner, isAnonymous } =
+    useTinderProfile();
 
   if (usageLoading) {
     return <MainInsightsSkeleton />;
@@ -82,24 +80,17 @@ export function MainInsightsPageContent() {
 
       {isOwner && <SwipeRankCard />}
 
-      {/* Row 5: Upgrade CTA for anonymous owners */}
-      {isAnonymous && isOwner && <UpgradeAccountCTA />}
-
-      <SwipestatsPlusCard tinderId={tinderId} />
-
       {/* Private, fact-backed cohort benchmarks */}
       {isOwner && <CohortBenchmarksSection />}
 
-      {/* Row 7: Data Request CTA */}
-      <DataRequestCTA />
-      {/* Row 6: Profile Compare CTA + Directory CTA */}
-      <div className="grid gap-8 lg:grid-cols-2">
-        <ProfileCompareCtaCard />
-        <DirectoryCtaCard />
-      </div>
+      <ActivityCalendar />
 
-      {/* Row 8: Newsletter CTA - always at the bottom */}
-      <NewsletterCTA />
+      {/* Upgrade CTA for anonymous owners */}
+      {isAnonymous && isOwner && <UpgradeAccountCTA />}
+
+      {isOwner && (
+        <InsightsNextRow app="tinder" dataTo={profile.lastDayOnApp} />
+      )}
     </div>
   );
 }

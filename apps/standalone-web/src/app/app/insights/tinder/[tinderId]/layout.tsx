@@ -48,6 +48,7 @@ export default async function TinderInsightsLayout({
       country: true,
       region: true,
       userInterests: true,
+      descriptors: true,
       interests: true,
       instagramConnected: true,
       spotifyConnected: true,
