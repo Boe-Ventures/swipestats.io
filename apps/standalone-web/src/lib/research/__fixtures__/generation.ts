@@ -109,7 +109,7 @@ expect(selected).toBe(1);
 expect(state).toBe("READY");
 const output = gunzipSync(encoded).toString("utf8");
 expect(output).toContain("preserved-id");
-expect(output).toContain("Research bio");
+expect(output).not.toContain("Research bio");
 expect(output).not.toContain("account-secret");
 expect(output).toContain("new-metric");
 expect(output).toContain('"matchCount":2');

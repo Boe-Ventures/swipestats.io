@@ -128,7 +128,7 @@ JSONL (JSON Lines) - one JSON object per line.
 - Last line: citation object
 
 ## What's Included Per Profile
-- **Profile Data**: Demographics, bio, interests, education, search filters
+- **Profile Data**: Demographics, interests, education, search filters
 - **Aggregated Stats**: Total swipes, matches, messages, conversion rates
 - **Full Daily Activity**: Complete app usage history (swipes, matches, messages per day)
 - **Match Count**: Total number of matches

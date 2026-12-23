@@ -186,7 +186,10 @@ export default function TosPage() {
         </ol>
         <p>This means:</p>
         <ul>
-          <li>Once anonymized, the data can&apos;t be traced back to you</li>
+          <li>
+            Anonymized data leaves out your name, contact details, photos, bio,
+            and SwipeStats account
+          </li>
           <li>
             Anonymized data may be kept forever, even after you delete your
             account

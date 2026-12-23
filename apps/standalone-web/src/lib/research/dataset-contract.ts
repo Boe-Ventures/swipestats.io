@@ -28,6 +28,8 @@ export function serializeResearchProfile(input: {
     userId: _userId,
     computed: _computed,
     llmAnalyzedAt: _llmAnalyzedAt,
+    // `bio` is the uploader's own text, decoded. Both copies stay out.
+    bio: _bio,
     bioOriginal: _bioOriginal,
     ...profile
   } = input.profile;

@@ -422,7 +422,9 @@ export default function PrivacyPage() {
           part of them, whenever you made it. Some datasets are statistics
           across many people. Others have one record per person, with profile
           details, daily activity, calculated statistics, and the messages you
-          sent.
+          sent. Profile details include your birth date, gender, sexual
+          orientation, city, interests, job, employer, and school when your
+          export has them.
         </p>
 
         <h3>What &quot;anonymized&quot; actually means</h3>

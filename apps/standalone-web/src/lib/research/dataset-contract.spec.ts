@@ -4,7 +4,7 @@ import { isResearchLicenseValid, isExportExpired } from "./access-policy";
 test("research columns flow through while established internal fields stay excluded", () => {
   const profile = {
     tinderId: "stable-id",
-    bio: "Agreed research bio",
+    bio: "internal",
     interests: ["music"],
     userId: "account-secret",
     computed: true,
@@ -36,7 +36,6 @@ test("research columns flow through while established internal fields stay exclu
   });
   expect(result.profile).toEqual({
     tinderId: "stable-id",
-    bio: "Agreed research bio",
     interests: ["music"],
     futureResearchMetric: 42,
     createdAt: "2026-01-01",
