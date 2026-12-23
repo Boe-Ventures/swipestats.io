@@ -456,10 +456,8 @@ function OwnerHeader({
     : null;
   const previousRank =
     before === null ? null : (previous?.placement?.global.rank ?? null);
-  const placeChange =
-    previousRank === null || placement.global.rank === null
-      ? null
-      : previousRank - placement.global.rank;
+  // Compare shares, not places: #10 of 65 is a worse rank than #85 of 1,270.
+  const shareChange = topBefore === null ? null : topBefore - topNow;
 
   return (
     <div className="flex flex-col gap-6">
@@ -488,13 +486,13 @@ function OwnerHeader({
           {
             k: previousLabel ? `Since ${previousLabel}` : "Since last season",
             v:
-              placeChange === null
+              shareChange === null
                 ? "N/A"
-                : `${placeChange > 0 ? "+" : ""}${n(placeChange)}`,
+                : `${shareChange > 0 ? "+" : ""}${n(shareChange)}`,
             d:
-              placeChange === null || !previous?.placement
+              previousRank === null || !previous?.placement
                 ? "No ranked season before this one"
-                : `places · was #${n(previousRank ?? 0)} of ${n(previous.placement.global.fieldSize)}`,
+                : `points · was #${n(previousRank)} of ${n(previous.placement.global.fieldSize)}`,
             trend:
               topBefore === null
                 ? undefined
@@ -519,7 +517,14 @@ function Cells({
   }[];
 }) {
   return (
-    <div className="ss-cells grid-cols-[repeat(auto-fit,minmax(200px,1fr))]">
+    <div
+      className={cn(
+        "ss-cells grid-cols-1 sm:grid-cols-2",
+        cells.length === 4
+          ? "xl:grid-cols-4"
+          : cells.length === 3 && "sm:grid-cols-3",
+      )}
+    >
       {cells.map((cell) => (
         <div key={cell.k} className="flex flex-col gap-2 px-[22px] py-5">
           <p className="ss-label m-0">{cell.k}</p>
@@ -1012,13 +1017,13 @@ function TopWithPhotos({
     { length: PHOTO_SLOTS },
     (_, i) => withPhotos[i] ?? null,
   );
-  const empty = withPhotos.length === 0;
+  if (!board.isLoading && withPhotos.length === 0) return null;
 
   return (
     <div className="bg-background flex flex-col gap-3.5 rounded-[14px] border p-[22px]">
       <div className="flex items-baseline justify-between gap-2">
         <p className="m-0 font-semibold">Top profiles</p>
-        {!board.isLoading && !empty && (
+        {!board.isLoading && (
           <span className="ss-mono text-muted-foreground text-xs">
             {withPhotos.length} of the top {top.length}
           </span>
@@ -1043,9 +1048,7 @@ function TopWithPhotos({
             )}
       </div>
       <p className="text-muted-foreground m-0 text-[13px] leading-[19px]">
-        {empty
-          ? "Photos from the top of the board show here once their faces are blurred."
-          : "Faces blurred. Profiles without photos still rank."}
+        Faces blurred. Profiles without photos still rank.
       </p>
       <div>
         <PageButton onClick={onOpenBoard}>Open the full board</PageButton>

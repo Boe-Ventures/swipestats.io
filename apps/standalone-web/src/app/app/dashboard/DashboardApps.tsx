@@ -137,24 +137,15 @@ function SwipeRankStrip({ tinderId }: { tinderId: string }) {
   const placement = latest?.placement;
   if (!latest || !placement || topShare === null) return null;
 
-  const previousRank =
-    rankedTopShare(previous) === null
-      ? null
-      : (previous?.placement?.global.rank ?? null);
-  const change =
-    previousRank === null || placement.global.rank === null
-      ? null
-      : previousRank - placement.global.rank;
-  const since = previous
-    ? formatSwipeRankPeriodLabel(previous.period).split(" ")[0]
-    : null;
+  // The share, not the rank: fields differ in size from season to season.
+  const before = formatSwipeRankTopShare(rankedTopShare(previous));
   const detail = [
     placement.global.rank === null
       ? null
       : `#${placement.global.rank.toLocaleString()} of ${placement.global.fieldSize.toLocaleString()}`,
-    change === null || !since
+    before === null || !previous
       ? null
-      : `${change > 0 ? "+" : ""}${change.toLocaleString()} since ${since}`,
+      : `${before} in ${formatSwipeRankPeriodLabel(previous.period).split(" ")[0]}`,
   ]
     .filter(Boolean)
     .join(" · ");
