@@ -59,6 +59,10 @@ const MAIN_APPS = [
   },
 ] as const;
 
+// The phone rows share the cards' logo size, so all the names line up.
+const ROW_LOGO =
+  "size-11 rounded-[11px] @3xl/main:size-10 @3xl/main:rounded-[10px]";
+
 /** The first step of the upload: pick an app to open its own page. */
 export function UploadPicker() {
   const added = useAddedApps();
@@ -89,11 +93,11 @@ export function UploadPicker() {
                     {name}
                   </h2>
                   <p className="text-muted-foreground text-[13px] leading-5 @3xl/main:hidden">
-                    {shows.slice(0, 3).join(" · ")}
+                    {insights ? "Added" : shows.slice(0, 2).join(" · ")}
                   </p>
                 </div>
                 {insights && (
-                  <span className="flex items-center gap-1.5 text-sm font-medium">
+                  <span className="hidden items-center gap-1.5 text-sm font-medium @3xl/main:flex">
                     <Check aria-hidden="true" className="text-primary size-4" />
                     Added
                   </span>
@@ -141,15 +145,10 @@ export function UploadPicker() {
       </h2>
       <ul className="bg-card divide-y rounded-[18px] border shadow-xs">
         <MoreRow
-          logo={<AppLogo app="raya" className="size-10 rounded-[10px]" />}
+          logo={<AppLogo app="raya" className={ROW_LOGO} />}
           name="Raya"
           note={raya && "Added"}
         >
-          {raya && (
-            <ButtonLink href={raya} variant="ghost">
-              Open
-            </ButtonLink>
-          )}
           <ButtonLink
             href="/upload/raya"
             variant="outline"
@@ -157,9 +156,14 @@ export function UploadPicker() {
           >
             {raya ? "Update" : "Add"}
           </ButtonLink>
+          {raya && (
+            <ButtonLink href={raya} variant="outline" aria-label="Open Raya">
+              Open
+            </ButtonLink>
+          )}
         </MoreRow>
         <MoreRow
-          logo={<AppLogo app="bumble" className="size-10 rounded-[10px]" />}
+          logo={<AppLogo app="bumble" className={ROW_LOGO} />}
           name="Bumble"
           note="Coming soon"
         >
@@ -173,7 +177,7 @@ export function UploadPicker() {
         </MoreRow>
         <MoreRow
           logo={
-            <span className="text-muted-foreground border-muted-foreground/40 grid size-10 shrink-0 place-items-center rounded-[10px] border border-dashed">
+            <span className="text-muted-foreground border-muted-foreground/40 grid size-11 shrink-0 place-items-center rounded-[11px] border border-dashed @3xl/main:size-10 @3xl/main:rounded-[10px]">
               <Plus aria-hidden="true" className="size-4" />
             </span>
           }
@@ -204,7 +208,7 @@ function MoreRow({
   children: ReactNode;
 }) {
   return (
-    <li className="flex items-center gap-3.5 px-4 py-[13px] @3xl/main:px-5 @3xl/main:py-3.5">
+    <li className="flex items-center gap-3 px-4 py-3 @3xl/main:gap-3.5 @3xl/main:px-5 @3xl/main:py-3.5">
       {logo}
       <div className="min-w-0 flex-1">
         <p className="leading-[22px] font-semibold">{name}</p>
@@ -212,7 +216,7 @@ function MoreRow({
           <p className="text-muted-foreground text-[13px] leading-5">{note}</p>
         )}
       </div>
-      {children}
+      <div className="flex gap-2 max-[359px]:flex-col">{children}</div>
     </li>
   );
 }
