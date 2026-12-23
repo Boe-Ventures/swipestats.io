@@ -28,6 +28,7 @@ import type { Session } from "@/server/better-auth/config";
 import { useAskSwipeStats } from "@/components/assistant/InsightsChatShell";
 
 import { AddEventDialog } from "./events/AddEventDialog";
+import { GuestMenu } from "./GuestMenu";
 import { UserDropdown } from "./UserDropdown";
 
 /**
@@ -88,26 +89,7 @@ export function AppSidebar({ session }: { session: Session | null }) {
         </SidebarContent>
         <SidebarFooter className="px-3 pb-4">
           <SidebarMenu>
-            <SidebarMenuItem>
-              <SidebarMenuButton
-                size="lg"
-                render={
-                  <Link
-                    href={`/signin?returnTo=${encodeURIComponent(pathname)}`}
-                  />
-                }
-              >
-                <Avatar className="size-8">
-                  <AvatarFallback>G</AvatarFallback>
-                </Avatar>
-                <span className="flex min-w-0 flex-col gap-0.5 text-left">
-                  <span className="truncate text-sm font-medium">Guest</span>
-                  <span className="text-muted-foreground font-mono text-[11px] uppercase">
-                    Sign in
-                  </span>
-                </span>
-              </SidebarMenuButton>
-            </SidebarMenuItem>
+            <GuestMenu results={[]} />
           </SidebarMenu>
         </SidebarFooter>
         <SidebarRail />
@@ -118,18 +100,21 @@ export function AppSidebar({ session }: { session: Session | null }) {
   const user = session.user;
   const isGuest = user.isAnonymous ?? false;
   const settingsActive = pathname.startsWith("/app/account");
-  const displayName = isGuest ? "Guest" : user.name || user.email || "You";
-  const initials = isGuest
-    ? "G"
-    : displayName
-        .split(" ")
-        .map((n) => n[0])
-        .join("")
-        .toUpperCase()
-        .slice(0, 2);
-  const planLabel = isGuest
-    ? "Not saved yet"
-    : effectiveTier === "FREE"
+  const guestResults = [
+    tinder && "Tinder",
+    hinge && "Hinge",
+    raya && "Raya",
+    effectiveTier !== "FREE" && "SwipeStats+",
+  ].filter((name) => typeof name === "string");
+  const displayName = user.name || user.email || "You";
+  const initials = displayName
+    .split(" ")
+    .map((n) => n[0])
+    .join("")
+    .toUpperCase()
+    .slice(0, 2);
+  const planLabel =
+    effectiveTier === "FREE"
       ? "Free"
       : effectiveTier === "PLUS"
         ? "SwipeStats+"
@@ -165,57 +150,61 @@ export function AppSidebar({ session }: { session: Session | null }) {
 
         <SidebarFooter className="px-3 pb-4">
           <SidebarMenu>
-            {!isGuest && (
-              <SidebarMenuItem>
-                <SidebarMenuButton
-                  isActive={settingsActive}
-                  tooltip="Settings"
-                  render={
-                    <Link
-                      href="/app/account"
-                      aria-current={settingsActive ? "page" : undefined}
-                    />
-                  }
-                  className="text-muted-foreground data-active:text-foreground data-active:[&>svg]:text-primary font-medium"
-                >
-                  <Settings />
-                  <span>Settings</span>
-                </SidebarMenuButton>
-              </SidebarMenuItem>
-            )}
-            <SidebarMenuItem>
-              <UserDropdown
-                user={user}
-                side="right"
-                align="end"
-                trigger={
-                  <SidebarMenuButton size="lg">
-                    <Avatar className="size-8">
-                      <AvatarImage
-                        src={user.image || undefined}
-                        alt={displayName}
+            {isGuest ? (
+              <GuestMenu results={guestResults} />
+            ) : (
+              <>
+                <SidebarMenuItem>
+                  <SidebarMenuButton
+                    isActive={settingsActive}
+                    tooltip="Settings"
+                    render={
+                      <Link
+                        href="/app/account"
+                        aria-current={settingsActive ? "page" : undefined}
                       />
-                      <AvatarFallback>{initials}</AvatarFallback>
-                    </Avatar>
-                    <span className="flex min-w-0 flex-col gap-0.5 text-left">
-                      <span className="truncate text-sm font-medium">
-                        {displayName}
-                      </span>
-                      <span
-                        className={
-                          effectiveTier !== "FREE" && !isGuest
-                            ? "text-primary font-mono text-[11px] uppercase"
-                            : "text-muted-foreground font-mono text-[11px] uppercase"
-                        }
-                      >
-                        {planLabel}
-                      </span>
-                    </span>
-                    <ChevronsUpDown className="ml-auto" />
+                    }
+                    className="text-muted-foreground data-active:text-foreground data-active:[&>svg]:text-primary font-medium"
+                  >
+                    <Settings />
+                    <span>Settings</span>
                   </SidebarMenuButton>
-                }
-              />
-            </SidebarMenuItem>
+                </SidebarMenuItem>
+                <SidebarMenuItem>
+                  <UserDropdown
+                    user={user}
+                    side="top"
+                    align="start"
+                    trigger={
+                      <SidebarMenuButton size="lg">
+                        <Avatar className="size-8">
+                          <AvatarImage
+                            src={user.image || undefined}
+                            alt={displayName}
+                          />
+                          <AvatarFallback>{initials}</AvatarFallback>
+                        </Avatar>
+                        <span className="flex min-w-0 flex-col gap-0.5 text-left">
+                          <span className="truncate text-sm font-medium">
+                            {displayName}
+                          </span>
+                          <span
+                            className={
+                              effectiveTier !== "FREE"
+                                ? "text-primary font-mono text-[11px] uppercase"
+                                : "text-muted-foreground font-mono text-[11px] uppercase"
+                            }
+                          >
+                            {planLabel}
+                          </span>
+                        </span>
+                        <ChevronsUpDown className="ml-auto" />
+                      </SidebarMenuButton>
+                    }
+                  />
+                </SidebarMenuItem>
+              </>
+            )}
           </SidebarMenu>
         </SidebarFooter>
         <SidebarRail />

@@ -21,7 +21,7 @@ export default function TosPage() {
             Terms of Service
           </h1>
           <p className="dark:text-muted-foreground mt-4 text-base leading-7 text-slate-600">
-            Last updated February 2026
+            Last updated December 2026
           </p>
         </div>
       </div>
@@ -166,8 +166,10 @@ export default function TosPage() {
         </p>
         <ol>
           <li>
-            Create anonymized and aggregated versions of your data by removing
-            all personally identifiable information
+            Create anonymized versions of your data by removing personally
+            identifiable information. These can be combined statistics or one
+            record per person, including the messages you sent with names,
+            numbers, handles, and places redacted
           </li>
           <li>
             Use, publish, distribute, and commercialize those anonymized
@@ -198,8 +200,7 @@ export default function TosPage() {
         <h3>Can I opt out?</h3>
         <p>
           Yes, you can opt out of having your data included in <em>future</em>{" "}
-          anonymized research datasets through your account settings or by
-          emailing{" "}
+          anonymized research datasets by emailing{" "}
           <SmartLink href="mailto:privacy@swipestats.io">
             privacy@swipestats.io
           </SmartLink>
@@ -456,7 +457,7 @@ export default function TosPage() {
         <p>We aim to respond within 5 business days.</p>
 
         <p className="dark:text-muted-foreground mt-8 text-sm text-gray-600">
-          These Terms of Service were last updated in February 2026.
+          These Terms of Service were last updated in December 2026.
         </p>
       </div>
     </div>

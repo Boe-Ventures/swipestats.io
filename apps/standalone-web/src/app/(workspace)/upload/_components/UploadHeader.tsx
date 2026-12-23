@@ -6,8 +6,17 @@ import { usePathname } from "next/navigation";
 
 import { authClient } from "@/server/better-auth/client";
 
-/** Title block of every upload page, with the way back to an own account. */
-export function UploadHeader({ title }: { title: string }) {
+/**
+ * Title of the upload start page, with the way back to an own account. Once a
+ * guest has results, the account menu offers that instead.
+ */
+export function UploadHeader({
+  title,
+  offerSignIn,
+}: {
+  title: string;
+  offerSignIn: boolean;
+}) {
   const pathname = usePathname();
   const { data: session, isPending } = authClient.useSession();
   // The session can be known before hydration ends; the server never knows it.
@@ -20,7 +29,7 @@ export function UploadHeader({ title }: { title: string }) {
       <h1 className="text-foreground text-[clamp(30px,4vw,44px)] leading-[1.03] font-bold tracking-[-0.035em]">
         {title}
       </h1>
-      {mounted && !isPending && !registered && (
+      {offerSignIn && mounted && !isPending && !registered && (
         <p className="text-muted-foreground text-sm">
           Have an account?{" "}
           <Link

@@ -7,7 +7,10 @@ import { Button } from "@/components/ui/button";
 import { useSubscription } from "@/hooks/useSubscription";
 import { ConversionModal } from "./ConversionModal";
 
-/** Guest prompt above every app page: save the results to a real account. */
+/**
+ * Guest prompt above every app page: save the results to a real account. Only
+ * on phones, where the sidebar and its own save button are closed.
+ */
 export function AnonymousUpgradeBanner() {
   const [dismissed, setDismissed] = useState(false);
   const [modalTab, setModalTab] = useState<"create" | "signin" | null>(null);
@@ -16,7 +19,7 @@ export function AnonymousUpgradeBanner() {
   if (dismissed || !session?.user?.isAnonymous) return null;
 
   return (
-    <div className="mx-auto -mb-4 w-full max-w-7xl px-6 pt-6 lg:px-8">
+    <div className="mx-auto -mb-4 w-full max-w-7xl px-6 pt-6 md:hidden">
       <div className="@container">
         <div
           role="region"

@@ -21,7 +21,7 @@ export default function PrivacyPage() {
             Privacy Policy
           </h1>
           <p className="dark:text-muted-foreground mt-4 text-base leading-7 text-slate-600">
-            Last updated July 2026
+            Last updated December 2026
           </p>
         </div>
       </div>
@@ -416,9 +416,13 @@ export default function PrivacyPage() {
 
         <h3>Why we anonymize data</h3>
         <p>
-          SwipeStats runs a research data business. We create anonymized,
-          aggregated datasets used by academic researchers, universities,
-          journalists, content creators, and commercial research partners.
+          SwipeStats runs a research data business. We create anonymized
+          datasets used by academic researchers, universities, journalists,
+          content creators, and commercial research partners. Any upload can be
+          part of them, whenever you made it. Some datasets are statistics
+          across many people. Others have one record per person, with profile
+          details, daily activity, calculated statistics, and the messages you
+          sent.
         </p>
 
         <h3>What &quot;anonymized&quot; actually means</h3>
@@ -429,19 +433,20 @@ export default function PrivacyPage() {
             contact info, exact locations
           </li>
           <li>
-            <strong>Data aggregated:</strong> Combined across many users so
-            individual patterns disappear
+            <strong>Photos and account links removed:</strong> Your photos, your
+            original bio, and your SwipeStats account are left out
           </li>
           <li>
-            <strong>Small groups protected:</strong> We don&apos;t release
+            <strong>Your messages redacted:</strong> Names, phone numbers,
+            social handles, and places are replaced with tags like [NAME]
+          </li>
+          <li>
+            <strong>Your matches left out:</strong> Messages written by your
+            matches are not included
+          </li>
+          <li>
+            <strong>Small groups protected:</strong> We don&apos;t publish
             statistics based on tiny sample sizes
-          </li>
-          <li>
-            <strong>Values generalized:</strong> Specific numbers become ranges
-          </li>
-          <li>
-            <strong>Quasi-identifiers removed:</strong> Unusual combinations
-            that could narrow down who you are
           </li>
         </ul>
         <p>
@@ -456,8 +461,8 @@ export default function PrivacyPage() {
           <li>It&apos;s no longer &quot;personal data&quot; under the law</li>
           <li>It can be kept indefinitely</li>
           <li>
-            It can&apos;t be deleted on request (because we genuinely can&apos;t
-            figure out which bits were yours)
+            Copies we&apos;ve already delivered or published can&apos;t be
+            recalled
           </li>
           <li>You won&apos;t receive compensation for its use</li>
         </ul>
@@ -465,8 +470,7 @@ export default function PrivacyPage() {
         <h3>Can I opt out of the research data?</h3>
         <p>
           Yes. You can opt out of having your data included in <em>future</em>{" "}
-          anonymized research datasets through your account settings, or by
-          emailing{" "}
+          anonymized research datasets by emailing{" "}
           <SmartLink href="mailto:privacy@swipestats.io">
             privacy@swipestats.io
           </SmartLink>
@@ -975,7 +979,7 @@ export default function PrivacyPage() {
         <p>We aim to respond to all inquiries within 5 business days.</p>
 
         <p className="dark:text-muted-foreground mt-8 text-sm text-gray-600">
-          This Privacy Policy was last updated in July 2026.
+          This Privacy Policy was last updated in December 2026.
         </p>
       </div>
     </div>

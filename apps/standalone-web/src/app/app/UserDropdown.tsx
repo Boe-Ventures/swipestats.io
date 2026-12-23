@@ -2,7 +2,14 @@
 
 import type * as React from "react";
 
-import { LogOut, User, Settings, Sun, Moon, Monitor } from "lucide-react";
+import {
+  LayoutDashboard,
+  LogOut,
+  Settings,
+  Sun,
+  Moon,
+  Monitor,
+} from "lucide-react";
 
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
@@ -35,7 +42,7 @@ const THEME_OPTIONS: { mode: ThemeMode; label: string; icon: typeof Sun }[] = [
  * since dark mode isn't a supported user-facing feature yet - it's exposed
  * in local dev and preview deploys for testing.
  */
-function ThemeSwitcher() {
+export function ThemeSwitcher() {
   const { themeMode, setTheme } = useTheme();
 
   if (env.NEXT_PUBLIC_IS_PRODUCTION) return null;
@@ -69,6 +76,17 @@ function ThemeSwitcher() {
   );
 }
 
+export function useSignOut() {
+  const { trackEvent } = useAnalytics();
+  return async () => {
+    trackEvent("sign_out_clicked", undefined);
+    await authClient.signOut();
+    // Hard navigation, not router.push: it drops the whole JS heap (React
+    // Query cache included), so the next session can't see this one's data.
+    window.location.href = "/";
+  };
+}
+
 interface UserDropdownProps {
   user: Session["user"];
   /** Replaces the default avatar button, e.g. a sidebar row. */
@@ -83,15 +101,7 @@ export function UserDropdown({
   side,
   align = "end",
 }: UserDropdownProps) {
-  const { trackEvent } = useAnalytics();
-
-  const handleSignOut = async () => {
-    trackEvent("sign_out_clicked", undefined);
-    await authClient.signOut();
-    // Hard navigation, not router.push: it drops the whole JS heap (React
-    // Query cache included), so the next session can't see this one's data.
-    window.location.href = "/";
-  };
+  const handleSignOut = useSignOut();
 
   // Generate initials from name or email
   const getInitials = () => {
@@ -149,12 +159,12 @@ export function UserDropdown({
             </div>
           </DropdownMenuLabel>
           <DropdownMenuLinkItem href="/app/dashboard">
-            <User className="mr-2 h-4 w-4" />
+            <LayoutDashboard className="mr-2 h-4 w-4" />
             Dashboard
           </DropdownMenuLinkItem>
           <DropdownMenuLinkItem href="/app/account">
             <Settings className="mr-2 h-4 w-4" />
-            Account Settings
+            Settings
           </DropdownMenuLinkItem>
         </DropdownMenuGroup>
         <ThemeSwitcher />
