@@ -9,6 +9,7 @@ import type {
 import { normalizeTinderUsageDateKey } from "@/lib/profile.utils";
 import { adjacentPairs, getMedian } from "../meta-utils.service";
 import {
+  computeTinderMatchDerivedMetrics,
   tinderUploaderMessages,
   tinderUploaderResponseGapsSeconds,
 } from "./messages.service";
@@ -463,7 +464,12 @@ export function computeProfileMeta(
   const ghostedCount = conversationCount - conversationsWithMessages;
 
   // Response time: both median and mean
-  const responseTimesValid = matchesInRange
+  // Per-match metrics come from the messages, not the match row: rows written
+  // before those columns existed hold null and would drop out of the totals.
+  const matchMetrics = matchesInRange.map((m) =>
+    computeTinderMatchDerivedMetrics(m.messages),
+  );
+  const responseTimesValid = matchMetrics
     .map((m) => m.responseTimeMedianSeconds)
     .filter((t): t is number => t !== null && t !== undefined && t >= 0);
   const averageResponseTimeSeconds =
@@ -486,7 +492,7 @@ export function computeProfileMeta(
       : null;
 
   // Conversation duration stats
-  const durationsValid = matchesInRange
+  const durationsValid = matchMetrics
     .map((m) => m.conversationDurationDays)
     .filter((d): d is number => d !== null && d !== undefined && d >= 0);
   const medianConversationDurationDays =

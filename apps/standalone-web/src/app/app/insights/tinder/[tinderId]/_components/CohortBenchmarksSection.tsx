@@ -141,12 +141,10 @@ function BenchmarkMetric({
       </div>
 
       <div className="bg-ink mt-4 rounded-lg p-4 text-white">
-        <p className="dark:text-muted-foreground text-muted-foreground/70 text-xs font-medium">
-          You
-        </p>
+        <p className="text-xs font-medium text-white/70">You</p>
         <p className="mt-1 text-3xl font-bold tabular-nums">{format(value)}</p>
         {placement.rank !== null && placement.fieldSize !== null && (
-          <p className="text-muted-foreground/50 mt-2 text-xs">
+          <p className="mt-2 text-xs text-white/70">
             {placement.isHypothetical ? "Would place" : "Places"} #
             {placement.rank.toLocaleString()} against{" "}
             {placement.fieldSize.toLocaleString()} profiles

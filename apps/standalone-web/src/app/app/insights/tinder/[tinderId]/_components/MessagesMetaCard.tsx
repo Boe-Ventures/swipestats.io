@@ -156,17 +156,17 @@ export function MessagesMetaCard() {
             medianConvoDuration !== undefined && (
               <MetricRow
                 icon={CalendarRange}
-                label="Median outgoing span"
+                label="Median chat length"
                 value={`${medianConvoDuration} days`}
-                description="Typical span of your outgoing messages"
+                description="Days from first to last message"
               />
             )}
           {longestConvo !== null && longestConvo !== undefined && (
             <MetricRow
               icon={Trophy}
-              label="Longest outgoing span"
-              value={`${longestConvo} days`}
-              description="Longest span of your outgoing messages"
+              label="Longest chat"
+              value={`${longestConvo.toLocaleString("en-US")} days`}
+              description="Days from first to last message"
             />
           )}
         </div>
