@@ -111,11 +111,11 @@ export default function BlogPage() {
         dangerouslySetInnerHTML={{ __html: JSON.stringify(blogJsonLd) }}
       />
 
-      <section className="pt-[88px]">
+      <section className="ss-hero-top">
         <div className="ss-wrap flex flex-col gap-14">
           <div className="flex flex-wrap items-end justify-between gap-x-16 gap-y-6">
-            <div className="flex max-w-[760px] flex-col gap-5">
-              <p className="ss-label text-primary!">The SwipeStats blog</p>
+            <div className="flex max-w-[760px] flex-col gap-7">
+              <p className="ss-label ss-label-rose">The SwipeStats blog</p>
               <h1 className="ss-display text-[clamp(44px,5.4vw,80px)]">
                 Dating advice, tested against the data.
               </h1>

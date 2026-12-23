@@ -183,6 +183,15 @@
       padding-inline: 32px;
     }
   }
+  /* Page heroes start here, so label and headline sit level on every page. */
+  .ss-hero-top {
+    padding-top: 72px;
+  }
+  @media (max-width: 720px) {
+    .ss-hero-top {
+      padding-top: 48px;
+    }
+  }
   .ss-display {
     margin: 0;
     font-size: clamp(48px, 7.2vw, 96px);

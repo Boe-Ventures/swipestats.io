@@ -129,9 +129,9 @@ function HeroRecordCard() {
 
 function Hero() {
   return (
-    <section className="pt-[72px] pb-16 max-[720px]:pt-12">
+    <section className="ss-hero-top pb-16">
       <div className="ss-wrap flex flex-wrap items-center gap-14">
-        <div className="flex max-w-[640px] min-w-0 flex-[1_1_480px] flex-col gap-7">
+        <div className="flex max-w-[640px] min-w-0 flex-[1_1_480px] flex-col gap-7 self-start">
           <p className="ss-label ss-label-rose">
             AI training &amp; evaluation data
           </p>
@@ -162,10 +162,6 @@ function Hero() {
               Download the sample
             </Link>
           </div>
-          <p className="ss-mono text-muted-foreground m-0 max-w-[560px] text-[12.5px] leading-5">
-            Training and evaluation need an AI license. The research tiers cover
-            analysis and publishing.
-          </p>
         </div>
         <HeroRecordCard />
       </div>

@@ -5,8 +5,7 @@ import { cn } from "@/components/ui/lib/utils";
  * Shared presentational primitives for the redesigned marketing pages
  * (/research, /how-to-request-your-data) - one source of truth for the
  * handoff design system: Inter + Geist Mono, rose-600 on cool gray,
- * the rose eyebrow rule, section heads, the graph-paper hero texture, and
- * the CTA button. Pure/server-safe - usable from server or client components.
+ * the rose eyebrow rule, section heads and the CTA button. Pure/server-safe - usable from server or client components.
  */
 
 /* ------------------------------------------------------------------ button */
@@ -94,16 +93,5 @@ export function SectionHead({
         </p>
       )}
     </div>
-  );
-}
-
-/* ------------------------------------------------------------------ hero grid texture */
-
-export function GridBg() {
-  return (
-    <div
-      aria-hidden
-      className="pointer-events-none absolute inset-0 -z-10 [background-image:linear-gradient(to_right,var(--border)_1px,transparent_1px),linear-gradient(to_bottom,var(--border)_1px,transparent_1px)] [mask-image:radial-gradient(120%_90%_at_80%_0%,#000,transparent_70%)] [background-size:56px_56px] opacity-70 dark:opacity-50"
-    />
   );
 }

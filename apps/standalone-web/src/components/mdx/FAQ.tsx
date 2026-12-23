@@ -1,41 +1,12 @@
-"use client";
-
 import React from "react";
-import {
-  Accordion,
-  AccordionContent,
-  AccordionItem,
-  AccordionTrigger,
-} from "@/components/ui/accordion";
+import { FaqList } from "@/app/(marketing)/_components/FaqList";
+import { mdxElements, textOf } from "./elements";
 
 type ElementWithChildren = { children?: React.ReactNode };
 
 interface FAQItem {
   question: string;
   answerElements: React.ReactNode[];
-}
-
-/** Recursively extract plain text from React nodes (for JSON-LD) */
-function getTextContent(node: React.ReactNode): string {
-  if (typeof node === "string") return node;
-  if (typeof node === "number") return String(node);
-  if (!node) return "";
-  if (Array.isArray(node)) return node.map(getTextContent).join("");
-  if (React.isValidElement<ElementWithChildren>(node)) {
-    return getTextContent(node.props.children);
-  }
-  return "";
-}
-
-/** An MDX h3, either the intrinsic tag or a component named "h3". */
-function isH3(element: React.ReactElement): boolean {
-  const { type } = element;
-  return (
-    type === "h3" ||
-    (typeof type === "function" &&
-      "displayName" in type &&
-      type.displayName === "h3")
-  );
 }
 
 /** Group children by h3 boundaries into question/answer pairs */
@@ -45,14 +16,17 @@ function parseFAQItems(children: React.ReactNode): FAQItem[] {
   let currentAnswerElements: React.ReactNode[] = [];
 
   React.Children.forEach(children, (child) => {
-    if (React.isValidElement<ElementWithChildren>(child) && isH3(child)) {
+    if (
+      React.isValidElement<ElementWithChildren>(child) &&
+      child.type === mdxElements.h3
+    ) {
       if (currentQuestion) {
         items.push({
           question: currentQuestion,
           answerElements: [...currentAnswerElements],
         });
       }
-      currentQuestion = getTextContent(child.props.children);
+      currentQuestion = textOf(child.props.children);
       currentAnswerElements = [];
     } else if (currentQuestion) {
       currentAnswerElements.push(child);
@@ -82,7 +56,7 @@ export function FAQ({ children }: { children: React.ReactNode }) {
       name: item.question,
       acceptedAnswer: {
         "@type": "Answer",
-        text: item.answerElements.map(getTextContent).join("").trim(),
+        text: item.answerElements.map(textOf).join("").trim(),
       },
     })),
   };
@@ -93,24 +67,16 @@ export function FAQ({ children }: { children: React.ReactNode }) {
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
       />
-      <Accordion className="border-border w-full border-b">
-        {items.map((item, index) => (
-          <AccordionItem
-            key={index}
-            value={`faq-${index}`}
-            className="border-border border-t border-b-0"
-          >
-            <AccordionTrigger className="hover:text-primary data-panel-open:text-primary cursor-pointer py-[18px] text-left text-lg leading-snug font-[650] tracking-[-0.01em] hover:no-underline">
-              {item.question}
-            </AccordionTrigger>
-            <AccordionContent className="pb-[18px]">
-              <div className="text-muted-foreground flex flex-col gap-3 [&_li]:text-[17px] [&_li]:leading-[1.65] [&_p]:text-[17px] [&_p]:leading-[1.65]">
-                {item.answerElements}
-              </div>
-            </AccordionContent>
-          </AccordionItem>
-        ))}
-      </Accordion>
+      <FaqList
+        items={items.map((item) => ({
+          q: item.question,
+          a: (
+            <div className="flex flex-col gap-3 [&_li]:text-[15px] [&_li]:leading-[1.7] [&_p]:text-[15px] [&_p]:leading-[1.7]">
+              {item.answerElements}
+            </div>
+          ),
+        }))}
+      />
     </section>
   );
 }

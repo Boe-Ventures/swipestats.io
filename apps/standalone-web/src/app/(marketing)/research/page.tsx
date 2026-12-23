@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowRight, Download } from "lucide-react";
-import { GridBg, marketingButton } from "../_components/marketing-ui";
+import { marketingButton } from "../_components/marketing-ui";
 import { FaqList } from "../_components/FaqList";
 import { InsightsShowcase } from "../InsightsShowcase";
 import { PublishedWorkGrid } from "./PublishedWork";
@@ -106,10 +106,9 @@ function HeroDataCard() {
 
 function Hero() {
   return (
-    <section className="relative overflow-x-clip pt-[72px] pb-16 max-[720px]:pt-12">
-      <GridBg />
+    <section className="ss-hero-top pb-16">
       <div className="ss-wrap flex flex-wrap items-center gap-14">
-        <div className="flex max-w-[640px] min-w-0 flex-[1_1_480px] flex-col gap-7">
+        <div className="flex max-w-[640px] min-w-0 flex-[1_1_480px] flex-col gap-7 self-start">
           <p className="ss-label ss-label-rose">
             Research datasets · 12,000+ real profiles
           </p>

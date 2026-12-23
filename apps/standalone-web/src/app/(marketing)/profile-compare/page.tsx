@@ -140,9 +140,9 @@ function StartLink({
 
 function Hero() {
   return (
-    <section className="pt-[72px] pb-24 max-[720px]:pt-12 max-[720px]:pb-16">
+    <section className="ss-hero-top pb-24 max-[720px]:pb-16">
       <div className="ss-wrap flex flex-wrap items-center gap-14">
-        <div className="flex max-w-[560px] min-w-0 flex-[1_1_420px] flex-col gap-7">
+        <div className="flex max-w-[560px] min-w-0 flex-[1_1_420px] flex-col gap-7 self-start">
           <p className="ss-label ss-label-rose">Profile Compare</p>
           <h1 className="ss-display text-[clamp(48px,5.8vw,84px)]">
             Which version of you should they see?

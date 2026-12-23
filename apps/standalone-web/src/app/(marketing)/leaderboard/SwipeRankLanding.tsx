@@ -1,10 +1,11 @@
 import Image from "next/image";
-import { Check, Plus, UserRound } from "lucide-react";
+import { Check, UserRound } from "lucide-react";
 
 import { AppLogo } from "@/components/AppLogo";
 import { ButtonLink } from "@/components/ui/button";
 import { cn } from "@/components/ui/lib/utils";
 import { CtaSplit } from "../_components/CtaSplit";
+import { FaqList } from "../_components/FaqList";
 
 /*
  * A port of the canvas board "B · SwipeRank marketing page (public)"
@@ -289,9 +290,9 @@ function Bar({ width, className }: { width: string; className?: string }) {
 
 function Hero() {
   return (
-    <section className="overflow-x-clip pt-[72px] pb-24 max-[720px]:pt-12 max-[720px]:pb-16">
+    <section className="ss-hero-top overflow-x-clip pb-24 max-[720px]:pb-16">
       <div className="ss-wrap flex flex-col gap-12 lg:flex-row lg:items-center">
-        <div className="flex max-w-[500px] min-w-0 flex-col gap-7 lg:flex-[1_1_440px]">
+        <div className="flex max-w-[500px] min-w-0 flex-col gap-7 lg:flex-[1_1_440px] lg:self-start">
           <p className="ss-label ss-label-rose">SwipeRank</p>
           <h1 className="ss-display text-[clamp(48px,5.4vw,80px)]">
             See how you stack up.
@@ -720,31 +721,17 @@ function WithProfileCompare() {
 
 function Faq() {
   return (
-    <section className="pb-24">
-      <div className="ss-wrap flex flex-wrap gap-x-[72px] gap-y-8">
-        <div className="max-w-[400px] flex-[1_1_320px]">
-          <p className="ss-label m-0 mb-4">Questions · {FAQ.length}</p>
-          <h2 className="ss-title text-[clamp(32px,3.2vw,44px)]">
-            What goes into a rank.
-          </h2>
+    <section
+      id="faq"
+      className="border-border border-t py-24 max-[720px]:py-16"
+    >
+      <div className="ss-wrap flex flex-wrap gap-x-24 gap-y-12">
+        <div className="flex max-w-[380px] flex-[1_1_300px] flex-col gap-5 self-start lg:sticky lg:top-28">
+          <p className="ss-label ss-label-rose">FAQ</p>
+          <h2 className="ss-title">What goes into a rank.</h2>
         </div>
-        <div className="min-w-0 flex-[999_1_560px] border-b">
-          {FAQ.map((item, index) => (
-            <details
-              key={item.q}
-              open={index === 0}
-              className="group border-t py-[22px]"
-            >
-              <summary className="flex cursor-pointer list-none justify-between gap-4 text-[17px] font-semibold [&::-webkit-details-marker]:hidden">
-                {item.q}
-                <Plus
-                  className="size-5 flex-none transition-transform group-open:rotate-45 motion-reduce:transition-none"
-                  aria-hidden
-                />
-              </summary>
-              <p className="ss-body m-0 mt-3 max-w-[680px]">{item.a}</p>
-            </details>
-          ))}
+        <div className="min-w-0 flex-[2_1_520px]">
+          <FaqList items={FAQ} />
         </div>
       </div>
     </section>
@@ -755,7 +742,7 @@ function FinalCta() {
   return (
     <CtaSplit
       label="SwipeRank"
-      title="Where do you land this month?"
+      title="Where do you land this season?"
       lead="One Tinder export gives you a rank for every month, quarter and year you swiped, and a card to keep."
       actions={
         <ButtonLink href={UPLOAD_HREF} size="lg">

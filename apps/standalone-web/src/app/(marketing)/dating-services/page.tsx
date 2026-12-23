@@ -114,9 +114,8 @@ export default async function DatingServicesPage() {
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(directoryJsonLd) }}
       />
-      <section className="border-border relative overflow-hidden border-b">
-        <div className="absolute inset-0 bg-[linear-gradient(to_right,oklch(0.92_0.01_286/0.45)_1px,transparent_1px),linear-gradient(to_bottom,oklch(0.92_0.01_286/0.45)_1px,transparent_1px)] [mask-image:linear-gradient(to_bottom,black,transparent_92%)] bg-[size:80px_80px]" />
-        <div className="relative mx-auto max-w-7xl px-6 py-20 lg:px-8 lg:py-28">
+      <section className="border-border border-b">
+        <div className="ss-hero-top mx-auto max-w-7xl px-6 pb-20 lg:px-8 lg:pb-28">
           <div className="max-w-4xl">
             <div className="text-primary flex items-center gap-3 font-mono text-[12px] font-medium tracking-[0.12em] uppercase">
               Dating services

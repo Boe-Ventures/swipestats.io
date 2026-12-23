@@ -161,7 +161,7 @@ const COVERAGE_BACKLOG: [string, Surface, StatusKind][] = [
   ["NewsletterCTA block", "marketing", "current"],
   ["marketingButton", "marketing", "golden"],
   ["Spinner + Button (shadcn spec)", "shared", "golden"],
-  ["Eyebrow / SectionHead / GridBg", "shared", "golden"],
+  ["Eyebrow / SectionHead", "shared", "golden"],
   ["NewsletterSignup", "marketing", "golden"],
   ["CtaBand (research + how-to + golden)", "marketing", "golden"],
   ["FaqList", "shared", "golden"],
@@ -661,7 +661,7 @@ export default function DesignSystemPage() {
                 label="<SectionHead> + Eyebrow"
                 surface="shared"
                 status="golden"
-                note="<Eyebrow>, <SectionHead>, <GridBg> exported from marketing-ui."
+                note="<Eyebrow>, <SectionHead> exported from marketing-ui."
               >
                 <div className="w-full">
                   <SectionHead

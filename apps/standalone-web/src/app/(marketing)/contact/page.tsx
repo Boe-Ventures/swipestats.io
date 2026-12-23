@@ -38,7 +38,7 @@ const routes = [
 
 export default function ContactPage() {
   return (
-    <section className="pt-[72px] pb-28 max-[720px]:pt-12 max-[720px]:pb-16">
+    <section className="ss-hero-top pb-28 max-[720px]:pb-16">
       <div className="ss-wrap flex flex-wrap items-start gap-x-20 gap-y-14">
         <div className="flex max-w-[480px] min-w-0 flex-[1_1_360px] flex-col gap-7">
           <p className="ss-label ss-label-rose">Contact</p>

@@ -44,7 +44,7 @@ const flow = [
 
 function Hero() {
   return (
-    <section className="pt-[72px] pb-20 max-[720px]:pt-12 max-[720px]:pb-14">
+    <section className="ss-hero-top pb-20 max-[720px]:pb-14">
       <div className="ss-wrap flex flex-col gap-14">
         <div className="flex flex-wrap items-end justify-between gap-x-16 gap-y-10">
           <div className="flex max-w-[820px] min-w-0 flex-[1_1_600px] flex-col gap-7">
