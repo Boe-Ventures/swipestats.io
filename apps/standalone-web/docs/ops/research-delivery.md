@@ -1,6 +1,6 @@
 # Research delivery boundaries
 
-Purchased files use selected research tables and a short set of profile-field exclusions in `src/lib/research/dataset-contract.ts`. Research columns flow through as the schema evolves, preserving the research fields and stable IDs. Review new columns on these tables for suitability in research exports.
+Purchased files use selected research tables and a short set of profile-field exclusions in `src/lib/research/dataset-contract.ts`. Research columns flow through as the schema evolves, preserving the research fields. Review new columns on these tables for suitability in research exports.
 
 | Product     | Cohort                    | Current contents                                                  |
 | ----------- | ------------------------- | ----------------------------------------------------------------- |
@@ -13,7 +13,7 @@ Purchased files use selected research tables and a short set of profile-field ex
 
 ## Data contract
 
-Paid and manual research selection excludes synthetic profiles (`computed = true`). The public sample deliberately selects named demo profiles. Regular exports query Tinder profiles, aggregate metrics, daily usage and match counts. They do not query account, session, verification or payment tables. Research fields include age, interests, geography, job title and education level. The profile excludes `userId`, `computed`, `llmAnalyzedAt`, `bio`, `bioOriginal`, `birthDate`, employer, school and the raw job and school lists. Files generated before December 2026 included the bio, birth date, employer and school fields. Version and database creation/update timestamps are included; these timestamps describe the SwipeStats record, not Tinder account creation. Original bio text remains available to the separate manual redaction workflow. Joined metrics and usage must belong to the selected Tinder profile.
+Paid and manual research selection excludes synthetic profiles (`computed = true`). The public sample deliberately selects named demo profiles. Regular exports query Tinder profiles, aggregate metrics, daily usage and match counts. They do not query account, session, verification or payment tables. Research fields include age, interests, geography, job title and education level. The profile excludes `userId`, `computed`, `llmAnalyzedAt`, `bio`, `bioOriginal`, `birthDate`, employer, school and the raw job and school lists. Daily rows leave out `userAgeThisDay`, because it changes on the birthday. `tinderId` and `tinderProfileId` hold a private record ID, an HMAC of the stored profile ID keyed with `RESEARCH_ID_SECRET` (or `BETTER_AUTH_SECRET` when unset). The same person keeps the same ID across new files while the key stays the same. Files generated before December 2026 used the stored profile IDs, so they do not line up with newer files, and included the bio, birth date, employer and school fields. Version and database creation/update timestamps are included; these timestamps describe the SwipeStats record, not Tinder account creation. Original bio text remains available to the separate manual redaction workflow. Joined metrics and usage must belong to the selected Tinder profile.
 
 Existing purchased artifacts are immutable in content: changing storage must preserve their bytes, cohort, IDs and dates. Regular files contain message counts. Message-level academic deliveries follow the agreed field manifest. Field selection alone does not establish that text has been redacted or that a dataset is anonymous.
 
@@ -39,7 +39,7 @@ outgoing messages and review the finished artifact before sharing it.
 Message review covers the outgoing message field only. Review other fields,
 including bios, separately.
 
-The public sample keeps its existing IDs, and leaves out the same fields as purchased files. Its generator uses the same purchased-file profile exclusions. The separate marketing showcase at `/demo-profile.json` is outside the purchased export path.
+The public sample uses a private record ID and leaves out the same fields as purchased files. Its generator uses the same purchased-file profile exclusions. The separate marketing showcase at `/demo-profile.json` is outside the purchased export path.
 
 ## Academic database procedure
 

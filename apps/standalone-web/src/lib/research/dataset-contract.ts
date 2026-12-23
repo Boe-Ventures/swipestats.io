@@ -1,3 +1,5 @@
+import { researchRecordId } from "./record-id";
+
 /** Research-table columns flow through as the schema evolves. Application fields
  * attached to a research profile retain the established export exclusions.
  */
@@ -8,6 +10,7 @@ export function serializeResearchProfile(input: {
   meta: Row | null;
   usage: Row[];
   matchCount: number | string;
+  idSecret: string;
 }) {
   const sourceId = input.profile.tinderId;
   if (typeof sourceId !== "string" || !sourceId)
@@ -24,6 +27,7 @@ export function serializeResearchProfile(input: {
       );
   };
   if (input.meta) assertOwner(input.meta);
+  const recordId = researchRecordId("TINDER", sourceId, input.idSecret);
   const {
     userId: _userId,
     computed: _computed,
@@ -45,11 +49,13 @@ export function serializeResearchProfile(input: {
   } = input.profile;
   return {
     type: "profile" as const,
-    profile,
-    meta: input.meta,
-    usage: input.usage.map((row) => {
+    profile: { ...profile, tinderId: recordId } as Row,
+    meta: input.meta && ({ ...input.meta, tinderProfileId: recordId } as Row),
+    usage: input.usage.map((row): Row => {
       assertOwner(row);
-      return row;
+      // Daily age changes on the birthday, which gives away the birth date.
+      const { userAgeThisDay: _userAgeThisDay, ...usage } = row;
+      return { ...usage, tinderProfileId: recordId };
     }),
     matchCount: input.matchCount,
   };

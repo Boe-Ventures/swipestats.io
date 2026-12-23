@@ -73,7 +73,13 @@ export function GuestMenu({ results }: { results: string[] }) {
               </SidebarMenuButton>
             }
           />
-          <DropdownMenuContent className="w-60" side="top" align="start">
+          {/* With results, the menu opens above the save button, not over it. */}
+          <DropdownMenuContent
+            className="w-60"
+            side="top"
+            align="start"
+            sideOffset={hasResults ? 48 : undefined}
+          >
             <DropdownMenuGroup>
               <DropdownMenuLabel className="font-normal">
                 <p className="text-sm font-semibold">Guest</p>

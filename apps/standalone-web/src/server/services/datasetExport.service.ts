@@ -4,6 +4,7 @@ import { createGzip } from "node:zlib";
 import { PassThrough, Readable, Transform } from "node:stream";
 import { pipeline } from "node:stream/promises";
 
+import { env } from "@/env";
 import { db } from "@/server/db";
 import {
   serializeResearchProfile,
@@ -305,6 +306,7 @@ export async function* streamDatasetJsonl({
           meta: meta ?? null,
           usage,
           matchCount,
+          idSecret: env.RESEARCH_ID_SECRET ?? env.BETTER_AUTH_SECRET ?? "",
         }),
       );
     });

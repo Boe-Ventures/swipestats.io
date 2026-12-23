@@ -137,7 +137,12 @@ try {
     );
     console.log(JSON.stringify(report));
   } else if (command === "export") {
-    await exportDataset(store, members, output, values.dataset);
+    const idSecret = process.env.RESEARCH_ID_SECRET;
+    if (!idSecret)
+      throw new Error(
+        "Set RESEARCH_ID_SECRET to the key the site uses for research files",
+      );
+    await exportDataset(store, members, output, idSecret, values.dataset);
   } else {
     const apiKey = process.env.TYPESAFE_API_KEY;
     if (!apiKey) throw new Error("TYPESAFE_API_KEY is required");

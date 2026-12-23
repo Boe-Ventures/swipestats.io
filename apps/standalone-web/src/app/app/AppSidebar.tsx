@@ -22,6 +22,7 @@ import {
   useSidebar,
 } from "@/components/ui/sidebar";
 import { useDomain } from "@/domain/react";
+import { accountLabel } from "@/lib/utils/auth";
 import { useSubscription } from "@/hooks/useSubscription";
 import type { Session } from "@/server/better-auth/config";
 
@@ -106,7 +107,7 @@ export function AppSidebar({ session }: { session: Session | null }) {
     raya && "Raya",
     effectiveTier !== "FREE" && "SwipeStats+",
   ].filter((name) => typeof name === "string");
-  const displayName = user.name || user.email || "You";
+  const { name: displayName } = accountLabel(user);
   const initials = displayName
     .split(" ")
     .map((n) => n[0])

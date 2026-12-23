@@ -26,6 +26,7 @@ import {
 import { useTheme, type ThemeMode } from "@/components/ui/theme";
 import { cn } from "@/components/ui/lib/utils";
 
+import { accountLabel } from "@/lib/utils/auth";
 import { authClient } from "@/server/better-auth/client";
 import type { Session } from "@/server/better-auth/config";
 import { useAnalytics } from "@/contexts/AnalyticsProvider";
@@ -103,20 +104,13 @@ export function UserDropdown({
 }: UserDropdownProps) {
   const handleSignOut = useSignOut();
 
-  // Generate initials from name or email
-  const getInitials = () => {
-    const name = user.name || user.email;
-    if (!name) return "U";
-
-    return name
-      .split(" ")
-      .map((n) => n[0])
-      .join("")
-      .toUpperCase()
-      .slice(0, 2);
-  };
-
-  const displayName = user.name || user.email || "User";
+  const { name: displayName, detail } = accountLabel(user);
+  const initials = displayName
+    .split(" ")
+    .map((n) => n[0])
+    .join("")
+    .toUpperCase()
+    .slice(0, 2);
 
   return (
     <DropdownMenu>
@@ -130,7 +124,7 @@ export function UserDropdown({
             >
               <Avatar className="h-8 w-8">
                 <AvatarImage src={user.image || undefined} alt={displayName} />
-                <AvatarFallback>{getInitials()}</AvatarFallback>
+                <AvatarFallback>{initials}</AvatarFallback>
               </Avatar>
             </Button>
           )
@@ -148,12 +142,12 @@ export function UserDropdown({
               <p className="truncate text-sm leading-none font-medium">
                 {displayName}
               </p>
-              {user.email && (
+              {detail && (
                 <p
                   className="text-muted-foreground truncate text-xs leading-none"
-                  title={user.email}
+                  title={detail}
                 >
-                  {user.email}
+                  {detail}
                 </p>
               )}
             </div>

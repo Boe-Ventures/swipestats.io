@@ -36,7 +36,7 @@ Each profile gains `matches`, using the existing offline export nesting:
 ```json
 {
   "type": "profile",
-  "profile": { "tinderId": "existing-profile-id" },
+  "profile": { "tinderId": "person_0123456789abcdef0123456789abcdef" },
   "meta": {},
   "usage": [],
   "matchCount": 1,
@@ -61,7 +61,7 @@ Existing quantitative values and IDs stay intact. Message content is sanitized;
 raw text and processing receipts are excluded. Matches without messages remain
 present, and profiles without matches receive an empty array. Metadata declares
 `includesMessageContent: true`, `messageContent: "anonymized"` and the outgoing-only
-scope. Profile records follow supplement order; join by the stable profile ID.
+scope. Profile records follow supplement order; join by the research record ID.
 
 ## Convert an existing supplement
 
@@ -74,12 +74,16 @@ bun run privacy:attach-research-text \
 
 Inputs accept JSONL or gzipped JSONL; output is gzipped JSONL. Use the existing
 quantitative dataset and a trusted v2 supplement from the validated database
-export. File conversion cannot independently verify database receipts. This is a file-only conversion with no database calls
+export. Both must use the same record IDs: a supplement exported since December
+2026 only fits a dataset generated since then. File conversion cannot independently verify database receipts. This is a file-only conversion with no database calls
 or model calls. It checks profile ownership, match coverage and supplement totals
 before publishing the local output. A failed conversion leaves no final file.
 The converter holds quantitative rows plus one profile's messages in memory.
 
 ## Future text exports
+
+Set `RESEARCH_ID_SECRET` in the env file to the key the site uses for research
+files. With another key the profiles do not match and the export stops.
 
 Produce this same shape directly, without writing an intermediate supplement:
 

@@ -19,6 +19,7 @@ import {
   matchTable,
 } from "@/server/db/schema";
 import { DEMO_PROFILE_IDS } from "@/lib/constants/demoProfiles";
+import { env } from "@/env";
 import { writeFileSync } from "fs";
 import { join } from "path";
 import JSZip from "jszip";
@@ -86,6 +87,7 @@ async function generateDemoDataset() {
           meta: meta ?? null,
           usage,
           matchCount,
+          idSecret: env.RESEARCH_ID_SECRET ?? env.BETTER_AUTH_SECRET ?? "",
         }),
       ),
     );

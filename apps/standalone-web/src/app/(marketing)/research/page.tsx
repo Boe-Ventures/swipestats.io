@@ -233,7 +233,7 @@ const schemaKeys = [
   },
   {
     name: "usage[]",
-    count: "15 / day",
+    count: "14 / day",
     body: "One record per active day: swipes, matches, messages. 2.4M daily records across the dataset.",
   },
   {

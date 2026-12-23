@@ -13,11 +13,13 @@ import {
   attachResearchMessages,
   writeDatasetLines,
 } from "@/lib/research/dataset/messages";
+import { researchRecordId } from "@/lib/research/record-id";
 
 export async function exportDataset(
   store: ReturnType<typeof createTextStore>,
   members: TextCohortMember[],
   output: string,
+  idSecret: string,
   dataset?: string,
 ) {
   const before = await store.preflight(members);
@@ -27,7 +29,7 @@ export async function exportDataset(
     yield {
       type: "manifest",
       schema: "swipestats-message-supplement-v2",
-      identifiers: "Existing profile, match and message IDs",
+      identifiers: "Research record IDs, existing match and message IDs",
       profiles: members.length,
       pipeline: TEXT_PIPELINE,
       acceptedReceiptPipelines: COMPATIBLE_PIPELINE_DIGESTS,
@@ -35,9 +37,14 @@ export async function exportDataset(
       scope: "Stored outgoing messages only; not both sides of a chat",
     };
     for (const member of members) {
+      const profileId = researchRecordId(
+        member.provider,
+        member.sourceId,
+        idSecret,
+      );
       yield {
         type: "profile",
-        profileId: member.sourceId,
+        profileId,
         provider: member.provider,
       };
       const profile = prepareProfile(await store.profile(member));
@@ -49,7 +56,7 @@ export async function exportDataset(
           row.receipt,
           profile.hints,
         );
-        yield result;
+        yield { ...result, profileId };
         conversations++;
         messages += result.messages.length;
       }

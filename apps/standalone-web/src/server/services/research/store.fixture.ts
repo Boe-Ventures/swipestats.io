@@ -286,9 +286,9 @@ try {
   try {
     await runWorker(store, [member], options);
     expect(reviewed).toEqual(["a-msg"]);
-    await expect(exportDataset(store, [member], output)).rejects.toThrow(
-      "blocked",
-    );
+    await expect(
+      exportDataset(store, [member], output, "fixture-secret"),
+    ).rejects.toThrow("blocked");
     await expect(runWorker(store, [member], options)).rejects.toThrow(
       "cap reached",
     );
@@ -299,13 +299,14 @@ try {
     await runWorker(store, [member], { ...options, cap: 2 * options.cap });
     expect(reviewed).toEqual(["a-msg", "b-msg"]);
     expect((await cursor()).jevChargedOrReservedUsd).toBeCloseTo(0.000084, 10);
-    await exportDataset(store, [member], output);
+    await exportDataset(store, [member], output, "fixture-secret");
     const lines = [];
     for await (const line of readDatasetLines(
       path.join(output, "messages.jsonl.gz"),
     ))
       lines.push(line);
     expect(JSON.stringify(lines)).not.toContain("example_42");
+    expect(JSON.stringify(lines)).not.toContain(member.sourceId);
     expect(JSON.stringify(lines).match(/SOCIAL_HANDLE/g)).toHaveLength(2);
   } finally {
     request.mockRestore();

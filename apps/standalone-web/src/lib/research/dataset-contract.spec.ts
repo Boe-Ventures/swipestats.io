@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
 import { serializeResearchProfile } from "./dataset-contract";
+import { researchRecordId } from "./record-id";
 import { isResearchLicenseValid, isExportExpired } from "./access-policy";
 test("research columns flow through while established internal fields stay excluded", () => {
   const profile = {
@@ -32,6 +33,7 @@ test("research columns flow through while established internal fields stay exclu
     {
       tinderProfileId: "stable-id",
       messagesSent: 2,
+      userAgeThisDay: 30,
       futureResearchMetric: 42,
     },
   ];
@@ -40,9 +42,11 @@ test("research columns flow through while established internal fields stay exclu
     meta,
     usage,
     matchCount: 3,
+    idSecret: "test-key",
   });
+  const recordId = researchRecordId("TINDER", "stable-id", "test-key");
   expect(result.profile).toEqual({
-    tinderId: "stable-id",
+    tinderId: recordId,
     interests: ["music"],
     jobTitle: "Engineer",
     futureResearchMetric: 42,
@@ -51,7 +55,10 @@ test("research columns flow through while established internal fields stay exclu
     swipestatsVersion: "V4",
   });
   expect(result.meta?.id).toBe("meta-id");
-  expect(result.usage[0]?.tinderProfileId).toBe("stable-id");
+  expect(result.meta?.tinderProfileId).toBe(recordId);
+  expect(result.usage[0]?.tinderProfileId).toBe(recordId);
+  expect(result.usage[0]).not.toHaveProperty("userAgeThisDay");
+  expect(JSON.stringify(result)).not.toContain("stable-id");
   expect(JSON.stringify(result)).not.toContain("secret");
   expect(JSON.stringify(result)).not.toContain("internal");
   expect(result.meta?.futureResearchMetric).toBe(42);
@@ -62,6 +69,7 @@ test("research columns flow through while established internal fields stay exclu
       meta,
       usage: [{ tinderProfileId: "other" }],
       matchCount: 3,
+      idSecret: "test-key",
     }),
   ).toThrow();
   expect(() =>
@@ -70,6 +78,7 @@ test("research columns flow through while established internal fields stay exclu
       meta: { ...meta, hingeProfileId: "hinge" },
       usage,
       matchCount: 3,
+      idSecret: "test-key",
     }),
   ).toThrow();
 });
