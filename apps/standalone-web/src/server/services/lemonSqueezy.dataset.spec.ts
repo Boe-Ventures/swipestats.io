@@ -23,7 +23,7 @@ await mock.module("@lemonsqueezy/lemonsqueezy.js", () => ({
   getOrderItem: getOrderItemMock,
 }));
 
-const { createDatasetCheckout, getOrderDetails } =
+const { createDatasetCheckout, DATASET_PRODUCTS, getOrderDetails } =
   await import("./lemonSqueezy.service");
 
 let fetchSpy: ReturnType<typeof spyOn<typeof globalThis, "fetch">> | undefined;
@@ -58,6 +58,9 @@ describe("dataset checkout and fulfillment", () => {
       );
       expect(options?.redirectUrl).not.toContain("?licenseKey=");
       expect(result.checkoutUrl).toBe("https://example.com/test-checkout");
+      expect(createCheckoutMock.mock.lastCall?.[2]?.customPrice).toBe(
+        DATASET_PRODUCTS[tier].price,
+      );
     }
   });
 

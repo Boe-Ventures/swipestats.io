@@ -80,7 +80,7 @@ export const SWIPESTATS_PRODUCTS = {
   PLUS: {
     monthly: { price: 900 }, // $9/mo
     yearly: { price: 5900 }, // $59/yr
-    lifetime: { price: 9900 }, // $99
+    lifetime: { price: 4900 }, // $49 launch price
   },
   ELITE: {
     monthly: { price: 2900 }, // $29/mo
@@ -456,6 +456,8 @@ export async function createDatasetCheckout(
   let checkout: Awaited<ReturnType<typeof createCheckout>>;
   try {
     checkout = await createCheckout(LEMON_SQUEEZY_CONFIG.storeId, variantId, {
+      // Charge the price the site shows, whatever the store lists.
+      customPrice: amount,
       expiresAt: new Date(Date.now() + 30 * 60 * 1000).toISOString(),
       checkoutData: {
         email,
