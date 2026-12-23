@@ -11,6 +11,8 @@ export type HingeUsageSummary = {
   messagesSent: number;
   messagesReceived: number;
   activeDays: number;
+  /** False when every day came from a CSV, which has no match data. */
+  matchesRecorded: boolean;
   /** Likes from exports that record matches (JSON), the match-rate base. */
   matchableLikes: number;
   likedMatches: number;
@@ -53,6 +55,7 @@ export function summarizeHingeUsage(
   return {
     ...total,
     activeDays: usage.length,
+    matchesRecorded: usage.some((day) => day.source === "json"),
     matchRate:
       total.matchableLikes > 0
         ? total.likedMatches / total.matchableLikes

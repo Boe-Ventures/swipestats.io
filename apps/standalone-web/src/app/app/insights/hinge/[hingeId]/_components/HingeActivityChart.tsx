@@ -32,6 +32,7 @@ export function HingeActivityChart() {
 
   // Leave out series the exports never provided rather than drawing zeros.
   const hiddenMetrics: ActivityMetric[] = [];
+  if (!summary.matchesRecorded) hiddenMetrics.push("matches");
   if (summary.skips === 0) hiddenMetrics.push("swipePasses");
   if (!profile.insights.messagesReceivedFrom)
     hiddenMetrics.push("messagesReceived");

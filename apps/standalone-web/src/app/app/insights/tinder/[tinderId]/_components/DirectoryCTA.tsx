@@ -30,7 +30,7 @@ export function DirectoryCTA() {
         <h2 className="text-3xl font-semibold tracking-tight text-balance text-white sm:text-4xl">
           Explore Dating Profiles Worldwide
         </h2>
-        <p className="text-muted-foreground/50 mt-6 text-lg/8 text-pretty">
+        <p className="mt-6 text-lg/8 text-pretty text-gray-300">
           Browse thousands of real dating profiles, see their stats, and compare
           yourself with others on our interactive global map.
         </p>

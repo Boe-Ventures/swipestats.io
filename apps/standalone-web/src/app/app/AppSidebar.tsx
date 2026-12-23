@@ -63,7 +63,7 @@ export function AppSidebar({ session }: { session: Session | null }) {
     hinge: hinge
       ? {
           href: `/app/insights/hinge/${hinge.hingeId}`,
-          matches: hinge.stats?.matchesTotal,
+          matches: hinge.stats?.matchesTotal ?? undefined,
         }
       : missing,
     raya: raya

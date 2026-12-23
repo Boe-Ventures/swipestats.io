@@ -32,7 +32,8 @@ type AppRow = {
   href: string;
   period: readonly [Date | null, Date | null];
   likes: number;
-  matches: number;
+  /** Null when the export has no match data (Hinge CSV). */
+  matches: number | null;
   likedMatches: number;
   matchableLikes: number;
   /** Null when the export has no conversations (Raya). */
@@ -174,7 +175,7 @@ export function AllAppsInsights() {
           h.lastDay ? new Date(h.lastDay) : null,
         ],
         likes: h.likes,
-        matches: h.matches,
+        matches: h.matchesRecorded ? h.matches : null,
         likedMatches: h.likedMatches,
         matchableLikes: h.matchableLikes,
         conversations: h.conversations,
@@ -384,7 +385,7 @@ export function AllAppsInsights() {
                     {n(r.likes)}
                   </td>
                   <td className="ss-mono px-5 py-3.5 text-right font-semibold">
-                    {n(r.matches)}
+                    {r.matches === null ? "N/A" : n(r.matches)}
                   </td>
                   <td className="ss-mono px-5 py-3.5 text-right">
                     {r.conversations === null ? "N/A" : n(r.conversations)}
@@ -417,7 +418,10 @@ export function AllAppsInsights() {
               value: r.matchableLikes
                 ? r.likedMatches / r.matchableLikes
                 : null,
-              note: `${n(r.likedMatches)} of ${n(r.matchableLikes)} likes`,
+              note:
+                r.matches === null
+                  ? "Not in the export"
+                  : `${n(r.likedMatches)} of ${n(r.matchableLikes)} likes`,
             }))}
           />
           <RateColumn
@@ -429,7 +433,7 @@ export function AllAppsInsights() {
                   ? r.matchedConversations / r.matches
                   : null,
               note:
-                r.matchedConversations === null
+                r.matchedConversations === null || r.matches === null
                   ? "Not in the export"
                   : `${n(r.matchedConversations)} of ${n(r.matches)} matches`,
             }))}
@@ -515,7 +519,7 @@ function QuarterChart({
 }: {
   quarters: Quarter[];
   presence: Record<AppKey, Set<string>>;
-  rows: { app: AppKey; matches: number }[];
+  rows: { app: AppKey; matches: number | null }[];
   events: { id: string; name: string; startDate: Date; endDate: Date | null }[];
   stats: [string, string][];
 }) {
@@ -560,7 +564,7 @@ function QuarterChart({
               />
               {APPS[r.app].label}
               <span className="ss-mono text-muted-foreground text-xs">
-                {n(r.matches)}
+                {r.matches === null ? "N/A" : n(r.matches)}
               </span>
             </span>
           ))}
@@ -713,7 +717,13 @@ function QuarterChart({
               q.q === 1 ? (
                 <span
                   key={q.key}
-                  className="absolute"
+                  // Every third year on a phone, where a long history overlaps.
+                  className={cn(
+                    "absolute",
+                    count > 20 &&
+                      (q.year - quarters[0]!.year) % 3 !== 0 &&
+                      "max-sm:hidden",
+                  )}
                   style={{ left: `${(i / count) * 100}%` }}
                 >
                   {q.year}

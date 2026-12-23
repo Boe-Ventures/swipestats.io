@@ -52,7 +52,7 @@ interface ConversionModalProps {
 const MOVES = [
   {
     icon: ChartColumn,
-    title: "Tinder and Hinge uploads",
+    title: "Tinder, Hinge and Raya uploads",
     detail: "Insights, messages, cohort rank",
   },
   {

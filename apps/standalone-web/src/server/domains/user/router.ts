@@ -3,7 +3,7 @@ import { z } from "zod";
 import { geolocation } from "@vercel/functions";
 import { headers } from "next/headers";
 
-import { and, desc, eq, isNotNull, or } from "drizzle-orm";
+import { and, desc, eq, isNotNull, or, sql } from "drizzle-orm";
 import {
   userTable,
   tinderProfileTable,
@@ -320,6 +320,39 @@ export const userRouter = {
           country: true,
           createDate: true,
         },
+        extras: {
+          // Null without a CSV, which profile meta leaves out. As on the Hinge
+          // page, the CSV counts for its own days and the JSON for the rest.
+          mergedMessagesSent: sql<number | null>`CASE
+            WHEN ${hingeProfileTable.csvActivity} IS NOT NULL THEN (
+              WITH csv AS (
+                SELECT
+                  count(*) FILTER (
+                    WHERE event->>'kind' IN ('MESSAGE_SENT', 'VOICE_NOTE_SENT')
+                  ) AS sent,
+                  min(left(event->>'timestamp', 10)) AS first_day,
+                  max(left(event->>'timestamp', 10)) AS last_day
+                FROM jsonb_array_elements(
+                  ${hingeProfileTable.csvActivity}->'events'
+                ) AS event
+              )
+              SELECT csv.sent + (
+                SELECT count(*)
+                FROM message AS sent_message
+                JOIN match AS source_match
+                  ON source_match.id = sent_message.match_id
+                WHERE source_match.hinge_profile_id = ${hingeProfileTable.hingeId}
+                  AND source_match.hinge_conversation_id IS NULL
+                  AND (
+                    csv.first_day IS NULL
+                    OR to_char(sent_message.sent_date, 'YYYY-MM-DD')
+                      NOT BETWEEN csv.first_day AND csv.last_day
+                  )
+              )
+              FROM csv
+            )::int
+          END`.as("merged_messages_sent"),
+        },
         with: {
           profileMeta: {
             columns: {
@@ -369,11 +402,22 @@ export const userRouter = {
         type: "tinder" as const,
         stats: profile.profileMeta?.[0] ?? null,
       })),
-      hinge: hingeProfiles.map((profile) => ({
-        ...profile,
-        type: "hinge" as const,
-        stats: profile.profileMeta?.[0] ?? null,
-      })),
+      hinge: hingeProfiles.map(({ mergedMessagesSent, ...profile }) => {
+        const meta = profile.profileMeta?.[0] ?? null;
+        if (mergedMessagesSent === null)
+          return { ...profile, type: "hinge" as const, stats: meta };
+        // A CSV records messages but no matches, so with nothing from the JSON
+        // export the match total is unknown rather than zero.
+        const hasJson = !!meta?.matchesTotal || !!meta?.messagesSentTotal;
+        return {
+          ...profile,
+          type: "hinge" as const,
+          stats: {
+            matchesTotal: hasJson ? meta.matchesTotal : null,
+            messagesSentTotal: mergedMessagesSent,
+          },
+        };
+      }),
       raya: rayaProfiles.map((profile) => {
         const stats = profile.usage.reduce(
           (total, day) => ({

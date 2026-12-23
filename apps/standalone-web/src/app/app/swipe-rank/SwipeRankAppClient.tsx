@@ -555,7 +555,7 @@ function Cells({
 /* ------------------------------------------------------------ board */
 
 const ROW =
-  "grid grid-cols-[64px_minmax(0,1fr)_110px_200px_44px] items-center gap-3 border-t px-4 py-2.5 min-h-16";
+  "grid grid-cols-[36px_minmax(0,1fr)_72px] items-center gap-3 border-t px-4 py-2.5 min-h-16 sm:grid-cols-[64px_minmax(0,1fr)_110px_200px_44px]";
 
 interface BoardRow {
   entry: PublicSwipeRankEntry;
@@ -715,22 +715,22 @@ function Board({
         ref={tableRef}
         className="bg-background scroll-mt-6 overflow-x-auto rounded-[14px] border"
       >
-        <div className="min-w-[600px]">
+        <div className="sm:min-w-[600px]">
           <div className={cn(ROW, "ss-label min-h-11 border-t-0 text-[11px]")}>
             <span>Rank</span>
             <span>Dater</span>
-            <span>Into</span>
+            <span className="max-sm:hidden">Into</span>
             <span>Match rate</span>
-            <span />
+            <span className="max-sm:hidden" />
           </div>
           {loading &&
             Array.from({ length: 6 }, (_, i) => (
               <div key={i} className={ROW}>
                 <Skeleton className="h-5 w-8" />
-                <Skeleton className="h-10 w-56" />
-                <Skeleton className="h-4 w-14" />
-                <Skeleton className="h-6 w-40" />
-                <span />
+                <Skeleton className="h-10 w-56 max-w-full" />
+                <Skeleton className="h-4 w-14 max-sm:hidden" />
+                <Skeleton className="h-6 w-40 max-w-full" />
+                <span className="max-sm:hidden" />
               </div>
             ))}
           {!loading && rows.length === 0 && (
@@ -854,7 +854,7 @@ function BoardLine({ row, best }: { row: BoardRow; best: number }) {
             </p>
           </div>
         </div>
-        <span className="text-muted-foreground text-[13px]">
+        <span className="text-muted-foreground text-[13px] max-sm:hidden">
           {swipeRankIntoShort(entry)}
         </span>
         <div className="flex flex-col gap-1.5">
@@ -874,12 +874,12 @@ function BoardLine({ row, best }: { row: BoardRow; best: number }) {
           <Link
             href="/app/dashboard"
             aria-label="Open my insights"
-            className="text-muted-foreground hover:bg-muted hover:text-foreground grid size-11 place-items-center rounded-lg"
+            className="text-muted-foreground hover:bg-muted hover:text-foreground grid size-11 place-items-center rounded-lg max-sm:hidden"
           >
             <ArrowRight className="size-[18px]" aria-hidden />
           </Link>
         ) : (
-          <span />
+          <span className="max-sm:hidden" />
         )}
       </div>
     </>

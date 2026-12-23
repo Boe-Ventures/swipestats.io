@@ -31,7 +31,7 @@ export function DataRequestCTA() {
         <h2 className="text-3xl font-semibold tracking-tight text-balance text-white sm:text-4xl">
           Creating your own article or paper?
         </h2>
-        <p className="text-muted-foreground/50 mt-6 text-lg/8 text-pretty">
+        <p className="mt-6 text-lg/8 text-pretty text-gray-300">
           Access 1000 anonymized profiles for your research, journalism, or
           content creation.
         </p>

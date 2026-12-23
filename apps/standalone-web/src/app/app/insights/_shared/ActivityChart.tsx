@@ -229,7 +229,7 @@ export function ActivityChart({
     [metrics],
   );
   const [visibleMetrics, setVisibleMetrics] = React.useState<Set<string>>(
-    new Set(defaultMetrics),
+    new Set(defaultMetrics.filter((key) => !hiddenMetrics.includes(key))),
   );
   const [eventDialogOpen, setEventDialogOpen] = React.useState(false);
   const isCompact = useMediaQuery("(max-width: 640px)");

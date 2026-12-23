@@ -1,5 +1,6 @@
 "use client";
 
+import { countryDisplayName } from "@/lib/swipe-rank/country";
 import { MapPin, Calendar as CalendarIcon, BadgeCheck } from "lucide-react";
 import { useHingeInsights } from "../HingeInsightsProvider";
 import { Card, CardHeader } from "@/components/ui/card";
@@ -54,7 +55,7 @@ export function ProfileOverview({ className }: { className?: string }) {
           {profile.country && (
             <div className="flex items-center gap-1">
               <MapPin className="h-4 w-4" />
-              <span>{profile.country}</span>
+              <span>{countryDisplayName(profile.country)}</span>
             </div>
           )}
           {from && to && (

@@ -170,7 +170,7 @@ function SwipeRankStrip({ tinderId }: { tinderId: string }) {
           ) : null}
         </span>
       </span>
-      <SeasonBars seasons={seasons} className="h-9 flex-none" />
+      <SeasonBars seasons={seasons} className="h-9 flex-none max-sm:hidden" />
       <span className="text-primary flex items-center gap-1.5 text-sm font-semibold">
         Board
         <ArrowRight className="size-3.5" />

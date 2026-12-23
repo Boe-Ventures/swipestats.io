@@ -45,7 +45,9 @@ export default async function AccountPage() {
     redirect("/signin");
   }
 
-  void prefetch(domain.user.me.queryOptions());
+  // Awaited: the email row reads this without suspending, so a late result
+  // would not match the server's HTML.
+  await prefetch(domain.user.me.queryOptions());
 
   return (
     <HydrateClient>
