@@ -351,6 +351,7 @@ export const userRouter = {
         with: {
           usage: {
             columns: {
+              dateStampRaw: true,
               swipeLikes: true,
               swipePasses: true,
               matches: true,

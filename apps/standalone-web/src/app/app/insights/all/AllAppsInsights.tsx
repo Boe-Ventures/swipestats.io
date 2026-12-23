@@ -23,6 +23,7 @@ const pct = (v: number | null) =>
 const APPS = {
   tinder: { label: "Tinder", color: "var(--data-matches)" },
   hinge: { label: "Hinge", color: "var(--data-opens)" },
+  raya: { label: "Raya", color: "var(--foreground)" },
 } as const;
 type AppKey = keyof typeof APPS;
 
@@ -34,18 +35,21 @@ type AppRow = {
   matches: number;
   likedMatches: number;
   matchableLikes: number;
-  conversations: number;
+  /** Null when the export has no conversations (Raya). */
+  conversations: number | null;
+  /** Conversations that belong to a counted match. */
+  matchedConversations: number | null;
   messagesSent: number;
 };
 type CountKey = Exclude<keyof AppRow, "app" | "href" | "period">;
 
-type Quarter = {
+type Quarter = Record<AppKey, number> & {
   key: string;
   year: number;
   q: number;
-  tinder: number;
-  hinge: number;
 };
+
+const quarterTotal = (q: Quarter) => q.tinder + q.hinge + q.raya;
 
 function quarterOf(dateRaw: string) {
   const year = Number(dateRaw.slice(0, 4));
@@ -54,8 +58,8 @@ function quarterOf(dateRaw: string) {
 }
 
 /**
- * Tinder and Hinge on one page: combined totals, matches per quarter with
- * which app was in use, and the two apps side by side.
+ * Every uploaded app on one page: combined totals, matches per quarter with
+ * which app was in use, and the apps side by side.
  */
 export function AllAppsInsights() {
   const domain = useDomain();
@@ -64,6 +68,7 @@ export function AllAppsInsights() {
   );
   const tinder = profiles.data?.tinder[0];
   const hingeRef = profiles.data?.hinge[0];
+  const raya = profiles.data?.raya[0];
   const tinderUsage = useQuery(
     domain.profile.getUsage.queryOptions({
       input: { tinderId: tinder?.tinderId ?? "" },
@@ -89,23 +94,15 @@ export function AllAppsInsights() {
     const h = hinge.data
       ? summarizeHingeUsage(hinge.data.insights.usage)
       : null;
-    const hingeThreads = (hinge.data?.matches ?? []).reduce(
-      (s, m) =>
-        m.messages.length > 0
-          ? {
-              conversations: s.conversations + 1,
-              messages: s.messages + m.messages.length,
-            }
-          : s,
-      { conversations: 0, messages: 0 },
-    );
     const tUsage = tinderUsage.data ?? [];
     const hUsage = hinge.data?.insights.usage ?? [];
+    const rUsage = raya?.usage ?? [];
 
-    // Quarters from the first to the last day either app recorded.
+    // Quarters from the first to the last day any app recorded.
     const days = [
       ...tUsage.map((d) => d.dateStampRaw.slice(0, 10)),
       ...hUsage.map((d) => d.dateStampRaw.slice(0, 10)),
+      ...rUsage.map((d) => d.dateStampRaw.slice(0, 10)),
     ].sort();
     const quarters: Quarter[] = [];
     if (days.length) {
@@ -116,7 +113,14 @@ export function AllAppsInsights() {
         y < last.year || (y === last.year && q <= last.q);
         q === 4 ? (y++, (q = 1)) : q++
       ) {
-        quarters.push({ key: `${y}-Q${q}`, year: y, q, tinder: 0, hinge: 0 });
+        quarters.push({
+          key: `${y}-Q${q}`,
+          year: y,
+          q,
+          tinder: 0,
+          hinge: 0,
+          raya: 0,
+        });
       }
     }
     const index = new Map(quarters.map((q, i) => [q.key, i]));
@@ -127,7 +131,11 @@ export function AllAppsInsights() {
       row[app] += v;
       if (active) presence[app].add(row.key);
     };
-    const presence = { tinder: new Set<string>(), hinge: new Set<string>() };
+    const presence: Record<AppKey, Set<string>> = {
+      tinder: new Set(),
+      hinge: new Set(),
+      raya: new Set(),
+    };
     for (const d of tUsage)
       add(
         "tinder",
@@ -136,12 +144,10 @@ export function AllAppsInsights() {
         d.swipeLikes + d.swipePasses + d.appOpens > 0,
       );
     for (const d of hUsage) add("hinge", d.dateStampRaw, d.matches, true);
+    for (const d of rUsage) add("raya", d.dateStampRaw, d.matches, true);
 
-    const both = quarters.filter(
-      (q) => presence.tinder.has(q.key) && presence.hinge.has(q.key),
-    ).length;
     const best = [...quarters].sort(
-      (a, b) => b.tinder + b.hinge - (a.tinder + a.hinge),
+      (a, b) => quarterTotal(b) - quarterTotal(a),
     )[0];
 
     const rows: AppRow[] = [];
@@ -155,6 +161,7 @@ export function AllAppsInsights() {
         likedMatches: t.matchesTotal,
         matchableLikes: t.swipeLikesTotal,
         conversations: t.conversationsWithMessages,
+        matchedConversations: t.conversationsWithMessages,
         messagesSent: t.messagesSentTotal,
       });
     }
@@ -170,14 +177,35 @@ export function AllAppsInsights() {
         matches: h.matches,
         likedMatches: h.likedMatches,
         matchableLikes: h.matchableLikes,
-        // Hinge CSV threads are not matches, so the conversation and
-        // message counts here come from matched threads only.
-        conversations: hingeThreads.conversations,
-        messagesSent: hingeThreads.messages,
+        conversations: h.conversations,
+        // A Hinge CSV has conversations but no matches, so only the matched
+        // ones count toward the match to conversation rate.
+        matchedConversations: h.matchedConversations,
+        messagesSent: h.messagesSent,
+      });
+    }
+    if (raya) {
+      rows.push({
+        app: "raya",
+        href: `/app/insights/raya/${raya.rayaId}`,
+        period: [raya.firstDayOnApp, raya.lastDayOnApp],
+        likes: raya.stats.swipeLikesTotal,
+        matches: raya.stats.matchesTotal,
+        likedMatches: raya.stats.matchesTotal,
+        matchableLikes: raya.stats.swipeLikesTotal,
+        // Raya exports sent messages without saying which match they went to.
+        conversations: null,
+        matchedConversations: null,
+        messagesSent: raya.stats.messagesSentTotal,
       });
     }
 
-    const sum = (k: CountKey) => rows.reduce((s, r) => s + r[k], 0);
+    const sumOf = (from: AppRow[], k: CountKey) =>
+      from.reduce((s, r) => s + (r[k] ?? 0), 0);
+    const sum = (k: CountKey) => sumOf(rows, k);
+    const withChats = rows.filter((r) => r.conversations !== null);
+    const appsIn = (q: Quarter) =>
+      rows.filter((r) => presence[r.app].has(q.key)).map((r) => r.app);
     const isDate = (d: Date | null): d is Date => d !== null;
     const starts = rows.map((r) => r.period[0]).filter(isDate);
     const ends = rows.map((r) => r.period[1]).filter(isDate);
@@ -186,9 +214,14 @@ export function AllAppsInsights() {
       rows,
       quarters,
       presence,
-      both,
-      onlyTinder: presence.tinder.size - both,
-      onlyHinge: presence.hinge.size - both,
+      shared: quarters.filter((q) => appsIn(q).length > 1).length,
+      only: rows.map((r) => ({
+        app: r.app,
+        count: quarters.filter((q) => {
+          const apps = appsIn(q);
+          return apps.length === 1 && apps[0] === r.app;
+        }).length,
+      })),
       best,
       start: starts.length ? new Date(Math.min(...starts.map(Number))) : null,
       end: ends.length ? new Date(Math.max(...ends.map(Number))) : null,
@@ -199,9 +232,13 @@ export function AllAppsInsights() {
         matchableLikes: sum("matchableLikes"),
         conversations: sum("conversations"),
         messagesSent: sum("messagesSent"),
+        // Rates over the apps that export conversations.
+        chatMatches: sumOf(withChats, "matches"),
+        matchedConversations: sumOf(withChats, "matchedConversations"),
+        chatMessages: sumOf(withChats, "messagesSent"),
       },
     };
-  }, [loading, tinder, hingeRef, hinge.data, tinderUsage.data]);
+  }, [loading, tinder, hingeRef, raya, hinge.data, tinderUsage.data]);
 
   if (loading || !data) {
     return (
@@ -214,6 +251,9 @@ export function AllAppsInsights() {
   }
 
   const { totals } = data;
+  const names = new Intl.ListFormat("en-US").format(
+    data.rows.map((r) => APPS[r.app].label),
+  );
   const years =
     data.start && data.end
       ? data.end.getFullYear() - data.start.getFullYear()
@@ -227,7 +267,7 @@ export function AllAppsInsights() {
     {
       label: "Likes sent",
       value: n(totals.likes),
-      note: data.rows.map((r) => APPS[r.app].label).join(" and "),
+      note: names,
     },
     {
       label: "Matches",
@@ -247,12 +287,12 @@ export function AllAppsInsights() {
     {
       label: "Conversations",
       value: n(totals.conversations),
-      note: `${pct(totals.matches ? totals.conversations / totals.matches : null)} of matches`,
+      note: `${pct(totals.chatMatches ? totals.matchedConversations / totals.chatMatches : null)} of matches`,
     },
     {
       label: "Messages sent",
       value: n(totals.messagesSent),
-      note: `${totals.conversations ? (totals.messagesSent / totals.conversations).toFixed(1) : "N/A"} per conversation`,
+      note: `${totals.conversations ? (totals.chatMessages / totals.conversations).toFixed(1) : "N/A"} per conversation`,
     },
   ];
 
@@ -287,13 +327,18 @@ export function AllAppsInsights() {
         rows={data.rows}
         events={events.data ?? []}
         stats={[
-          ["Quarters on both", n(data.both)],
-          ["Tinder only", n(data.onlyTinder)],
-          ["Hinge only", n(data.onlyHinge)],
+          [
+            data.rows.length > 2 ? "Quarters on 2 or more" : "Quarters on both",
+            n(data.shared),
+          ],
+          ...data.only.map((o): [string, string] => [
+            `${APPS[o.app].label} only`,
+            n(o.count),
+          ]),
           [
             "Best quarter",
-            data.best && data.best.tinder + data.best.hinge > 0
-              ? `Q${data.best.q} ${data.best.year} · ${n(data.best.tinder + data.best.hinge)}`
+            data.best && quarterTotal(data.best) > 0
+              ? `Q${data.best.q} ${data.best.year} · ${n(quarterTotal(data.best))}`
               : "N/A",
           ],
         ]}
@@ -342,7 +387,7 @@ export function AllAppsInsights() {
                     {n(r.matches)}
                   </td>
                   <td className="ss-mono px-5 py-3.5 text-right">
-                    {n(r.conversations)}
+                    {r.conversations === null ? "N/A" : n(r.conversations)}
                   </td>
                   <td className="ss-mono px-5 py-3.5 text-right">
                     {n(r.messagesSent)}
@@ -379,8 +424,14 @@ export function AllAppsInsights() {
             title="Match to conversation"
             rows={data.rows.map((r) => ({
               app: r.app,
-              value: r.matches ? r.conversations / r.matches : null,
-              note: `${n(r.conversations)} of ${n(r.matches)} matches`,
+              value:
+                r.matches && r.matchedConversations !== null
+                  ? r.matchedConversations / r.matches
+                  : null,
+              note:
+                r.matchedConversations === null
+                  ? "Not in the export"
+                  : `${n(r.matchedConversations)} of ${n(r.matches)} matches`,
             }))}
           />
           <RateColumn
@@ -469,7 +520,7 @@ function QuarterChart({
   stats: [string, string][];
 }) {
   const [hover, setHover] = useState<number | null>(null);
-  const max = Math.max(1, ...quarters.map((q) => q.tinder + q.hinge));
+  const max = Math.max(1, ...quarters.map(quarterTotal));
   const step = max > 200 ? 80 : max > 100 ? 40 : max > 40 ? 20 : 10;
   const top = Math.ceil(max / step) * step;
   const ticks = Array.from(
@@ -493,7 +544,9 @@ function QuarterChart({
     <Card className="gap-5 px-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div className="space-y-1">
-          <p className="ss-label text-[11px]">Both apps · quarterly</p>
+          <p className="ss-label text-[11px]">
+            {rows.length === 2 ? "Both apps" : "All apps"} · quarterly
+          </p>
           <h2 className="text-lg font-semibold tracking-tight">
             Matches by quarter
           </h2>
@@ -589,29 +642,24 @@ function QuarterChart({
                   onMouseEnter={() => setHover(i)}
                   onMouseLeave={() => setHover(null)}
                 >
-                  {q.hinge > 0 && (
-                    <div
-                      className="mx-auto w-[70%] max-w-4 rounded-t-[3px]"
-                      style={{
-                        height: `${(q.hinge / top) * 100}%`,
-                        background: APPS.hinge.color,
-                        borderRadius: q.tinder > 0 ? "3px 3px 0 0" : undefined,
-                        marginBottom: q.tinder > 0 ? 2 : 0,
-                      }}
-                    />
-                  )}
-                  {q.tinder > 0 && (
-                    <div
-                      className={cn(
-                        "mx-auto w-[70%] max-w-4",
-                        q.hinge > 0 ? "" : "rounded-t-[3px]",
-                      )}
-                      style={{
-                        height: `${(q.tinder / top) * 100}%`,
-                        background: APPS.tinder.color,
-                      }}
-                    />
-                  )}
+                  {/* Stacked with the first app at the bottom. */}
+                  <div className="flex h-full flex-col-reverse gap-[2px] overflow-hidden">
+                    {rows
+                      .filter(({ app }) => q[app] > 0)
+                      .map(({ app }, layer, shown) => (
+                        <div
+                          key={app}
+                          className={cn(
+                            "mx-auto w-[70%] max-w-4 shrink-0",
+                            layer === shown.length - 1 && "rounded-t-[3px]",
+                          )}
+                          style={{
+                            height: `${(q[app] / top) * 100}%`,
+                            background: APPS[app].color,
+                          }}
+                        />
+                      ))}
+                  </div>
                   {hover === i && (
                     <div className="bg-muted/50 pointer-events-none absolute inset-0 -z-10 rounded-sm" />
                   )}
@@ -628,7 +676,7 @@ function QuarterChart({
                 <p className="mb-1 font-semibold">
                   Q{h.q} {h.year}
                 </p>
-                {(["tinder", "hinge"] as const).map((app) => (
+                {rows.map(({ app }) => (
                   <p key={app} className="flex justify-between">
                     <span className="flex items-center gap-1.5">
                       <span
@@ -645,7 +693,7 @@ function QuarterChart({
           </div>
 
           {/* Which app was in use each quarter. */}
-          {(["tinder", "hinge"] as const).map((app) => (
+          {rows.map(({ app }) => (
             <div key={app} className="mt-2 flex gap-[2px]">
               {quarters.map((q) => (
                 <span
@@ -676,7 +724,7 @@ function QuarterChart({
         </div>
       </div>
 
-      <div className="grid grid-cols-2 gap-4 border-t pt-4 sm:grid-cols-4">
+      <div className="flex flex-wrap gap-x-12 gap-y-4 border-t pt-4">
         {stats.map(([k, v]) => (
           <div key={k} className="flex flex-col gap-1">
             <span className="ss-label text-[11px]">{k}</span>

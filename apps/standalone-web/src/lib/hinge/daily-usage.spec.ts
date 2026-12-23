@@ -84,10 +84,11 @@ describe("buildHingeInsightsSeries", () => {
       ["2026-03-10", "csv"],
       ["2026-03-12", "csv"],
     ]);
+    // One origin per match: the CSV conversation adds none.
     expect(series.origins).toEqual({
       yourLike: 1,
       theirLike: 0,
-      notRecorded: 2,
+      notRecorded: 1,
     });
     expect(series.messagesReceivedFrom).toBe("2026-03-12");
   });

@@ -9,7 +9,7 @@ import { AppLogo, type LogoApp } from "@/components/AppLogo";
 import { Card } from "@/components/ui/card";
 import { useDomain } from "@/domain/react";
 
-type App = "tinder" | "hinge";
+type App = "tinder" | "hinge" | "raya";
 
 const LABEL = { tinder: "Tinder", hinge: "Hinge", raya: "Raya" } as const;
 
@@ -63,11 +63,11 @@ export function InsightsNextRow({
       href: `/upload/${missing}`,
     });
   }
-  if (data.tinder.length > 0 && data.hinge.length > 0) {
+  if (have.length > 1) {
     items.push({
       mark: { icon: Layers, tone: "bg-muted text-foreground" },
       title: "All apps",
-      note: "Tinder · Hinge combined",
+      note: `${added} combined`,
       href: "/app/insights/all",
     });
   }

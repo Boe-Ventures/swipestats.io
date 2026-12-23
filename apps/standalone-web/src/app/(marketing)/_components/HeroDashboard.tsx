@@ -80,6 +80,7 @@ function DemoSidebar({
               groups={appNavGroups({
                 tinder: { href: "#", matches },
                 hinge: undefined,
+                raya: undefined,
               })}
               pathname="/app/dashboard"
               inert

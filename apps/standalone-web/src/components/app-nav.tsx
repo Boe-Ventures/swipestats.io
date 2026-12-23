@@ -5,6 +5,7 @@ import type * as React from "react";
 import {
   BarChart3,
   Briefcase,
+  CalendarHeart,
   Columns2,
   Heart,
   Image as ImageIcon,
@@ -38,8 +39,8 @@ type NavItem = {
   icon: React.ComponentType;
   /** No href means the page doesn't exist yet: shown with a Soon badge. */
   href?: string;
-  /** Opens the chat panel instead of navigating. */
-  action?: "chat";
+  /** Opens a panel or dialog over the page instead of navigating. */
+  action?: "chat" | "events";
   /** Overrides the default "path starts with href" active check. */
   activeWhen?: (pathname: string) => boolean;
   tail?: string;
@@ -52,6 +53,7 @@ type UploadedApp = { href: string; matches?: number } | null | undefined;
 
 const TinderLogo = () => <AppLogo app="tinder" />;
 const HingeLogo = () => <AppLogo app="hinge" />;
+const RayaLogo = () => <AppLogo app="raya" />;
 
 const nf = new Intl.NumberFormat("en-US");
 
@@ -73,10 +75,13 @@ function appItem(
 export function appNavGroups({
   tinder,
   hinge,
+  raya,
 }: {
   tinder: UploadedApp;
   hinge: UploadedApp;
+  raya: UploadedApp;
 }): AppNavGroup[] {
+  const uploaded = [tinder, hinge, raya].filter((app) => app != null);
   return [
     {
       items: [
@@ -87,21 +92,27 @@ export function appNavGroups({
     {
       label: "Insights",
       items: [
-        ...(tinder && hinge
+        ...(uploaded.length > 1
           ? [
               {
                 label: "All apps",
                 icon: Layers,
                 href: "/app/insights/all",
-                tail:
-                  tinder.matches != null && hinge.matches != null
-                    ? nf.format(tinder.matches + hinge.matches)
-                    : undefined,
+                tail: uploaded.every((app) => app.matches != null)
+                  ? nf.format(
+                      uploaded.reduce(
+                        (sum, app) => sum + (app.matches ?? 0),
+                        0,
+                      ),
+                    )
+                  : undefined,
               },
             ]
           : []),
         appItem("Tinder", TinderLogo, tinder, "/upload/tinder"),
         appItem("Hinge", HingeLogo, hinge, "/upload/hinge"),
+        // Raya is listed once uploaded; until then "Add an app" covers it.
+        ...(raya ? [appItem("Raya", RayaLogo, raya, "/upload/raya")] : []),
         {
           label: "Add an app",
           icon: Plus,
@@ -131,6 +142,7 @@ export function appNavGroups({
           icon: ImageIcon,
           href: "/app/profile-compare/photos",
         },
+        { label: "Life events", icon: CalendarHeart, action: "events" },
         {
           label: "Love Stories",
           icon: Heart,
@@ -186,12 +198,14 @@ export function AppNavMenu({
   pathname,
   inert = false,
   onChat,
+  onEvents,
   chatOpen = false,
 }: {
   groups: AppNavGroup[];
   pathname: string;
   inert?: boolean;
   onChat?: () => void;
+  onEvents?: () => void;
   chatOpen?: boolean;
 }) {
   return groups.map((group, gi) => (
@@ -207,15 +221,16 @@ export function AppNavMenu({
             const chat = item.action === "chat";
             const active = chat ? chatOpen : isActive(pathname, item);
             const Icon = item.icon;
-            const soon = !item.href && !chat;
+            const soon = !item.href && !item.action;
+            const open = chat ? onChat : onEvents;
             return (
               <SidebarMenuItem key={item.label}>
                 <SidebarMenuButton
                   isActive={active}
                   tooltip={inert ? undefined : item.label}
-                  disabled={soon && !inert}
+                  disabled={!inert && (soon || (!!item.action && !open))}
                   aria-disabled={soon || undefined}
-                  onClick={chat && !inert ? onChat : undefined}
+                  onClick={item.action && !inert ? open : undefined}
                   render={
                     inert ? (
                       <div />

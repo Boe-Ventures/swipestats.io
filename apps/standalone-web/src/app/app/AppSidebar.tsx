@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -27,6 +27,7 @@ import type { Session } from "@/server/better-auth/config";
 
 import { useAskSwipeStats } from "@/components/assistant/InsightsChatShell";
 
+import { AddEventDialog } from "./events/AddEventDialog";
 import { UserDropdown } from "./UserDropdown";
 
 /**
@@ -40,6 +41,7 @@ export function AppSidebar({ session }: { session: Session | null }) {
   useEffect(() => setOpenMobile(false), [pathname, setOpenMobile]);
   const domain = useDomain();
   const chat = useAskSwipeStats();
+  const [eventsOpen, setEventsOpen] = useState(false);
   const { effectiveTier } = useSubscription();
   const { data: profiles } = useQuery({
     ...domain.user.getUploadedProfiles.queryOptions({ input: undefined }),
@@ -48,31 +50,28 @@ export function AppSidebar({ session }: { session: Session | null }) {
 
   const tinder = profiles?.tinder[0];
   const hinge = profiles?.hinge[0];
+  const raya = profiles?.raya[0];
   // No session means nothing uploaded; a session without data yet is unknown.
-  const known = !session ? "none" : profiles ? "loaded" : "loading";
+  const missing = !session || profiles ? null : undefined;
   const groups = appNavGroups({
-    tinder:
-      known === "none"
-        ? null
-        : known === "loading"
-          ? undefined
-          : tinder
-            ? {
-                href: `/app/insights/tinder/${tinder.tinderId}`,
-                matches: tinder.profileMeta[0]?.matchesTotal,
-              }
-            : null,
-    hinge:
-      known === "none"
-        ? null
-        : known === "loading"
-          ? undefined
-          : hinge
-            ? {
-                href: `/app/insights/hinge/${hinge.hingeId}`,
-                matches: hinge.profileMeta[0]?.matchesTotal,
-              }
-            : null,
+    tinder: tinder
+      ? {
+          href: `/app/insights/tinder/${tinder.tinderId}`,
+          matches: tinder.stats?.matchesTotal,
+        }
+      : missing,
+    hinge: hinge
+      ? {
+          href: `/app/insights/hinge/${hinge.hingeId}`,
+          matches: hinge.stats?.matchesTotal,
+        }
+      : missing,
+    raya: raya
+      ? {
+          href: `/app/insights/raya/${raya.rayaId}`,
+          matches: raya.stats.matchesTotal,
+        }
+      : missing,
   });
 
   if (!session) {
@@ -137,84 +136,91 @@ export function AppSidebar({ session }: { session: Session | null }) {
         : "Elite";
 
   return (
-    <Sidebar collapsible="icon">
-      {/* Collapsed, the mark and the expand button stack, both visible. */}
-      <SidebarHeader className="flex-row items-center gap-1 px-3 pt-4 group-data-[collapsible=icon]:flex-col group-data-[collapsible=icon]:gap-2 group-data-[collapsible=icon]:px-2">
-        <div className="min-w-0 flex-1">
-          <AppNavBrand href="/app/dashboard" />
-        </div>
-        <SidebarTrigger className="text-muted-foreground hidden size-8 md:flex" />
-      </SidebarHeader>
+    <>
+      <Sidebar collapsible="icon">
+        {/* Collapsed, the mark and the expand button stack, both visible. */}
+        <SidebarHeader className="flex-row items-center gap-1 px-3 pt-4 group-data-[collapsible=icon]:flex-col group-data-[collapsible=icon]:gap-2 group-data-[collapsible=icon]:px-2">
+          <div className="min-w-0 flex-1">
+            <AppNavBrand href="/app/dashboard" />
+          </div>
+          <SidebarTrigger className="text-muted-foreground hidden size-8 md:flex" />
+        </SidebarHeader>
 
-      <SidebarContent className="px-1">
-        <AppNavMenu
-          groups={groups}
-          pathname={pathname}
-          chatOpen={chat?.open}
-          onChat={() => {
-            setOpenMobile(false);
-            if (chat?.open) chat.setOpen(false);
-            else chat?.ask();
-          }}
-        />
-      </SidebarContent>
+        <SidebarContent className="px-1">
+          <AppNavMenu
+            groups={groups}
+            pathname={pathname}
+            chatOpen={chat?.open}
+            onChat={() => {
+              setOpenMobile(false);
+              if (chat?.open) chat.setOpen(false);
+              else chat?.ask();
+            }}
+            onEvents={() => {
+              setOpenMobile(false);
+              setEventsOpen(true);
+            }}
+          />
+        </SidebarContent>
 
-      <SidebarFooter className="px-3 pb-4">
-        <SidebarMenu>
-          {!isGuest && (
-            <SidebarMenuItem>
-              <SidebarMenuButton
-                isActive={settingsActive}
-                tooltip="Settings"
-                render={
-                  <Link
-                    href="/app/account"
-                    aria-current={settingsActive ? "page" : undefined}
-                  />
-                }
-                className="text-muted-foreground data-active:text-foreground data-active:[&>svg]:text-primary font-medium"
-              >
-                <Settings />
-                <span>Settings</span>
-              </SidebarMenuButton>
-            </SidebarMenuItem>
-          )}
-          <SidebarMenuItem>
-            <UserDropdown
-              user={user}
-              side="right"
-              align="end"
-              trigger={
-                <SidebarMenuButton size="lg">
-                  <Avatar className="size-8">
-                    <AvatarImage
-                      src={user.image || undefined}
-                      alt={displayName}
+        <SidebarFooter className="px-3 pb-4">
+          <SidebarMenu>
+            {!isGuest && (
+              <SidebarMenuItem>
+                <SidebarMenuButton
+                  isActive={settingsActive}
+                  tooltip="Settings"
+                  render={
+                    <Link
+                      href="/app/account"
+                      aria-current={settingsActive ? "page" : undefined}
                     />
-                    <AvatarFallback>{initials}</AvatarFallback>
-                  </Avatar>
-                  <span className="flex min-w-0 flex-col gap-0.5 text-left">
-                    <span className="truncate text-sm font-medium">
-                      {displayName}
-                    </span>
-                    <span
-                      className={
-                        effectiveTier !== "FREE" && !isGuest
-                          ? "text-primary font-mono text-[11px] uppercase"
-                          : "text-muted-foreground font-mono text-[11px] uppercase"
-                      }
-                    >
-                      {planLabel}
-                    </span>
-                  </span>
-                  <ChevronsUpDown className="ml-auto" />
+                  }
+                  className="text-muted-foreground data-active:text-foreground data-active:[&>svg]:text-primary font-medium"
+                >
+                  <Settings />
+                  <span>Settings</span>
                 </SidebarMenuButton>
-              }
-            />
-          </SidebarMenuItem>
-        </SidebarMenu>
-      </SidebarFooter>
-      <SidebarRail />
-    </Sidebar>
+              </SidebarMenuItem>
+            )}
+            <SidebarMenuItem>
+              <UserDropdown
+                user={user}
+                side="right"
+                align="end"
+                trigger={
+                  <SidebarMenuButton size="lg">
+                    <Avatar className="size-8">
+                      <AvatarImage
+                        src={user.image || undefined}
+                        alt={displayName}
+                      />
+                      <AvatarFallback>{initials}</AvatarFallback>
+                    </Avatar>
+                    <span className="flex min-w-0 flex-col gap-0.5 text-left">
+                      <span className="truncate text-sm font-medium">
+                        {displayName}
+                      </span>
+                      <span
+                        className={
+                          effectiveTier !== "FREE" && !isGuest
+                            ? "text-primary font-mono text-[11px] uppercase"
+                            : "text-muted-foreground font-mono text-[11px] uppercase"
+                        }
+                      >
+                        {planLabel}
+                      </span>
+                    </span>
+                    <ChevronsUpDown className="ml-auto" />
+                  </SidebarMenuButton>
+                }
+              />
+            </SidebarMenuItem>
+          </SidebarMenu>
+        </SidebarFooter>
+        <SidebarRail />
+      </Sidebar>
+      <AddEventDialog open={eventsOpen} onOpenChange={setEventsOpen} />
+    </>
   );
 }

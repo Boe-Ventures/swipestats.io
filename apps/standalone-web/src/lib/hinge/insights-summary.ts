@@ -6,6 +6,8 @@ export type HingeUsageSummary = {
   skips: number;
   matches: number;
   conversations: number;
+  /** Conversations in counted matches, the base for match to conversation. */
+  matchedConversations: number;
   messagesSent: number;
   messagesReceived: number;
   activeDays: number;
@@ -28,6 +30,7 @@ export function summarizeHingeUsage(
     skips: 0,
     matches: 0,
     conversations: 0,
+    matchedConversations: 0,
     messagesSent: 0,
     messagesReceived: 0,
     matchableLikes: 0,
@@ -41,7 +44,10 @@ export function summarizeHingeUsage(
     total.conversations += day.conversations;
     total.messagesSent += day.messagesSent;
     total.messagesReceived += day.messagesReceived;
-    if (day.source === "json") total.matchableLikes += day.swipeLikes;
+    if (day.source === "json") {
+      total.matchableLikes += day.swipeLikes;
+      total.matchedConversations += day.conversations;
+    }
     total.likedMatches += day.likedMatches;
   }
   return {

@@ -42,6 +42,7 @@ export type HingeInsightsSeries = {
   likeTimes: number[];
   /** Your messages in each counted conversation. */
   conversationLengths: number[];
+  /** Who liked first, one per counted match; sums to the match total. */
   origins: { yourLike: number; theirLike: number; notRecorded: number };
   /** First day with a received message, or null when none was exported. */
   messagesReceivedFrom: string | null;
@@ -154,7 +155,6 @@ export function buildHingeInsightsSeries({
   for (const [conversationId, key] of conversationStart) {
     const bucket = day(key, "csv");
     bucket.conversations++;
-    origins.notRecorded++;
     conversationLengths.push(conversationSent.get(conversationId) ?? 0);
   }
 
