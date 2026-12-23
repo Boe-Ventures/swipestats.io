@@ -148,20 +148,20 @@ export function SwipeRankCard() {
 
   const header = (
     <div className="flex items-center justify-between gap-4">
-      <div className="flex items-baseline gap-3">
+      <div className="flex flex-wrap items-baseline gap-x-3">
         <h2 className="flex items-center gap-2 text-xl font-semibold tracking-tight">
           <Trophy className="size-5 self-center text-amber-500" />
           SwipeRank
         </h2>
         {p && (
-          <span className="ss-mono text-muted-foreground text-xs">
+          <span className="ss-mono text-muted-foreground text-xs whitespace-nowrap">
             {formatSwipeRankPeriodLabel(p.period)}
           </span>
         )}
       </div>
       <Link
         href="/app/swipe-rank"
-        className="text-primary flex items-center gap-1 text-sm font-semibold hover:underline"
+        className="text-primary flex shrink-0 items-center gap-1 text-sm font-semibold hover:underline"
       >
         Open the board
         <ArrowRight className="size-3.5" />

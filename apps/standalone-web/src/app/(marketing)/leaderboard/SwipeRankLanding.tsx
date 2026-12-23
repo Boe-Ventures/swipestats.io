@@ -189,7 +189,7 @@ function Avatar({ photo, size }: { photo: string | null; size: number }) {
 }
 
 const ROW =
-  "grid min-h-[58px] grid-cols-[52px_minmax(0,1fr)_84px_170px] items-center gap-3 border-t px-4 py-[9px]";
+  "grid min-h-[58px] grid-cols-[28px_minmax(0,1fr)_84px] items-center gap-3 border-t px-4 sm:grid-cols-[52px_minmax(0,1fr)_84px_170px] py-[9px]";
 
 function BoardRow({
   rank,
@@ -235,7 +235,7 @@ function BoardRow({
           </p>
         </div>
       </div>
-      <span className="text-muted-foreground text-[13px]">
+      <span className="text-muted-foreground text-[13px] max-sm:hidden">
         {row.into === "men" ? "Men" : "Women"}
       </span>
       <div className="flex flex-col gap-1.5">
@@ -414,7 +414,7 @@ function AppFrame() {
               role="img"
               aria-label="The top four rows of the November board, then your row pinned at rank 96 with a 21.4% match rate."
             >
-              <div className="min-w-[520px]">
+              <div className="sm:min-w-[520px]">
                 {TOP.slice(0, 4).map((row, i) => (
                   <BoardRow
                     key={row.who + row.place}
@@ -633,13 +633,13 @@ function TheBoard() {
             role="img"
             aria-label="Six demo rows from the board: rank, a face-blurred photo or none, age, city, who they're into and match rate."
           >
-            <div className="min-w-[520px]">
+            <div className="sm:min-w-[520px]">
               <div
                 className={cn(ROW, "ss-label min-h-11 border-t-0 text-[11px]")}
               >
                 <span>Rank</span>
                 <span>Dater</span>
-                <span>Into</span>
+                <span className="max-sm:hidden">Into</span>
                 <span>Match rate</span>
               </div>
               {TOP.map((row, i) => (

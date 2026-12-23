@@ -105,7 +105,7 @@ function Hero() {
           </ul>
         </div>
 
-        <div className="mt-14">
+        <div id="demo" className="mt-14 scroll-mt-28">
           <HeroDashboard />
         </div>
       </div>

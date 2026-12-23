@@ -338,7 +338,11 @@ export function DirectoryMapView({
       <DirectoryActivityFeed profiles={profiles} />
 
       {/* Stats Overlay */}
-      <DirectoryMapStats profiles={profiles} totalCount={totalCount} />
+      <DirectoryMapStats
+        profiles={profiles}
+        totalCount={totalCount}
+        className="max-sm:hidden"
+      />
     </div>
   );
 }

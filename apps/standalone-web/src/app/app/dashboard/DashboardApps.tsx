@@ -286,7 +286,7 @@ export function DashboardApps({ profiles }: { profiles: UploadedProfiles }) {
             trigger={
               <button
                 type="button"
-                className="text-primary flex items-center gap-1.5 text-sm font-semibold hover:underline"
+                className="text-primary flex shrink-0 items-center gap-1.5 text-sm font-semibold hover:underline"
               >
                 Request it
                 <ArrowRight className="size-3.5" />

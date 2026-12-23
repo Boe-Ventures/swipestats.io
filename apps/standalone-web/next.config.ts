@@ -164,6 +164,8 @@ const config: NextConfig = {
         destination: "/app/insights/raya/:path*",
         permanent: false,
       },
+      // The demo is the window on the homepage.
+      { source: "/demo", destination: "/#demo", permanent: false },
       // /app has no index page - redirect to dashboard
       {
         source: "/app",

@@ -689,7 +689,7 @@ function Board({
                 setPage(null);
               }}
               className={cn(
-                "text-muted-foreground min-h-11 px-3.5 text-sm leading-none font-medium shadow-[inset_0_-2px_0_transparent]",
+                "text-muted-foreground min-h-11 px-2 text-[13px] leading-none font-medium whitespace-nowrap shadow-[inset_0_-2px_0_transparent] sm:px-3.5 sm:text-sm",
                 view === option.value &&
                   "text-foreground shadow-[inset_0_-2px_0_var(--primary)]",
               )}

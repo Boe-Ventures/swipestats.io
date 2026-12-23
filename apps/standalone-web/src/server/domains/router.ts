@@ -2,7 +2,6 @@ import { assistantRouter } from "./assistant/router";
 import { loveStoriesRouter } from "./loveStories/router";
 import { apiKeysRouter } from "./apiKeys/router";
 import { connectionsRouter } from "./connections/router";
-import { postRouter } from "./post/router";
 import { userRouter } from "./user/router";
 import { blobRouter } from "./blob/router";
 import { profileCompareRouter } from "./profileCompare/router";
@@ -38,7 +37,6 @@ export const domainRouter = {
   apiKeys: apiKeysRouter,
   loveStories: loveStoriesRouter,
   connections: connectionsRouter,
-  post: postRouter,
   user: userRouter,
   blob: blobRouter,
   profileCompare: profileCompareRouter,

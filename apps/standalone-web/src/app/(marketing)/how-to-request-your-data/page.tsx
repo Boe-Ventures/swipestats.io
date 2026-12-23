@@ -155,7 +155,7 @@ const unlocks = [
   {
     title: "Your personal insights",
     body: "Swipe patterns, match rate, response times, and how you stack up against everyone else.",
-    link: { label: "See a demo dashboard →", href: "/demo" },
+    link: { label: "See a demo dashboard →", href: "/#demo" },
   },
   {
     title: "Compare with friends",
