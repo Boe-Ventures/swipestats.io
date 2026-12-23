@@ -26,16 +26,12 @@ export const TIER_FEATURES = {
     "The Swipe Guide",
     "AI Profile Review & Roast",
   ],
-  PLUS_COMING_SOON: [
-    "Message Intelligence AI",
-    "Geographic Directory Search for profile comparisons (12,000+ profiles)",
-  ],
+  PLUS_COMING_SOON: ["Message Intelligence AI"],
   ELITE: [
     "Everything in Plus",
     "Message Intelligence AI",
     "AI-powered conversation starters",
     "Profile optimization tips",
-    "Full directory access",
     "Priority support",
     "Early access to new features",
     "Advanced export options",

@@ -256,7 +256,7 @@ export function PlusWelcome({
   });
   const ownTinderId = tinderId ?? uploads.data?.tinder[0]?.tinderId;
   const compareHref = ownTinderId
-    ? `/app/insights/tinder/${ownTinderId}/compare`
+    ? `/app/insights/tinder/${ownTinderId}#how-you-compare`
     : undefined;
 
   const plan = isLifetime

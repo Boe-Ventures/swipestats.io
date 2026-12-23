@@ -14,7 +14,6 @@ import {
   Plus,
   Sparkles,
   Trophy,
-  Users,
 } from "lucide-react";
 
 import { AppLogo } from "@/components/AppLogo";
@@ -155,7 +154,6 @@ export function appNavGroups({
       label: "Dating services",
       items: [
         { label: "Services", icon: Briefcase, href: "/dating-services" },
-        { label: "Profile directory", icon: Users, href: "/directory" },
         { label: "SwipeRank board", icon: BarChart3, href: "/leaderboard" },
       ],
     },

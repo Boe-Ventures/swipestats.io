@@ -166,6 +166,15 @@ const config: NextConfig = {
       },
       // The demo is the window on the homepage.
       { source: "/demo", destination: "/#demo", permanent: false },
+      // Not in this release: the profile directory and the pages that chart
+      // several profiles together. Remove these to bring them back, with their
+      // links in the footer, sidebar, sitemap, llms.txt and ProductCard.
+      { source: "/directory", destination: "/leaderboard", permanent: false },
+      {
+        source: "/app/insights/:provider(tinder|hinge)/:id/compare",
+        destination: "/app/insights/:provider/:id",
+        permanent: false,
+      },
       // /app has no index page - redirect to dashboard
       {
         source: "/app",

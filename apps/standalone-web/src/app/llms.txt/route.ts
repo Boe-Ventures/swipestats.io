@@ -18,7 +18,6 @@ const PRODUCT_LINKS: [string, string, string?][] = [
   ["Upload landing", "/upload"],
   ["How to request your data", "/how-to-request-your-data"],
   ["Research datasets", "/research"],
-  ["Public profile directory", "/directory"],
   ["Contact", "/contact"],
 ];
 

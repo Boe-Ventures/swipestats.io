@@ -2,12 +2,8 @@
 
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import {
-  AlertTriangle,
-  CalendarClock,
-  SlidersHorizontal,
-  Users,
-} from "lucide-react";
+import Link from "next/link";
+import { ArrowRight, SlidersHorizontal } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -18,13 +14,8 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import {
-  SelectRoot,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+import { Select } from "@/components/ui/select";
+import { cn } from "@/components/ui/lib/utils";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   formatMatchYield,
@@ -93,24 +84,12 @@ function formatNumber(value: number | null) {
   });
 }
 
-function formatOrdinal(value: number) {
-  const tens = value % 100;
-  if (tens >= 11 && tens <= 13) return value + "th";
-  switch (value % 10) {
-    case 1:
-      return value + "st";
-    case 2:
-      return value + "nd";
-    case 3:
-      return value + "rd";
-    default:
-      return value + "th";
-  }
-}
-
-function BenchmarkMetric({
+/**
+ * One number: yours, where it falls in the field, and how many you beat. The
+ * bar is filled to your percentile, so its middle is the median.
+ */
+function BenchmarkRow({
   label,
-  description,
   value,
   distribution,
   placement,
@@ -118,62 +97,81 @@ function BenchmarkMetric({
   format,
 }: {
   label: string;
-  description: string;
   value: number | null;
   distribution: PercentileDistribution;
   placement: ComparisonPlacement;
   suppressed: boolean;
   format: (value: number | null) => string;
 }) {
-  const percentileRows = [
-    ["P10", distribution.p10],
-    ["P25", distribution.p25],
-    ["Median", distribution.p50],
-    ["P75", distribution.p75],
-    ["P90", distribution.p90],
-  ] as const;
+  const percentile =
+    placement.percentile === null ? null : Math.round(placement.percentile);
 
   return (
-    <div className="dark:bg-card rounded-xl border bg-white p-5">
-      <div>
-        <h3 className="font-semibold">{label}</h3>
-        <p className="text-muted-foreground mt-1 text-xs">{description}</p>
-      </div>
-
-      <div className="bg-ink mt-4 rounded-lg p-4 text-white">
-        <p className="text-xs font-medium text-white/70">You</p>
-        <p className="mt-1 text-3xl font-bold tabular-nums">{format(value)}</p>
-        {placement.rank !== null && placement.fieldSize !== null && (
-          <p className="mt-2 text-xs text-white/70">
-            {placement.isHypothetical ? "Would place" : "Places"} #
-            {placement.rank.toLocaleString()} against{" "}
-            {placement.fieldSize.toLocaleString()} profiles
-            {placement.percentile !== null && (
-              <>
-                {" "}
-                · {formatOrdinal(Math.round(placement.percentile))} percentile
-              </>
-            )}
-          </p>
-        )}
-      </div>
-
-      {suppressed ? (
-        <p className="text-muted-foreground dark:bg-background bg-muted mt-4 rounded-lg p-3 text-xs">
-          Distribution hidden until this field reaches the privacy minimum.
+    <div className="grid grid-cols-[minmax(0,1fr)_auto] items-end gap-x-6 gap-y-4 border-b px-4 py-5 sm:px-6 lg:grid-cols-[150px_110px_minmax(0,1fr)_150px] lg:items-center lg:py-6">
+      <div className="lg:contents">
+        <h3 className="text-sm font-semibold">{label}</h3>
+        <p className="text-[28px] leading-9 font-bold tracking-tight tabular-nums">
+          {format(value)}
         </p>
-      ) : (
-        <div className="mt-4 space-y-2 text-sm">
-          {percentileRows.map(([name, percentileValue]) => (
-            <div key={name} className="flex items-center justify-between gap-4">
-              <span className="text-muted-foreground">{name}</span>
-              <span className="font-mono font-semibold tabular-nums">
-                {format(percentileValue)}
-              </span>
-            </div>
-          ))}
+      </div>
+
+      {!suppressed && (
+        <div className="order-last col-span-2 lg:order-none lg:col-span-1">
+          <div className="bg-muted relative h-2 rounded-full">
+            {percentile !== null && (
+              <div
+                className="bg-primary absolute inset-y-0 left-0 rounded-full"
+                style={{ width: `${percentile}%` }}
+              />
+            )}
+            <div className="bg-foreground absolute -top-[5px] left-1/2 h-[18px] w-0.5 -translate-x-1/2" />
+          </div>
+          <div className="text-muted-foreground mt-2.5 grid grid-cols-3 font-mono text-xs tabular-nums">
+            <span>Lowest</span>
+            <span className="text-center">
+              Middle {format(distribution.p50)}
+            </span>
+            <span className="text-right">
+              Top 10% {format(distribution.p90)}
+            </span>
+          </div>
         </div>
       )}
+
+      {percentile !== null &&
+        placement.rank !== null &&
+        placement.fieldSize !== null && (
+          <div className="text-right lg:col-start-4">
+            <p className="text-muted-foreground text-sm whitespace-nowrap">
+              {placement.isHypothetical ? "Would be higher" : "Higher"} than{" "}
+              {percentile}%
+            </p>
+            <p className="text-muted-foreground font-mono text-xs tabular-nums">
+              #{placement.rank.toLocaleString()} of{" "}
+              {placement.fieldSize.toLocaleString()}
+            </p>
+          </div>
+        )}
+    </div>
+  );
+}
+
+function BenchmarkNote({ children }: { children: React.ReactNode }) {
+  return (
+    <p className="text-muted-foreground border-b px-4 py-3.5 text-sm sm:px-6">
+      {children}
+    </p>
+  );
+}
+
+function BenchmarkRowsSkeleton() {
+  return (
+    <div>
+      {[0, 1, 2].map((row) => (
+        <div key={row} className="border-b px-4 py-6 sm:px-6">
+          <Skeleton className="h-12 w-full" />
+        </div>
+      ))}
     </div>
   );
 }
@@ -228,11 +226,10 @@ function PaidCohortBenchmarks() {
     }),
   );
   const periods = inventory.data?.periods ?? [];
-  const kindPeriods = periods;
   const selected =
-    kindPeriods.find(
+    periods.find(
       (item) => swipeRankPeriodKey(item.period) === selectedPeriodKey,
-    ) ?? kindPeriods[0];
+    ) ?? periods[0];
   const peerFilters =
     selected && isGender(selected.gender) && isGender(selected.interestedIn)
       ? {
@@ -260,27 +257,22 @@ function PaidCohortBenchmarks() {
 
   if (inventory.isLoading) {
     return (
-      <Card>
-        <CardHeader>
+      <Card className="gap-0 overflow-hidden py-0">
+        <div className="border-b p-4 sm:p-6">
           <Skeleton className="h-7 w-48" />
-          <Skeleton className="h-4 w-full max-w-80" />
-        </CardHeader>
-        <CardContent className="grid gap-4 md:grid-cols-3">
-          <Skeleton className="h-80 w-full" />
-          <Skeleton className="h-80 w-full" />
-          <Skeleton className="h-80 w-full" />
-        </CardContent>
+        </div>
+        <BenchmarkRowsSkeleton />
       </Card>
     );
   }
 
   if (inventory.isError) {
     return (
-      <Card>
+      <Card id="how-you-compare">
         <CardHeader>
           <CardTitle>How you compare</CardTitle>
           <CardDescription>
-            Your private benchmark could not be loaded right now.
+            Your comparison could not be loaded right now.
           </CardDescription>
         </CardHeader>
       </Card>
@@ -289,222 +281,147 @@ function PaidCohortBenchmarks() {
 
   if (!selected) {
     return (
-      <Card>
+      <Card id="how-you-compare">
         <CardHeader>
           <CardTitle>How you compare</CardTitle>
           <CardDescription>
-            Monthly benchmarks will appear after a completed month is published.
+            Your first comparison appears when the month is over.
           </CardDescription>
         </CardHeader>
       </Card>
     );
   }
 
-  return (
-    <Card className="overflow-hidden">
-      <CardHeader className="border-b">
-        <div className="flex flex-wrap items-start justify-between gap-4">
-          <div>
-            <CardTitle className="flex items-center gap-2">
-              <SlidersHorizontal className="h-5 w-5" />
-              How you compare
-            </CardTitle>
-            <CardDescription className="mt-2 max-w-2xl">
-              Distributions from a frozen, published monthly SwipeRank field.
-              Your values remain visible when you compare against a field you
-              are outside.
-            </CardDescription>
-          </div>
+  const data = benchmark.data;
+  const { minimumRateDenominator, minimumActiveDays } = data?.eligibility ?? {};
+  const rows = data
+    ? ([
+        ["Match rate", "matchYield", formatMatchYield],
+        ["Like rate", "likeRate", formatPercent],
+        ["Swipes a day", "swipesPerActiveDay", formatNumber],
+      ] as const)
+    : [];
 
-          <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
-            <SelectRoot
+  return (
+    <Card
+      id="how-you-compare"
+      className="scroll-mt-20 gap-0 overflow-hidden py-0"
+    >
+      <div className="flex flex-wrap items-center justify-between gap-4 border-b p-4 sm:p-6">
+        <div>
+          <CardTitle>How you compare</CardTitle>
+          <CardDescription className="mt-1">
+            {[
+              data?.cohort.sampleSize != null && !data.insufficientSample
+                ? `${data.cohort.sampleSize.toLocaleString()} Tinder profiles`
+                : "Tinder profiles",
+              periods.length === 1 &&
+                formatSwipeRankPeriodLabel(selected.period),
+            ]
+              .filter(Boolean)
+              .join(", ")}
+          </CardDescription>
+        </div>
+
+        <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
+          {periods.length > 1 && (
+            <Select
+              aria-label="Comparison month"
+              className="w-full sm:w-[180px]"
               value={swipeRankPeriodKey(selected.period)}
-              items={kindPeriods.map((item) => ({
-                value: swipeRankPeriodKey(item.period),
-                label: formatSwipeRankPeriodLabel(item.period),
-              }))}
               onValueChange={(next) =>
                 next !== null && setSelectedPeriodKey(next)
               }
+              options={periods.map((item) => ({
+                value: swipeRankPeriodKey(item.period),
+                label: formatSwipeRankPeriodLabel(item.period),
+              }))}
+            />
+          )}
+          {(
+            [
+              ["GLOBAL", "Everyone"],
+              ["PEER", "People like you"],
+            ] as const
+          ).map(([mode, label]) => (
+            <Button
+              key={mode}
+              type="button"
+              className={cn(
+                "flex-1 sm:flex-none",
+                effectiveMode === mode &&
+                  "border-foreground bg-foreground text-background hover:bg-foreground hover:text-background dark:border-foreground dark:bg-foreground dark:hover:bg-foreground",
+              )}
+              aria-pressed={effectiveMode === mode}
+              variant="outline"
+              disabled={mode === "PEER" && !peerFilters}
+              onClick={() => setCohortMode(mode)}
             >
-              <SelectTrigger
-                aria-label="Comparison month"
-                className="w-full sm:w-[180px]"
-              >
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {kindPeriods.map((item) => (
-                  <SelectItem
-                    key={swipeRankPeriodKey(item.period)}
-                    value={swipeRankPeriodKey(item.period)}
-                  >
-                    {formatSwipeRankPeriodLabel(item.period)}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </SelectRoot>
-            <div className="flex h-11 w-full items-center rounded-md border p-1 sm:w-auto">
-              <Button
-                type="button"
-                size="sm"
-                className="flex-1 sm:flex-none"
-                aria-pressed={effectiveMode === "GLOBAL"}
-                variant={effectiveMode === "GLOBAL" ? "secondary" : "ghost"}
-                onClick={() => setCohortMode("GLOBAL")}
-              >
-                Global
-              </Button>
-              <Button
-                type="button"
-                size="sm"
-                className="flex-1 sm:flex-none"
-                aria-pressed={effectiveMode === "PEER"}
-                variant={effectiveMode === "PEER" ? "secondary" : "ghost"}
-                disabled={!peerFilters}
-                onClick={() => setCohortMode("PEER")}
-              >
-                Same gender + interest
-              </Button>
-            </div>
-          </div>
+              {label}
+            </Button>
+          ))}
         </div>
-      </CardHeader>
+      </div>
 
-      <CardContent className="space-y-5 p-6">
-        {benchmark.isLoading && (
-          <div className="grid gap-4 md:grid-cols-3">
-            <Skeleton className="h-80 w-full" />
-            <Skeleton className="h-80 w-full" />
-            <Skeleton className="h-80 w-full" />
+      {benchmark.isLoading && <BenchmarkRowsSkeleton />}
+
+      {benchmark.isError && (
+        <BenchmarkNote>This month could not be loaded.</BenchmarkNote>
+      )}
+
+      {data && (
+        <>
+          {rows.map(([label, metric, format]) => (
+            <BenchmarkRow
+              key={metric}
+              label={label}
+              value={data.target.values[metric]}
+              distribution={data.cohort.metrics[metric]}
+              placement={data.target.placements[metric]}
+              suppressed={data.cohort.metrics[metric].suppressed}
+              format={format}
+            />
+          ))}
+
+          {data.insufficientSample && (
+            <BenchmarkNote>
+              Fewer than {data.minimumPrivateSampleSize.toLocaleString()} people
+              are in this group, so only your own numbers are shown.
+            </BenchmarkNote>
+          )}
+
+          {data.target.excludedFromSwipeRank ? (
+            <BenchmarkNote>
+              This profile is not in SwipeRank, so it has no place here.
+            </BenchmarkNote>
+          ) : !data.target.eligibility.eligible ? (
+            <BenchmarkNote>
+              You need more activity in this month to get a place.
+            </BenchmarkNote>
+          ) : null}
+
+          {data.target.hasQualityAnomaly && (
+            <BenchmarkNote>
+              The totals in this month&apos;s export look unusual. They are
+              shown as Tinder reported them.
+            </BenchmarkNote>
+          )}
+
+          <div className="flex items-center justify-between gap-4 px-4 py-3.5 text-sm sm:px-6">
+            <span className="text-muted-foreground">
+              {minimumRateDenominator?.toLocaleString()} right swipes and{" "}
+              {minimumActiveDays?.toLocaleString()} active days to be counted
+            </span>
+            <Link
+              href="/app/swipe-rank"
+              className="text-primary inline-flex shrink-0 items-center gap-1 font-semibold hover:underline"
+            >
+              SwipeRank
+              <ArrowRight aria-hidden className="size-4" />
+            </Link>
           </div>
-        )}
-
-        {benchmark.isError && (
-          <div className="rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
-            This benchmark could not be computed for the selected period.
-          </div>
-        )}
-
-        {benchmark.data && (
-          <>
-            <div className="grid gap-4 md:grid-cols-3">
-              <BenchmarkMetric
-                label="Observed match rate"
-                description="Matches divided by ordinary right swipes"
-                value={benchmark.data.target.values.matchYield}
-                distribution={benchmark.data.cohort.metrics.matchYield}
-                placement={benchmark.data.target.placements.matchYield}
-                suppressed={benchmark.data.cohort.metrics.matchYield.suppressed}
-                format={formatMatchYield}
-              />
-              <BenchmarkMetric
-                label="Like rate"
-                description="Right swipes divided by ordinary swipes"
-                value={benchmark.data.target.values.likeRate}
-                distribution={benchmark.data.cohort.metrics.likeRate}
-                placement={benchmark.data.target.placements.likeRate}
-                suppressed={benchmark.data.cohort.metrics.likeRate.suppressed}
-                format={formatPercent}
-              />
-              <BenchmarkMetric
-                label="Swipes per active day"
-                description="Ordinary swipes on days with swipe activity"
-                value={benchmark.data.target.values.swipesPerActiveDay}
-                distribution={benchmark.data.cohort.metrics.swipesPerActiveDay}
-                placement={benchmark.data.target.placements.swipesPerActiveDay}
-                suppressed={
-                  benchmark.data.cohort.metrics.swipesPerActiveDay.suppressed
-                }
-                format={formatNumber}
-              />
-            </div>
-
-            {benchmark.data.insufficientSample && (
-              <div className="rounded-lg border border-violet-200 bg-violet-50 p-4 text-sm text-violet-950 dark:border-violet-800 dark:bg-violet-950/40 dark:text-violet-200">
-                This field has fewer than{" "}
-                {benchmark.data.minimumPrivateSampleSize.toLocaleString()}{" "}
-                eligible profiles. To protect individual privacy, its exact
-                size, distributions, and placements are hidden. Your own period
-                values remain visible.
-              </div>
-            )}
-
-            {benchmark.data.target.excludedFromSwipeRank && (
-              <div className="rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
-                This profile is not currently included in SwipeRank. Its own
-                values remain visible, but it receives no placement and is not
-                part of the comparison distribution.
-              </div>
-            )}
-
-            {!benchmark.data.target.excludedFromSwipeRank &&
-              !benchmark.data.target.eligibility.eligible && (
-                <div className="rounded-lg border border-dashed p-4 text-sm">
-                  Your period values are shown, but placement requires at least{" "}
-                  {benchmark.data.eligibility.minimumRateDenominator.toLocaleString()}{" "}
-                  right swipes and{" "}
-                  {benchmark.data.eligibility.minimumActiveDays.toLocaleString()}{" "}
-                  active days.
-                </div>
-              )}
-
-            {!benchmark.data.target.excludedFromSwipeRank &&
-              benchmark.data.target.eligibility.eligible &&
-              !benchmark.data.target.matchesFilters && (
-                <div className="rounded-lg border border-sky-200 bg-sky-50 p-4 text-sm text-sky-950 dark:border-sky-800 dark:bg-sky-950/40 dark:text-sky-200">
-                  You are outside this descriptor filter, so your own fact is
-                  not inserted into the distribution.{" "}
-                  {benchmark.data.insufficientSample
-                    ? "Placement is hidden until the comparison field reaches the privacy minimum."
-                    : "The placement shown is a hypothetical position against its eligible sample."}
-                </div>
-              )}
-
-            {benchmark.data.target.hasQualityAnomaly && (
-              <div className="flex gap-3 rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
-                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
-                <div>
-                  <p className="font-medium">Unusual source totals</p>
-                  <p className="mt-1 text-amber-800 dark:text-amber-200">
-                    Match yield is shown as reported and is never capped at
-                    100%. Quality flags:{" "}
-                    {benchmark.data.target.qualityFlags.join(", ")}.
-                  </p>
-                </div>
-              </div>
-            )}
-
-            <div className="text-muted-foreground flex flex-wrap items-center gap-x-5 gap-y-2 border-t pt-4 text-xs">
-              <span className="flex items-center gap-1.5">
-                <Users className="h-3.5 w-3.5" />
-                Eligible sample{" "}
-                {benchmark.data.insufficientSample
-                  ? `<${benchmark.data.minimumPrivateSampleSize.toLocaleString()}`
-                  : benchmark.data.cohort.sampleSize?.toLocaleString()}{" "}
-                · minimum{" "}
-                {benchmark.data.eligibility.minimumRateDenominator.toLocaleString()}{" "}
-                right swipes +{" "}
-                {benchmark.data.eligibility.minimumActiveDays.toLocaleString()}{" "}
-                active days
-              </span>
-              <span className="flex items-center gap-1.5">
-                <CalendarClock className="h-3.5 w-3.5" />
-                As of{" "}
-                {benchmark.data.cohort.asOf
-                  ? new Date(benchmark.data.cohort.asOf).toLocaleString(
-                      undefined,
-                      { dateStyle: "medium", timeStyle: "short" },
-                    )
-                  : "N/A"}
-              </span>
-              <Badge variant="outline">
-                {effectiveMode === "PEER" ? "Same gender + interest" : "Global"}
-              </Badge>
-            </div>
-          </>
-        )}
-      </CardContent>
+        </>
+      )}
     </Card>
   );
 }

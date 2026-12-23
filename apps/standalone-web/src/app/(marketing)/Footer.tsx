@@ -13,7 +13,6 @@ const COLUMNS = [
       { name: "How to request your data", href: "/how-to-request-your-data" },
       { name: "Profile Compare", href: "/profile-compare" },
       { name: "SwipeRank", href: "/leaderboard" },
-      { name: "Profile directory", href: "/directory" },
     ],
   },
   {
