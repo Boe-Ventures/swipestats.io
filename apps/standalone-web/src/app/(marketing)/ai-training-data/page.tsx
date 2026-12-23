@@ -15,7 +15,7 @@ const CONTACT_HREF =
 const ogImage = marketingOgImage({
   title: "Real dating behavior for AI",
   subtitle:
-    "One JSON line per person: profile, daily activity, computed metrics and redacted messages.",
+    "One JSON line per person: profile, daily activity and computed metrics. Redacted messages on request.",
   path: "/ai-training-data",
   screenshot: "/images/og/screenshots/research.jpg",
 });
@@ -23,7 +23,7 @@ const ogImage = marketingOgImage({
 export const metadata: Metadata = {
   title: "AI Training & Evaluation Data",
   description:
-    "Consent-based dating-app data for fine-tuning, evals and agents: one JSON line per person with profile, daily activity, computed metrics and redacted messages.",
+    "Consent-based dating-app data for fine-tuning, evals and agents: one JSON line per person with profile, daily activity and computed metrics. Redacted messages on request.",
   alternates: { canonical: "/ai-training-data" },
   openGraph: {
     title: "AI Training & Evaluation Data | SwipeStats",
@@ -68,7 +68,7 @@ function C({ children }: { children: string }) {
 const recordFacts = [
   ["Source", "GDPR exports"],
   ["Format", "JSONL"],
-  ["Text", "Redacted"],
+  ["Text", "On request"],
   ["License", "AI use"],
 ];
 
@@ -107,12 +107,8 @@ function HeroRecordCard() {
         {" },\n    "}
         <C>{"/* one row per active day, often years */"}</C>
         {"\n  ],\n  "}
-        <K>messages</K>
-        {": [\n    { "}
-        <K>content</K>: <V>&quot;Hi [NAME], climbing at [PLACE]?&quot;</V>
-        {" },\n    "}
-        <C>{"/* in order, with timestamps */"}</C>
-        {"\n  ]\n}"}
+        <K>matchCount</K>: <V>412</V>
+        {"\n}"}
       </pre>
       <dl className="m-0 grid grid-cols-2 gap-px border-t border-(--ink-border) bg-(--ink-border) sm:grid-cols-4">
         {recordFacts.map(([label, value]) => (
@@ -144,9 +140,10 @@ function Hero() {
           </h1>
           <p className="ss-lede">
             Each line is one person&apos;s history on a dating app: their
-            profile, years of daily swipes and matches, computed conversation
-            metrics and their redacted messages. Load the file, give it to your
-            model, and let it work out what matters.
+            profile, years of daily swipes and matches, and computed
+            conversation metrics. Redacted messages are available on request.
+            Load the file, give it to your model, and let it work out what
+            matters.
           </p>
           <div className="flex flex-wrap gap-3">
             <a
@@ -277,9 +274,13 @@ const layers = [
       "One row per active day: app opens, likes, passes, matches and messages, often across several years.",
   },
   {
+    key: "matchCount",
+    fields: "How many matches the record covers.",
+  },
+  {
     key: "messages[]",
     fields:
-      "The uploader's messages to each match, in order with timestamps. Names, numbers, handles and places are replaced with tags like [NAME].",
+      "On request: the uploader's messages to each match, in order with timestamps. Names, numbers, handles and places are replaced with tags like [NAME].",
   },
 ];
 
@@ -323,7 +324,7 @@ function Record() {
 const safeguards = [
   "Every record starts as an official data export the person requested and uploaded",
   "Platform and account IDs are replaced with hashed ones",
-  "Message text is redacted before export; photos, account links and original bios are left out",
+  "Message text is on request and redacted before delivery; photos, account links and original bios are left out",
   "The license says which models you may train, how long you keep the data and who else may see it",
 ];
 
@@ -417,7 +418,7 @@ const faqs = [
   },
   {
     q: "Is there message text?",
-    a: "Yes: the uploader's messages to each match, in order with timestamps. Names, phone numbers, social handles and places are replaced with tags like [NAME] before export.",
+    a: "On request. We can add the uploader's messages to each match, in order with timestamps. Names, phone numbers, social handles and places are replaced with tags like [NAME] before delivery.",
   },
   {
     q: "What personal information is left out?",
