@@ -38,7 +38,7 @@ const flow = [
   {
     title: "Upload to SwipeStats",
     time: "Instant · free",
-    body: "Drop the file in. We strip your name, email and phone in your browser, then show your insights.",
+    body: "Drop the file in and see your insights.",
   },
 ];
 
@@ -133,9 +133,7 @@ function Privacy() {
         <div className="flex min-w-0 flex-[1_1_380px] flex-col gap-4">
           <p className="ss-lede">
             Name, email, phone and username are stripped in your browser before
-            anything is uploaded. Your profile is linked to a hashed anonymous
-            ID, not your real identity. We&apos;re open source, so you can
-            verify exactly how it works.
+            anything is uploaded. The code is open source, so you can check.
           </p>
           <a
             href="https://github.com/Boe-Ventures/swipestats.io"
@@ -166,7 +164,7 @@ const unlocks = [
   },
   {
     title: "You power the research",
-    body: "Anonymized and pooled, your data helps researchers, journalists, and creators study how modern dating works.",
+    body: "Anonymized, your data helps researchers, journalists, creators and AI teams understand how modern dating works.",
     link: { label: "Explore the research →", href: "/research" },
   },
 ];
@@ -202,10 +200,7 @@ const faqs: { q: string; a: React.ReactNode }[] = [
     q: "How long does it take to get my data?",
     a: "Tinder and Hinge usually email your export within 24–48 hours. Raya is handled manually and can take days or weeks, while Bumble can take up to 30 days. You can set a calendar reminder to check your inbox.",
   },
-  {
-    q: "Is it safe to upload my data to SwipeStats?",
-    a: "Yes. Direct identifiers (your name, email, phone, and username) are stripped in your browser before anything is sent to us. Your profile is linked to a hashed anonymous ID, never your real identity. We're fully open source, so you can audit exactly what happens.",
-  },
+
   {
     q: "What file format will I receive?",
     a: (
@@ -232,9 +227,8 @@ const faqs: { q: string; a: React.ReactNode }[] = [
     q: "Does it cost anything?",
     a: (
       <>
-        Requesting your data from the apps is free, and uploading it to
-        SwipeStats to see your personal insights is free too. Researchers who
-        want to license the anonymized, aggregated dataset can do so on our{" "}
+        No. Requesting your data is free, and so are your insights. Researchers
+        can buy anonymized datasets on our{" "}
         <Link
           href={withInternalUtm("/research", {
             medium: "data_request_faq",

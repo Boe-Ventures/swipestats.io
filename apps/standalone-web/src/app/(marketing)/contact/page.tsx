@@ -21,12 +21,12 @@ export const metadata: Metadata = {
 const routes = [
   {
     title: "Research and datasets",
-    body: "Academic and commercial licensing",
+    body: "From $99, or all 12,000+ profiles",
     href: "/research",
   },
   {
     title: "AI training data",
-    body: "Governed, consented behavioral data",
+    body: "Real behavior, one JSON line per person",
     href: "/ai-training-data",
   },
   {

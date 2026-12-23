@@ -8,7 +8,7 @@ const OVERVIEW = `# SwipeStats
 
 > Dating app analytics for the people who use them and the researchers who study them. Upload your Tinder or Hinge data export, get visualizations and cohort comparisons, and help build the largest anonymized dataset of real dating behavior.
 
-SwipeStats is a free tool that turns the JSON data exports dating apps give you into insights about your own swiping and messaging patterns - and benchmarks them against thousands of other users. The aggregated, anonymized data also powers a research dataset used by journalists, academics, and content creators.
+SwipeStats is a free tool that turns the JSON data exports dating apps give you into insights about your own swiping and messaging patterns - and benchmarks them against thousands of other users. The anonymized data also powers datasets used by journalists, academics, content creators and AI teams.
 
 Currently supports Tinder and Hinge data exports. Messages are excluded from all shared data for privacy.`;
 
@@ -26,7 +26,7 @@ const DATASET_LINKS: [string, string, string?][] = [
   [
     "Free demo dataset (JSONL)",
     "/downloads/swipestats-demo-dataset.jsonl",
-    "Anonymized sample profile with daily usage, aggregate stats, and match counts. Messages excluded. Includes metadata and citation lines.",
+    "Anonymized sample profile with daily usage, computed stats, and match counts. Messages excluded. Includes metadata and citation lines.",
   ],
   ["Demo dataset (zipped)", "/downloads/swipestats-demo-dataset.jsonl.zip"],
   [
@@ -37,7 +37,7 @@ const DATASET_LINKS: [string, string, string?][] = [
   [
     "Dataset README",
     "/downloads/README.md",
-    "Schema, tiers, privacy posture, and citation guidance for the demo dataset.",
+    "Schema, tiers and citation guidance for the demo dataset.",
   ],
 ];
 

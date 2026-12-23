@@ -3,14 +3,15 @@ import Link from "next/link";
 import { ArrowRight, Check, Download } from "lucide-react";
 
 import { CtaSplit } from "../_components/CtaSplit";
-import { DataPaths } from "../_components/DataPaths";
+
 import { FaqList } from "../_components/FaqList";
 import { marketingButton } from "../_components/marketing-ui";
 import { marketingOgImage } from "@/lib/og-images";
+import { ResearchPricingSection } from "../research/ResearchPricingSection";
 
 const SAMPLE_DOWNLOAD = "/downloads/swipestats-demo-dataset.jsonl.zip";
 const CONTACT_HREF =
-  "mailto:kris@swipestats.io?subject=AI%20training%20data%20inquiry";
+  "mailto:kris@swipestats.io?subject=Custom%20dataset%20inquiry";
 
 const ogImage = marketingOgImage({
   title: "Real dating behavior for AI",
@@ -28,7 +29,7 @@ export const metadata: Metadata = {
   openGraph: {
     title: "AI Training & Evaluation Data | SwipeStats",
     description:
-      "Real human interaction data with documented provenance, privacy controls, and custom licensing.",
+      "Real dating behavior, one JSON line per person. Datasets from $99.",
     url: "/ai-training-data",
     images: [
       {
@@ -43,7 +44,7 @@ export const metadata: Metadata = {
     card: "summary_large_image",
     title: "Real Human Interaction Data for AI",
     description:
-      "Custom datasets for conversational post-training and evaluation.",
+      "One JSON line per person, for fine-tuning, evals and agents. From $99.",
     images: [ogImage],
   },
 };
@@ -69,7 +70,7 @@ const recordFacts = [
   ["Source", "GDPR exports"],
   ["Format", "JSONL"],
   ["Text", "On request"],
-  ["License", "AI use"],
+  ["Price", "From $99"],
 ];
 
 /** One person's record, trimmed for the card. Field names match the export. */
@@ -147,10 +148,10 @@ function Hero() {
           </p>
           <div className="flex flex-wrap gap-3">
             <a
-              href={CONTACT_HREF}
+              href="#pricing"
               className={marketingButton({ variant: "primary", size: "lg" })}
             >
-              Get an AI license
+              Browse datasets
               <ArrowRight className="h-4 w-4" aria-hidden />
             </a>
             <Link
@@ -288,8 +289,8 @@ function Record() {
           <p className="ss-label ss-label-rose">What&apos;s in a line</p>
           <h2 className="ss-title">You get the whole record.</h2>
           <p className="ss-body">
-            No field picking up front. Every line has the same four parts, so
-            you can stream the file straight into a training job or a prompt.
+            Every line has the same four parts, so you can stream the file
+            straight into a training job or a prompt.
           </p>
           <Link href={SAMPLE_DOWNLOAD} target="_blank" className="ss-link">
             Open the free sample →
@@ -321,7 +322,6 @@ const safeguards = [
   "Every record starts as an official data export the person requested and uploaded",
   "Platform and account IDs are replaced with hashed ones",
   "Message text is on request and redacted before delivery; photos, account links, bios, birth dates, employers and schools are left out",
-  "The license says which models you may train, how long you keep the data and who else may see it",
 ];
 
 function Governance() {
@@ -333,10 +333,6 @@ function Governance() {
           <h2 className="ss-title">
             Shared on purpose, cleaned before export.
           </h2>
-          <p className="ss-body">
-            Dating conversations are personal, so the rules are written down
-            before you get a file.
-          </p>
         </div>
         <ul className="m-0 flex min-w-0 flex-[1_1_480px] list-none flex-col p-0">
           {safeguards.map((item) => (
@@ -365,12 +361,12 @@ const steps = [
     body: "One free record with the same schema as the full export. Point your pipeline at it.",
   },
   {
-    title: "Tell us what you're building",
-    body: "One email: the model, the use and roughly how much data. We reply with terms and a price.",
+    title: "Pick a dataset",
+    body: "1,000 profiles for $99, or the 3,000 newest for $499. Check out online.",
   },
   {
-    title: "Get the full file",
-    body: "Versioned JSONL, a schema guide and a citation line. Newer data whenever you want a refresh.",
+    title: "Start training",
+    body: "Your license key arrives by email. Download the JSONL and load it.",
   },
 ];
 
@@ -406,15 +402,12 @@ function Process() {
 const faqs = [
   {
     q: "Can we train or fine-tune a model on it?",
-    a: "Yes, with an AI license. The research tiers cover analysis and publishing; training, fine-tuning and evals need the AI license, which names the models, how long you keep the data and who else may see it.",
+    a: "Yes. Every paid dataset covers training, fine-tuning and evals, in commercial products too. The one limit: you can't resell or pass on the data itself.",
   },
-  {
-    q: "Do we have to choose fields?",
-    a: "No. You get the whole record for every person. If you would rather leave something out, tell us and we will drop it from your export.",
-  },
+
   {
     q: "Is there message text?",
-    a: "On request. We can add the uploader's messages to each match, in order with timestamps. Names, phone numbers, social handles and places are replaced with tags like [NAME] before delivery.",
+    a: "On request, by email. We add the uploader's messages to each match, in order with timestamps. Names, phone numbers, social handles and places are replaced with tags like [NAME].",
   },
   {
     q: "What personal information is left out?",
@@ -422,7 +415,7 @@ const faqs = [
   },
   {
     q: "Can we ask for a particular group or language?",
-    a: "Yes, as long as there is enough data for it. We check what is available before confirming a size or delivery date.",
+    a: "Yes. Email us the group, language and size you need, and we reply with what we have.",
   },
 ];
 
@@ -492,16 +485,16 @@ function LoadSnippet() {
 function FinalCta() {
   return (
     <CtaSplit
-      label="AI license"
-      title="Tell us what you're training."
-      lead="Send the model and the use. We reply with terms, a price and a delivery date."
+      label="AI training data"
+      title="Train on real behavior."
+      lead="1,000 profiles for $99, or the 3,000 newest for $499. Email us for all 12,000+, redacted messages or a custom cut."
       actions={
         <>
           <a
-            href={CONTACT_HREF}
+            href="#pricing"
             className={marketingButton({ variant: "primary", size: "lg" })}
           >
-            Get an AI license
+            Browse datasets
           </a>
           <Link
             href={SAMPLE_DOWNLOAD}
@@ -527,7 +520,7 @@ export default function AITrainingDataPage() {
       <Record />
       <Governance />
       <Process />
-      <DataPaths current="ai" />
+      <ResearchPricingSection />
       <Faq />
       <FinalCta />
     </>

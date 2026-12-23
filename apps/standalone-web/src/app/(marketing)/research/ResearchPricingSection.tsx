@@ -50,7 +50,7 @@ const tiers: Tier[] = [
     id: "academic",
     apiTier: null,
     price: "From $1,999",
-    description: "The full dataset for your study, prepared with our team.",
+    description: "The full dataset, prepared with our team.",
     badge: "Institutions",
     dark: true,
     features: [
@@ -59,7 +59,7 @@ const tiers: Tier[] = [
       "Distribution to your students",
       "Help working with the data",
     ],
-    cta: "Discuss your study",
+    cta: "Email us",
   },
 ];
 
@@ -262,6 +262,8 @@ const planGroups: { title: string; rows: PlanRow[] }[] = [
     rows: [
       { label: "Commercial use", cells: [false, true, true, true] },
       { label: "Publication rights", cells: [false, true, true, true] },
+      { label: "AI training", cells: [false, true, true, true] },
+
       { label: "Student distribution", cells: [false, false, false, true] },
       { label: "Support", cells: [false, "Email", "Priority", "Priority"] },
     ],
@@ -393,7 +395,7 @@ export function ResearchPricingSection() {
         price: tier.price,
       });
       window.location.href =
-        "mailto:kris@swipestats.io?subject=Academic%20License%20Inquiry";
+        "mailto:kris@swipestats.io?subject=Full%20dataset%20inquiry";
       return;
     }
 
@@ -437,7 +439,7 @@ export function ResearchPricingSection() {
             <FreeSampleCard />
             <div className="border-border flex min-w-0 flex-col gap-7 rounded-[20px] border p-7 max-sm:p-6">
               <p className="ss-body text-[14px] leading-[22px]">
-                One-off purchase. Commercial use and publication rights
+                One-off purchase. Commercial use, publication and AI training
                 included.
               </p>
               <div className="grid grid-cols-1 gap-10 sm:grid-cols-2 sm:gap-8">

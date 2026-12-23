@@ -352,27 +352,6 @@ function AiFeedback() {
   );
 }
 
-function Privacy() {
-  return (
-    <section className="py-28 max-[720px]:py-16">
-      <div className="ss-wrap flex flex-wrap items-baseline gap-x-24 gap-y-8">
-        <h2 className="ss-title max-w-[520px] flex-[1_1_380px]">
-          Your work in progress stays yours.
-        </h2>
-        <div className="flex min-w-0 flex-[1_1_420px] flex-col gap-4">
-          <p className="ss-lede">
-            Comparisons start private. You choose whether to publish a
-            comparison or share a roast.
-          </p>
-          <Link href="/privacy" className="ss-link">
-            How SwipeStats handles your data →
-          </Link>
-        </div>
-      </div>
-    </section>
-  );
-}
-
 function Faq() {
   return (
     <section
@@ -527,7 +506,7 @@ export default function ProfileComparePage() {
       <Features />
       <HowItWorks />
       <AiFeedback />
-      <Privacy />
+
       <Faq />
       <FinalCta />
     </>

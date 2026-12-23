@@ -5,7 +5,7 @@ import { marketingButton } from "../_components/marketing-ui";
 import { FaqList } from "../_components/FaqList";
 import { InsightsShowcase } from "../InsightsShowcase";
 import { PublishedWorkGrid } from "./PublishedWork";
-import { DataPaths } from "../_components/DataPaths";
+
 import { ResearchFinalCta } from "./ResearchFinalCta";
 import { ResearchPricingSection } from "./ResearchPricingSection";
 import { SAMPLE_DOWNLOAD } from "./sample";
@@ -121,7 +121,7 @@ function Hero() {
               {PROFILES} real dating-app users
             </strong>
             : swipes, matches, and message statistics. Ready to analyze,
-            publish, and cite. Not a survey.
+            publish, and cite.
           </p>
           <div className="flex flex-wrap gap-3">
             <Link
@@ -379,7 +379,7 @@ function UseCases() {
             Training a model? See AI training data →
           </Link>
           <a
-            href="mailto:kris@swipestats.io?subject=AI%20training%20data%20inquiry"
+            href="mailto:kris@swipestats.io?subject=Custom%20dataset%20inquiry"
             className="ss-link"
           >
             Discuss a custom dataset →
@@ -403,19 +403,19 @@ const faqs = [
   },
   {
     q: "Can I get a larger or custom dataset?",
-    a: "Contact us about an academic research package. We confirm the profile count and fields you need, then agree on delivery timing with you.",
+    a: "Yes. Email us for all 12,000+ profiles, redacted messages or a custom cut.",
   },
   {
     q: "Can I use this for commercial projects?",
-    a: "Yes. The Standard tier and above include full commercial-use rights. Blog posts, YouTube videos, paid research, or any commercial purpose are covered.",
+    a: "Yes. Every paid dataset covers commercial use: blog posts, YouTube videos, paid research, products and AI training. You can't resell or pass on the data itself.",
   },
   {
     q: "Can I publish research using this data?",
-    a: "Absolutely. Standard tier and above include publication rights; we just ask that you cite SwipeStats as your data source. Researchers and journalists already have. See the documentation for the recommended citation format.",
+    a: "Yes, with every paid dataset. Cite SwipeStats as your source, the way researchers and journalists already do.",
   },
   {
     q: "How recent is the data?",
-    a: "Standard mixes profiles from every year. Premium ships the newest profiles available. Academic packages can request specific periods. A delivered snapshot stays fixed for reproducible analysis; later refreshes are arranged separately. New profiles continue to arrive in SwipeStats.",
+    a: "Standard mixes profiles from every year. Premium ships the newest profiles available. Academic packages can request specific periods. A delivered snapshot stays fixed, so your analysis is reproducible.",
   },
   {
     q: "How do I cite this in research?",
@@ -459,7 +459,7 @@ export default function ResearchPage() {
       <Demo />
       <UseCases />
       <ResearchPricingSection />
-      <DataPaths current="research" />
+
       <Faq />
       <ResearchFinalCta />
     </>

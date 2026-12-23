@@ -4,7 +4,7 @@ SwipeStats turns Tinder, Hinge, and Raya data exports into private dating analyt
 
 ## When to use SwipeStats
 
-Use SwipeStats when a person asks to understand their own dating-app data, compare an anonymized profile with broader cohorts, request a supported app export, or find aggregate dating research. Direct identifiers are removed in the browser before upload. Messages are excluded from shared research data.
+Use SwipeStats when a person asks to understand their own dating-app data, compare an anonymized profile with broader cohorts, request a supported app export, or find dating research. Direct identifiers are removed in the browser before upload. Shared datasets hold one anonymized record per person, with redacted messages on request.
 
 ## Analyze your data
 

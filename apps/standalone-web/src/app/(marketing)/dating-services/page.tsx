@@ -125,7 +125,7 @@ export default async function DatingServicesPage() {
             </h1>
             <p className="text-muted-foreground mt-7 max-w-2xl text-[18px] leading-8 sm:text-[20px]">
               A curated guide to local experts and digital tools that can
-              improve dating-app results. Hand-picked and clearly labeled.
+              improve dating-app results. Hand-picked.
             </p>
 
             <div className="mt-8 flex flex-wrap items-center gap-2">
@@ -246,8 +246,7 @@ export default async function DatingServicesPage() {
               </h2>
             </div>
             <p className="text-muted-foreground max-w-md text-sm leading-6">
-              A small catalog on purpose. Every entry is added or approved by a
-              SwipeStats editor.
+              Every entry is picked by a SwipeStats editor.
             </p>
           </div>
           <div className="mt-8 grid gap-5 md:grid-cols-2 xl:grid-cols-3">
@@ -269,12 +268,11 @@ export default async function DatingServicesPage() {
             </span>
             <div>
               <h2 className="text-lg font-bold tracking-[-0.02em]">
-                Labels mean exactly one thing
+                What the labels mean
               </h2>
               <p className="text-muted-foreground mt-2 max-w-3xl text-sm leading-6">
-                Verified, featured, affiliate, and editorial are separate
-                signals. Paying for placement never implies editorial
-                preference. Ownership status stays out of the way for now.
+                Verified, featured, affiliate and editorial are separate labels.
+                Paying for placement never buys an editorial pick.
               </p>
               <CatalogTrustBadges
                 className="mt-4"

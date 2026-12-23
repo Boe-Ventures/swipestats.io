@@ -25,7 +25,7 @@ export default function PrivacyPage() {
           </p>
         </div>
       </div>
-      <div className="prose lg:prose-xl mx-auto max-w-3xl px-4 sm:px-6 lg:px-8">
+      <div className="prose lg:prose-xl mx-auto max-w-3xl px-4 sm:px-6 lg:px-8 max-sm:[&_table]:block max-sm:[&_table]:overflow-x-auto">
         <h2>The short version</h2>
         <p>
           We know dating data is personal. Here&apos;s what you need to know
@@ -44,8 +44,8 @@ export default function PrivacyPage() {
             comparisons
           </li>
           <li>
-            We never sell your personal data. We license only anonymized,
-            aggregated research datasets
+            We never sell your personal data. We license anonymized datasets,
+            including for training AI models
           </li>
           <li>
             Our data extraction code is{" "}
@@ -267,9 +267,9 @@ export default function PrivacyPage() {
         </p>
         <p>
           Withdrawing consent doesn&apos;t affect anything we did before you
-          withdrew it. And data that&apos;s already been anonymized into
-          aggregate research can&apos;t be deleted because it&apos;s no longer
-          linked to you in any way.
+          withdrew it. And data that&apos;s already been anonymized into a
+          dataset can&apos;t be deleted because it&apos;s no longer linked to
+          you.
         </p>
 
         <h2>4. How do we use your information?</h2>
@@ -312,7 +312,7 @@ export default function PrivacyPage() {
               <td>Contract performance (Art. 6(1)(b))</td>
             </tr>
             <tr>
-              <td>Create anonymized research datasets</td>
+              <td>Create anonymized datasets for research and AI training</td>
               <td>Legitimate interest (Art. 6(1)(f))</td>
             </tr>
             <tr>
@@ -357,7 +357,7 @@ export default function PrivacyPage() {
           Every profile that meets the published activity thresholds is included
           automatically under a stable pseudonym that links its results across
           seasons. This public leaderboard is separate from your private
-          insights and from the anonymized research datasets described below.
+          insights and from the anonymized datasets described below.
         </p>
         <p>A public SwipeRank row may contain only:</p>
         <ul>
@@ -408,23 +408,23 @@ export default function PrivacyPage() {
           delete the relevant profile or account, we remove it from the live
           leaderboard after the next cache refresh, but cannot retract copies or
           caches already made by third parties. Deletion does not identify or
-          remove genuinely anonymized aggregate research or editorial statistics
-          described in the next section.
+          remove anonymized datasets or published statistics described in the
+          next section.
         </p>
 
         <h2>5. How does anonymization work?</h2>
 
         <h3>Why we anonymize data</h3>
         <p>
-          SwipeStats runs a research data business. We create anonymized
-          datasets used by academic researchers, universities, journalists,
-          content creators, and commercial research partners. Any upload can be
-          part of them, whenever you made it. Some datasets are statistics
-          across many people. Others have one record per person, with profile
-          details, daily activity, calculated statistics, and the messages you
-          sent. Profile details include your age, gender, sexual orientation,
-          city, interests, job title, and education level when your export has
-          them.
+          SwipeStats runs a data business. We create anonymized datasets used by
+          academic researchers, universities, journalists, content creators, and
+          companies. Buyers can use them for research, in commercial products,
+          and to train and evaluate AI models. Any upload can be part of them,
+          whenever you made it. Some datasets are statistics across many people.
+          Others have one record per person, with profile details, daily
+          activity, calculated statistics, and the messages you sent. Profile
+          details include your age, gender, sexual orientation, city, interests,
+          job title, and education level when your export has them.
         </p>
 
         <h3>What &quot;anonymized&quot; actually means</h3>
@@ -463,16 +463,16 @@ export default function PrivacyPage() {
           <li>It&apos;s no longer &quot;personal data&quot; under the law</li>
           <li>It can be kept indefinitely</li>
           <li>
-            Copies we&apos;ve already delivered or published can&apos;t be
-            recalled
+            Copies we&apos;ve already delivered or published, and AI models
+            already trained on them, can&apos;t be recalled
           </li>
           <li>You won&apos;t receive compensation for its use</li>
         </ul>
 
-        <h3>Can I opt out of the research data?</h3>
+        <h3>Can I opt out of the datasets?</h3>
         <p>
           Yes. You can opt out of having your data included in <em>future</em>{" "}
-          anonymized research datasets by emailing{" "}
+          anonymized datasets, for research and AI training alike, by emailing{" "}
           <SmartLink href="mailto:privacy@swipestats.io">
             privacy@swipestats.io
           </SmartLink>
@@ -523,9 +523,9 @@ export default function PrivacyPage() {
               <td>EU data residency, DPA</td>
             </tr>
             <tr>
-              <td>Research partners</td>
+              <td>Dataset buyers</td>
               <td>Anonymized data only</td>
-              <td>Research datasets</td>
+              <td>Research, commercial use and AI training</td>
               <td>Robust anonymization per Section 5</td>
             </tr>
           </tbody>
@@ -544,8 +544,8 @@ export default function PrivacyPage() {
         <h3>Do you sell my personal data?</h3>
         <p>
           <strong>No.</strong> We do not sell your personal data as defined by
-          GDPR, CCPA, or any similar law. The anonymized datasets we license to
-          researchers are not personal data.
+          GDPR, CCPA, or any similar law. The anonymized datasets we license are
+          not personal data.
         </p>
 
         <h3>When might you disclose my information?</h3>
@@ -637,7 +637,7 @@ export default function PrivacyPage() {
               </td>
             </tr>
             <tr>
-              <td>Anonymized research data</td>
+              <td>Anonymized datasets</td>
               <td>Indefinitely (no longer personal data)</td>
             </tr>
             <tr>

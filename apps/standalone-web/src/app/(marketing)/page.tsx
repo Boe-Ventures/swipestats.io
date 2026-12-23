@@ -175,8 +175,8 @@ const steps = [
     body: "Ask Tinder or Hinge for your export. It arrives by email in a day or two.",
   },
   {
-    title: "Upload anonymously",
-    body: "Name, email and phone are removed in your browser. We only ever see a hashed ID.",
+    title: "Upload the file",
+    body: "Drop it in as it is. You don't need an account.",
   },
   {
     title: "See your insights",
@@ -192,15 +192,9 @@ function HowItWorks() {
   return (
     <section id="how-it-works" className="ss-ink dark py-28 max-[720px]:py-16">
       <div className="ss-wrap flex flex-col gap-14">
-        <div className="flex flex-wrap items-end justify-between gap-x-16 gap-y-6">
-          <div className="flex max-w-[720px] flex-col gap-5">
-            <p className="ss-label ss-label-rose">How it works</p>
-            <h2 className="ss-title">Four steps. Your name stays out of it.</h2>
-          </div>
-          <p className="ss-body max-w-[400px]">
-            Your file never reaches a server with your name on it. Identifiers
-            are stripped in your browser before anything is uploaded.
-          </p>
+        <div className="flex max-w-[720px] flex-col gap-5">
+          <p className="ss-label ss-label-rose">How it works</p>
+          <h2 className="ss-title">Four steps. Your name stays out of it.</h2>
         </div>
         <div className="ss-cells grid-cols-1 sm:grid-cols-2 lg:grid-cols-4">
           {steps.map((step, i) => (
@@ -336,11 +330,11 @@ function Pricing() {
 const faqs = [
   {
     q: "Is my data actually anonymous?",
-    a: "Yes. Your name, email, phone and username are stripped in your browser before anything is uploaded. Your profile is linked to a hashed anonymous ID, never your real identity. We're open source, so you can check for yourself.",
+    a: "Yes. Your name, email, phone and username are stripped in your browser before anything is uploaded. Your profile gets a hashed ID instead. The code is open source, so you can check.",
   },
   {
     q: "What kind of insights can I gain?",
-    a: "Your swipe patterns, match rates, response times, ghosting, and how you compare to thousands of others across your whole dating history. Real behavior, not self-reported guesses.",
+    a: "Your swipe patterns, match rates, response times, ghosting, and how you compare to thousands of others across your whole dating history.",
   },
   {
     q: "How do I get my data from Tinder, Hinge or Raya?",

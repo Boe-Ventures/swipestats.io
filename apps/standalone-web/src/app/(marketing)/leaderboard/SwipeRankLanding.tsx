@@ -147,10 +147,7 @@ const FAQ = [
     q: "What's on the public board?",
     a: "Rank, age, city, who you're into, match rate, and match and right swipe counts. Photos only if you share them, with every face blurred. No names, no messages.",
   },
-  {
-    q: "Why do some rates pass 100%?",
-    a: "Tinder records a match in the season it happens. A match from a swipe last month still counts this month.",
-  },
+
   {
     q: "Does it cost anything?",
     a: "Your own rank and the top of the board are free. Sign in to see the full board, your peers and your history.",
