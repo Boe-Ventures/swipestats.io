@@ -6,7 +6,6 @@ import { usePathname } from "next/navigation";
 
 import { InsightsPageHeader } from "@/app/app/insights/_shared/InsightsPageHeader";
 import { cn } from "@/components/ui/lib/utils";
-import { tabsListVariants } from "@/components/ui/tabs";
 
 import { useTinderProfile } from "../TinderProfileProvider";
 
@@ -27,9 +26,9 @@ export function TinderPageHeader({ actions }: { actions?: React.ReactNode }) {
         actions={actions}
       />
       {isOwner && (
-        <nav aria-label="Tinder" className={tabsListVariants()}>
+        <nav aria-label="Tinder" className="flex gap-6 border-b">
           {[
-            { label: "Insights", href: home },
+            { label: "Overview", href: home },
             { label: "Messages", href: `${home}/messages` },
           ].map(({ label, href }) => {
             const active = pathname === href;
@@ -39,10 +38,10 @@ export function TinderPageHeader({ actions }: { actions?: React.ReactNode }) {
                 href={href}
                 aria-current={active ? "page" : undefined}
                 className={cn(
-                  "rounded-control focus-visible:ring-ring/50 inline-flex h-full items-center border border-transparent px-4 text-sm font-medium outline-none focus-visible:ring-[3px]",
+                  "focus-visible:ring-ring/50 -mb-px border-b-2 px-0.5 py-3 text-sm font-medium transition-colors outline-none focus-visible:ring-[3px]",
                   active
-                    ? "bg-background text-foreground dark:border-input dark:bg-input/30 shadow-sm"
-                    : "hover:text-foreground",
+                    ? "border-primary text-foreground"
+                    : "text-muted-foreground hover:text-foreground border-transparent",
                 )}
               >
                 {label}
