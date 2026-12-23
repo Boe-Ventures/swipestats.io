@@ -8,12 +8,7 @@ import { ProfileOverview } from "@/app/app/insights/tinder/[tinderId]/_component
 import { MessagesMetaCard } from "@/app/app/insights/tinder/[tinderId]/_components/MessagesMetaCard";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
-import type {
-  Event,
-  ProfileMeta,
-  TinderProfile,
-  TinderUsage,
-} from "@/server/db/schema";
+import { fromDemoJson, type DemoData, type DemoJson } from "@/lib/demo-profile";
 
 /**
  * Loading skeleton that matches the showcase layout
@@ -64,80 +59,6 @@ function ShowcaseSkeleton() {
       </div>
     </div>
   );
-}
-
-type ShowcaseTinderProfile = TinderProfile & {
-  usage: TinderUsage[];
-  profileMeta: ProfileMeta[];
-};
-
-type DemoData = {
-  profile: ShowcaseTinderProfile;
-  events: Event[];
-};
-
-/** A Drizzle row after JSON.stringify: its Date columns are ISO strings. */
-type Jsonified<T> = {
-  [K in keyof T]: T[K] extends Date
-    ? string
-    : T[K] extends Date | null
-      ? string | null
-      : T[K];
-};
-
-type DemoJson = {
-  profile: Jsonified<TinderProfile> & {
-    usage: Jsonified<TinderUsage>[];
-    profileMeta: Jsonified<ProfileMeta>[];
-  };
-  events: Jsonified<Event>[];
-};
-
-const toDate = (value: string) => new Date(value);
-const toDateOrNull = (value: string | null) =>
-  value === null ? null : new Date(value);
-
-/** Turns the JSON demo file back into typed rows (every Date column). */
-function reviveDemoData({ profile, events }: DemoJson): DemoData {
-  return {
-    profile: {
-      ...profile,
-      createDate: toDate(profile.createDate),
-      birthDate: toDate(profile.birthDate),
-      createdAt: toDate(profile.createdAt),
-      updatedAt: toDate(profile.updatedAt),
-      firstDayOnApp: toDate(profile.firstDayOnApp),
-      lastDayOnApp: toDate(profile.lastDayOnApp),
-      activeTime: toDateOrNull(profile.activeTime),
-      llmAnalyzedAt: toDateOrNull(profile.llmAnalyzedAt),
-      usage: profile.usage.map((u) => ({
-        ...u,
-        dateStamp: toDate(u.dateStamp),
-      })),
-      profileMeta: profile.profileMeta.map((m) => ({
-        ...m,
-        computedAt: toDate(m.computedAt),
-        from: toDate(m.from),
-        to: toDate(m.to),
-        // The demo export ships no message text, so it has no
-        // real-conversation estimate.
-        realConversationsStatus: null,
-        realConversationsCount: null,
-        realConversationsUnclearCount: null,
-        realConversationsAttempts: 0,
-        realConversationsClaimedAt: null,
-        realConversationsVersion: null,
-        realConversationsComputedAt: null,
-      })),
-    },
-    events: events.map((e) => ({
-      ...e,
-      startDate: toDate(e.startDate),
-      endDate: toDateOrNull(e.endDate),
-      createdAt: toDate(e.createdAt),
-      updatedAt: toDate(e.updatedAt),
-    })),
-  };
 }
 
 /**
@@ -196,11 +117,11 @@ export function useDemoProfile() {
       .then(async (res) => {
         if (!res.ok) throw new Error("Failed to load demo data");
         // Trust boundary: a first-party static asset written by
-        // src/scripts/demo/export-demo-profile.ts with JSON.stringify.
+        // src/scripts/demo/export-demo-profile.ts from toDemoJson.
         // oxlint-disable-next-line typescript/no-unsafe-type-assertion
         return (await res.json()) as DemoJson;
       })
-      .then((data) => setDemoData(reviveDemoData(data)))
+      .then((data) => setDemoData(fromDemoJson(data)))
       .catch((error) => {
         console.error("Failed to load demo data:", error);
       });

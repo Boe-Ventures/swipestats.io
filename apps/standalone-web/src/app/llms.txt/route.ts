@@ -32,7 +32,7 @@ const DATASET_LINKS: [string, string, string?][] = [
   [
     "Demo profile (JSON)",
     "/demo-profile.json",
-    "Single anonymized profile in the format SwipeStats uses internally.",
+    "One Tinder profile: daily activity, totals and life events, with no name, birth date, location, work or school.",
   ],
   [
     "Dataset README",

@@ -39,7 +39,7 @@ outgoing messages and review the finished artifact before sharing it.
 Message review covers the outgoing message field only. Review other fields,
 including bios, separately.
 
-The public sample uses a private record ID and leaves out the same fields as purchased files. Its generator uses the same purchased-file profile exclusions. The separate marketing showcase at `/demo-profile.json` is outside the purchased export path.
+The public sample uses a private record ID and leaves out the same fields as purchased files. Its generator uses the same purchased-file profile exclusions. The separate marketing showcase at `/demo-profile.json` is outside the purchased export path. It holds only the fields listed in `src/lib/demo-profile.ts`.
 
 ## Academic database procedure
 
