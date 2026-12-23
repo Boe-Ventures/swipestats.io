@@ -56,6 +56,7 @@ export function RayaFileStep({
         <DropZone
           label="Raya export file"
           title="Drop the Raya zip"
+          hint="With user, matches, messages and social_likes_dislikes.json"
           button={phase === "error" ? "Choose another file" : "Choose file"}
           accept={ACCEPT}
           onFiles={([picked]) => picked && onFile(picked)}

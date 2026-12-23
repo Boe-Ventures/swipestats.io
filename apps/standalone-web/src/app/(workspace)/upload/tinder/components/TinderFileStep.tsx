@@ -47,7 +47,7 @@ export function TinderFileStep({
                     : "ok"
               }
             >
-              Removing your name, email, phone and location
+              Removing your name, email, phone and exact location
             </Tick>
             <Tick state={checking ? "run" : "wait"}>
               Checking whether this Tinder account is already on SwipeStats

@@ -14,6 +14,43 @@ interface HowTo {
   note?: ReactNode;
 }
 
+/**
+ * What the extractors in lib/upload take out in the browser, and what they
+ * send. Keep these in step with that code.
+ */
+const PRIVACY: Partial<Record<UploadApp, { removed: string; sent: string }>> = {
+  tinder: {
+    removed: "Name, email, phone number and exact location",
+    sent: "Activity, profile, messages, and photos if you share them",
+  },
+  hinge: {
+    removed: "Name, email, phone number, IP addresses and exact location",
+    sent: "Activity, profile, messages, and photos if you share them",
+  },
+  raya: {
+    removed: "Name, email, contacts, exact location and message text",
+    sent: "Daily activity counts, profile, and photos if you share them",
+  },
+};
+
+function PrivacyFacts({ app }: { app: UploadApp }) {
+  const facts = PRIVACY[app];
+  if (!facts) return null;
+  return (
+    <dl className="flex flex-col gap-2 text-[13px] leading-[18px]">
+      {[
+        ["Removed in your browser", facts.removed],
+        ["Uploaded", facts.sent],
+      ].map(([label, value]) => (
+        <div key={label}>
+          <dt className="text-foreground font-semibold">{label}</dt>
+          <dd className="text-muted-foreground">{value}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
 const EMAIL_STEPS = [
   { title: "Wait for the email", detail: "24 to 48 hours" },
   { title: "Download the zip", detail: "From the link in the email" },
@@ -187,6 +224,7 @@ export function FileCard({
           {aside}
         </div>
         {children}
+        <PrivacyFacts app={app} />
       </section>
     </div>
   );

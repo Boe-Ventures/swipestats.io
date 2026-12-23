@@ -102,7 +102,7 @@ const CELLS = [
   { k: "Your rank", v: "#96", d: "of 486 · Top 20%" },
   { k: "Match rate", v: "21.4%", d: "412 m / 1,925 rs", rose: true },
   { k: "Among your peers", v: "#58", d: "of 312 · men into women" },
-  { k: "Since October", v: "+8", d: "places · was #104 of 471" },
+  { k: "Since October", v: "+2", d: "points · was #104 of 471" },
 ];
 
 /** Top share by month for the demo profile, oldest first. */
@@ -123,7 +123,7 @@ const STEPS = [
   {
     n: "1",
     title: "Upload your Tinder export",
-    body: "Request it from Tinder, then drop the file here. Your name and messages are removed in your browser before anything uploads.",
+    body: "Request it from Tinder, then drop the file here. Your name, email and phone number are removed in your browser before anything uploads.",
   },
   {
     n: "m ÷ rs",
