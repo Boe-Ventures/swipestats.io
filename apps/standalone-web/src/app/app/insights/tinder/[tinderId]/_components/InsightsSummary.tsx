@@ -57,7 +57,7 @@ export function InsightsSummary({
     <div className={compact ? "flex flex-col gap-4" : "flex flex-col gap-7"}>
       {compact ? (
         <div className="flex flex-col gap-1">
-          <p className="ss-label text-[10px]">Dashboard · demo profile</p>
+          <p className="ss-label text-[10px]">Tinder insights · demo profile</p>
           <p className="text-xl font-bold tracking-tight">
             {n(meta.matchesTotal)} matches from {n(meta.swipeLikesTotal)} right
             swipes

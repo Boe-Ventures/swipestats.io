@@ -18,6 +18,9 @@ import {
 } from "@/app/app/insights/tinder/[tinderId]/_components/InsightsSummary";
 import { ProfileOverview } from "@/app/app/insights/tinder/[tinderId]/_components/ProfileOverview";
 
+/** The app page this window shows. */
+const TINDER_PATH = "/app/insights/tinder";
+
 /** The founder's own photos, faces blurred with the same service real uploads use. */
 const DEMO_PHOTOS = [
   "/demo/profile-photo-3.jpg",
@@ -78,11 +81,11 @@ function DemoSidebar({
           <SidebarContent className="px-1">
             <AppNavMenu
               groups={appNavGroups({
-                tinder: { href: "#", matches },
+                tinder: { href: TINDER_PATH, matches },
                 hinge: undefined,
                 raya: undefined,
               })}
-              pathname="/app/dashboard"
+              pathname={TINDER_PATH}
               inert
             />
           </SidebarContent>
@@ -93,7 +96,7 @@ function DemoSidebar({
 }
 
 /**
- * The home hero's live demo: the real dashboard components in a browser
+ * The home hero's live demo: the real Tinder insights components in a browser
  * window, filled from the demo profile, its photos in the profile card.
  */
 export function HeroDashboard() {
@@ -113,7 +116,7 @@ export function HeroDashboard() {
             <i className="size-2.5 rounded-full bg-[#28c840]" />
           </span>
           <span className="ss-mono text-muted-foreground flex-1 text-center text-xs">
-            swipestats.io/dashboard
+            swipestats.io{TINDER_PATH}
           </span>
           <span className="w-12" />
         </div>
