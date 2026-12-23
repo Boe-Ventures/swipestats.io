@@ -80,6 +80,7 @@ export default function SharedComparisonPage() {
       shareKey={shareKey}
       comparisonId={comparison.id}
       who={comparison.profileName || "Your friend"}
+      age={comparison.age}
       versions={buildVersions(comparison)}
       commentPanel={<FeedbackPanel comparison={comparison} />}
     />
@@ -90,12 +91,14 @@ function FriendFlow({
   shareKey,
   comparisonId,
   who,
+  age,
   versions,
   commentPanel,
 }: {
   shareKey: string;
   comparisonId: string;
   who: string;
+  age: number | null;
   versions: ShareVersion[];
   commentPanel: React.ReactNode;
 }) {
@@ -253,7 +256,9 @@ function FriendFlow({
       {screen.name === "land" ? (
         <Landing
           versions={versions}
+          shareKey={shareKey}
           who={who}
+          age={age}
           ratedCount={ratedCount}
           totalPhotos={unique.length}
           onStart={start}

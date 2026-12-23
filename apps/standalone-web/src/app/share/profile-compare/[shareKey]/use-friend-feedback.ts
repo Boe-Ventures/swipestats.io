@@ -33,6 +33,7 @@ export interface ShareVersion {
   name: string;
   config: ProviderConfig;
   photos: SharePhoto[];
+  column: Comparison["columns"][number];
 }
 
 /** The versions a friend can see, with each library photo marked new once. */
@@ -61,6 +62,7 @@ export function buildVersions(comparison: Comparison): ShareVersion[] {
         name: column.title || config.name,
         config,
         photos,
+        column,
       };
     })
     .filter((version) => version.photos.length > 0);

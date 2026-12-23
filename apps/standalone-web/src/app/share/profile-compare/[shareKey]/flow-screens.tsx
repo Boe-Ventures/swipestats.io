@@ -26,13 +26,16 @@ import {
   VersionProgress,
   suggestionLabel,
 } from "./rate-stage";
+import { FullProfileDialog } from "./full-profile-dialog";
 import type { SharePhoto, ShareVersion, Verdict } from "./use-friend-feedback";
 
 // ---- Landing -------------------------------------------------------------
 
 export function Landing({
   versions,
+  shareKey,
   who,
+  age,
   ratedCount,
   totalPhotos,
   onStart,
@@ -41,7 +44,9 @@ export function Landing({
   onBuild,
 }: {
   versions: ShareVersion[];
+  shareKey: string;
   who: string;
+  age: number | null;
   ratedCount: number;
   totalPhotos: number;
   onStart: () => void;
@@ -49,6 +54,7 @@ export function Landing({
   onCommentAll: () => void;
   onBuild: () => void;
 }) {
+  const [profile, setProfile] = useState<ShareVersion | null>(null);
   const allRated = totalPhotos > 0 && ratedCount >= totalPhotos;
   const start = allRated ? (
     <Button size="lg" onClick={onBuild}>
@@ -66,6 +72,12 @@ export function Landing({
       <MessageCircle className="size-4" />
       Comment on everything
     </Button>
+  );
+
+  const build = (
+    <ButtonLink size="lg" variant="outline" href={`/share/create/${shareKey}`}>
+      Build a profile
+    </ButtonLink>
   );
 
   return (
@@ -93,6 +105,7 @@ export function Landing({
             </p>
           </div>
           <div className="hidden shrink-0 gap-2 lg:flex">
+            {build}
             {commentAll}
             {start}
           </div>
@@ -101,42 +114,62 @@ export function Landing({
 
       <div className="mt-5 flex snap-x snap-mandatory scroll-px-[18px] gap-3 overflow-x-auto px-[18px] pb-2 sm:scroll-px-6 sm:px-6 lg:mt-7 lg:scroll-px-10 lg:gap-6 lg:px-10">
         {versions.map((version, i) => (
-          <button
+          <div
             key={version.id}
-            type="button"
-            onClick={() => onOpenVersion(i)}
-            className="w-[min(64vw,250px)] shrink-0 snap-start text-left lg:w-[clamp(260px,calc((100dvh-330px)*0.667),400px)]"
+            className="flex w-[min(64vw,250px)] shrink-0 snap-start flex-col gap-2.5 lg:w-[clamp(260px,calc((100dvh-380px)*0.667),400px)]"
           >
-            <div className="relative aspect-[2/3] overflow-hidden rounded-[20px] bg-black/5">
-              <PhotoImage photo={version.photos[0]!} />
-              <StoryBars count={version.photos.length} current={0} />
-              <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/70 to-transparent px-4 pt-14 pb-3.5 text-lg font-bold text-white">
-                {who}
+            <button
+              type="button"
+              onClick={() => onOpenVersion(i)}
+              className="w-full text-left"
+            >
+              <div className="relative aspect-[2/3] overflow-hidden rounded-[20px] bg-black/5">
+                <PhotoImage photo={version.photos[0]!} />
+                <StoryBars count={version.photos.length} current={0} />
+                <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/70 to-transparent px-4 pt-14 pb-3.5 text-lg font-bold text-white">
+                  {who}
+                </div>
               </div>
-            </div>
-            <div className="mt-2.5 flex items-center justify-between gap-2">
-              <span className="text-foreground flex min-w-0 items-center gap-2 text-[14px] font-semibold">
-                <ProviderIconChip
-                  config={version.config}
-                  className="size-[22px] rounded-md"
-                />
-                <span className="truncate">{version.name}</span>
-              </span>
-              <span className="text-muted-foreground shrink-0 font-mono text-[11px]">
-                {version.photos.length} photos
-              </span>
-            </div>
-          </button>
+              <div className="mt-2.5 flex items-center justify-between gap-2">
+                <span className="text-foreground flex min-w-0 items-center gap-2 text-[14px] font-semibold">
+                  <ProviderIconChip
+                    config={version.config}
+                    className="size-[22px] rounded-md"
+                  />
+                  <span className="truncate">{version.name}</span>
+                </span>
+                <span className="text-muted-foreground shrink-0 font-mono text-[11px]">
+                  {version.photos.length} photos
+                </span>
+              </div>
+            </button>
+            <Button
+              variant="outline"
+              size="sm"
+              className="w-full"
+              onClick={() => setProfile(version)}
+            >
+              See full profile
+            </Button>
+          </div>
         ))}
       </div>
 
       <div className="flex flex-col gap-2.5 px-[18px] pt-5 sm:px-6 lg:hidden">
         {start}
         {commentAll}
+        {build}
         <p className="text-muted-foreground pt-2 text-center text-[12.5px]">
           One tap per photo. Comments and edits are optional.
         </p>
       </div>
+
+      <FullProfileDialog
+        version={profile}
+        who={who}
+        age={age}
+        onClose={() => setProfile(null)}
+      />
     </main>
   );
 }
