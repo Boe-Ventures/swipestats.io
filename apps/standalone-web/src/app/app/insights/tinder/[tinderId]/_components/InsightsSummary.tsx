@@ -1,10 +1,7 @@
 "use client";
 
-import { differenceInYears, format } from "date-fns";
-
-import { InsightsPageHeader } from "@/app/app/insights/_shared/InsightsPageHeader";
-
 import { useTinderProfile } from "../TinderProfileProvider";
+import { TinderPageHeader } from "./TinderPageHeader";
 
 const n = (v: number) => v.toLocaleString("en-US");
 const pct = (v: number) => `${(v * 100).toFixed(1)}%`;
@@ -18,7 +15,7 @@ export function InsightsSummary({
   /** Smaller, non-heading version for the marketing demo window. */
   compact?: boolean;
 }) {
-  const { meta, profile } = useTinderProfile();
+  const { meta } = useTinderProfile();
   if (!meta) return null;
 
   const swipes = meta.swipeLikesTotal + meta.swipePassesTotal;
@@ -26,8 +23,6 @@ export function InsightsSummary({
     meta.matchesTotal > 0
       ? meta.conversationsWithMessages / meta.matchesTotal
       : 0;
-  const years = differenceInYears(profile.lastDayOnApp, profile.firstDayOnApp);
-  const period = `${format(profile.firstDayOnApp, "MMM yyyy")} to ${format(profile.lastDayOnApp, "MMM yyyy")}${years > 0 ? ` · ${years} ${years === 1 ? "year" : "years"}` : ""}`;
 
   const cells = [
     {
@@ -64,12 +59,7 @@ export function InsightsSummary({
           </p>
         </div>
       ) : (
-        <InsightsPageHeader
-          app="Tinder"
-          logo="tinder"
-          period={period}
-          actions={actions}
-        />
+        <TinderPageHeader actions={actions} />
       )}
       <div
         className={`ss-cells grid-cols-2 ${compact ? "@xl/demo:grid-cols-4" : "lg:grid-cols-4"}`}
