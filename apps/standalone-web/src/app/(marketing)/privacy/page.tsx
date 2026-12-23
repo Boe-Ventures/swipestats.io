@@ -422,9 +422,9 @@ export default function PrivacyPage() {
           part of them, whenever you made it. Some datasets are statistics
           across many people. Others have one record per person, with profile
           details, daily activity, calculated statistics, and the messages you
-          sent. Profile details include your birth date, gender, sexual
-          orientation, city, interests, job, employer, and school when your
-          export has them.
+          sent. Profile details include your age, gender, sexual orientation,
+          city, interests, job title, and education level when your export has
+          them.
         </p>
 
         <h3>What &quot;anonymized&quot; actually means</h3>
@@ -435,8 +435,8 @@ export default function PrivacyPage() {
             contact info, exact locations
           </li>
           <li>
-            <strong>Photos and account links removed:</strong> Your photos, your
-            original bio, and your SwipeStats account are left out
+            <strong>Identifying details removed:</strong> Your photos, bio,
+            birth date, employer, school, and SwipeStats account are left out
           </li>
           <li>
             <strong>Your messages redacted:</strong> Names, phone numbers,

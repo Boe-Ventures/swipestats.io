@@ -13,7 +13,7 @@ Purchased files use selected research tables and a short set of profile-field ex
 
 ## Data contract
 
-Paid and manual research selection excludes synthetic profiles (`computed = true`). The public sample deliberately selects named demo profiles. Regular exports query Tinder profiles, aggregate metrics, daily usage and match counts. They do not query account, session, verification or payment tables. Research fields include birth date, interests, geography, job, employer and education. The profile excludes `userId`, `computed`, `llmAnalyzedAt`, `bio` and `bioOriginal`. Files generated before December 2026 included `bio`. Version and database creation/update timestamps are included; these timestamps describe the SwipeStats record, not Tinder account creation. Original bio text remains available to the separate manual redaction workflow. Joined metrics and usage must belong to the selected Tinder profile.
+Paid and manual research selection excludes synthetic profiles (`computed = true`). The public sample deliberately selects named demo profiles. Regular exports query Tinder profiles, aggregate metrics, daily usage and match counts. They do not query account, session, verification or payment tables. Research fields include age, interests, geography, job title and education level. The profile excludes `userId`, `computed`, `llmAnalyzedAt`, `bio`, `bioOriginal`, `birthDate`, employer, school and the raw job and school lists. Files generated before December 2026 included the bio, birth date, employer and school fields. Version and database creation/update timestamps are included; these timestamps describe the SwipeStats record, not Tinder account creation. Original bio text remains available to the separate manual redaction workflow. Joined metrics and usage must belong to the selected Tinder profile.
 
 Existing purchased artifacts are immutable in content: changing storage must preserve their bytes, cohort, IDs and dates. Regular files contain message counts. Message-level academic deliveries follow the agreed field manifest. Field selection alone does not establish that text has been redacted or that a dataset is anonymous.
 
@@ -39,7 +39,7 @@ outgoing messages and review the finished artifact before sharing it.
 Message review covers the outgoing message field only. Review other fields,
 including bios, separately.
 
-The public sample keeps its existing content and IDs. Its generator uses the same purchased-file profile exclusions. The separate marketing showcase at `/demo-profile.json` is outside the purchased export path.
+The public sample keeps its existing IDs, and leaves out the same fields as purchased files. Its generator uses the same purchased-file profile exclusions. The separate marketing showcase at `/demo-profile.json` is outside the purchased export path.
 
 ## Academic database procedure
 

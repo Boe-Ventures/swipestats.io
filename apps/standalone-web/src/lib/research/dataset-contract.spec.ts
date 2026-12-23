@@ -5,6 +5,13 @@ test("research columns flow through while established internal fields stay exclu
   const profile = {
     tinderId: "stable-id",
     bio: "internal",
+    birthDate: "internal",
+    company: "internal",
+    school: "internal",
+    college: ["internal"],
+    jobsRaw: [{ company: { name: "internal" } }],
+    schoolsRaw: [{ name: "internal" }],
+    jobTitle: "Engineer",
     interests: ["music"],
     userId: "account-secret",
     computed: true,
@@ -37,6 +44,7 @@ test("research columns flow through while established internal fields stay exclu
   expect(result.profile).toEqual({
     tinderId: "stable-id",
     interests: ["music"],
+    jobTitle: "Engineer",
     futureResearchMetric: 42,
     createdAt: "2026-01-01",
     updatedAt: "2026-01-02",

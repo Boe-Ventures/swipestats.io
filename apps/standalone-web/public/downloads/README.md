@@ -14,7 +14,7 @@ JSONL (JSON Lines) - one JSON object per line.
 
 ## What's Included Per Profile
 
-- **Profile Data**: Age, gender, location, bio, interests, education, preferences
+- **Profile Data**: Age, gender, location, interests, education level, preferences
 - **Aggregated Stats**: Total swipes, matches, messages, conversion rates
 - **Full Daily Activity**: Complete app usage history (swipes, matches, messages per day)
 - **Match Count**: Total number of matches

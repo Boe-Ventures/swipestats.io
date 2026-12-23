@@ -182,7 +182,7 @@ const valueProps = [
   },
   {
     title: "Anonymized and consent-based",
-    body: "Profiles are voluntarily uploaded by their owners. Exports omit account links, original bios and photos. Message text is redacted and available on request.",
+    body: "Profiles are voluntarily uploaded by their owners. Exports omit account links, bios, photos, birth dates, employers and schools. Message text is redacted and available on request.",
   },
   {
     title: "Rich, computed data model",
@@ -396,7 +396,7 @@ function UseCases() {
 const faqs = [
   {
     q: "Where does the data come from?",
-    a: "Users voluntarily upload their Tinder exports. Purchased research downloads include profile fields, calculated statistics, daily usage and match counts. Redacted messages are available on request. Account links, original bios and photos are excluded.",
+    a: "Users voluntarily upload their Tinder exports. Purchased research downloads include profile fields, calculated statistics, daily usage and match counts. Redacted messages are available on request. Account links, bios, photos, birth dates, employers and schools are excluded.",
   },
   {
     q: "What format is the data in?",

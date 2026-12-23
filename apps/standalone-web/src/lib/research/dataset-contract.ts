@@ -31,6 +31,16 @@ export function serializeResearchProfile(input: {
     // `bio` is the uploader's own text, decoded. Both copies stay out.
     bio: _bio,
     bioOriginal: _bioOriginal,
+    // Together with city these could identify someone. Age, job title and
+    // education level stay. The raw job and school lists repeat the names.
+    birthDate: _birthDate,
+    company: _company,
+    companyDisplayed: _companyDisplayed,
+    school: _school,
+    schoolDisplayed: _schoolDisplayed,
+    college: _college,
+    jobsRaw: _jobsRaw,
+    schoolsRaw: _schoolsRaw,
     ...profile
   } = input.profile;
   return {

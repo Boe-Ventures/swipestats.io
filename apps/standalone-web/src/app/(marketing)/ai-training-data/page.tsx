@@ -92,7 +92,7 @@ function HeroRecordCard() {
         {": { "}
         <K>ageAtUpload</K>: <V>27</V>, <K>city</K>: <V>&quot;Oslo&quot;</V>
         {", "}
-        <C>{"/* +35 */"}</C>
+        <C>{"/* +26 */"}</C>
         {" },\n  "}
         <K>meta</K>
         {": { "}
@@ -261,7 +261,7 @@ const layers = [
   {
     key: "profile",
     fields:
-      "Age, gender, location, interests, education, job and the age and gender filters they searched with.",
+      "Age, gender, location, interests, education level, job title and the age and gender filters they searched with.",
   },
   {
     key: "meta",
@@ -324,7 +324,7 @@ function Record() {
 const safeguards = [
   "Every record starts as an official data export the person requested and uploaded",
   "Platform and account IDs are replaced with hashed ones",
-  "Message text is on request and redacted before delivery; photos, account links and original bios are left out",
+  "Message text is on request and redacted before delivery; photos, account links, bios, birth dates, employers and schools are left out",
   "The license says which models you may train, how long you keep the data and who else may see it",
 ];
 
@@ -422,7 +422,7 @@ const faqs = [
   },
   {
     q: "What personal information is left out?",
-    a: "Photos, account links and original bios are excluded, and platform and account IDs are replaced with hashed ones.",
+    a: "Photos, account links, bios, birth dates, employers and schools are excluded, and platform and account IDs are replaced with hashed ones.",
   },
   {
     q: "Can we ask for a particular group or language?",
