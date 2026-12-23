@@ -82,9 +82,7 @@ export function HingeInsightsSummary({
             >
               {c.value}
             </p>
-            <p className="ss-mono text-muted-foreground truncate text-xs">
-              {c.note}
-            </p>
+            <p className="ss-mono text-muted-foreground text-xs">{c.note}</p>
           </div>
         ))}
       </div>

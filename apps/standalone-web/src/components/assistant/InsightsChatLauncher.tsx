@@ -5,7 +5,13 @@ import { cn } from "@/components/ui/lib/utils";
 import { SwipeStatsMark } from "@/components/ui/SwipeStatsMark";
 import { SWIPESTATS_MARK_RED } from "@/lib/brand";
 
-export function InsightsChatLauncher({ open }: { open: boolean }) {
+export function InsightsChatLauncher({
+  open,
+  className,
+}: {
+  open: boolean;
+  className?: string;
+}) {
   return (
     <Dialog.Trigger
       aria-label="Open SwipeStats assistant"
@@ -13,6 +19,7 @@ export function InsightsChatLauncher({ open }: { open: boolean }) {
       className={cn(
         "group fixed right-4 bottom-[max(16px,env(safe-area-inset-bottom))] z-40 flex size-14 cursor-pointer items-center justify-center rounded-full text-white shadow-[0_3px_5px_-1px_rgb(0_0_0/20%),0_6px_10px_rgb(0_0_0/14%)] transition-shadow hover:shadow-[0_5px_8px_-1px_rgb(0_0_0/22%),0_8px_16px_rgb(0_0_0/16%)] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-rose-500 motion-reduce:transition-none sm:right-6 sm:bottom-6",
         open && "pointer-events-none invisible",
+        className,
       )}
     >
       <span

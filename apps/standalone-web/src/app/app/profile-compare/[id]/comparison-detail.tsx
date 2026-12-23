@@ -383,7 +383,7 @@ export function ComparisonDetail({ comparison }: ComparisonDetailProps) {
             Profile Compare
           </p>
           <h1 className="text-[34px] leading-[40px] font-bold tracking-[-0.03em]">
-            Your profiles
+            {comparison.name || "Your profiles"}
           </h1>
           <div className="text-muted-foreground flex flex-wrap items-center gap-1.5 font-mono text-[13px]">
             {details.length > 0 && <span>{details.join(" · ")}</span>}
@@ -398,7 +398,7 @@ export function ComparisonDetail({ comparison }: ComparisonDetailProps) {
             </Button>
           </div>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex max-w-full flex-wrap items-center gap-2">
           <Tabs
             value={view}
             onValueChange={(v) =>
@@ -518,12 +518,12 @@ export function ComparisonDetail({ comparison }: ComparisonDetailProps) {
       >
         {firstColumn ? (
           <Tabs defaultValue={firstColumn.id}>
-            <TabsList className="w-full">
+            <TabsList className="w-full justify-start overflow-x-auto [scrollbar-width:none]">
               {comparison.columns.map((column) => (
                 <TabsTrigger
                   key={column.id}
                   value={column.id}
-                  className="flex-1"
+                  className="flex-1 shrink-0"
                 >
                   {column.title || getProviderConfig(column.dataProvider).name}
                 </TabsTrigger>

@@ -148,7 +148,13 @@ export function InsightsChatShell({
         modal={!desktop}
         disablePointerDismissal={desktop}
       >
-        {available && <InsightsChatLauncher open={open} />}
+        {available && (
+          <InsightsChatLauncher
+            open={open}
+            // The app's phone header has its own button (InsightsChatHeaderButton).
+            className={everywhere ? "max-md:hidden" : undefined}
+          />
+        )}
         {available && visited && (
           <Dialog.Portal keepMounted>
             <Dialog.Backdrop
@@ -189,6 +195,23 @@ export function ChatScope(page: AssistantPageContext) {
     return () => register?.(null);
   }, [register, json]);
   return null;
+}
+
+/** The assistant in the app's phone header, where a floating button covers content. */
+export function InsightsChatHeaderButton() {
+  const chat = useContext(InsightsChatContext);
+  if (usePathname() === "/app/chat") return null;
+  return (
+    <Button
+      size="sm"
+      variant="ghost"
+      className="ml-auto"
+      onClick={() => chat?.ask()}
+    >
+      <Sparkles className="text-primary size-4" />
+      Ask
+    </Button>
+  );
 }
 
 export function InsightsChatTrigger() {

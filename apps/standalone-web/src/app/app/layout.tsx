@@ -12,7 +12,10 @@ import { SwipeStatsMark } from "@/components/ui/SwipeStatsMark";
 import { domain, HydrateClient, prefetch } from "@/domain/server";
 import { AUTH_RETURN_TO_HEADER, getSafeInternalPath } from "@/lib/auth-utils";
 import { getSession } from "@/server/better-auth/server";
-import { InsightsChatShell } from "@/components/assistant/InsightsChatShell";
+import {
+  InsightsChatHeaderButton,
+  InsightsChatShell,
+} from "@/components/assistant/InsightsChatShell";
 import { AppMain } from "./AppMain";
 import { AppSidebar } from "./AppSidebar";
 import { AnonymousUpgradeBanner } from "./dashboard/AnonymousUpgradeBanner";
@@ -60,6 +63,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
                   SwipeStats
                 </span>
               </Link>
+              <InsightsChatHeaderButton />
             </header>
             {isAnonymous && <AnonymousUpgradeBanner />}
             <AppMain>{children}</AppMain>

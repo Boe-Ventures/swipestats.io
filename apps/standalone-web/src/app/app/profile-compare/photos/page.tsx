@@ -225,7 +225,7 @@ export default function PhotoGalleryPage() {
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-4">
         <div>
           <p className="text-muted-foreground font-mono text-[11px] font-medium tracking-[0.08em] uppercase">
             Photos · {photos?.length ?? 0}
@@ -234,7 +234,7 @@ export default function PhotoGalleryPage() {
             {photos?.length ? "Your photos" : "Add your photos"}
           </h1>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           {hasNoProfile && !!photos?.length && (
             <ButtonLink href="/app/profile-compare">Make a profile</ButtonLink>
           )}
