@@ -64,9 +64,16 @@ export function InsightsSummary({
           </p>
         </div>
       ) : (
-        <InsightsPageHeader app="Tinder" period={period} actions={actions} />
+        <InsightsPageHeader
+          app="Tinder"
+          logo="tinder"
+          period={period}
+          actions={actions}
+        />
       )}
-      <div className="ss-cells grid-cols-2 lg:grid-cols-4">
+      <div
+        className={`ss-cells grid-cols-2 ${compact ? "@xl/demo:grid-cols-4" : "lg:grid-cols-4"}`}
+      >
         {cells.map((c) => (
           <div
             key={c.label}

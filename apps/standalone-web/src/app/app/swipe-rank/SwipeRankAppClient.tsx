@@ -12,6 +12,7 @@ import {
   UserRound,
 } from "lucide-react";
 
+import { AppLogo } from "@/components/AppLogo";
 import { ButtonLink } from "@/components/ui/button";
 import { cn } from "@/components/ui/lib/utils";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -243,7 +244,6 @@ export function SwipeRankAppClient() {
     return (
       <div className="flex flex-col gap-10">
         <Header
-          label="SwipeRank · Tinder"
           title="Upload your Tinder data to get a SwipeRank."
           actions={
             <ButtonLink href="/upload/tinder?source=swiperank_app" size="lg">
@@ -338,12 +338,10 @@ export function SwipeRankAppClient() {
 /* ------------------------------------------------------------ header */
 
 function Header({
-  label,
   title,
   sub,
   actions,
 }: {
-  label: string;
   title: string;
   sub?: string;
   actions?: React.ReactNode;
@@ -351,7 +349,10 @@ function Header({
   return (
     <div className="flex flex-wrap items-end justify-between gap-x-12 gap-y-5">
       <div className="flex max-w-[680px] min-w-0 flex-[1_1_420px] flex-col gap-4">
-        <p className="ss-label m-0">{label}</p>
+        <p className="ss-label m-0 flex items-center gap-2">
+          <AppLogo app="tinder" />
+          Tinder
+        </p>
         <h1 className="ss-title text-[clamp(32px,3.2vw,46px)]">{title}</h1>
         {sub && <p className="ss-body m-0">{sub}</p>}
       </div>
@@ -380,7 +381,6 @@ function OwnerHeader({
   if (failed) {
     return (
       <Header
-        label="Tinder"
         title={TITLE}
         sub="SwipeRank could not be loaded right now."
         actions={controls}
@@ -391,7 +391,6 @@ function OwnerHeader({
   if (!season || !placement) {
     return (
       <Header
-        label="Tinder"
         title={TITLE}
         sub={
           hasAnySeason
@@ -407,7 +406,6 @@ function OwnerHeader({
   if (season.excludedFromSwipeRank) {
     return (
       <Header
-        label="Tinder"
         title={TITLE}
         sub="This profile is left out of published ranks and benchmarks. Your activity and private insights are unchanged."
         actions={controls}
@@ -420,7 +418,6 @@ function OwnerHeader({
     return (
       <div className="flex flex-col gap-6">
         <Header
-          label="Tinder"
           title={TITLE}
           sub={
             season.eligibility.reason === "MATCHES_EXCEED_LIKES"
@@ -466,7 +463,7 @@ function OwnerHeader({
 
   return (
     <div className="flex flex-col gap-6">
-      <Header label="Tinder" title={TITLE} actions={controls} />
+      <Header title={TITLE} actions={controls} />
       <Cells
         cells={[
           {

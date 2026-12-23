@@ -4,9 +4,11 @@ import type {
 } from "@/lib/interfaces/TinderDataJSON";
 import { getTinderObservedUsageRange } from "@/lib/profile.utils";
 import { isGenderDataUnknown } from "@/lib/utils/gender";
-import { isRecord } from "@/lib/utils/guards";
 
 export const nf = new Intl.NumberFormat("en-US");
+
+export const plural = (n: number, word: string) =>
+  `${nf.format(n)} ${word}${n === 1 ? "" : "s"}`;
 
 /** What the cleaned export holds, counted for the page. */
 export interface TinderUploadSummary {
@@ -15,11 +17,12 @@ export interface TinderUploadSummary {
   swipes: number;
   matches: number;
   messagesSent: number;
-  /** Matches' messages in the payload. 0 while the extractor drops them. */
+  /** Messages the matches wrote. 0 in older exports, which leave them out. */
   matchMessages: number;
   conversations: number;
   photos: number;
-  jobs: number;
+  /** "Title at Company" of the job the profile shows, if any. */
+  job: string | null;
   firstDay: Date;
   lastDay: Date;
 }
@@ -45,6 +48,16 @@ export function photoList(
   );
 }
 
+type TinderJob = NonNullable<
+  SwipestatsProfilePayload["anonymizedTinderJson"]["User"]["jobs"]
+>[number];
+
+function jobLabel(job: TinderJob | undefined): string | null {
+  return (
+    [job?.title?.name, job?.company?.name].filter(Boolean).join(" at ") || null
+  );
+}
+
 export function summarizeTinderPayload(
   payload: SwipestatsProfilePayload,
 ): TinderUploadSummary {
@@ -66,28 +79,10 @@ export function summarizeTinderPayload(
     matchMessages,
     conversations: json.Messages.filter((m) => m.messages.length > 0).length,
     photos: photoList(json.Photos).length,
-    jobs: json.User.jobs?.length ?? 0,
+    job: jobLabel(json.User.jobs?.[0]),
     firstDay: range.firstDayOnApp,
     lastDay: range.lastDayOnApp,
   };
-}
-
-/** Messages written by matches in the raw export the browser read. */
-export function countMatchMessages(rawJson: string): number | null {
-  try {
-    const raw: unknown = JSON.parse(rawJson);
-    if (!isRecord(raw) || !Array.isArray(raw.Messages)) return null;
-    let count = 0;
-    for (const match of raw.Messages) {
-      if (!isRecord(match) || !Array.isArray(match.messages)) continue;
-      for (const message of match.messages) {
-        if (isRecord(message) && message.from !== "You") count += 1;
-      }
-    }
-    return count;
-  } catch {
-    return null;
-  }
 }
 
 /** Tinder exports gender as unknown, so the page asks for it. */

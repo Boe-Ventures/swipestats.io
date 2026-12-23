@@ -11,10 +11,12 @@ function source(
   matchId: string,
   texts: Array<[number, string]>,
   weMetAnswer: string | null = null,
+  replied: boolean | null = null,
 ): ThreadSource & { stored: null } {
   return {
     matchId,
     weMetAnswer,
+    replied,
     stored: null,
     messages: texts.map(([offset, content], order) => ({
       content,

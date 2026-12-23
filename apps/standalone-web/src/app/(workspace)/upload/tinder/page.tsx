@@ -11,7 +11,7 @@ const tinderUploadOgImage = marketingOgImage({
 });
 
 // Use ISR for SEO - static by default, but can handle dynamic searchParams
-// This allows the page to be statically generated but still handle ?update=true
+// This allows the page to be statically generated but still handle ?debug=true
 export const dynamic = "force-dynamic"; // Required because of searchParams
 export const revalidate = 3600; // Revalidate every hour for SEO freshness
 
@@ -51,8 +51,7 @@ export default async function TinderUpload({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const params = await searchParams;
-  const update = params.update === "true";
   const debug = params.debug === "true";
 
-  return <TinderUploadPage isUpdate={update} isDebug={debug} />;
+  return <TinderUploadPage isDebug={debug} />;
 }

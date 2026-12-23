@@ -17,7 +17,7 @@ export function Segmented<T extends string>({
   onChange: (value: T) => void;
 }) {
   return (
-    <div className="flex flex-col gap-2 py-2.5 sm:flex-row sm:items-center sm:justify-between sm:gap-3 [&+&]:border-t">
+    <div className="flex flex-col gap-2 py-2 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
       <span id={`q-${label}`} className="text-sm">
         {label}
       </span>
@@ -62,27 +62,24 @@ export function SwitchRow({
   return (
     <label className="flex cursor-pointer items-center gap-3 py-2.5 [&+&]:border-t">
       <Switch checked={checked} onCheckedChange={onChange} />
-      <span className="flex-1 text-sm">{label}</span>
-      <span className="text-muted-foreground font-mono text-xs">{value}</span>
+      <span className="shrink-0 text-sm">{label}</span>
+      <span className="text-muted-foreground min-w-0 flex-1 truncate text-right text-[13px]">
+        {value}
+      </span>
     </label>
   );
 }
 
 export function Group({
   title,
-  hint,
   children,
 }: {
   title: string;
-  hint: string;
   children: ReactNode;
 }) {
   return (
     <div className="flex flex-col">
       <h3 className="text-sm font-semibold">{title}</h3>
-      <p className="text-muted-foreground mb-1.5 text-[13px] leading-5">
-        {hint}
-      </p>
       {children}
     </div>
   );

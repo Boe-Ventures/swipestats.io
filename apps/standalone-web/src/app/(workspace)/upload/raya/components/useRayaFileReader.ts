@@ -9,12 +9,9 @@ import type {
 } from "@/lib/interfaces/RayaDataJSON";
 import { extractRayaData } from "@/lib/upload/extract-raya-data";
 
+import { useExportSwitch } from "../../_components/exportSwitch";
 import type { PickedFile } from "../../_components/FileRow";
-import {
-  countLeftBehind,
-  missingRayaFiles,
-  type RayaLeftBehind,
-} from "../raya-upload-summary";
+import { missingRayaFiles } from "../raya-upload-summary";
 
 export type ReadPhase = "idle" | "opening" | "cleaning" | "done" | "error";
 
@@ -27,7 +24,6 @@ export interface ReadError {
 
 export interface ReadResult {
   payload: SwipestatsRayaProfilePayload;
-  leftBehind: RayaLeftBehind;
 }
 
 const EXPORT_HINT =
@@ -107,6 +103,7 @@ export function useRayaFileReader(onRead: (result: ReadResult) => void) {
       const paths = Object.keys(zip.files).filter(
         (name) => !zip.files[name]?.dir,
       );
+      if (belongsElsewhere(paths, [input])) return;
       const missing = missingRayaFiles(paths);
       if (missing.length > 0) throw new MissingFilesError(missing);
 
@@ -122,7 +119,7 @@ export function useRayaFileReader(onRead: (result: ReadResult) => void) {
       const payload = await extractRayaData(files);
 
       setPhase("done");
-      onRead({ payload, leftBehind: countLeftBehind(files) });
+      onRead({ payload });
     } catch (err) {
       console.error("Error processing Raya file:", err);
       setError(describeError(err));
@@ -131,6 +128,11 @@ export function useRayaFileReader(onRead: (result: ReadResult) => void) {
       busy.current = false;
     }
   };
+
+  const belongsElsewhere = useExportSwitch(
+    "raya",
+    ([first]) => first && void read(first),
+  );
 
   const reset = () => {
     setPhase("idle");

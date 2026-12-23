@@ -62,13 +62,13 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       priority: 1,
     },
     {
-      url: `${baseUrl}/upload?provider=tinder`,
+      url: `${baseUrl}/upload/tinder`,
       lastModified: new Date(),
       changeFrequency: "yearly",
       priority: 0.8,
     },
     {
-      url: `${baseUrl}/upload?provider=hinge`,
+      url: `${baseUrl}/upload/hinge`,
       lastModified: new Date(),
       changeFrequency: "yearly",
       priority: 0.8,

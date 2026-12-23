@@ -35,6 +35,8 @@ const agentDiscoveryLinkHeader = [
 ].join(", ");
 
 const config: NextConfig = {
+  // The generated AGENTS.md block breaks our copy rule (bun copy:check).
+  agentRules: false,
   allowedDevOrigins: [
     ...(process.env.NODE_ENV === "development" && process.env.LOCAL_DEV_ORIGIN
       ? [new URL(process.env.LOCAL_DEV_ORIGIN).hostname]
@@ -146,14 +148,20 @@ const config: NextConfig = {
       // Legacy insights URL redirect
       {
         source: "/insights/:tinderId",
-        destination: "/app/insights/tinder/:tinderId",
+        destination: "/insights/tinder/:tinderId",
         permanent: true, // 308 redirect for SEO
       },
-      // Insights live in the app. Nothing public is served at the old
-      // addresses, so old links land on the page in the app (after sign-in).
+      // Insights live in the app. /insights/tinder/:id and /insights/hinge/:id
+      // are the public pages behind shared links; the old pages under them,
+      // and Raya, are only in the app.
       {
-        source: "/insights/:provider(tinder|hinge|raya)/:path*",
-        destination: "/app/insights/:provider/:path*",
+        source: "/insights/:provider(tinder|hinge)/:id/:path+",
+        destination: "/app/insights/:provider/:id/:path+",
+        permanent: false,
+      },
+      {
+        source: "/insights/raya/:path*",
+        destination: "/app/insights/raya/:path*",
         permanent: false,
       },
       // /app has no index page - redirect to dashboard

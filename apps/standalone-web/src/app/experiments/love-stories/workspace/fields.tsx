@@ -17,7 +17,7 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover";
 import {
-  Select,
+  SelectRoot,
   SelectContent,
   SelectItem,
   SelectTrigger,
@@ -333,7 +333,7 @@ function FormField({ field, initial }: { field: Field; initial: unknown }) {
       {field.type === "multi" ? (
         <MultiChoiceControl id={id} field={field} initial={initial} />
       ) : field.options ? (
-        <Select name={field.name} defaultValue={value} items={options}>
+        <SelectRoot name={field.name} defaultValue={value} items={options}>
           <SelectTrigger id={id} aria-label={field.label} className="w-full">
             <SelectValue />
           </SelectTrigger>
@@ -344,7 +344,7 @@ function FormField({ field, initial }: { field: Field; initial: unknown }) {
               </SelectItem>
             ))}
           </SelectContent>
-        </Select>
+        </SelectRoot>
       ) : field.type === "date" ? (
         <DateControl id={id} field={field} initial={value} />
       ) : field.type === "time" || field.type === "url" ? (

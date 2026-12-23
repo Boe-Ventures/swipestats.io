@@ -120,8 +120,8 @@ export function MessagesMetaCard() {
             <MetricRow
               icon={MessagesSquare}
               label="Real conversations"
-              value={`≈${realConversations.toLocaleString()}`}
-              description="AI estimate from your messages of chats where the other person replied"
+              value={realConversations.toLocaleString()}
+              description="Chats where the other person replied"
             />
           )}
           <MetricRow

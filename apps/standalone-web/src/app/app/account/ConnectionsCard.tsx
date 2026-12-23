@@ -5,7 +5,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { domain } from "@/domain/react";
 import { Button } from "@/components/ui/button";
 import { CopyableField } from "@/components/ui/copyable-field";
-import { SimpleDialog } from "@/components/ui/dialog";
+import { Dialog } from "@/components/ui/dialog";
 import { SettingRow } from "./settings-ui";
 
 export function ConnectionsCard() {
@@ -87,7 +87,7 @@ export function ConnectionsCard() {
 function HowToConnect() {
   const [origin, setOrigin] = useState("");
   return (
-    <SimpleDialog
+    <Dialog
       title="Connect an assistant"
       description="Add SwipeStats as a custom connector, then sign in with your SwipeStats account."
       onOpenChange={(open) => {
@@ -117,6 +117,6 @@ function HowToConnect() {
           connected.
         </p>
       </div>
-    </SimpleDialog>
+    </Dialog>
   );
 }

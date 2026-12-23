@@ -130,6 +130,8 @@ describe("reconcileTinderMatches", () => {
       messagesToInsert: [],
       matchesToUpdate: [],
       messagesToUpdate: [],
+      messageSenderUpdates: [],
+      messageReactionUpdates: [],
     });
   });
   test("preserves the multiplicity of identical message occurrences", () => {
@@ -233,6 +235,23 @@ describe("reconcileTinderMatches", () => {
   });
 });
 describe("planTinderMediaReconciliation", () => {
+  test("removes saved originals when the upload leaves them out", () => {
+    const blurred = media(
+      "blurred",
+      "https://store.public.blob.vercel-storage.com/tinder-photos/blurred-only/user/photo-1.jpg",
+    );
+    expect(
+      planTinderMediaReconciliation(
+        ["https://example.com/original.jpg"],
+        [blurred],
+        true,
+      ),
+    ).toEqual({
+      removeExisting: true,
+      rowsToInsert: [blurred],
+      hasPhotosAfter: true,
+    });
+  });
   test("removes existing media when photo consent is withdrawn", () => {
     expect(
       planTinderMediaReconciliation(

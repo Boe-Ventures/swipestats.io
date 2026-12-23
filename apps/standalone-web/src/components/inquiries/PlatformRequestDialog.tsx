@@ -7,7 +7,7 @@ import { Check } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { cn } from "@/components/ui/lib/utils";
-import { SimpleDialog } from "@/components/ui/dialog";
+import { Dialog } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { toast } from "@/components/ui/toast";
 import { useDomain } from "@/domain/react";
@@ -61,7 +61,7 @@ export function PlatformRequestDialog({ trigger }: { trigger: ReactElement }) {
   };
 
   return (
-    <SimpleDialog
+    <Dialog
       open={open}
       onOpenChange={handleOpenChange}
       trigger={trigger}
@@ -160,6 +160,6 @@ export function PlatformRequestDialog({ trigger }: { trigger: ReactElement }) {
           )}
         </form>
       )}
-    </SimpleDialog>
+    </Dialog>
   );
 }

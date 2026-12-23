@@ -30,7 +30,7 @@ import { useAskSwipeStats } from "@/components/assistant/InsightsChatShell";
 import { UserDropdown } from "./UserDropdown";
 
 /**
- * `session` is null for a visitor who has not started a guest session yet:
+ * `session` is null for a visitor whose guest account is still being made:
  * the workspace pages (upload) show the same shell before an account exists.
  */
 export function AppSidebar({ session }: { session: Session | null }) {

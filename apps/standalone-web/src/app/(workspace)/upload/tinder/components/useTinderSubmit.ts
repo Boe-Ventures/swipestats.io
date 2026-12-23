@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { upload } from "@vercel/blob/client";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
@@ -16,6 +16,7 @@ import { authClient } from "@/server/better-auth/client";
 
 import {
   saveBlurredPhotos,
+  storeBlurredPhotos,
   type BlurredUpload,
 } from "../../_components/saveBlurredPhotos";
 
@@ -45,7 +46,7 @@ interface SubmitOptions {
 }
 
 /**
- * Sends the cleaned export: starts a guest session when there is none,
+ * Sends the cleaned export: starts a guest account when there is none,
  * uploads the consent-filtered JSON to a transient blob, then asks the
  * server to create, update or merge the profile. Errors come back as text for
  * the page to show; nothing uses `alert`.
@@ -70,10 +71,12 @@ export function useTinderSubmit({
     url: string;
     serializedPayload: string;
   } | null>(null);
+  // Blurred files already stored, so a retry doesn't store them twice.
+  const storedCopies = useRef(new Map<File, string>());
 
   const mutationOptions = {
     onSuccess: async (data: { tinderId: string }) => {
-      if (consent.photos && blurredPhotos.length > 0) {
+      if (consent.photos && consent.originals && blurredPhotos.length > 0) {
         setPhase("photos");
         await saveBlurredPhotos("tinder", data.tinderId, blurredPhotos);
       }
@@ -133,7 +136,7 @@ export function useTinderSubmit({
         });
         if (signInError) {
           setPhase("idle");
-          setError("Starting a guest session failed. Try again.");
+          setError("Starting a guest account failed. Try again.");
           return;
         }
       }
@@ -141,6 +144,21 @@ export function useTinderSubmit({
       // Reuse a transport blob only when it holds the exact allowlisted
       // payload shown now: consent and answers can change after a failure.
       const filtered = filterPayloadByConsent(payload, consent);
+      if (consent.photos && !consent.originals) {
+        setPhase("uploading");
+        try {
+          filtered.anonymizedTinderJson.Photos = await storeBlurredPhotos(
+            filtered.anonymizedTinderJson.Photos,
+            blurredPhotos,
+            storedCopies.current,
+          );
+        } catch (storeError) {
+          console.error("Storing a blurred photo failed:", storeError);
+          setPhase("idle");
+          setError("Uploading your photos failed. Try again.");
+          return;
+        }
+      }
       const serializedPayload = JSON.stringify(filtered.anonymizedTinderJson);
       const reusable =
         uploadedBlob?.serializedPayload === serializedPayload

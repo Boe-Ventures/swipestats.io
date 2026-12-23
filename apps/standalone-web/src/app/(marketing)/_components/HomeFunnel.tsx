@@ -2,7 +2,6 @@
 
 import { FunnelAiDemo } from "./FunnelAiDemo";
 import { Skeleton } from "@/components/ui/skeleton";
-import { readyRealConversationsCount } from "@/lib/real-conversations/contract";
 import { useTheme } from "@/components/ui/theme";
 import { useDemoProfile } from "../InsightsShowcase";
 import {
@@ -23,7 +22,8 @@ function DemoFunnel() {
         globalMeta={{
           ...meta,
           combinedSwipesTotal,
-          realConversations: readyRealConversationsCount(meta),
+          // The demo below draws this stage, with its own numbers.
+          realConversations: null,
         }}
         customData={undefined}
         hasCustomData={false}

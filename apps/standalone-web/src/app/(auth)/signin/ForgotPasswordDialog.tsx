@@ -10,7 +10,7 @@ import { Mail, Loader2, CheckCircle2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Field, FieldLabel } from "@/components/ui/form-new";
-import { SimpleDialog } from "@/components/ui/dialog";
+import { Dialog } from "@/components/ui/dialog";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { authClient } from "@/server/better-auth/client";
 
@@ -76,14 +76,14 @@ export function ForgotPasswordDialog({
   };
 
   return (
-    <SimpleDialog
+    <Dialog
       open={open}
       onOpenChange={handleClose}
       title="Reset your password"
       description="Enter your email address and we'll send you a link to reset your password"
       size="sm"
     >
-      <div className="space-y-4 py-2">
+      <div className="space-y-4">
         {error && (
           <Alert variant="destructive">
             <AlertDescription>{error}</AlertDescription>
@@ -158,6 +158,6 @@ export function ForgotPasswordDialog({
           </ClientAuthForm>
         )}
       </div>
-    </SimpleDialog>
+    </Dialog>
   );
 }

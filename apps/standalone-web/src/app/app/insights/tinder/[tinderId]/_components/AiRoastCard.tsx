@@ -1,109 +1,140 @@
 "use client";
 
 import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
-import { ArrowRight, Flame } from "lucide-react";
+import { Flame, LoaderCircle, Lock, Share } from "lucide-react";
 
-import { Button } from "@/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
-import { useDomain } from "@/domain/react";
+import { TONES, type Tone } from "@/components/roast/tones.client";
+import { Skeleton } from "@/components/ui/skeleton";
+import type { ProfileMeta } from "@/server/db/schema";
 import { useTinderProfile } from "../TinderProfileProvider";
 import { RoastDialog } from "./RoastDialog";
+import {
+  Flames,
+  HeatPicker,
+  ROAST_PRIMARY,
+  ROAST_SECONDARY,
+} from "./roast-parts";
+import { useStatsRoast } from "./useStatsRoast";
 
-/**
- * The AI roast, beside Your Chats. Lists what the roast reads from the
- * profile so the owner knows what it will judge before running it.
- */
+/** The first three numbers this profile has, out of what the roast reads. */
+function evidence(meta: ProfileMeta | null) {
+  if (!meta) return [];
+  return [
+    { value: meta.appOpensTotal, one: "app open", many: "app opens" },
+    { value: meta.daysActive, one: "active day", many: "active days" },
+    { value: meta.matchesTotal, one: "match", many: "matches" },
+    { value: meta.swipeLikesTotal, one: "right swipe", many: "right swipes" },
+  ]
+    .filter((fact) => fact.value > 0)
+    .slice(0, 3);
+}
+
+/** The AI roast: your own numbers first, then the roast in the same place. */
 export function AiRoastCard() {
-  const { tinderId, profile, meta, isAnonymous } = useTinderProfile();
-  const domain = useDomain();
-  const [dialogOpen, setDialogOpen] = useState(false);
+  const { meta } = useTinderProfile();
+  const stats = useStatsRoast();
+  const { roast, writing } = stats;
+  const [heat, setHeat] = useState<Tone>("mild");
+  const [open, setOpen] = useState(false);
 
-  const roastQuery = useQuery(
-    domain.roast.getByProfile.queryOptions({
-      input: { tinderProfileId: tinderId },
-      ...{ refetchOnWindowFocus: false, enabled: !isAnonymous },
-    }),
-  );
-  const mediaQuery = useQuery(
-    domain.profile.getMedia.queryOptions({ input: { tinderId } }),
-  );
-
-  const roast = roastQuery.data;
-  const photoCount = mediaQuery.data?.length ?? 0;
-  const interestCount =
-    profile.userInterests?.length ?? profile.interests?.length ?? 0;
-  const hasBio = !!profile.bio?.trim();
-  const details = Array.isArray(profile.descriptors)
-    ? profile.descriptors.length
-    : 0;
-  const workAndSchool = [
-    profile.jobTitleDisplayed ? profile.jobTitle : null,
-    profile.schoolDisplayed ? profile.school : null,
-  ].filter(Boolean).length;
-
-  const reads = [
-    { label: "Photos", value: photoCount ? String(photoCount) : "None" },
-    { label: "Bio", value: hasBio ? "Written" : "Empty" },
-    {
-      label: "Interests",
-      value: interestCount ? String(interestCount) : "None",
-    },
-    { label: "Profile details", value: details ? String(details) : "None" },
-    { label: "Job and school", value: workAndSchool ? "Listed" : "Missing" },
-    {
-      label: "Days of data",
-      value: profile.daysInProfilePeriod.toLocaleString(),
-    },
-  ];
+  if (stats.loading) return <Skeleton className="h-full min-h-96 rounded-xl" />;
 
   return (
-    <Card className="h-full pb-0">
-      <CardHeader>
-        <div className="flex items-start justify-between gap-3">
-          <div className="space-y-1.5">
-            <CardTitle>{roast ? "Your AI roast" : "AI roast"}</CardTitle>
-            <CardDescription className={roast ? undefined : "ss-mono text-xs"}>
-              {roast?.headline ??
-                (meta
-                  ? `${(meta.swipeLikesTotal + meta.swipePassesTotal).toLocaleString("en-US")} swipes · ${meta.matchesTotal.toLocaleString("en-US")} matches`
-                  : "What it reads from your profile")}
-            </CardDescription>
-          </div>
-          <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-rose-100 text-rose-600 dark:bg-rose-950 dark:text-rose-400">
-            <Flame className="size-4.5" />
-          </div>
-        </div>
-      </CardHeader>
-      <CardContent className="flex flex-1 flex-col gap-5">
-        <div>
-          <p className="ss-label mb-1">What it reads</p>
-          <dl>
-            {reads.map((r) => (
-              <div
-                key={r.label}
-                className="flex items-center justify-between border-b py-2.5 text-sm last:border-0"
-              >
-                <dt className="text-muted-foreground">{r.label}</dt>
-                <dd className="ss-mono text-[13px]">{r.value}</dd>
-              </div>
-            ))}
-          </dl>
-        </div>
-      </CardContent>
-      <div className="mt-auto flex justify-end border-t px-6 py-4">
-        <Button variant="outline" onClick={() => setDialogOpen(true)}>
-          {roast ? "View your roast" : "Get roasted"}
-          <ArrowRight className="size-4" />
-        </Button>
+    <section className="ss-ink bg-ink text-ink-foreground flex h-full flex-col gap-6 rounded-xl p-5.5 sm:gap-7 sm:p-7">
+      <div className="flex min-h-7 items-center justify-between gap-3">
+        <h2 className="text-xl font-bold tracking-[-0.02em]">AI roast</h2>
+        {roast?.tone && (
+          <span className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-rose-400">
+            <Flames tone={roast.tone} />
+            {TONES.find((tone) => tone.key === roast.tone)?.label}
+          </span>
+        )}
+        {!roast && stats.locked && (
+          <span className="border-ink-border inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs font-semibold text-rose-400">
+            <Lock aria-hidden className="size-3" />
+            SwipeStats+
+          </span>
+        )}
       </div>
-      <RoastDialog open={dialogOpen} onOpenChange={setDialogOpen} />
-    </Card>
+
+      {roast ? (
+        <>
+          <div className="my-auto flex flex-col gap-4.5">
+            {roast.tagline && (
+              <p className="ss-mono text-[13px] leading-5 text-rose-400">
+                {roast.tagline}
+              </p>
+            )}
+            <p className="text-[clamp(30px,3.6vw,48px)] leading-[1.04] font-[750] tracking-[-0.04em] text-balance">
+              {roast.headline}
+            </p>
+            {roast.verdict && (
+              <p className="text-ink-muted-foreground leading-6.25 text-pretty">
+                {roast.verdict}
+              </p>
+            )}
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <button
+              type="button"
+              onClick={() => void stats.share()}
+              disabled={stats.sharing}
+              className={ROAST_PRIMARY}
+            >
+              <Share aria-hidden className="size-4.5" />
+              Share
+            </button>
+            <button
+              type="button"
+              onClick={() => setOpen(true)}
+              className={ROAST_SECONDARY}
+            >
+              Read all of it
+            </button>
+          </div>
+          <RoastDialog open={open} onOpenChange={setOpen} stats={stats} />
+        </>
+      ) : (
+        <>
+          <p className="my-auto py-2 text-[clamp(32px,3.5vw,46px)] leading-[1.1] font-[750] tracking-[-0.04em]">
+            {evidence(meta).map((fact) => (
+              <span key={fact.many} className="block">
+                {fact.value.toLocaleString("en-US")}{" "}
+                <span className="text-ink-muted-foreground">
+                  {fact.value === 1 ? fact.one : fact.many}.
+                </span>
+              </span>
+            ))}
+            <span className="block text-rose-400">Explain yourself.</span>
+          </p>
+          <div className="flex flex-col gap-3">
+            <HeatPicker
+              label="Heat"
+              value={heat}
+              disabled={writing}
+              onPick={setHeat}
+            />
+            <button
+              type="button"
+              onClick={() => stats.write(heat)}
+              disabled={writing}
+              className={ROAST_PRIMARY}
+            >
+              {writing ? (
+                <LoaderCircle
+                  aria-hidden
+                  className="size-4.5 motion-safe:animate-spin"
+                />
+              ) : (
+                <Flame aria-hidden className="size-4.5" />
+              )}
+              <span aria-live="polite">
+                {writing ? "Writing your roast…" : "Roast me"}
+              </span>
+            </button>
+          </div>
+        </>
+      )}
+    </section>
   );
 }

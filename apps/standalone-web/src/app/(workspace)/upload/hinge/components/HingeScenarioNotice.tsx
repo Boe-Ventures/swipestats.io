@@ -18,8 +18,6 @@ export type SavedHistory =
 
 export function HingeScenarioNotice({
   scenario,
-  hasSession,
-  isGuest,
   file,
   history,
   savedHingeId,
@@ -30,8 +28,6 @@ export function HingeScenarioNotice({
   guestChoice,
 }: {
   scenario: HingeUploadScenario;
-  hasSession: boolean;
-  isGuest: boolean;
   file: Range;
   history: SavedHistory | null;
   savedHingeId: string | null;
@@ -39,7 +35,7 @@ export function HingeScenarioNotice({
   fileSignup: Date | null;
   isBackwardMerge: boolean;
   identityMismatch: boolean;
-  /** Set when a guest already has a Hinge upload in this session. */
+  /** Set when a guest already has a Hinge upload. */
   guestChoice: {
     replace: boolean;
     onReplace: (replace: boolean) => void;
@@ -61,10 +57,9 @@ export function HingeScenarioNotice({
 
   if (guestChoice) {
     return (
-      <Notice tone="tint" title="This guest session already has Hinge data">
+      <Notice tone="tint" title="You already added Hinge data">
         <p className="text-muted-foreground">
-          Make a free account to keep it and add this file. Or replace it with
-          just this file.
+          Make a free account to keep it and add this file, or replace it.
         </p>
         <Button
           type="button"
@@ -111,7 +106,7 @@ export function HingeScenarioNotice({
     const nothingNew = ready?.newDays === 0;
     return (
       <Notice
-        tone="tint"
+        tone={nothingNew ? "soft" : "tint"}
         title={
           nothingNew
             ? "Nothing new in this file"
@@ -153,30 +148,6 @@ export function HingeScenarioNotice({
     );
   }
 
-  // new_user or new_profile
-  if (!hasSession || isGuest) {
-    return (
-      <Notice tone="soft" title="This creates a new profile">
-        <p className="text-muted-foreground">
-          {hasSession
-            ? "It goes into your guest session on this browser."
-            : "You're not signed in, so it goes into a guest session on this browser."}{" "}
-          It won&apos;t bring back history from another account.
-        </p>
-        <Link
-          href="/signin?returnTo=%2Fupload%2Fhinge"
-          className="text-primary mt-1.5 inline-block font-semibold hover:underline"
-        >
-          Have an account? Sign in first
-        </Link>
-      </Notice>
-    );
-  }
-  return (
-    <Notice tone="soft" title="This adds Hinge to your account">
-      <p className="text-muted-foreground">
-        Your Hinge insights open as soon as the upload is processed.
-      </p>
-    </Notice>
-  );
+  // A first upload needs no explaining.
+  return null;
 }

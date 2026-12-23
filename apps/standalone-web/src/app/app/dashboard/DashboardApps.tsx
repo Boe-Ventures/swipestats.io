@@ -204,7 +204,7 @@ function AddRow({ provider }: { provider: Provider }) {
         </div>
       </div>
       <ButtonLink
-        href={`/upload?provider=${provider.toLowerCase()}`}
+        href={`/upload/${provider.toLowerCase()}`}
         size="sm"
         variant="outline"
       >
@@ -230,7 +230,7 @@ export function DashboardApps({ profiles }: { profiles: UploadedProfiles }) {
             provider="TINDER"
             updatedAt={tinder.updatedAt}
             insightHref={`/app/insights/tinder/${tinder.tinderId}`}
-            updateHref="/upload/tinder?update=true"
+            updateHref="/upload/tinder"
             stats={[
               {
                 label: "Matches",
@@ -252,7 +252,7 @@ export function DashboardApps({ profiles }: { profiles: UploadedProfiles }) {
             provider="HINGE"
             updatedAt={hinge.updatedAt}
             insightHref={`/app/insights/hinge/${hinge.hingeId}`}
-            updateHref="/upload/hinge?update=true"
+            updateHref="/upload/hinge"
             stats={[
               {
                 label: "Matches",

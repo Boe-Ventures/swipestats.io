@@ -12,6 +12,7 @@ import { withTransaction, type TransactionClient } from "@/server/db";
 import {
   deleteBlurredCopies,
   deleteMediaRowsInTx,
+  isBlurredOnlyUrl,
 } from "@/server/services/profile/blurred-photo.service";
 import {
   aiOutputTable,
@@ -182,13 +183,21 @@ export function planTinderMediaReconciliation(
   }
 
   const knownUrls = new Set(existingUrls);
+  // Blurred-only photos and originals never mix: leaving the originals out
+  // removes the saved ones, and adding them back replaces the blurred files.
+  const blurredOnly = incoming.some((photo) => isBlurredOnlyUrl(photo.url));
+  const removeExisting =
+    blurredOnly ||
+    (incoming.length > 0 &&
+      [...knownUrls].some((url) => isBlurredOnlyUrl(url)));
+  if (removeExisting) knownUrls.clear();
   const rowsToInsert = incoming.filter((photo) => {
     if (knownUrls.has(photo.url)) return false;
     knownUrls.add(photo.url);
     return true;
   });
   return {
-    removeExisting: false,
+    removeExisting,
     rowsToInsert,
     hasPhotosAfter: knownUrls.size > 0,
   };
@@ -413,7 +422,7 @@ async function syncObservedUsageRangeInTx(
  * Helper: Recompute profile meta in transaction
  * Fetches profile with relations, computes meta, and inserts/updates
  */
-async function recomputeProfileMetaInTx(
+export async function recomputeProfileMetaInTx(
   tx: TransactionClient,
   tinderId: string,
 ): Promise<void> {
@@ -728,6 +737,7 @@ export async function absorbProfileIntoNew(data: {
       transformTinderPhotosToMedia(
         anonymizedTinderJson.Photos,
         data.newTinderId,
+        data.userId,
       ),
       data.consentPhotos ?? true,
     );
@@ -1062,7 +1072,11 @@ export async function additiveUpdateProfile(data: {
     });
     const mediaPlan = planTinderMediaReconciliation(
       existingMedia.map((media) => media.url),
-      transformTinderPhotosToMedia(anonymizedTinderJson.Photos, data.tinderId),
+      transformTinderPhotosToMedia(
+        anonymizedTinderJson.Photos,
+        data.tinderId,
+        data.userId,
+      ),
       data.consentPhotos ?? true,
     );
     const newPhotosInput = mediaPlan.rowsToInsert;
@@ -1073,10 +1087,9 @@ export async function additiveUpdateProfile(data: {
         eq(mediaTable.tinderProfileId, data.tinderId),
         orphanedCopies,
       );
-    } else {
-      if (newPhotosInput.length > 0) {
-        await tx.insert(mediaTable).values(newPhotosInput);
-      }
+    }
+    if (newPhotosInput.length > 0) {
+      await tx.insert(mediaTable).values(newPhotosInput);
     }
 
     // 2. Upsert usage records (newer export always has most complete data)
@@ -1120,6 +1133,9 @@ export async function additiveUpdateProfile(data: {
             type: true,
             gifUrl: true,
             messageType: true,
+            sender: true,
+            senderSource: true,
+            reactions: true,
             order: true,
             timeSinceLastMessage: true,
             timeSinceLastMessageRelative: true,
@@ -1133,6 +1149,8 @@ export async function additiveUpdateProfile(data: {
       messagesToInsert,
       matchesToUpdate,
       messagesToUpdate,
+      messageSenderUpdates,
+      messageReactionUpdates,
     } = reconcileTinderMatches(existingMatches, matchesInput, messagesInput);
 
     for (const message of messagesToUpdate) {
@@ -1140,6 +1158,28 @@ export async function additiveUpdateProfile(data: {
         .update(messageTable)
         .set(message.metrics)
         .where(eq(messageTable.id, message.id));
+    }
+
+    // An exact sender from this export replaces an unknown or inferred one.
+    for (const sender of ["user", "match"] as const) {
+      const ids = messageSenderUpdates
+        .filter((update) => update.sender === sender)
+        .map((update) => update.id);
+      const BATCH_SIZE = 1000;
+      for (let i = 0; i < ids.length; i += BATCH_SIZE) {
+        await tx
+          .update(messageTable)
+          .set({ sender, senderSource: "export" })
+          .where(inArray(messageTable.id, ids.slice(i, i + BATCH_SIZE)));
+      }
+    }
+
+    // Reactions change over time; the newest export's set wins.
+    for (const update of messageReactionUpdates) {
+      await tx
+        .update(messageTable)
+        .set({ reactions: update.reactions })
+        .where(eq(messageTable.id, update.id));
     }
 
     for (const match of matchesToUpdate) {
@@ -1254,10 +1294,18 @@ type ExistingTinderMessage = Pick<
   | "type"
   | "gifUrl"
   | "messageType"
+  | "sender"
+  | "senderSource"
+  | "reactions"
   | "order"
   | "timeSinceLastMessage"
   | "timeSinceLastMessageRelative"
 >;
+
+type TinderReactionUpdate = {
+  id: string;
+  reactions: NonNullable<MessageInsert["reactions"]>;
+};
 
 type ExistingTinderMatch = {
   id: string;
@@ -1267,16 +1315,52 @@ type ExistingTinderMatch = {
 };
 
 function tinderMessageFingerprint(
-  message: ExistingTinderMessage | MessageInsert,
+  message: Pick<MessageInsert, "sentDate" | "contentRaw" | "sender">,
 ): string {
   // REVIEW(provider assumption): Tinder supplies no stable message ID. We
-  // treat equal timestamp and raw content as the same outgoing message and
+  // treat equal timestamp, raw content and sender as the same message and
   // retain multiplicity. Type and GIF fields are excluded: Tinder re-types
   // messages between exports (seen in 2026 exports), and `to` is a
   // provider-local match reference that can be reindexed. Edited or deleted
   // messages remain as historical rows because a later export may be a
-  // truncated view.
-  return tinderConversationMessageKey(message);
+  // truncated view. Rows with an unknown or inferred sender also match on
+  // timestamp and content alone, so a later export can correct them.
+  return JSON.stringify([
+    message.sentDate.getTime(),
+    message.contentRaw,
+    message.sender ?? "unknown",
+  ]);
+}
+
+/** Saved rows whose sender a newer export may still correct. */
+function isTinderSenderCorrectable(
+  message: Pick<MessageInsert, "sender" | "senderSource">,
+): boolean {
+  return (
+    message.sender === undefined ||
+    message.sender === "unknown" ||
+    message.senderSource !== "export"
+  );
+}
+
+function takeFromPool<T>(pool: Map<string, T[]>, key: string): T | undefined {
+  const rows = pool.get(key);
+  const row = rows?.shift();
+  if (rows?.length === 0) pool.delete(key);
+  return row;
+}
+
+function removeFromPool<T>(pool: Map<string, T[]>, key: string, row: T): void {
+  const rows = pool.get(key);
+  const index = rows?.indexOf(row) ?? -1;
+  if (rows && index >= 0) rows.splice(index, 1);
+  if (rows?.length === 0) pool.delete(key);
+}
+
+function addToPool<T>(pool: Map<string, T[]>, key: string, row: T): void {
+  const rows = pool.get(key) ?? [];
+  rows.push(row);
+  pool.set(key, rows);
 }
 
 /** Which conversation a message belongs to, across export vintages. */
@@ -1305,6 +1389,8 @@ export function reconcileTinderMatches(
       "order" | "timeSinceLastMessage" | "timeSinceLastMessageRelative"
     >;
   }>;
+  messageSenderUpdates: Array<{ id: string; sender: "user" | "match" }>;
+  messageReactionUpdates: TinderReactionUpdate[];
 } {
   const newMessagesByMatchId = new Map<string, MessageInsert[]>();
   for (const message of newMessages) {
@@ -1384,6 +1470,11 @@ export function reconcileTinderMatches(
       "order" | "timeSinceLastMessage" | "timeSinceLastMessageRelative"
     >;
   }> = [];
+  const messageSenderUpdates: Array<{
+    id: string;
+    sender: "user" | "match";
+  }> = [];
+  const messageReactionUpdates: TinderReactionUpdate[] = [];
   let nextMatchOrder =
     existingMatches.reduce(
       (highest, match) => Math.max(highest, match.order),
@@ -1404,21 +1495,69 @@ export function reconcileTinderMatches(
       continue;
     }
 
-    const existingFingerprintCounts = new Map<string, number>();
+    // Unclaimed saved rows, by exact fingerprint and by timestamp and content.
+    const unclaimedByFingerprint = new Map<string, ExistingTinderMessage[]>();
+    const unclaimedByContent = new Map<string, ExistingTinderMessage[]>();
     for (const message of existingMatch.messages) {
-      const fingerprint = tinderMessageFingerprint(message);
-      existingFingerprintCounts.set(
-        fingerprint,
-        (existingFingerprintCounts.get(fingerprint) ?? 0) + 1,
+      addToPool(
+        unclaimedByFingerprint,
+        tinderMessageFingerprint(message),
+        message,
+      );
+      addToPool(
+        unclaimedByContent,
+        tinderConversationMessageKey(message),
+        message,
       );
     }
+    const claim = (message: ExistingTinderMessage) => {
+      removeFromPool(
+        unclaimedByFingerprint,
+        tinderMessageFingerprint(message),
+        message,
+      );
+      removeFromPool(
+        unclaimedByContent,
+        tinderConversationMessageKey(message),
+        message,
+      );
+    };
 
+    const correctedSenders = new Map<string, "user" | "match">();
     const additionalMessages: MessageInsert[] = [];
     for (const message of matchMessages) {
-      const fingerprint = tinderMessageFingerprint(message);
-      const existingCount = existingFingerprintCounts.get(fingerprint) ?? 0;
-      if (existingCount > 0) {
-        existingFingerprintCounts.set(fingerprint, existingCount - 1);
+      const contentKey = tinderConversationMessageKey(message);
+      const sender = message.sender;
+      let saved: ExistingTinderMessage | undefined;
+      if (sender === "user" || sender === "match") {
+        saved =
+          takeFromPool(
+            unclaimedByFingerprint,
+            tinderMessageFingerprint(message),
+          ) ??
+          unclaimedByContent
+            .get(contentKey)
+            ?.find((row) => isTinderSenderCorrectable(row));
+        if (saved && isTinderSenderCorrectable(saved)) {
+          correctedSenders.set(saved.id, sender);
+        }
+      } else {
+        // An export without senders cannot say who wrote a saved row, so it
+        // matches on timestamp and content and leaves the sender alone.
+        saved = unclaimedByContent.get(contentKey)?.[0];
+      }
+      if (saved) {
+        claim(saved);
+        if (
+          message.reactions &&
+          JSON.stringify(message.reactions) !==
+            JSON.stringify(saved.reactions ?? null)
+        ) {
+          messageReactionUpdates.push({
+            id: saved.id,
+            reactions: message.reactions,
+          });
+        }
       } else {
         additionalMessages.push({
           ...message,
@@ -1427,7 +1566,25 @@ export function reconcileTinderMatches(
       }
     }
 
-    if (additionalMessages.length === 0) continue;
+    for (const [id, sender] of correctedSenders) {
+      messageSenderUpdates.push({ id, sender });
+    }
+    const savedMessages = existingMatch.messages.map((message) => {
+      const sender = correctedSenders.get(message.id);
+      return sender
+        ? { ...message, sender, senderSource: "export" as const }
+        : message;
+    });
+
+    if (additionalMessages.length === 0) {
+      if (correctedSenders.size > 0) {
+        matchesToUpdate.push({
+          id: existingMatch.id,
+          metrics: computeTinderMatchDerivedMetrics(savedMessages),
+        });
+      }
+      continue;
+    }
 
     // Tag each message with its origin so the loop below knows which rows to
     // insert and which existing rows to re-sequence.
@@ -1477,7 +1634,7 @@ export function reconcileTinderMatches(
     matchesToUpdate.push({
       id: existingMatch.id,
       metrics: computeTinderMatchDerivedMetrics([
-        ...existingMatch.messages,
+        ...savedMessages,
         ...additionalMessages,
       ]),
     });
@@ -1488,5 +1645,7 @@ export function reconcileTinderMatches(
     messagesToInsert,
     matchesToUpdate,
     messagesToUpdate,
+    messageSenderUpdates,
+    messageReactionUpdates,
   };
 }

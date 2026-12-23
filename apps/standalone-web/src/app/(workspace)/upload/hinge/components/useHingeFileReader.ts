@@ -19,6 +19,7 @@ import {
   type HingeExportFileContents,
 } from "@/lib/upload/hinge-guided-upload";
 
+import { useExportSwitch } from "../../_components/exportSwitch";
 import type { HingeExportFormat } from "../hinge-upload-summary";
 
 export type ReadPhase =
@@ -242,6 +243,7 @@ export function useHingeFileReader(
             });
             throw new ReadProblem("zip", "The zip could not be opened.");
           }
+          if (belongsElsewhere(Object.keys(zip.files), files)) return;
           for (const [path, entry] of Object.entries(zip.files)) {
             if (entry.dir) continue;
             const photo = PHOTO_FILE.exec(path);
@@ -261,6 +263,7 @@ export function useHingeFileReader(
           if (input.size > MAX_FILE_BYTES) {
             throw new ReadProblem("too_large", "A file is too large.");
           }
+          if (belongsElsewhere([input.name], [input])) return;
           await stage(input.name, () => input.text());
         }
       }
@@ -354,6 +357,11 @@ export function useHingeFileReader(
       busy.current = false;
     }
   };
+
+  const belongsElsewhere = useExportSwitch(
+    "hinge",
+    (files) => void read(files),
+  );
 
   const reset = () => {
     setPhase("idle");

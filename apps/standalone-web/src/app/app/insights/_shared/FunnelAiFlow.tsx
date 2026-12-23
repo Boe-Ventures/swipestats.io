@@ -1,7 +1,6 @@
 "use client";
 
 import { useId } from "react";
-import { LoaderCircle } from "lucide-react";
 
 import { getFunnelColors } from "@/app/app/insights/tinder/[tinderId]/_components/funnel-colors";
 import {
@@ -9,18 +8,16 @@ import {
   calculateStageWidth,
   createTransitionPath,
 } from "@/app/app/insights/tinder/[tinderId]/_components/funnel-path-utils";
+import { AiPillButton } from "./AiPillButton";
 import styles from "./FunnelAiFlow.module.css";
 
 export type FunnelAiPhase = "idle" | "loading" | "ready";
 
 /**
- * The stages below "messages" in the swipe funnel: real chats, where they
+ * The landing page's stages below "messages" in the swipe funnel: real chats, where they
  * went, and an empty "what happened next?" step. Drawn on the Insights
  * chart's scale so it continues the Sankey above it. Until it is ready, the
  * stages are a blurred hint behind a "Go further with AI" button.
- *
- * `chats` and `furthered` are null when no estimate exists yet; the hint
- * then shows question marks and nominal widths.
  */
 export function FunnelAiFlow({
   messages,
@@ -30,26 +27,20 @@ export function FunnelAiFlow({
   furthered,
   phase,
   onPlay,
-  loadingLabel = "Analyzing messages…",
 }: {
   messages: number;
   swipes: number;
   theme: "light" | "dark";
-  chats: number | null;
-  furthered: number | null;
+  chats: number;
+  furthered: number;
   phase: FunnelAiPhase;
   onPlay: () => void;
-  loadingLabel?: string;
 }) {
   const id = useId().replace(/:/g, "");
   const colors = getFunnelColors(theme);
   const shadow = `shadow-${id}`;
   const loading = phase === "loading";
   const ready = phase === "ready";
-  const known = chats !== null;
-  // Shape only, for the blurred hint before an estimate exists.
-  const chatValue = chats ?? Math.round(messages * 0.45);
-  const furtherValue = furthered ?? Math.round(chatValue * 0.45);
 
   // Continue from the bottom of the messages bubble on the Insights chart's
   // scale and 256-unit rhythm, so the flow reads as one chart.
@@ -57,25 +48,25 @@ export function FunnelAiFlow({
   const conversations = {
     x: 350,
     y: 200,
-    value: chatValue,
+    value: chats,
     label: "real chats",
   };
   const unanswered = {
     x: 640,
     y: 200,
-    value: messages - chatValue,
+    value: messages - chats,
     label: "no clear reply",
   };
   const further = {
     x: 340,
     y: 456,
-    value: furtherValue,
+    value: furthered,
     label: "made plans\nor left the app",
   };
   const faded = {
     x: 800,
     y: 456,
-    value: chatValue - furtherValue,
+    value: chats - furthered,
     label: "faded out",
   };
   const dropouts = [unanswered, faded];
@@ -136,11 +127,11 @@ export function FunnelAiFlow({
         </g>
         {outcomes.map((node) => {
           const { x, y, value, label } = node;
-          const number = known ? value.toLocaleString() : "?";
+          const number = value.toLocaleString();
           const bubble = calculateBubbleDimensions(
             calculateStageWidth(value, swipes, 320),
             false,
-            Math.max(number.length, 3) * 19,
+            number.length * 19,
           );
           return (
             <g
@@ -247,31 +238,15 @@ export function FunnelAiFlow({
         </g>
       </svg>
       {!ready && (
-        <div className="flex min-h-11 items-center px-4 sm:px-6">
-          <button
-            type="button"
-            onClick={() => !loading && onPlay()}
-            aria-disabled={loading}
-            className={styles.trigger}
-          >
-            {loading ? (
-              <>
-                <LoaderCircle
-                  aria-hidden
-                  className="size-4 motion-safe:animate-spin"
-                />
-                {loadingLabel}
-              </>
-            ) : (
-              "Go further with AI"
-            )}
-          </button>
+        <div className={styles.action}>
+          <AiPillButton running={loading} onClick={onPlay}>
+            {loading ? "Analyzing messages…" : undefined}
+          </AiPillButton>
         </div>
       )}
       <span role="status" className="sr-only">
-        {loading && loadingLabel}
+        {loading && "Analyzing messages…"}
         {ready &&
-          known &&
           `AI estimates. ${outcomes.map(({ label, value }) => `${label.replace("\n", " ")}: about ${value}.`).join(" ")}`}
       </span>
     </div>

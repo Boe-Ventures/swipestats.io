@@ -12,7 +12,7 @@ export function MasterActivityChart() {
       events={events}
       readonly={readonly}
       title="Swipe Activity"
-      description="totals from your Tinder activity"
+      description={`totals from ${readonly ? "" : "your "}Tinder activity`}
     />
   );
 }

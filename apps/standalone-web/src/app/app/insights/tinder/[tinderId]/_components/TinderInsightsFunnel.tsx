@@ -2,21 +2,15 @@
 
 import { useState, useEffect } from "react";
 import { Edit2 } from "lucide-react";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { SimpleDialog } from "@/components/ui/dialog";
+import { Dialog } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { toast } from "@/components/ui/toast";
 import { useTheme } from "@/components/ui/theme";
 import { useTinderProfile } from "../TinderProfileProvider";
-import { FunnelAiFlow } from "@/app/app/insights/_shared/FunnelAiFlow";
+import { FunnelAiStrip } from "@/app/app/insights/_shared/FunnelAiStrip";
 import { useRealConversationsEstimate } from "@/app/app/insights/_shared/useRealConversationsEstimate";
 import { useDomain } from "@/domain/react";
 import { useQuery, useMutation } from "@tanstack/react-query";
@@ -35,7 +29,7 @@ export function TinderInsightsFunnel({
   const estimate = useRealConversationsEstimate({
     provider: "TINDER",
     profileId: tinderId,
-    initialStatus: meta?.realConversationsStatus ?? null,
+    initialStatus: isOwner ? (meta?.realConversationsStatus ?? null) : null,
   });
 
   const [dialogOpen, setDialogOpen] = useState(false);
@@ -109,20 +103,17 @@ export function TinderInsightsFunnel({
 
   const customData = customDataQuery.data;
   const hasCustomData = customData && (customData.dateAttended ?? 0) > 0;
+  const offersAi =
+    isOwner &&
+    globalMeta.realConversations === null &&
+    meta.conversationsWithMessages > 0;
 
   return (
     <>
-      <Card className="overflow-hidden">
+      <Card className="overflow-hidden pb-0">
         <CardHeader>
           <div className="flex items-start justify-between gap-4">
-            <div className="space-y-1.5">
-              <CardTitle>Swipe funnel</CardTitle>
-              <CardDescription className="ss-mono text-xs">
-                {hasCustomData
-                  ? "Swipes · matches · conversations · outcomes"
-                  : "Swipes · matches · exported conversations"}
-              </CardDescription>
-            </div>
+            <CardTitle>Swipe funnel</CardTitle>
             {!readonly && (
               <div className="flex gap-2">
                 <Button
@@ -147,41 +138,31 @@ export function TinderInsightsFunnel({
             )}
           </div>
         </CardHeader>
-        <CardContent className="p-0">
+        <CardContent className="flex flex-1 flex-col p-0">
           <TinderInsightsFunnelSVG
             globalMeta={globalMeta}
             customData={customData ?? undefined}
             hasCustomData={!!hasCustomData}
             variant={variant}
             theme={resolvedTheme}
+            headline={readonly ? "Swiped" : undefined}
+            fillHeight
+            pendingRealChats={
+              offersAi ? (estimate.running ? "running" : "idle") : undefined
+            }
           />
 
-          {/* The next stages, until the owner runs the estimate. Once it is
-              ready the chart above draws the real-chats stage itself. */}
-          {isOwner &&
-            globalMeta.realConversations === null &&
-            meta.conversationsWithMessages > 0 && (
-              <FunnelAiFlow
-                messages={meta.conversationsWithMessages}
-                swipes={combinedSwipesTotal}
-                theme={resolvedTheme}
-                chats={null}
-                furthered={null}
-                phase={estimate.running ? "loading" : "idle"}
-                onPlay={estimate.start}
-                loadingLabel="Reading your messages…"
-              />
-            )}
-          {estimate.failed && !estimate.running && (
-            <p className="text-destructive pb-4 text-center text-xs">
-              The last run did not finish. Try again.
-            </p>
+          {offersAi && (
+            <FunnelAiStrip
+              estimate={estimate}
+              count={`${meta.conversationsWithMessages.toLocaleString("en-US")} messaged ${meta.conversationsWithMessages === 1 ? "match" : "matches"}`}
+            />
           )}
         </CardContent>
       </Card>
 
       {/* Outcomes Dialog */}
-      <SimpleDialog
+      <Dialog
         open={dialogOpen}
         onOpenChange={setDialogOpen}
         title="Real-World Outcomes"
@@ -265,7 +246,7 @@ export function TinderInsightsFunnel({
             </Button>
           </div>
         </form>
-      </SimpleDialog>
+      </Dialog>
     </>
   );
 }

@@ -3,12 +3,10 @@ import type { ComponentType } from "react";
 
 import type { DataProvider } from "@/server/db/schema";
 import { MAX_PROFILE_PHOTOS } from "@/lib/profile-compare/profile-fields";
-import { RayaIcon, TinderIcon } from "./brand-icons";
 
 export const DISPLAY_MODES = ["stack", "flow", "platform"] as const;
 export type DisplayMode = (typeof DISPLAY_MODES)[number];
 
-/** Accepts both lucide icons and our inline brand-icon SVG components. */
 export type ProviderIcon = ComponentType<{ className?: string }>;
 
 export interface ProviderConfig {
@@ -16,12 +14,12 @@ export interface ProviderConfig {
   brandColor: string;
   secondaryColor: string;
   accentColor: string;
-  /** Vector glyph (lucide or inline brand SVG), drawn white on the brand chip. */
+  /** Generic glyph, drawn white on the brand color when there is no logo. */
   icon: ProviderIcon;
   /**
-   * Optional raster brand icon that already has an on-brand background baked in
-   * (e.g. Hinge white-on-dark, Bumble dark-on-yellow). When set, the chip
-   * renders this image full-bleed instead of `icon` on a colored background.
+   * The app's current official logo on its own background, shown full-bleed.
+   * To stop using a brand's logo, remove this line: the chip falls back to
+   * `icon` on the brand color.
    */
   iconImage?: string;
   /** The app has no bio, so the card hides the field unless one is already set. */
@@ -37,7 +35,8 @@ export const PROVIDER_CONFIGS: Record<DataProvider, ProviderConfig> = {
     brandColor: "#FF6B6B", // Tinder red/pink
     secondaryColor: "#FD297B",
     accentColor: "#FF7854",
-    icon: TinderIcon,
+    icon: Heart,
+    iconImage: "/images/brand/tinder.png",
     defaultDisplayMode: "stack",
     supportedModes: ["stack", "flow", "platform"],
     description: "Swipe-based dating - stack view recommended",
@@ -48,7 +47,7 @@ export const PROVIDER_CONFIGS: Record<DataProvider, ProviderConfig> = {
     secondaryColor: "#7209B7",
     accentColor: "#B185DB",
     icon: House,
-    iconImage: "/images/brand/hinge.jpg",
+    iconImage: "/images/brand/hinge.png",
     noBio: true,
     defaultDisplayMode: "flow",
     supportedModes: ["flow", "stack", "platform"],
@@ -60,7 +59,7 @@ export const PROVIDER_CONFIGS: Record<DataProvider, ProviderConfig> = {
     secondaryColor: "#FFA500",
     accentColor: "#FFE55C",
     icon: Hexagon,
-    iconImage: "/images/brand/bumble.jpg",
+    iconImage: "/images/brand/bumble.png",
     defaultDisplayMode: "flow",
     supportedModes: ["flow", "stack", "platform"],
     description: "Women make the first move",
@@ -120,7 +119,8 @@ export const PROVIDER_CONFIGS: Record<DataProvider, ProviderConfig> = {
     brandColor: "#000000", // Raya black
     secondaryColor: "#1A1A1A",
     accentColor: "#404040",
-    icon: RayaIcon,
+    icon: Heart,
+    iconImage: "/images/brand/raya.png",
     defaultDisplayMode: "stack",
     supportedModes: ["stack", "flow", "platform"],
     description: "Membership-based dating",

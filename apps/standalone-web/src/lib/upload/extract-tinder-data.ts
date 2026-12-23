@@ -7,8 +7,10 @@ import {
   anonymizedTinderDataSchema,
   fullTinderDataSchema,
   type FullTinderDataParsed,
+  type TinderMessageReaction,
 } from "@/lib/interfaces/TinderDataJSON.schema";
 import { isRecord } from "@/lib/utils/guards";
+import { z } from "zod";
 
 import { deriveTinderProfileIdFromExport } from "./tinder-profile-id";
 
@@ -164,8 +166,38 @@ function sanitizeCountry(
   return undefined;
 }
 
-function isOwnMessage(message: { from: string }): boolean {
-  return message.from === "You";
+/** "You" is the uploader; any other author label is the match. */
+const rawReactionSchema = z.object({
+  emoji: z.string().min(1).max(32),
+  count: z.number().int().min(0).max(1000),
+  by: z.array(z.string()),
+});
+
+/**
+ * Keep each reaction's emoji, count and reacting side. Reactor labels
+ * ("You", "Match N") become "user" or "match" like `from`. Malformed entries
+ * are dropped rather than failing the upload.
+ */
+function anonymizedReactions(
+  reactions: unknown,
+): { reactions: TinderMessageReaction[] } | undefined {
+  if (!Array.isArray(reactions)) return undefined;
+  const kept = reactions.flatMap((reaction): TinderMessageReaction[] => {
+    const parsed = rawReactionSchema.safeParse(reaction);
+    if (!parsed.success) return [];
+    return [
+      {
+        emoji: parsed.data.emoji,
+        count: parsed.data.count,
+        by: parsed.data.by.map(tinderMessageSenderFromRaw),
+      },
+    ];
+  });
+  return kept.length > 0 ? { reactions: kept } : undefined;
+}
+
+export function tinderMessageSenderFromRaw(from: string): "user" | "match" {
+  return from === "You" ? "user" : "match";
 }
 
 /**
@@ -184,6 +216,15 @@ function createAnonymizedTinderData(
     country?: unknown;
   };
   const activeTime = tinderJson.User.active_time;
+  // REVIEW(provider assumption): exports before late 2026 hold only the
+  // uploader's messages, so every `from` is "You" and the export says nothing
+  // about whether matches replied. Senders are recorded only when the export
+  // holds at least one message from a match; otherwise rows stay unknown.
+  const isTwoSidedExport = tinderJson.Messages.some((match) =>
+    match.messages.some(
+      (message) => tinderMessageSenderFromRaw(message.from) === "match",
+    ),
+  );
 
   const candidate = {
     Usage: {
@@ -246,15 +287,23 @@ function createAnonymizedTinderData(
     },
     Messages: tinderJson.Messages.map((match) => ({
       match_id: match.match_id,
-      // REVIEW(provider assumption): exports from late 2026 also carry the
-      // match's messages, marked by a `from` other than "You". That text is
-      // the other person's, so only the uploader's own messages are kept.
-      messages: match.messages.filter(isOwnMessage).map((message) => ({
+      // Late-2026 exports carry both sides of a conversation. Keep every
+      // message with its direction only; the "Match N" author label is
+      // dropped.
+      messages: match.messages.map((message) => ({
         to: message.to,
+        ...(isTwoSidedExport
+          ? { sender: tinderMessageSenderFromRaw(message.from) }
+          : undefined),
         message: message.message,
         sent_date: message.sent_date,
         type: message.type,
         fixed_height: message.fixed_height,
+        ...(typeof message.gif_description === "string" &&
+        message.gif_description.length <= 500
+          ? { gif_description: message.gif_description }
+          : undefined),
+        ...anonymizedReactions(message.reactions),
       })),
     })),
     Photos: isNewPhotoFormat(tinderJson.Photos)

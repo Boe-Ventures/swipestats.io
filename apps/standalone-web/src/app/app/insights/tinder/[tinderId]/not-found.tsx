@@ -22,7 +22,7 @@ export default function NotFound() {
         </p>
 
         <div className="mt-10 flex items-center justify-center gap-x-6">
-          <ButtonLink href="/upload?provider=tinder" variant="default">
+          <ButtonLink href="/upload/tinder" variant="default">
             Upload Your Data
           </ButtonLink>
           <ButtonLink href="/" variant="outline">

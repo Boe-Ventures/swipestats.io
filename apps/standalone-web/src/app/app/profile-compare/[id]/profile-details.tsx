@@ -30,7 +30,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 
 import { Button } from "@/components/ui/button";
 import {
-  Dialog,
+  DialogRoot,
   DialogBody,
   DialogContent,
   DialogDescription,
@@ -842,7 +842,7 @@ function GroupDialog({
   const setCount = counted.filter(isSet).length;
 
   return (
-    <Dialog open onOpenChange={(open) => !open && onClose()}>
+    <DialogRoot open onOpenChange={(open) => !open && onClose()}>
       <DialogContent
         className={cn(
           "gap-3 sm:gap-5",
@@ -1177,6 +1177,6 @@ function GroupDialog({
           </div>
         </DialogFooter>
       </DialogContent>
-    </Dialog>
+    </DialogRoot>
   );
 }

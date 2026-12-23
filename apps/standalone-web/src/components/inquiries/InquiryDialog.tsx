@@ -7,7 +7,7 @@ import { useMutation } from "@tanstack/react-query";
 
 import { Button } from "@/components/ui/button";
 import {
-  Dialog,
+  DialogRoot,
   DialogContent,
   DialogDescription,
   DialogFooter,
@@ -145,7 +145,7 @@ export function InquiryDialog({
   );
 
   return (
-    <Dialog open={dialogOpen} onOpenChange={handleOpenChange}>
+    <DialogRoot open={dialogOpen} onOpenChange={handleOpenChange}>
       {isValidElement(trigger) ? (
         <DialogTrigger render={trigger} />
       ) : (
@@ -297,6 +297,6 @@ export function InquiryDialog({
           </form>
         )}
       </DialogContent>
-    </Dialog>
+    </DialogRoot>
   );
 }

@@ -3,7 +3,7 @@
 import { useState, useMemo } from "react";
 import { Plus, Heart, Sparkles, Crown, BarChart3 } from "lucide-react";
 
-import { SimpleDialog } from "@/components/ui/dialog";
+import { Dialog } from "@/components/ui/dialog";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { useTinderProfile } from "../../TinderProfileProvider";
 import { useComparison } from "../../ComparisonProvider";
@@ -86,7 +86,7 @@ export function ComparisonDialog() {
   };
 
   return (
-    <SimpleDialog
+    <Dialog
       title="Add Profile to Compare"
       description="Select profiles from the directory to compare against your data"
       trigger={
@@ -333,6 +333,6 @@ export function ComparisonDialog() {
           )} */}
         </div>
       )}
-    </SimpleDialog>
+    </Dialog>
   );
 }

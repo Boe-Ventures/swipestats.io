@@ -1,6 +1,7 @@
 "use client";
 
 import { domainClient } from "@/domain/react";
+import type { SwipestatsProfilePayload } from "@/lib/interfaces/TinderDataJSON";
 
 /** A face-blurred copy made in this browser for one photo of the payload. */
 export interface BlurredUpload {
@@ -41,4 +42,32 @@ export async function saveBlurredPhotos(
       console.error("Saving a blurred photo failed", error);
     }
   }
+}
+
+/**
+ * For an upload without the originals: stores the blurred copies first and
+ * returns the photo list pointing at them. Photos that could not be blurred
+ * are left out.
+ */
+export async function storeBlurredPhotos(
+  photos: SwipestatsProfilePayload["anonymizedTinderJson"]["Photos"],
+  copies: readonly BlurredUpload[],
+  stored: Map<File, string>,
+) {
+  const kept = [];
+  for (const photo of photos) {
+    const original = typeof photo === "string" ? { url: photo } : photo;
+    const copy = copies.find((c) => c.url === original.url);
+    if (!copy) continue;
+    const url =
+      stored.get(copy.file) ??
+      (
+        await domainClient.profile.storeBlurredPhoto({
+          jpegBase64: await toBase64(copy.file),
+        })
+      ).url;
+    stored.set(copy.file, url);
+    kept.push({ ...original, url });
+  }
+  return kept;
 }

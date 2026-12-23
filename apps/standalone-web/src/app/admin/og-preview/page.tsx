@@ -15,7 +15,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
-  Select,
+  SelectRoot,
   SelectContent,
   SelectItem,
   SelectTrigger,
@@ -242,7 +242,7 @@ export default function OgPreviewPage() {
 
                   <div className="flex flex-col gap-2">
                     <Label>Variant</Label>
-                    <Select
+                    <SelectRoot
                       value={variant}
                       onValueChange={(nextVariant) => {
                         if (nextVariant !== null) setVariant(nextVariant);
@@ -258,7 +258,7 @@ export default function OgPreviewPage() {
                           </SelectItem>
                         ))}
                       </SelectContent>
-                    </Select>
+                    </SelectRoot>
                   </div>
 
                   <div className="flex flex-col gap-2">

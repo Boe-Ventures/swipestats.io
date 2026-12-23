@@ -39,6 +39,7 @@ import {
   type RoastTone,
 } from "@/server/services/profile-roast.service";
 import { trackServerEvent } from "@/server/services/analytics.service";
+import { getTinderConversationSides } from "@/server/services/profile/conversation-sides.service";
 import {
   upsertAiOutput,
   AI_OUTPUT_VERSION,
@@ -312,6 +313,10 @@ export const roastRouter = {
       }
 
       const benchmarks: RoastBenchmark[] = [];
+      const conversationSides =
+        kind === "tinder_roast"
+          ? await getTinderConversationSides(ctx.db, subjectId)
+          : null;
 
       const output = await generateRoast({
         profileMeta,
@@ -319,12 +324,14 @@ export const roastRouter = {
         gender,
         dataProvider: providerKey,
         benchmarks,
+        conversationSides,
       });
 
       const inputSnapshot = {
         dataProvider: providerKey,
         gender: gender ?? null,
         benchmarks,
+        conversationSides,
       };
 
       // One stats roast per profile - upsert overwrites in place, preserving the

@@ -11,8 +11,10 @@ import type {
 import { assertTinderProfileIdMatchesExport } from "@/lib/upload/tinder-profile-id";
 import { withTransaction, db } from "@/server/db";
 import {
+  BROWSER_BLUR_MODEL,
   deleteBlurredCopies,
   deleteMediaRowsInTx,
+  isBlurredOnlyUrl,
 } from "@/server/services/profile/blurred-photo.service";
 import { insertedRow } from "@/server/db/returning";
 import {
@@ -210,37 +212,31 @@ export async function transferProfileOwnership(
 export function transformTinderPhotosToMedia(
   photos: string[] | TinderPhotoData[],
   tinderProfileId: string,
+  userId: string,
 ): MediaInsert[] {
-  if (!Array.isArray(photos) || photos.length === 0) {
-    return [];
-  }
+  if (!Array.isArray(photos)) return [];
 
   return photos.map((photo) => {
-    if (typeof photo === "string") {
-      // Old format: just URL strings
-      return {
-        id: createId("media"),
-        type: "photo",
-        url: photo,
-        prompt: null,
-        caption: null,
-        fromSoMe: null,
-        tinderProfileId,
-        hingeProfileId: null,
-      };
-    } else {
-      // New format: TinderPhoto objects with metadata
-      return {
-        id: createId("media"),
-        type: photo.type || "photo",
-        url: photo.url,
-        prompt: photo.prompt_text || null,
-        caption: null,
-        fromSoMe: null,
-        tinderProfileId,
-        hingeProfileId: null,
-      };
-    }
+    const { type, url, prompt_text } =
+      typeof photo === "string"
+        ? { type: "photo", url: photo, prompt_text: null }
+        : photo;
+    return {
+      id: createId("media"),
+      type: type || "photo",
+      url,
+      prompt: prompt_text || null,
+      caption: null,
+      fromSoMe: null,
+      tinderProfileId,
+      hingeProfileId: null,
+      // Saved without its original: this file is also the blurred copy.
+      ...(isBlurredOnlyUrl(url, userId) && {
+        swipeRankAnonymizedUrl: url,
+        swipeRankAnonymizedAt: new Date(),
+        swipeRankAnonymizationModel: BROWSER_BLUR_MODEL,
+      }),
+    };
   });
 }
 
@@ -396,6 +392,7 @@ export async function createTinderProfile(data: {
     const photosInput = transformTinderPhotosToMedia(
       anonymizedTinderJson.Photos,
       data.tinderId,
+      data.userId,
     );
     if (photosInput.length > 0) {
       const photosInsertStart = Date.now();
@@ -522,6 +519,7 @@ export async function createTinderProfile(data: {
   const photosInput = transformTinderPhotosToMedia(
     anonymizedTinderJson.Photos,
     data.tinderId,
+    data.userId,
   );
 
   console.log(`\n🎉 Profile creation complete for ${data.tinderId}`);
@@ -620,6 +618,7 @@ export async function replaceTinderProfileRevision(data: {
   const media = transformTinderPhotosToMedia(
     anonymizedTinderJson.Photos,
     data.tinderId,
+    data.userId,
   );
 
   const orphanedCopies: string[] = [];

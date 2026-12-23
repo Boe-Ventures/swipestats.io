@@ -1,6 +1,7 @@
 import Image from "next/image";
 import { Check, Plus, UserRound } from "lucide-react";
 
+import { AppLogo } from "@/components/AppLogo";
 import { ButtonLink } from "@/components/ui/button";
 import { cn } from "@/components/ui/lib/utils";
 import { CtaSplit } from "../_components/CtaSplit";
@@ -348,7 +349,8 @@ function AppFrame() {
       <div className="flex flex-col gap-[22px] bg-[color-mix(in_oklch,var(--muted)_40%,var(--background))] p-5 sm:p-7">
         <div className="flex flex-wrap items-end justify-between gap-x-10 gap-y-4">
           <div className="flex flex-col gap-2.5">
-            <p className="ss-label m-0 text-[11px]">
+            <p className="ss-label m-0 flex items-center gap-2 text-[11px]">
+              <AppLogo app="tinder" />
               SwipeRank · Tinder · November 2026
             </p>
             <p className="m-0 text-[28px] leading-[34px] font-extrabold tracking-[-0.03em]">

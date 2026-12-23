@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import { format, differenceInDays } from "date-fns";
 
+import { AppLogo } from "@/components/AppLogo";
 import type { EventType } from "@/server/db/schema";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -84,6 +85,12 @@ const eventTypeConfig: Record<
 export function EventCard({ event, onEdit, onDelete }: EventCardProps) {
   const config = eventTypeConfig[event.type];
   const Icon = config.icon;
+  const app =
+    event.type === "JOINED_TINDER"
+      ? "tinder"
+      : event.type === "JOINED_HINGE"
+        ? "hinge"
+        : null;
 
   // Calculate duration
   const duration = event.endDate
@@ -101,11 +108,15 @@ export function EventCard({ event, onEdit, onDelete }: EventCardProps) {
       <CardContent className="p-4">
         <div className="flex items-start gap-4">
           {/* Icon */}
-          <div
-            className={`flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-lg ${config.color}`}
-          >
-            <Icon className="h-6 w-6 text-white" />
-          </div>
+          {app ? (
+            <AppLogo app={app} className="size-12 rounded-lg" />
+          ) : (
+            <div
+              className={`flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-lg ${config.color}`}
+            >
+              <Icon className="h-6 w-6 text-white" />
+            </div>
+          )}
 
           {/* Content */}
           <div className="flex-1 space-y-2">

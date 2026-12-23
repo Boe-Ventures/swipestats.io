@@ -75,13 +75,13 @@ leaves the device; only the allowlisted copy does.
 3. `createAnonymizedTinderData` builds the stored copy from an **allowlist**,
    so new provider fields never leak in. What survives:
 
-| Section        | Kept                                                                                                                                                                                    | Dropped                                                                                                 |
-| -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
-| `Usage`        | `app_opens`, `swipes_likes`, `swipes_passes`, `superlikes`, `matches`, `messages_sent`, `messages_received`                                                                             | `advertising_id`, `idfa`                                                                                |
-| `User`         | birth and create date, gender fields, age filters, bio, city name and region, education, jobs, schools, interests, orientation, descriptors, Instagram and Spotify as booleans, country | name, email, phone, IP, GPS positions, travel locations, auth IDs, username, prompts, consents, invites |
-| `Messages`     | `match_id`, and for messages with `from: "You"` only: `to`, `message`, `sent_date`, `type`, `fixed_height`                                                                              | **`from`**, `reactions`                                                                                 |
-| `Photos`       | `type`, `url`, `prompt_text`                                                                                                                                                            | photo IDs, filenames, timestamps, verification flags                                                    |
-| Other sections | none                                                                                                                                                                                    | `Purchases`, `Campaigns`, `Tailor`, `YourType`, `SocialGraph`, and the rest                             |
+| Section        | Kept                                                                                                                                                                                                                                                       | Dropped                                                                                                 |
+| -------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| `Usage`        | `app_opens`, `swipes_likes`, `swipes_passes`, `superlikes`, `matches`, `messages_sent`, `messages_received`                                                                                                                                                | `advertising_id`, `idfa`                                                                                |
+| `User`         | birth and create date, gender fields, age filters, bio, city name and region, education, jobs, schools, interests, orientation, descriptors, Instagram and Spotify as booleans, country                                                                    | name, email, phone, IP, GPS positions, travel locations, auth IDs, username, prompts, consents, invites |
+| `Messages`     | `match_id`, and for every message from either side: `to`, `sender` (`user` when `from` is `"You"`, otherwise `match`), `message`, `sent_date`, `type`, `fixed_height`, `gif_description`, `reactions` (`emoji`, `count`, `by` mapped to `user` or `match`) | **`from`** (the "Match N" author label; it always equals the thread's `match_id`)                       |
+| `Photos`       | `type`, `url`, `prompt_text`                                                                                                                                                                                                                               | photo IDs, filenames, timestamps, verification flags                                                    |
+| Other sections | none                                                                                                                                                                                                                                                       | `Purchases`, `Campaigns`, `Tailor`, `YourType`, `SocialGraph`, and the rest                             |
 
 4. `deriveTinderProfileIdFromExport` (`src/lib/upload/tinder-profile-id.ts`):
    `tinderId = sha256("<birth_date>-<create_date>")` on the raw strings. The
@@ -153,13 +153,13 @@ Every server path does these first:
 
 ### What gets built from the export
 
-| Builder                        | File                           | Produces                                                                                                                             |
-| ------------------------------ | ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------ |
-| `transformTinderJsonToProfile` | `profile/transform.service.ts` | the `tinder_profile` row: dates, ages, gender enums, bio decoded from HTML entities, city, region, country, job, school, descriptors |
-| `createUsageRecords`           | `profile/usage.service.ts`     | one `tinder_usage` row per day present in any usage map, with derived rates. Days Tinder omits are not filled with zeros             |
-| `createMessagesAndMatches`     | `profile/messages.service.ts`  | `match` rows (reversed provider order) and `message` rows (sorted by time, content decoded from HTML entities)                       |
-| `transformTinderPhotosToMedia` | `profile/profile.service.ts`   | `media` rows that point at the Tinder CDN URLs                                                                                       |
-| `computeProfileMeta`           | `profile/meta.service.ts`      | the precomputed `profile_meta` row the insights pages read                                                                           |
+| Builder                        | File                           | Produces                                                                                                                                                                                                              |
+| ------------------------------ | ------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `transformTinderJsonToProfile` | `profile/transform.service.ts` | the `tinder_profile` row: dates, ages, gender enums, bio decoded from HTML entities, city, region, country, job, school, descriptors                                                                                  |
+| `createUsageRecords`           | `profile/usage.service.ts`     | one `tinder_usage` row per day present in any usage map, with derived rates. Days Tinder omits are not filled with zeros                                                                                              |
+| `createMessagesAndMatches`     | `profile/messages.service.ts`  | `match` rows (reversed provider order) with per-side counts, reply times and last sender, and `message` rows (sorted by time, content decoded from HTML entities, `sender`, `sender_source = export` and `reactions`) |
+| `transformTinderPhotosToMedia` | `profile/profile.service.ts`   | `media` rows that point at the Tinder CDN URLs                                                                                                                                                                        |
+| `computeProfileMeta`           | `profile/meta.service.ts`      | the precomputed `profile_meta` row the insights pages read                                                                                                                                                            |
 
 `firstDayOnApp` and `lastDayOnApp` come from the earliest and latest day in
 any usage map, not from `create_date`.
@@ -208,6 +208,10 @@ sequenceDiagram
   Repeats are kept as many times as they occur. Uploading the same file twice
   adds nothing.
 - **Photos:** new URLs are added; withdrawing photo consent removes them all.
+- **Originals:** on by default. With them off, the blurred copies are stored
+  first (`profile.storeBlurredPhoto`) and the uploaded JSON points at those
+  files, so the Tinder links never reach the server. Saved originals of the
+  profile are removed. Photos without a file in the ZIP are left out.
 
 `replaceTinderProfileRevision` (delete everything, rebuild from one export)
 is now only used to reclaim a guest's profile into a registered account and
@@ -255,18 +259,23 @@ profile from several archived exports at once.
 
 ## 7. Known gaps (as of 2026-12-20)
 
-1. **Received messages are stored as sent.** Older exports held only the
+1. **Received messages were stored as sent.** Older exports held only the
    uploader's messages. The December 2026 export also holds messages the
-   matches sent, marked by `from` (`"You"` or the match's short ID). The
-   allowlist drops `from`, so every message is stored as the uploader's:
-   - `lastMessageFrom` is always `USER`, and the "response time" and
-     conversation metrics mix both sides.
-   - The matches' own words end up in `message.content`, which feeds the
-     messages pages and the research dataset export. That is text from
-     people who never agreed to upload it.
+   matches sent, marked by `from` (`"You"` or `"Match N"`). The allowlist
+   dropped `from`, so every message was stored as the uploader's:
+   `lastMessageFrom` was always `USER`, and the "response time" and
+   conversation metrics mixed both sides.
 
-   **Fixed 2026-12-20:** extraction keeps only `from === "You"`. Profiles
-   uploaded before the fix may still hold received messages.
+   **Fixed 2026-12-20:** extraction keeps every message and records
+   `sender` (`user` or `match`). `message.sender` and `message.sender_source`
+   store it; rows saved earlier are `unknown` and keep the old single-sided
+   treatment. Match metrics use the sender for per-side counts, whether the
+   match replied, reply times on both sides, the last sender and the
+   message balance. Profile-level stats still count the uploader's side so
+   cohorts stay comparable. A re-upload corrects `unknown` and `inferred`
+   senders in place. Research text excludes rows the match wrote until the
+   owner decides otherwise. Profiles uploaded before the fix need the
+   backfill in `docs/ops/message-sender-backfill.md`.
 
 2. **A same-account re-upload can shrink history.** Tinder's newer export
    can cover a shorter window than an earlier one. `replaceTinderProfileRevision`

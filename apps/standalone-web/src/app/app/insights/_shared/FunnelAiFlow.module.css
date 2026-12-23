@@ -23,6 +23,11 @@
   );
 }
 
+.demo[data-expanded="false"] .flow {
+  position: absolute;
+  inset: 0 0 auto;
+}
+
 .demo:not([data-phase="ready"]) .flow {
   mask-image: linear-gradient(black, transparent 42%);
 }
@@ -47,53 +52,13 @@
 .demo[data-phase="ready"] .outcome {
   animation: appear 260ms ease-out both;
 }
-.trigger {
-  display: inline-flex;
+
+.action {
+  position: absolute;
+  inset: 0;
+  display: flex;
   align-items: center;
   justify-content: center;
-  gap: 10px;
-  min-height: 44px;
-  cursor: pointer;
-  white-space: nowrap;
-  font-size: 13px;
-  font-weight: 500;
-  color: var(--muted-foreground);
-  border-radius: 999px;
-}
-
-.trigger:focus-visible {
-  outline: 2px solid var(--primary);
-  outline-offset: 4px;
-}
-
-.demo[data-expanded="false"] .trigger {
-  position: absolute;
-  inset: 50% auto auto 50%;
-  translate: -50% -50%;
-  min-width: min(250px, 94%);
-  min-height: 50px;
-  padding-inline: 18px;
-  font-size: 16px;
-  font-weight: 600;
-  letter-spacing: -0.015em;
-  background: var(--color-rose-600);
-  color: white;
-  box-shadow:
-    0 0 0 5px color-mix(in oklch, var(--primary) 8%, transparent),
-    0 8px 24px rgb(231 0 76 / 20%);
-  transition:
-    transform 200ms,
-    background 200ms;
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  .demo[data-phase="idle"] .trigger:hover {
-    transform: translateY(-2px);
-    background: var(--color-rose-700);
-  }
-}
-.trigger[aria-disabled="true"] {
-  cursor: progress;
 }
 
 @keyframes pulse {
@@ -124,7 +89,6 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .demo .trigger,
   .demo .flow,
   .demo .outcome {
     animation: none !important;

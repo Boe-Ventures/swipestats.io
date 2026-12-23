@@ -4,7 +4,7 @@ import { useRef, useState } from "react";
 import { Upload, Sparkles, Wand2, Image as ImageIcon } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
-import { SimpleDialog } from "@/components/ui/dialog";
+import { Dialog } from "@/components/ui/dialog";
 import { DeleteAlert } from "@/components/ui/alert-dialog";
 import {
   DropdownMenu,
@@ -209,7 +209,7 @@ export function PhotoLibraryDialog({
 
   return (
     <>
-      <SimpleDialog
+      <Dialog
         title="Photo library"
         description="Upload, analyze, and build an AI draft from your photos. This library is shared across all your comparisons."
         open={open}
@@ -217,7 +217,7 @@ export function PhotoLibraryDialog({
         size="xl"
       >
         {/* Toolbar */}
-        <div className="flex flex-wrap items-center justify-between gap-2 py-2">
+        <div className="flex flex-wrap items-center justify-between gap-2 pb-2">
           <p className="text-muted-foreground text-sm">
             {photos?.length || 0} {photos?.length === 1 ? "photo" : "photos"}
           </p>
@@ -342,7 +342,7 @@ export function PhotoLibraryDialog({
             ))}
           </div>
         )}
-      </SimpleDialog>
+      </Dialog>
 
       <DeleteAlert
         open={deleteId !== null}

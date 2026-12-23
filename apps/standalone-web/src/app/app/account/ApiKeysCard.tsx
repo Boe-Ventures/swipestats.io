@@ -7,7 +7,7 @@ import { authClient } from "@/server/better-auth/client";
 import { API_KEY_LIFETIMES, type KeyAccess } from "@/lib/api-keys";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { SimpleSelect } from "@/components/ui/select";
+import { Select } from "@/components/ui/select";
 import { KeyRound, Plus } from "lucide-react";
 import { SettingRow } from "./settings-ui";
 
@@ -229,7 +229,7 @@ export function ApiKeysCard() {
                   </div>
                   <div className="space-y-2">
                     <span className="text-sm font-medium">Expires after</span>
-                    <SimpleSelect
+                    <Select
                       aria-label="API key expiration"
                       className="w-full"
                       value={lifetimeKey(days)}
@@ -249,7 +249,7 @@ export function ApiKeysCard() {
                   </div>
                   <div className="space-y-2">
                     <span className="text-sm font-medium">Love Stories</span>
-                    <SimpleSelect
+                    <Select
                       aria-label="Love Stories access"
                       className="w-full"
                       value={access}
@@ -267,7 +267,7 @@ export function ApiKeysCard() {
                   </div>
                   <div className="space-y-2">
                     <span className="text-sm font-medium">Profile Compare</span>
-                    <SimpleSelect
+                    <Select
                       aria-label="Profile Compare access"
                       className="w-full"
                       value={compare}

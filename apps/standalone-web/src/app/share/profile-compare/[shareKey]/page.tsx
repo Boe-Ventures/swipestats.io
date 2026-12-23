@@ -5,7 +5,7 @@ import { useParams } from "next/navigation";
 import { useMutation, useQuery } from "@tanstack/react-query";
 
 import { ButtonLink } from "@/components/ui/button";
-import { SimpleDialog } from "@/components/ui/dialog";
+import { Dialog } from "@/components/ui/dialog";
 import { Skeleton } from "@/components/ui/skeleton";
 import { toast } from "@/components/ui/toast";
 import { useDomain } from "@/domain/react";
@@ -302,14 +302,14 @@ function FriendFlow({
         />
       )}
 
-      <SimpleDialog
+      <Dialog
         open={commentAllOpen}
         onOpenChange={setCommentAllOpen}
         size="sheet"
         title="Comment on everything"
       >
         <div className="-mx-5 flex h-[60vh] flex-col">{commentPanel}</div>
-      </SimpleDialog>
+      </Dialog>
     </div>
   );
 }

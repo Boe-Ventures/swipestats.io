@@ -16,13 +16,14 @@ import {
 import { isGenderDataUnknown } from "@/lib/utils/gender";
 import { authClient } from "@/server/better-auth/client";
 
-import { DevAdminPanel } from "../../../(marketing)/upload/_components/DevAdminPanel";
-import { CheckStep } from "./components/CheckStep";
+import { DevAdminPanel } from "../_components/DevAdminPanel";
+import { TinderChoices } from "./components/TinderChoices";
 import { ScenarioNotice } from "./components/ScenarioNotice";
 import { TinderFileStep } from "./components/TinderFileStep";
 import { useBlurredPhotos } from "../_components/useBlurredPhotos";
-import { UploadStep } from "../_components/UploadStep";
-import { UploadSummaryPanel } from "./components/UploadSummaryPanel";
+import { PreviewStep } from "../_components/PreviewStep";
+import { UploadFrame } from "../_components/UploadFrame";
+import { TinderPreview } from "./components/UploadSummaryPanel";
 import { useTinderFileReader } from "./components/useTinderFileReader";
 import { useTinderSubmit } from "./components/useTinderSubmit";
 import {
@@ -34,63 +35,7 @@ import {
   type GenderAnswer,
 } from "./tinder-upload-summary";
 
-const kicker =
-  "text-muted-foreground font-mono text-[10.5px] font-medium tracking-[0.07em] uppercase";
-
-function RequestStep({ done }: { done: boolean }) {
-  return (
-    <UploadStep
-      n={1}
-      state={done ? "done" : "active"}
-      title="Get your export from Tinder"
-      aside={
-        done ? (
-          <span className="text-muted-foreground font-mono text-[11.5px]">
-            Done
-          </span>
-        ) : undefined
-      }
-    >
-      {!done && (
-        <div className="text-muted-foreground flex flex-col gap-2 text-sm leading-[21px]">
-          <p>
-            Request it at{" "}
-            <a
-              href="https://account.gotinder.com/data"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="text-primary font-semibold hover:underline"
-            >
-              account.gotinder.com/data
-            </a>
-            . Tinder emails a download link, usually within 24 to 48 hours.
-            Already have the zip? Go straight to step 2.
-          </p>
-          <p>
-            Deleted your account? Ask Tinder for it through their{" "}
-            <a
-              href="https://www.help.tinder.com/hc/en-us/requests/new"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="text-primary font-semibold hover:underline"
-            >
-              contact form
-            </a>
-            .
-          </p>
-        </div>
-      )}
-    </UploadStep>
-  );
-}
-
-export function TinderUploadPage({
-  isUpdate,
-  isDebug,
-}: {
-  isUpdate: boolean;
-  isDebug: boolean;
-}) {
+export function TinderUploadPage({ isDebug }: { isDebug: boolean }) {
   const { trackEvent } = useAnalytics();
   const domain = useDomain();
   const queryClient = useQueryClient();
@@ -98,7 +43,6 @@ export function TinderUploadPage({
   const showDevTools = !env.NEXT_PUBLIC_IS_PRODUCTION;
 
   const [payload, setPayload] = useState<SwipestatsProfilePayload | null>(null);
-  const [matchMessages, setMatchMessages] = useState<number | null>(null);
   const [answer, setAnswer] = useState<GenderAnswer>({
     gender: null,
     seeking: null,
@@ -114,15 +58,12 @@ export function TinderUploadPage({
     new Map(),
   );
 
-  const reader = useTinderFileReader(
-    ({ payload, matchMessagesRemoved, photoFiles }) => {
-      setPayload(payload);
-      setMatchMessages(matchMessagesRemoved);
-      setPhotoFiles(photoFiles);
-      setAnswer({ gender: null, seeking: null });
-      setBrokenPhotos(new Set());
-    },
-  );
+  const reader = useTinderFileReader(({ payload, photoFiles }) => {
+    setPayload(payload);
+    setPhotoFiles(photoFiles);
+    setAnswer({ gender: null, seeking: null });
+    setBrokenPhotos(new Set());
+  });
 
   const timezone = useMemo(() => getBrowserTimezone(), []);
   const country = useMemo(() => getCountryFromTimezone(timezone), [timezone]);
@@ -211,6 +152,15 @@ export function TinderUploadPage({
     : [];
   const blur = useBlurredPhotos(consent.photos ? photoSources : []);
 
+  const photos =
+    finalPayload && consent.photos
+      ? photoList(finalPayload.anonymizedTinderJson.Photos).filter(
+          (photo) =>
+            consent.originals ||
+            !["failed", undefined].includes(blur.photos.get(photo.url)?.status),
+        )
+      : [];
+
   const submitter = useTinderSubmit({
     payload: finalPayload,
     consent,
@@ -220,151 +170,143 @@ export function TinderUploadPage({
     blurredPhotos: blur.uploads,
   });
 
-  const blockedReason = identityMismatch
-    ? "This export can't be uploaded to this account."
-    : isBackwardMerge
-      ? "Older accounts can't be merged into newer ones."
-      : !answered && !consent.terms
-        ? "Answer the two questions and tick the terms to upload."
-        : !answered
-          ? "Answer the two questions to upload."
-          : !consent.terms
-            ? "Tick the terms to upload."
-            : null;
+  const blockedReason = contextLoading
+    ? "Checking your saved profile."
+    : identityMismatch
+      ? "This export can't be uploaded to this account."
+      : isBackwardMerge
+        ? "Older accounts can't be merged into newer ones."
+        : !answered && !consent.terms
+          ? "Answer the two questions and tick the terms to upload."
+          : !answered
+            ? "Answer the two questions to upload."
+            : !consent.terms
+              ? "Tick the terms to upload."
+              : blur.blurring > 0
+                ? `Blurring faces, ${blur.done} of ${blur.total}.`
+                : null;
 
   const submitLabel =
     scenario === "same_tinderId"
       ? "Add to my profile"
       : scenario === "different_tinderId"
-        ? "Merge and open insights"
-        : "Upload and open insights";
+        ? "Merge"
+        : "Upload";
 
-  const ready = !!payload && !!uploadContext && !contextLoading;
-  const hasSession = !!session?.user;
+  const ready = !!payload && !!summary && !!uploadContext;
+  const startOver = () => {
+    setPayload(null);
+    reader.reset();
+  };
 
   return (
-    <div className="flex flex-col gap-7">
-      <header>
-        <p className={kicker}>Tinder</p>
-        <h1 className="text-foreground mt-1.5 text-[clamp(30px,4vw,44px)] leading-[1.03] font-bold tracking-[-0.035em]">
-          {isUpdate ? "Update your Tinder data" : "Add your Tinder data"}
-        </h1>
-        <p className="text-muted-foreground mt-1.5 text-[15px]">
-          {isUpdate
-            ? "Choose your newest export. New days are added to your saved history."
-            : "Your export is read and cleaned in this browser. You check it before anything is sent."}
-        </p>
-      </header>
-
-      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_380px]">
-        <div className="bg-card overflow-hidden rounded-[18px] border">
-          <RequestStep done={!!payload || isUpdate} />
-          <TinderFileStep
-            phase={reader.phase}
-            file={reader.file}
-            error={reader.error}
-            summary={summary}
-            checking={!!payload && !ready}
-            onFile={(file) => {
-              setPayload(null);
-              void reader.read(file);
-            }}
-            onChange={() => {
-              setPayload(null);
-              reader.reset();
-            }}
-          />
-          <CheckStep
-            ready={ready}
-            summary={summary}
-            notice={
-              scenario && fileRange ? (
-                <ScenarioNotice
-                  scenario={scenario}
-                  hasSession={hasSession}
-                  isGuest={session?.user.isAnonymous ?? false}
-                  saved={saved}
-                  file={fileRange}
-                  savedTinderId={uploadContext?.userProfile?.tinderId ?? null}
-                  newDays={newDays}
-                  isBackwardMerge={isBackwardMerge}
-                  identityMismatch={identityMismatch}
-                />
-              ) : null
+    <>
+      <UploadFrame
+        app="tinder"
+        step={!ready ? 1 : submitter.phase === "idle" ? 2 : 3}
+      >
+        {ready ? (
+          <PreviewStep
+            fileName={reader.file?.name}
+            days={summary.days}
+            onChangeFile={startOver}
+            photos={photos}
+            blur={blur}
+            onBrokenPhoto={(url) =>
+              setBrokenPhotos((prev) => new Set(prev).add(url))
             }
-            askGender={askGender}
-            answer={answer}
-            onAnswer={(next) => {
-              const user = payload?.anonymizedTinderJson.User;
-              // Once per answer set, as the old gender form tracked it.
-              if (user && next.gender && next.seeking && !answered) {
-                trackEvent("upload_gender_corrected", {
-                  hadUnknownGender: isGenderDataUnknown(user.gender),
-                  hadUnknownInterestedIn: isGenderDataUnknown(
-                    user.interested_in,
-                  ),
-                  hadUnknownGenderFilter: isGenderDataUnknown(
-                    user.gender_filter,
-                  ),
-                });
-              }
-              setAnswer(next);
-            }}
-            consent={consent}
-            onConsent={(next) => {
-              if (next.photos !== consent.photos) {
-                trackEvent("upload_consent_photos_toggled", {
-                  provider: "tinder",
-                  consentGiven: next.photos,
-                });
-              }
-              if (next.work !== consent.work) {
-                trackEvent("upload_consent_work_toggled", {
-                  provider: "tinder",
-                  consentGiven: next.work,
-                });
-              }
-              setConsent(next);
-            }}
+            preview={
+              <TinderPreview
+                payload={payload}
+                summary={summary}
+                consent={consent}
+                blur={blur}
+                gender={askGender ? answer.gender : null}
+                hasPhotos={photos.length > 0}
+              />
+            }
+            terms={consent.terms}
+            onTerms={(terms) => setConsent({ ...consent, terms })}
             blockedReason={blockedReason}
             submitLabel={submitLabel}
             onSubmit={() => void submitter.submit()}
             phase={submitter.phase}
             error={submitter.error}
-            blurredCount={blur.uploads.length}
-          />
-        </div>
-
-        <div className="flex flex-col gap-4 lg:sticky lg:top-6">
-          <UploadSummaryPanel
-            payload={payload}
-            summary={summary}
-            consent={consent}
-            matchMessages={matchMessages}
-            blur={{
-              previews: blur.previews,
-              done: blur.done,
-              blurring: blur.blurring,
-              failed: blur.failed,
-            }}
-            gender={askGender ? answer.gender : null}
-            onBrokenPhoto={(url) =>
-              setBrokenPhotos((prev) => new Set(prev).add(url))
-            }
-          />
-          {showDevTools &&
-            uploadContext &&
-            scenario !== "new_user" &&
-            scenario !== "new_profile" && (
-              <DevAdminPanel
-                provider="tinder"
-                uploadContext={uploadContext}
-                onDeleteProfile={(id) => deleteProfile.mutate({ tinderId: id })}
-                isDeletingProfile={deleteProfile.isPending}
+            blurredCount={consent.originals ? blur.uploads.length : 0}
+          >
+            {scenario && fileRange ? (
+              <ScenarioNotice
+                scenario={scenario}
+                saved={saved}
+                file={fileRange}
+                savedTinderId={uploadContext?.userProfile?.tinderId ?? null}
+                newDays={newDays}
+                isBackwardMerge={isBackwardMerge}
+                identityMismatch={identityMismatch}
               />
-            )}
-        </div>
-      </div>
+            ) : null}
+            <TinderChoices
+              askGender={askGender}
+              answer={answer}
+              onAnswer={(next) => {
+                const user = payload?.anonymizedTinderJson.User;
+                // Once per answer set, as the old gender form tracked it.
+                if (user && next.gender && next.seeking && !answered) {
+                  trackEvent("upload_gender_corrected", {
+                    hadUnknownGender: isGenderDataUnknown(user.gender),
+                    hadUnknownInterestedIn: isGenderDataUnknown(
+                      user.interested_in,
+                    ),
+                    hadUnknownGenderFilter: isGenderDataUnknown(
+                      user.gender_filter,
+                    ),
+                  });
+                }
+                setAnswer(next);
+              }}
+              summary={summary}
+              consent={consent}
+              onConsent={(next) => {
+                if (next.photos !== consent.photos) {
+                  trackEvent("upload_consent_photos_toggled", {
+                    provider: "tinder",
+                    consentGiven: next.photos,
+                  });
+                }
+                if (next.work !== consent.work) {
+                  trackEvent("upload_consent_work_toggled", {
+                    provider: "tinder",
+                    consentGiven: next.work,
+                  });
+                }
+                setConsent(next);
+              }}
+            />
+          </PreviewStep>
+        ) : (
+          <TinderFileStep
+            phase={reader.phase}
+            file={reader.file}
+            error={reader.error}
+            checking={!!payload}
+            onFile={(file) => {
+              setPayload(null);
+              void reader.read(file);
+            }}
+          />
+        )}
+      </UploadFrame>
+      {showDevTools &&
+        uploadContext &&
+        scenario !== "new_user" &&
+        scenario !== "new_profile" && (
+          <DevAdminPanel
+            provider="tinder"
+            uploadContext={uploadContext}
+            onDeleteProfile={(id) => deleteProfile.mutate({ tinderId: id })}
+            isDeletingProfile={deleteProfile.isPending}
+          />
+        )}
 
       {isDebug && payload && (
         <details className="bg-muted rounded-lg border p-4">
@@ -376,6 +318,6 @@ export function TinderUploadPage({
           </pre>
         </details>
       )}
-    </div>
+    </>
   );
 }

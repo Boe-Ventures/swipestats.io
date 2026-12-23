@@ -3,7 +3,7 @@
 import { getWeMetStats } from "@/lib/types/hinge-profile";
 import { formatPercent } from "@/lib/hinge/insights-summary";
 import { readyRealConversationsCount } from "@/lib/real-conversations/contract";
-import { AiPillButton } from "../../../_shared/AiPillButton";
+import { FunnelAiStrip } from "../../../_shared/FunnelAiStrip";
 import { useRealConversationsEstimate } from "../../../_shared/useRealConversationsEstimate";
 import { useHingeInsights } from "../HingeInsightsProvider";
 import { HingeSection } from "./HingeInsightsSummary";
@@ -15,7 +15,7 @@ export function HingeFunnel() {
   const estimate = useRealConversationsEstimate({
     provider: "HINGE",
     profileId: hingeId,
-    initialStatus: meta?.realConversationsStatus ?? null,
+    initialStatus: isOwner ? (meta?.realConversationsStatus ?? null) : null,
   });
   if (!profile || !summary || summary.conversations === 0) return null;
 
@@ -60,9 +60,17 @@ export function HingeFunnel() {
             ? `Of ${n(summary.matches)} matches, ${n(summary.conversations)} became a conversation`
             : `${n(summary.conversations)} conversations`}
           {dates > 0 ? ` and ${n(dates)} a date` : ""}.
-          {real !== null &&
-            ` About ${n(real)} look two-way, an AI estimate from your own messages.`}
+          {real !== null && ` In ${n(real)}, both of you wrote.`}
         </>
+      }
+      footer={
+        real === null &&
+        isOwner && (
+          <FunnelAiStrip
+            estimate={estimate}
+            count={`${n(summary.conversations)} ${summary.conversations === 1 ? "conversation" : "conversations"}`}
+          />
+        )
       }
     >
       <div className="flex flex-1 flex-col justify-evenly gap-3">
@@ -98,34 +106,6 @@ export function HingeFunnel() {
           );
         })}
       </div>
-      {real === null && isOwner && summary.conversations > 0 && (
-        // The next step, until the owner runs the estimate: a faded row
-        // with the button over it, as on the landing page's funnel.
-        <div className="relative mt-2 flex min-h-28 items-center justify-center overflow-hidden rounded-lg bg-[radial-gradient(ellipse_at_50%_110%,color-mix(in_oklch,var(--primary)_8%,transparent),transparent_72%)]">
-          <div
-            aria-hidden
-            className="absolute inset-x-0 top-3 grid grid-cols-[112px_1fr_64px_44px] items-center gap-3 opacity-40 blur-[3px]"
-          >
-            <span className="text-muted-foreground text-sm">Real, est.</span>
-            <span className="bg-muted h-2.5 rounded-full">
-              <span className="block h-2.5 w-1/2 rounded-full bg-[var(--data-received)]" />
-            </span>
-            <span className="ss-mono text-right text-sm">?</span>
-            <span />
-          </div>
-          <AiPillButton
-            running={estimate.running}
-            onClick={estimate.start}
-            runningLabel="Reading your messages…"
-            className="relative mt-6"
-          />
-        </div>
-      )}
-      {estimate.failed && !estimate.running && (
-        <p className="text-destructive text-center text-xs">
-          The last run did not finish. Try again.
-        </p>
-      )}
     </HingeSection>
   );
 }

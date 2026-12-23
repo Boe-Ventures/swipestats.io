@@ -7,14 +7,17 @@ import {
   mediaTable,
   tinderUsageTable,
 } from "@/server/db/schema";
-import { publicProcedure } from "../procedure";
+import { protectedProcedure, publicProcedure } from "../procedure";
 
 import {
   createTinderProfile,
   getTinderProfile,
   replaceTinderProfileRevision,
 } from "@/server/services/profile/profile.service";
-import { saveBrowserBlurredPhoto } from "@/server/services/profile/blurred-photo.service";
+import {
+  saveBrowserBlurredPhoto,
+  storeBlurredOnlyPhoto,
+} from "@/server/services/profile/blurred-photo.service";
 import { resolveTinderUploadTarget } from "@/server/services/profile/tinder-upload-target";
 import {
   absorbProfileIntoNew,
@@ -216,6 +219,13 @@ export const profileRouter = {
       }
       return saveBrowserBlurredPhoto({ ...input, userId });
     }),
+
+  /** Stores one blurred photo for an upload that leaves the originals out. */
+  storeBlurredPhoto: protectedProcedure
+    .input(z.object({ jpegBase64: z.string().min(1).max(14_000_000) }))
+    .handler(({ context: ctx, input }) =>
+      storeBlurredOnlyPhoto(ctx.session.user.id, input.jpegBase64),
+    ),
 
   // Context is advisory. Mutations verify the export before resolving ownership.
   getUploadContext: publicProcedure

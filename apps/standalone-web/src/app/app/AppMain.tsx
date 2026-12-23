@@ -20,7 +20,7 @@ export function AppMain({ children }: { children: ReactNode }) {
     // A size container the width of the scroll area (scrollbar excluded), so
     // a page can break a row out of the max-width column with `100cqw`, as
     // Profile Compare's columns do.
-    <div className="@container">
+    <div className="@container/main">
       <div className="mx-auto w-full max-w-7xl px-6 py-12 lg:px-8">
         {children}
       </div>

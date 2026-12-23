@@ -41,8 +41,12 @@ async function loadPhoto(file: File | string): Promise<File> {
  * The blurred copies are what leave the browser as the shareable version.
  */
 export function useBlurredPhotos(sources: PhotoSource[]) {
-  const [photos, setPhotos] = useState<ReadonlyMap<string, BlurredPhoto>>(
+  const [results, setPhotos] = useState<ReadonlyMap<string, BlurredPhoto>>(
     new Map(),
+  );
+  // A source counts as blurring from its first render, before the effect runs.
+  const photos: ReadonlyMap<string, BlurredPhoto> = new Map(
+    sources.map((s) => [s.key, results.get(s.key) ?? { status: "blurring" }]),
   );
   const signature = sources.map((s) => s.key).join("|");
 
@@ -95,12 +99,6 @@ export function useBlurredPhotos(sources: PhotoSource[]) {
   const values = [...photos.values()];
   return {
     photos,
-    /** Blurred preview URL per payload photo URL, for `PhotoStrip`. */
-    previews: new Map(
-      [...photos].flatMap(([key, photo]) =>
-        photo.previewUrl ? [[key, photo.previewUrl] as const] : [],
-      ),
-    ) as ReadonlyMap<string, string>,
     /** The finished copies, ready for `saveBlurredPhotos`. */
     uploads: [...photos].flatMap(([url, photo]) =>
       photo.file

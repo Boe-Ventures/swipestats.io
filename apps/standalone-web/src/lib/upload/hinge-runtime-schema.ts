@@ -187,6 +187,7 @@ function createAnonymizedHingeBlobSchema(mode: ObjectMode) {
   const chat = object({
     body: z.string(),
     timestamp: validTimestamp,
+    sender: z.enum(["user", "match"]).optional(),
   });
   const likeReaction = object({
     timestamp: validTimestamp,
@@ -211,6 +212,10 @@ function createAnonymizedHingeBlobSchema(mode: ObjectMode) {
     timestamp: validTimestamp,
   });
   const conversation = object({
+    conversation_id: z
+      .string()
+      .regex(/^[a-f0-9]{64}$/)
+      .optional(),
     chats: z.array(chat).optional(),
     like: z.array(like).optional(),
     // REVIEW(provider assumption): Hinge currently exports at most one mutual

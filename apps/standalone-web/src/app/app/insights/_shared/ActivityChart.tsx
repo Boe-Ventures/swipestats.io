@@ -14,6 +14,7 @@ import {
   YAxis,
   ReferenceArea,
   ReferenceLine,
+  usePlotArea,
 } from "recharts";
 import {
   CalendarIcon,
@@ -33,7 +34,7 @@ import {
 } from "@/components/ui/card";
 import { ChartContainer, ChartTooltip } from "@/components/ui/chart";
 import {
-  Select,
+  SelectRoot,
   SelectContent,
   SelectItem,
   SelectTrigger,
@@ -164,6 +165,38 @@ type ActivityChartProps = {
   /** Series the data cannot provide, left out of the toggles. */
   hiddenMetrics?: ActivityMetric[];
 };
+
+/** An event's name inside the plot, cut off with an ellipsis at `room`. */
+function EventLabel({
+  name,
+  x,
+  room,
+  row,
+}: {
+  name: string;
+  x: number;
+  /** Share of the plot's width before the next event. */
+  room: number;
+  row: number;
+}) {
+  const plot = usePlotArea();
+  if (!plot) return null;
+  return (
+    <foreignObject
+      x={x}
+      y={plot.y + 4 + row * 16}
+      width={Math.max(room * plot.width, 0)}
+      height={16}
+    >
+      <div
+        title={name}
+        className="text-data-event truncate px-1.5 text-[11px] leading-4 font-medium"
+      >
+        {name}
+      </div>
+    </foreignObject>
+  );
+}
 
 /** The activity chart every provider's insights page shares. */
 export function ActivityChart({
@@ -474,7 +507,35 @@ export function ActivityChart({
         );
       });
 
-    return mappedEvents;
+    // Where each event starts, in periods from the chart's left edge: a span at
+    // the edge of its first period, a single day in the middle of it.
+    const periodIndex = new Map(chartData.map((d, i) => [d.period, i]));
+    const placed = mappedEvents.map((event) => ({
+      ...event,
+      start:
+        (periodIndex.get(event.startPeriodKey) ?? 0) +
+        (event.endPeriodKey && event.endPeriodKey !== event.startPeriodKey
+          ? 0
+          : 0.5),
+    }));
+
+    // A label stops where the next event starts. Events that start in the same
+    // period have no room beside each other, so their labels stack.
+    return placed.map((event, i) => {
+      const next = Math.min(
+        chartData.length,
+        ...placed
+          .filter((o) => o.startPeriodKey > event.startPeriodKey)
+          .map((o) => o.start),
+      );
+      return {
+        ...event,
+        labelRoom: (next - event.start) / chartData.length,
+        labelRow: placed
+          .slice(0, i)
+          .filter((o) => o.startPeriodKey === event.startPeriodKey).length,
+      };
+    });
   }, [events, chartData, dateToPeriodKey]);
 
   if (!usage?.length) {
@@ -492,144 +553,147 @@ export function ActivityChart({
     <>
       <Card className="overflow-hidden shadow-lg transition-shadow duration-300 hover:shadow-xl">
         <CardHeader className="space-y-5 px-4 sm:space-y-6 sm:px-6">
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-            <div className="space-y-1">
+          {/* One row when the card is wide enough. Otherwise the two selects
+              drop below the title and the button keeps the top right corner. */}
+          <div
+            className={cn(
+              "grid grid-cols-[1fr_auto] items-start gap-x-2 gap-y-4",
+              !readonly && "@[44rem]/card-header:grid-cols-[1fr_auto_auto]",
+            )}
+          >
+            <div className="min-w-0 space-y-1">
               <CardTitle>{title}</CardTitle>
               <CardDescription>
                 {granularity.charAt(0).toUpperCase() + granularity.slice(1)}{" "}
                 {description}
               </CardDescription>
             </div>
-            <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
-              <FormProvider {...form}>
-                <div className="grid grid-cols-2 items-center gap-2 sm:flex sm:flex-wrap">
-                  {/* Granularity */}
-                  <Controller
-                    control={form.control}
-                    name="granularity"
-                    render={({ field, fieldState }) => (
-                      <Field
-                        className="min-w-0 sm:w-auto"
-                        data-invalid={fieldState.invalid}
-                      >
-                        <GranularitySelector
-                          className="w-full sm:w-[140px]"
-                          value={field.value}
-                          onChange={field.onChange}
-                        />
-                      </Field>
-                    )}
-                  />
+            <FormProvider {...form}>
+              <div
+                className={cn(
+                  "order-last col-span-full grid grid-cols-2 gap-2 sm:flex",
+                  readonly
+                    ? "@xl/card-header:order-none @xl/card-header:col-auto"
+                    : "@[44rem]/card-header:order-none @[44rem]/card-header:col-auto",
+                )}
+              >
+                {/* Granularity */}
+                <Controller
+                  control={form.control}
+                  name="granularity"
+                  render={({ field, fieldState }) => (
+                    <Field
+                      className="min-w-0 sm:w-auto"
+                      data-invalid={fieldState.invalid}
+                    >
+                      <GranularitySelector
+                        className="w-full sm:w-[140px]"
+                        value={field.value}
+                        onChange={field.onChange}
+                      />
+                    </Field>
+                  )}
+                />
 
-                  {/* Time Range */}
-                  <Controller
-                    control={form.control}
-                    name="timeRange"
-                    render={({ field, fieldState }) => (
-                      <Field
-                        className="min-w-0 sm:w-auto"
-                        data-invalid={fieldState.invalid}
+                {/* Time Range */}
+                <Controller
+                  control={form.control}
+                  name="timeRange"
+                  render={({ field, fieldState }) => (
+                    <Field
+                      className="min-w-0 sm:w-auto"
+                      data-invalid={fieldState.invalid}
+                    >
+                      <SelectRoot
+                        value={field.value}
+                        onValueChange={field.onChange}
                       >
-                        <Select
-                          value={field.value}
-                          onValueChange={field.onChange}
+                        <SelectTrigger
+                          id={field.name}
+                          aria-invalid={fieldState.invalid}
+                          className="w-full sm:w-[140px]"
+                          aria-label="Select time range"
                         >
-                          <SelectTrigger
+                          <SelectValue placeholder="Select range">
+                            {
+                              {
+                                "7d": "Last 7 days",
+                                "30d": "Last 30 days",
+                                "90d": "Last 90 days",
+                                "1y": "Last year",
+                                all: "All time",
+                                custom: "Custom",
+                              }[field.value]
+                            }
+                          </SelectValue>
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="7d">Last 7 days</SelectItem>
+                          <SelectItem value="30d">Last 30 days</SelectItem>
+                          <SelectItem value="90d">Last 90 days</SelectItem>
+                          <SelectItem value="1y">Last year</SelectItem>
+                          <SelectItem value="all">All time</SelectItem>
+                          <SelectItem value="custom">Custom</SelectItem>
+                        </SelectContent>
+                      </SelectRoot>
+                    </Field>
+                  )}
+                />
+              </div>
+            </FormProvider>
+            {!readonly && (
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setEventDialogOpen(true)}
+              >
+                <Plus />
+                Add event
+              </Button>
+            )}
+          </div>
+
+          {timeRange === "custom" && (
+            <FormProvider {...form}>
+              <Controller
+                control={form.control}
+                name="dateRange"
+                render={({ field, fieldState }) => (
+                  <Field className="min-w-0" data-invalid={fieldState.invalid}>
+                    <Popover>
+                      <PopoverTrigger
+                        render={
+                          <Button
+                            type="button"
+                            variant="outline"
                             id={field.name}
                             aria-invalid={fieldState.invalid}
-                            className="w-full sm:w-[140px]"
-                            aria-label="Select time range"
+                            className={cn(
+                              "w-full min-w-0 justify-start pl-3 text-left font-normal sm:w-[240px]",
+                              !field.value?.from && "text-muted-foreground",
+                            )}
                           >
-                            <SelectValue placeholder="Select range">
-                              {
-                                {
-                                  "7d": "Last 7 days",
-                                  "30d": "Last 30 days",
-                                  "90d": "Last 90 days",
-                                  "1y": "Last year",
-                                  all: "All time",
-                                  custom: "Custom range",
-                                }[field.value]
-                              }
-                            </SelectValue>
-                          </SelectTrigger>
-                          <SelectContent>
-                            <SelectItem value="7d">Last 7 days</SelectItem>
-                            <SelectItem value="30d">Last 30 days</SelectItem>
-                            <SelectItem value="90d">Last 90 days</SelectItem>
-                            <SelectItem value="1y">Last year</SelectItem>
-                            <SelectItem value="all">All time</SelectItem>
-                            <SelectItem value="custom">Custom range</SelectItem>
-                          </SelectContent>
-                        </Select>
-                      </Field>
-                    )}
-                  />
-
-                  {/* Custom Date Range - Only visible when custom is selected */}
-                  {timeRange === "custom" && (
-                    <Controller
-                      control={form.control}
-                      name="dateRange"
-                      render={({ field, fieldState }) => (
-                        <Field
-                          className="col-span-2 min-w-0 sm:w-auto"
-                          data-invalid={fieldState.invalid}
-                        >
-                          <Popover>
-                            <PopoverTrigger
-                              render={
-                                <Button
-                                  type="button"
-                                  variant="outline"
-                                  id={field.name}
-                                  aria-invalid={fieldState.invalid}
-                                  className={cn(
-                                    "w-full min-w-0 justify-start pl-3 text-left font-normal sm:w-[240px]",
-                                    !field.value?.from &&
-                                      "text-muted-foreground",
-                                  )}
-                                >
-                                  {formatDateRange(field.value)}
-                                  <CalendarIcon className="ml-auto h-4 w-4 opacity-50" />
-                                </Button>
-                              }
-                            />
-                            <PopoverContent
-                              className="w-auto p-0"
-                              align="start"
-                            >
-                              <Calendar
-                                mode="range"
-                                defaultMonth={field.value?.from}
-                                selected={field.value}
-                                onSelect={field.onChange}
-                                numberOfMonths={2}
-                                initialFocus
-                              />
-                            </PopoverContent>
-                          </Popover>
-                        </Field>
-                      )}
-                    />
-                  )}
-
-                  {/* Add Event Button (only when not readonly) */}
-                  {!readonly && (
-                    <Button
-                      type="button"
-                      variant="outline"
-                      onClick={() => setEventDialogOpen(true)}
-                      className="col-span-2 gap-2"
-                    >
-                      <Plus className="h-4 w-4" />
-                      Add Event
-                    </Button>
-                  )}
-                </div>
-              </FormProvider>
-            </div>
-          </div>
+                            {formatDateRange(field.value)}
+                            <CalendarIcon className="ml-auto h-4 w-4 opacity-50" />
+                          </Button>
+                        }
+                      />
+                      <PopoverContent className="w-auto p-0" align="start">
+                        <Calendar
+                          mode="range"
+                          defaultMonth={field.value?.from}
+                          selected={field.value}
+                          onSelect={field.onChange}
+                          numberOfMonths={2}
+                          initialFocus
+                        />
+                      </PopoverContent>
+                    </Popover>
+                  </Field>
+                )}
+              />
+            </FormProvider>
+          )}
 
           {/* Previous Period Toggle */}
           {dateRange?.from && (
@@ -897,6 +961,17 @@ export function ActivityChart({
                 {visibleEvents.map((event) => {
                   if (!event.startPeriodKey) return null;
 
+                  const label = isCompact
+                    ? undefined
+                    : ({ viewBox }: { viewBox?: { x?: number } }) => (
+                        <EventLabel
+                          name={event.name}
+                          x={viewBox?.x ?? 0}
+                          room={event.labelRoom}
+                          row={event.labelRow}
+                        />
+                      );
+
                   if (
                     event.endPeriodKey &&
                     event.endPeriodKey !== event.startPeriodKey
@@ -908,16 +983,7 @@ export function ActivityChart({
                         x2={event.endPeriodKey}
                         fill="var(--data-event)"
                         fillOpacity={0.08}
-                        label={
-                          isCompact
-                            ? undefined
-                            : {
-                                value: event.name,
-                                position: "insideTop",
-                                fontSize: 11,
-                                fill: "var(--data-event)",
-                              }
-                        }
+                        label={label}
                       />
                     );
                   } else {
@@ -928,18 +994,7 @@ export function ActivityChart({
                         stroke="var(--data-event)"
                         strokeWidth={1.5}
                         strokeDasharray="4 4"
-                        label={
-                          isCompact
-                            ? undefined
-                            : {
-                                value: event.name,
-                                position: "insideTopLeft",
-                                fontSize: 12,
-                                fill: "var(--data-event)",
-                                fontWeight: 600,
-                                offset: 5,
-                              }
-                        }
+                        label={label}
                       />
                     );
                   }

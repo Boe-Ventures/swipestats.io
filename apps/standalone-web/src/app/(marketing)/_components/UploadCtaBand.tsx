@@ -4,6 +4,7 @@ import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 
+import { AppName } from "@/components/AppLogo";
 import { CtaSplit } from "@/app/(marketing)/_components/CtaSplit";
 import { marketingButton } from "@/app/(marketing)/_components/marketing-ui";
 import { withInternalUtm } from "@/lib/cta-links";
@@ -60,7 +61,13 @@ export function UploadCtaBand({
       className={className}
       label={label}
       title={title}
-      lead="Upload your Tinder or Hinge export and see every swipe, match and message as charts, next to 12,000+ real profiles."
+      lead={
+        <>
+          Upload your <AppName app="tinder" /> or <AppName app="hinge" /> export
+          and see every swipe, match and message as charts, next to 12,000+ real
+          profiles.
+        </>
+      }
       actions={
         <>
           <Link

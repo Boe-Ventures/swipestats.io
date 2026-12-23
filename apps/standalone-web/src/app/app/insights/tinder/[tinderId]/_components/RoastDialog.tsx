@@ -1,430 +1,180 @@
 "use client";
 
 import { useState } from "react";
+import { Check, Link2, Lock } from "lucide-react";
+
 import {
-  BarChart3,
-  Copy,
-  Flame,
-  Heart,
-  Lock,
-  MessageSquare,
-  RefreshCw,
-  Share2,
-  Trophy,
-} from "lucide-react";
-import { useDomain } from "@/domain/react";
-import { useQuery, useMutation } from "@tanstack/react-query";
-import {
-  Dialog,
+  DialogRoot,
+  DialogBody,
   DialogContent,
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
-import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/components/ui/lib/utils";
-import {
-  RoastLoadingTheater,
-  type LoadingStep,
-} from "@/components/roast/roast-loading-theater";
-import { TONES, type Tone } from "@/components/roast/tones.client";
-import { useTinderProfile } from "../TinderProfileProvider";
-import { useUpgrade } from "@/contexts/UpgradeContext";
-import { useSubscription } from "@/hooks/useSubscription";
-import { toast } from "sonner";
+import { HeatPicker, ROAST_PRIMARY, ROAST_SECONDARY } from "./roast-parts";
+import type { StatsRoast } from "./useStatsRoast";
 
-interface RoastDialogProps {
+/** Lines a lapsed SwipeStats+ member still reads. */
+const FREE_LINES = 3;
+
+/** A roast line with its numbers picked out. */
+function RoastLine({ text }: { text: string }) {
+  return text.split(/(\d[\d,.]*\d%?|\d%?)/).map((part, i) =>
+    i % 2 === 1 ? (
+      <b key={i} className="font-bold text-rose-400 tabular-nums">
+        {part}
+      </b>
+    ) : (
+      part
+    ),
+  );
+}
+
+export function RoastDialog({
+  open,
+  onOpenChange,
+  stats,
+}: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-}
+  stats: StatsRoast;
+}) {
+  const [copied, setCopied] = useState(false);
+  const { roast, locked, writing } = stats;
+  if (!roast) return null;
 
-const BASE_URL = process.env.NEXT_PUBLIC_BASE_URL ?? "https://swipestats.io";
-
-/* Loading theater copy + tracker, tuned to the stats roast. The animation
- * itself is the shared <RoastLoadingTheater>. */
-
-const LOADING_LINES = [
-  "Warming up the grill…",
-  "Crunching your swipe numbers…",
-  "Calculating your match yield…",
-  "Checking which matches you messaged…",
-  "Measuring your app addiction…",
-  "Doing the math on your love life…",
-  "Preheating the burn unit…",
-  "Plating up the verdict…",
-];
-
-const LOADING_STEPS: LoadingStep[] = [
-  { label: "Stats", icon: BarChart3 },
-  { label: "Swipes", icon: Heart },
-  { label: "Messages", icon: MessageSquare },
-  { label: "Verdict", icon: Trophy },
-];
-
-function RoastLoadingState() {
-  return (
-    <RoastLoadingTheater
-      lines={LOADING_LINES}
-      steps={LOADING_STEPS}
-      stepIntervalMs={4500}
-      skeleton={
-        <div className="space-y-2">
-          <Skeleton className="h-3 w-24 bg-white/10" />
-          {[0, 1, 2].map((i) => (
-            <Skeleton key={i} className="h-12 w-full rounded-xl bg-white/5" />
-          ))}
-        </div>
-      }
-    />
-  );
-}
-
-export function RoastDialog({ open, onOpenChange }: RoastDialogProps) {
-  const { tinderId, isOwner, isAnonymous } = useTinderProfile();
-  const { effectiveTier } = useSubscription();
-  const { openUpgradeModal } = useUpgrade();
-  const domain = useDomain();
-  const [isCopied, setIsCopied] = useState(false);
-
-  const isPaid = effectiveTier === "PLUS" || effectiveTier === "ELITE";
-  const canFetchRoast = isOwner && !isAnonymous;
-
-  const roastQuery = useQuery(
-    domain.roast.getByProfile.queryOptions({
-      input: { tinderProfileId: tinderId },
-      ...{
-        refetchOnWindowFocus: false,
-        enabled: open && canFetchRoast,
-      },
-    }),
-  );
-
-  const generateMutation = useMutation(
-    domain.roast.generate.mutationOptions({
-      onSuccess: () => {
-        void roastQuery.refetch();
-      },
-      onError: (error) => {
-        toast.error(error.message ?? "Failed to generate roast");
-      },
-    }),
-  );
-
-  const makePublicMutation = useMutation(
-    domain.roast.makePublic.mutationOptions({
-      onSuccess: () => {
-        void roastQuery.refetch();
-      },
-      onError: (error) => {
-        toast.error(error.message ?? "Failed to make roast public");
-      },
-    }),
-  );
-
-  const roast = roastQuery.data;
-  // Keep the theater up from click through the post-generate refetch, so the
-  // "generate" button doesn't flash before the fresh roast renders.
-  const isGenerating =
-    generateMutation.isPending || (generateMutation.isSuccess && !roast);
-
-  // The tone currently in flight (optimistic) or saved on the roast; drives the
-  // selector's active state. Falls back to "mild" before anything is roasted.
-  const activeTone: Tone =
-    generateMutation.variables?.tone ?? roast?.tone ?? "mild";
-
-  // Explicit tone clicks always re-roll (server reuses cache only for the same
-  // tone); for the first-ever roast `regenerate` is a harmless no-op.
-  const runRoast = (tone: Tone) =>
-    generateMutation.mutate({
-      tinderProfileId: tinderId,
-      tone,
-      regenerate: true,
-    });
-
-  const getShareUrl = (shareKey: string) =>
-    `${BASE_URL}/share/stats-roast/${shareKey}`;
-
-  const ensurePublicAndGetUrl = async (): Promise<string | null> => {
-    if (!roast) return null;
-    if (roast.isPublic && roast.shareKey) {
-      return getShareUrl(roast.shareKey);
-    }
-    const result = await makePublicMutation.mutateAsync({ roastId: roast.id });
-    return result.shareKey ? getShareUrl(result.shareKey) : null;
-  };
-
-  const handleShare = async () => {
-    const shareUrl = await ensurePublicAndGetUrl();
-    if (!shareUrl || !roast) return;
-
-    const text = `My AI dating roast 🔥\n\n"${roast.headline}"\n\nGet your own:`;
-    const twitterUrl = `https://twitter.com/intent/tweet?text=${encodeURIComponent(text)}&url=${encodeURIComponent(shareUrl)}`;
-    window.open(twitterUrl, "_blank", "noopener,noreferrer");
-  };
-
-  const handleCopyLink = async () => {
-    const shareUrl = await ensurePublicAndGetUrl();
-    if (!shareUrl) return;
-    await navigator.clipboard.writeText(shareUrl);
-    setIsCopied(true);
-    toast.success("Link copied!");
-    setTimeout(() => setIsCopied(false), 2000);
-  };
+  const lines = locked
+    ? roast.roastLines.slice(0, FREE_LINES)
+    : roast.roastLines;
+  const hidden = roast.roastLines.length - lines.length;
+  const busy = writing || stats.sharing;
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent
-        size="lg"
-        className="border-white/10 bg-[#0f0a1e] p-0 text-white [&_[data-slot=dialog-close]]:bg-white/10 [&_[data-slot=dialog-close]]:text-white/80 [&_[data-slot=dialog-close]]:hover:bg-white/20 [&_[data-slot=dialog-close]]:hover:text-white"
-      >
-        <div className="space-y-6 p-6">
-          <DialogHeader>
-            <DialogTitle className="flex items-center justify-center gap-2 text-2xl font-black text-white">
-              <Flame className="text-primary h-6 w-6" />
-              Your AI Roast
-            </DialogTitle>
-          </DialogHeader>
+    <DialogRoot
+      open={open}
+      onOpenChange={(next) => {
+        setCopied(false);
+        onOpenChange(next);
+      }}
+    >
+      <DialogContent className="ss-ink bg-ink text-ink-foreground border-ink-border [&_[data-slot=dialog-close]]:text-ink-muted-foreground gap-5 [--dialog-gutter:--spacing(8)] sm:max-w-160 [&_[data-slot=dialog-close]]:top-6 [&_[data-slot=dialog-close]]:right-6 [&_[data-slot=dialog-close]]:bg-transparent [&_[data-slot=dialog-close]]:hover:bg-white/10">
+        <DialogHeader>
+          <DialogTitle className="text-ink-foreground text-xl font-bold tracking-[-0.02em]">
+            AI roast
+          </DialogTitle>
+        </DialogHeader>
 
-          {/* Generating - the loading theater owns the screen */}
-          {isGenerating && <RoastLoadingState />}
-
-          {/* Loading existing */}
-          {!isGenerating && roastQuery.isLoading && (
-            <div className="py-12 text-center text-white/60">
-              Loading your roast...
-            </div>
-          )}
-
-          {/* Not the owner */}
-          {!isGenerating && !roastQuery.isLoading && !isOwner && (
-            <div className="py-8 text-center text-white/50">
-              Only the profile owner can generate a roast.
-            </div>
-          )}
-
-          {/* No roast yet - owner without one: pick a heat level to generate */}
-          {!isGenerating && !roastQuery.isLoading && isOwner && !roast && (
-            <div className="space-y-5 py-6 text-center">
-              <div className="relative mx-auto grid h-16 w-16 place-items-center rounded-2xl bg-gradient-to-br from-rose-400 to-rose-600 shadow-lg shadow-rose-500/40">
-                <Flame className="h-8 w-8 text-white" />
-                <span className="ring-primary/50 absolute inset-0 animate-ping rounded-2xl ring-2" />
-              </div>
-              <div className="space-y-1">
-                <p className="text-lg font-bold text-white">Pick your heat</p>
-                <p className="text-sm text-white/60">
-                  A data-driven roast of your stats - you choose how hard we go.
+        {/* Keyed, so a new roast opens at its top. */}
+        <DialogBody key={String(roast.createdAt)}>
+          <div
+            className={cn(
+              "flex flex-col gap-7 pb-6 transition-opacity",
+              writing && "opacity-40",
+            )}
+          >
+            <div className="flex flex-col gap-4.5">
+              {roast.tagline && (
+                <p className="ss-mono text-[13px] leading-5 text-rose-400">
+                  {roast.tagline}
                 </p>
-              </div>
-              {!isPaid ? (
-                <div className="space-y-3">
-                  <p className="text-sm text-white/40">
-                    AI Roast requires SwipeStats+
-                  </p>
-                  <Button
-                    onClick={() => openUpgradeModal({ feature: "aiRoast" })}
-                    className="bg-primary hover:bg-primary text-white"
-                  >
-                    Upgrade to Get Roasted
-                  </Button>
-                </div>
-              ) : (
-                <div className="grid gap-2 text-left sm:grid-cols-3">
-                  {TONES.map((t) => (
-                    <button
-                      key={t.key}
-                      type="button"
-                      onClick={() => runRoast(t.key)}
-                      className="group hover:border-primary/60 hover:bg-primary/10 focus-visible:ring-primary flex flex-col items-center gap-1.5 rounded-xl border border-white/10 bg-white/5 p-4 text-center transition-colors focus-visible:ring-2 focus-visible:outline-none"
-                    >
-                      <span className="text-2xl transition-transform group-hover:scale-110">
-                        {t.emoji}
-                      </span>
-                      <span className="text-sm font-semibold text-white">
-                        {t.label}
-                      </span>
-                      <span className="text-xs leading-snug text-white/50">
-                        {t.blurb}
-                      </span>
-                    </button>
-                  ))}
-                </div>
+              )}
+              <p className="text-[clamp(36px,5vw,56px)] leading-[1.04] font-[750] tracking-[-0.04em] text-balance">
+                {roast.headline}
+              </p>
+              {roast.verdict && (
+                <p className="text-ink-muted-foreground text-[17px] leading-6.75 text-pretty">
+                  {roast.verdict}
+                </p>
               )}
             </div>
-          )}
 
-          {/* Roast content */}
-          {!isGenerating && roast && (
-            <div className="space-y-6">
-              {/* Hero - tagline + headline + verdict */}
-              <div className="overflow-hidden rounded-2xl bg-gradient-to-br from-zinc-900 via-zinc-900 to-zinc-800 p-5 sm:p-6">
-                <div className="space-y-3 text-center sm:text-left">
-                  <Badge
-                    variant="secondary"
-                    className="border-0 bg-white/10 font-semibold tracking-widest text-white/60 uppercase"
-                  >
-                    {roast.tagline || "The Roast"}
-                  </Badge>
-                  <p className="font-serif text-2xl leading-snug text-white italic sm:text-3xl">
-                    &ldquo;{roast.headline}&rdquo;
-                  </p>
-                  {roast.verdict && (
-                    <p className="text-sm leading-relaxed text-white/60">
-                      {roast.verdict}
-                    </p>
-                  )}
-                </div>
-              </div>
+            <ul>
+              {lines.map((line) => (
+                <li
+                  key={line}
+                  className="border-ink-border border-t py-4.5 text-[19px] leading-6.75 font-medium tracking-[-0.012em] text-pretty"
+                >
+                  <RoastLine text={line} />
+                </li>
+              ))}
+            </ul>
 
-              {/* Tone dial - re-roll at a different heat */}
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="mr-1 text-xs font-medium text-white/40">
-                  Re-roast:
-                </span>
-                {TONES.map((t) => (
-                  <Button
-                    key={t.key}
-                    size="sm"
-                    variant="outline"
-                    onClick={() => runRoast(t.key)}
-                    className={cn(
-                      "border-white/15 bg-white/5 text-white hover:bg-white/15 hover:text-white",
-                      activeTone === t.key &&
-                        "border-primary/60 bg-primary/20 text-white",
-                    )}
-                  >
-                    {activeTone === t.key ? (
-                      <RefreshCw className="mr-1.5 h-3.5 w-3.5" />
-                    ) : (
-                      <span className="mr-1.5">{t.emoji}</span>
-                    )}
-                    {t.label}
-                  </Button>
-                ))}
-              </div>
-
-              {/* Roast lines */}
-              <section>
-                <h3 className="mb-3 text-xs font-semibold tracking-widest text-white/40 uppercase">
-                  The Roast
+            {locked ? (
+              <div className="flex flex-col items-start gap-4 rounded-xl bg-white/6 px-6 py-5.5">
+                <h3 className="flex items-center gap-2 text-[17px] font-[650] tracking-[-0.015em]">
+                  <Lock aria-hidden className="size-4 text-rose-400" />
+                  {hidden > 0
+                    ? `${hidden} more ${hidden === 1 ? "line" : "lines"} and real talk`
+                    : "Real talk"}
                 </h3>
+                <button
+                  type="button"
+                  onClick={stats.upgrade}
+                  className={ROAST_PRIMARY}
+                >
+                  Unlock with SwipeStats+
+                </button>
+              </div>
+            ) : (
+              roast.realTalkInsights.length > 0 && (
+                <div className="flex flex-col gap-3.5 rounded-xl bg-white/6 px-6 py-5.5">
+                  <h3 className="text-[17px] font-[650] tracking-[-0.015em]">
+                    Real talk
+                  </h3>
+                  <ul className="flex flex-col gap-3">
+                    {roast.realTalkInsights.map((insight) => (
+                      <li
+                        key={insight}
+                        className="text-ink-foreground/85 flex gap-3 text-[15px] leading-5.75"
+                      >
+                        <Check
+                          aria-hidden
+                          className="mt-1 size-4 shrink-0 text-green-500"
+                        />
+                        {insight}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )
+            )}
+          </div>
+        </DialogBody>
 
-                {/* First 3 lines - always visible */}
-                <ul className="space-y-2">
-                  {roast.roastLines.slice(0, 3).map((line, i) => (
-                    <li
-                      key={i}
-                      className="flex gap-3 rounded-xl border border-white/10 bg-white/5 p-3"
-                    >
-                      <span className="mt-0.5 text-base">🔥</span>
-                      <p className="text-sm leading-relaxed text-white/85">
-                        {line}
-                      </p>
-                    </li>
-                  ))}
-                </ul>
-
-                {/* Lines 4+: blurred paywall for FREE tier */}
-                {roast.roastLines.length > 3 && (
-                  <div className="relative mt-2">
-                    <ul
-                      className={`space-y-2 ${!isPaid ? "pointer-events-none select-none" : ""}`}
-                      aria-hidden={!isPaid}
-                    >
-                      {roast.roastLines.slice(3).map((line, i) => (
-                        <li
-                          key={i + 3}
-                          className={`flex gap-3 rounded-xl border border-white/10 bg-white/5 p-3 transition-all ${!isPaid ? "blur-sm" : ""}`}
-                        >
-                          <span className="mt-0.5 text-base">🔥</span>
-                          <p className="text-sm leading-relaxed text-white/85">
-                            {line}
-                          </p>
-                        </li>
-                      ))}
-                    </ul>
-
-                    {!isPaid && (
-                      <div className="absolute inset-0 flex flex-col items-center justify-center rounded-2xl bg-[#0f0a1e]/80 backdrop-blur-sm">
-                        <Lock className="mb-2 h-6 w-6 text-white/60" />
-                        <p className="mb-1 font-bold text-white">
-                          +{roast.roastLines.length - 3} more roast lines
-                        </p>
-                        <p className="mb-4 text-sm text-white/50">
-                          Plus Real Talk insights
-                        </p>
-                        <Button
-                          onClick={() =>
-                            openUpgradeModal({ feature: "aiRoast" })
-                          }
-                          className="bg-primary hover:bg-primary text-white"
-                          size="sm"
-                        >
-                          Unlock with SwipeStats+
-                        </Button>
-                      </div>
-                    )}
-                  </div>
-                )}
-              </section>
-
-              {/* Real Talk - PLUS/ELITE only */}
-              {isPaid &&
-                roast.realTalkInsights &&
-                roast.realTalkInsights.length > 0 && (
-                  <section>
-                    <h3 className="mb-3 text-xs font-semibold tracking-widest text-white/40 uppercase">
-                      Real Talk
-                    </h3>
-                    <ul className="space-y-2">
-                      {roast.realTalkInsights.map((insight, i) => (
-                        <li
-                          key={i}
-                          className="flex gap-3 rounded-xl border border-emerald-500/20 bg-emerald-500/10 p-3"
-                        >
-                          <span className="mt-0.5 text-base">💡</span>
-                          <p className="text-sm leading-relaxed text-white/85">
-                            {insight}
-                          </p>
-                        </li>
-                      ))}
-                    </ul>
-                  </section>
-                )}
-
-              {/* Share section - owner only */}
-              {isOwner && (
-                <section className="border-primary/30 bg-primary/10 space-y-3 rounded-2xl border p-4">
-                  <p className="text-center text-sm font-semibold text-white/80">
-                    Share your roast 🔥
-                  </p>
-                  <div className="flex gap-2">
-                    <Button
-                      onClick={handleShare}
-                      disabled={makePublicMutation.isPending}
-                      className="hover:bg-ink flex-1 border border-white/20 bg-black text-white"
-                      size="sm"
-                    >
-                      <Share2 className="mr-2 h-4 w-4" />
-                      Share on X
-                    </Button>
-                    <Button
-                      onClick={handleCopyLink}
-                      disabled={makePublicMutation.isPending}
-                      variant="outline"
-                      size="sm"
-                      className="flex-1 border-white/20 bg-transparent text-white hover:bg-white/10 hover:text-white"
-                    >
-                      <Copy className="mr-2 h-4 w-4" />
-                      {isCopied ? "Copied!" : "Copy Link"}
-                    </Button>
-                  </div>
-                </section>
+        <div className="border-ink-border -mx-(--dialog-gutter) flex flex-col gap-3 border-t px-(--dialog-gutter) pt-5">
+          <div className="grid grid-cols-2 gap-3">
+            <button
+              type="button"
+              onClick={() => void stats.shareOnX()}
+              disabled={busy}
+              className={ROAST_PRIMARY}
+            >
+              Share on X
+            </button>
+            <button
+              type="button"
+              onClick={() => void stats.copyLink().then(setCopied)}
+              disabled={busy}
+              aria-live="polite"
+              className={ROAST_SECONDARY}
+            >
+              {copied ? (
+                <Check aria-hidden className="size-4.5" />
+              ) : (
+                <Link2 aria-hidden className="size-4.5" />
               )}
-            </div>
-          )}
+              {copied ? "Copied" : "Copy link"}
+            </button>
+          </div>
+          <HeatPicker
+            label="Roast me again"
+            value={stats.writingTone ?? roast.tone ?? "mild"}
+            writing={writing}
+            disabled={busy}
+            onPick={stats.write}
+          />
         </div>
       </DialogContent>
-    </Dialog>
+    </DialogRoot>
   );
 }

@@ -5,7 +5,7 @@ import Image from "next/image";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import {
-  Dialog,
+  DialogRoot,
   DialogContent,
   DialogHeader,
   DialogTitle,
@@ -162,7 +162,7 @@ export function MediaGalleryCard({ media }: MediaGalleryCardProps) {
         </CardContent>
       </Card>
 
-      <Dialog
+      <DialogRoot
         open={!!selectedMedia}
         onOpenChange={() => setSelectedMedia(null)}
       >
@@ -263,7 +263,7 @@ export function MediaGalleryCard({ media }: MediaGalleryCardProps) {
             </div>
           )}
         </DialogContent>
-      </Dialog>
+      </DialogRoot>
 
       {/* No Valid Media Message */}
       {validMedia.length === 0 && invalidMedia.length === 0 && (

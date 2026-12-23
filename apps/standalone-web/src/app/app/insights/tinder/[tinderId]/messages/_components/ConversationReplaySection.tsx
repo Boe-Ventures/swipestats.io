@@ -76,9 +76,9 @@ export function ConversationReplaySection() {
             <Badge variant="secondary">No AI needed</Badge>
           </div>
           <p className="text-muted-foreground max-w-3xl text-sm sm:text-base">
-            Your export contains your outgoing messages, not the other
-            person&apos;s replies. These are momentum signals from your behavior
-            - not proof of replies, chemistry, or success.
+            {replay.conversationsWithMatchMessagesCount > 0
+              ? `These signals come from your side of each conversation. Your export also holds your matches' messages in ${replay.conversationsWithMatchMessagesCount} of ${replay.conversationCount} conversations, which you can read below.`
+              : "Your export contains your outgoing messages, not the other person's replies. These are momentum signals from your behavior, not proof of replies, chemistry, or success."}
           </p>
         </div>
       </div>

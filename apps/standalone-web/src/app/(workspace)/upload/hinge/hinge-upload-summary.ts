@@ -37,8 +37,8 @@ export interface HingeUploadSummary {
   photos: number;
   videos: number;
   prompts: number;
-  hasJobTitle: boolean;
-  workplaces: number;
+  /** "Title at Workplace", if the export has either. */
+  job: string | null;
   /** CSV only: subscription periods, as dates. */
   subscriptions: number;
 }
@@ -64,6 +64,13 @@ function dayRange(keys: string[], fallbackFirst: string, fallbackLast: string) {
   };
 }
 
+function jobLabel(title?: string | null, workplaces?: string | null) {
+  const places = workplaces
+    ? (parseHingeStringArray(workplaces) ?? [workplaces]).join(", ")
+    : null;
+  return [title, places].filter(Boolean).join(" at ") || null;
+}
+
 export function summarizeHingePayload(
   payload: SwipestatsHingeProfilePayload,
 ): HingeUploadSummary {
@@ -74,10 +81,7 @@ export function summarizeHingePayload(
     photos: media.filter((m) => m.type === "photo").length,
     videos: media.filter((m) => m.type === "video").length,
     prompts: json.Prompts?.length ?? 0,
-    hasJobTitle: !!profile.job_title,
-    workplaces: profile.workplaces
-      ? (parseHingeStringArray(profile.workplaces)?.length ?? 1)
-      : 0,
+    job: jobLabel(profile.job_title, profile.workplaces),
   };
 
   if (json.CsvActivity) {
@@ -157,15 +161,6 @@ export function summarizeHingePayload(
     subscriptions: 0,
     ...shared,
   };
-}
-
-/** One line for the phone layout, where the panel sits below the card. */
-export function shortSummary(summary: HingeUploadSummary): string {
-  const middle =
-    summary.matches === null
-      ? plural(summary.likes, "like")
-      : plural(summary.matches, "match", "matches");
-  return `${plural(summary.days, "day")}, ${middle}, ${nf.format(summary.messagesSent)} messages sent`;
 }
 
 /** Photos for the blurred strip, newest first as the old preview showed. */

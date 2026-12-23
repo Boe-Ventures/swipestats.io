@@ -1,7 +1,7 @@
 "use client";
 
 import {
-  Dialog,
+  DialogRoot,
   DialogContent,
   DialogDescription,
   DialogHeader,
@@ -25,7 +25,7 @@ export function SwipestatsPlanUpgradeModal({
   const hasPlus = effectiveTier === "PLUS" || effectiveTier === "ELITE";
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <DialogRoot open={open} onOpenChange={onOpenChange}>
       <DialogContent size="lg">
         {hasPlus ? (
           <PlusWelcome
@@ -46,6 +46,6 @@ export function SwipestatsPlanUpgradeModal({
           </>
         )}
       </DialogContent>
-    </Dialog>
+    </DialogRoot>
   );
 }

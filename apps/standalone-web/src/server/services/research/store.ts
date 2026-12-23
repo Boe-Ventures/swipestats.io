@@ -72,6 +72,11 @@ export function createTextStore(connectionString: string) {
   });
   const ownerColumn = (member: TextCohortMember) =>
     member.provider === "TINDER" ? "tinder_profile_id" : "hinge_profile_id";
+  // REVIEW(privacy): only the uploader's messages enter research text. Rows
+  // written by the match (late-2026 two-sided exports) stay out until the
+  // owner decides the dataset may carry them. Unknown rows predate sender
+  // tracking and keep their existing treatment.
+  const uploaderMessage = `msg.sender <> 'match'`;
   const messageAggregate = `jsonb_agg(jsonb_build_object(
     'id', msg.id, 'content', msg.content, 'sanitized', msg.content_sanitized,
     'order', msg."order", 'sentDate', msg.sent_date_raw, 'messageType', msg.message_type
@@ -85,7 +90,7 @@ export function createTextStore(connectionString: string) {
         await sql`SELECT DISTINCT tinder_profile_id, hinge_profile_id FROM match m
         WHERE (m.tinder_profile_id IS NOT NULL OR m.hinge_profile_id IS NOT NULL)
         AND (coalesce(m.text_redaction->>'pipeline', '') <> ALL(${COMPATIBLE_PIPELINE_DIGESTS}::text[])
-          OR EXISTS (SELECT 1 FROM message msg WHERE msg.match_id=m.id AND msg.content_sanitized IS NULL))`;
+          OR EXISTS (SELECT 1 FROM message msg WHERE msg.match_id=m.id AND msg.sender <> 'match' AND msg.content_sanitized IS NULL))`;
       return rows
         .map((row) => {
           const provider = row.tinder_profile_id
@@ -131,7 +136,7 @@ export function createTextStore(connectionString: string) {
         count(DISTINCT m.id)::int AS conversations, count(msg.id)::int AS messages,
         count(DISTINCT m.id) FILTER (WHERE msg.id IS NOT NULL)::int AS "nonemptyConversations",
         count(msg.id) FILTER (WHERE msg.content_sanitized IS NULL)::int AS unsanitized_messages
-      FROM selected m LEFT JOIN message msg ON msg.match_id=m.id`;
+      FROM selected m LEFT JOIN message msg ON msg.match_id=m.id AND msg.sender <> 'match'`;
         const result = z
           .object({
             profiles: z.number(),
@@ -161,7 +166,7 @@ export function createTextStore(connectionString: string) {
           // Aggregate by match through its message index. A broad join can make
           // Postgres scan every message in the database for just one profile.
           `SELECT m.id, m.text_redaction AS receipt,
-            coalesce((SELECT ${messageAggregate} FROM message msg WHERE msg.match_id=m.id), '[]'::jsonb) AS messages
+            coalesce((SELECT ${messageAggregate} FROM message msg WHERE msg.match_id=m.id AND ${uploaderMessage}), '[]'::jsonb) AS messages
           FROM match m WHERE ${ownerColumn(member)}=$1 AND m.id>$2 ORDER BY m.id`,
           [member.sourceId, after],
         );
@@ -203,7 +208,7 @@ export function createTextStore(connectionString: string) {
         try {
           const rows = await sql(
             `WITH batch AS (SELECT * FROM match WHERE ${ownerColumn(member)}=$1 AND id>$2 ORDER BY id LIMIT 32)
-        SELECT ${selection} FROM batch m LEFT JOIN message msg ON msg.match_id=m.id
+        SELECT ${selection} FROM batch m LEFT JOIN message msg ON msg.match_id=m.id AND ${uploaderMessage}
         GROUP BY m.id, m.text_redaction ORDER BY m.id`,
             [member.sourceId, after],
           );

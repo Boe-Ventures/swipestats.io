@@ -3,8 +3,9 @@
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
 import { format } from "date-fns";
-import { ArrowRight, Layers, Plus, Upload } from "lucide-react";
+import { ArrowRight, Layers, Upload } from "lucide-react";
 
+import { AppLogo, type LogoApp } from "@/components/AppLogo";
 import { Card } from "@/components/ui/card";
 import { useDomain } from "@/domain/react";
 
@@ -13,8 +14,8 @@ type App = "tinder" | "hinge";
 const LABEL = { tinder: "Tinder", hinge: "Hinge", raya: "Raya" } as const;
 
 type NextItem = {
-  icon: typeof Upload;
-  tone: string;
+  /** An icon on a tinted tile, or an app's logo. */
+  mark: { icon: typeof Upload; tone: string } | { app: LogoApp };
   title: string;
   note: string;
   href: string;
@@ -48,8 +49,7 @@ export function InsightsNextRow({
 
   const items: NextItem[] = [
     {
-      icon: Upload,
-      tone: "bg-primary/10 text-primary",
+      mark: { icon: Upload, tone: "bg-primary/10 text-primary" },
       title: "Upload a newer export",
       note: `${LABEL[app]}${dataTo ? ` · data to ${format(dataTo, "MMM yyyy")}` : ""}`,
       href: `/upload/${app}`,
@@ -57,8 +57,7 @@ export function InsightsNextRow({
   ];
   if (missing) {
     items.push({
-      icon: Plus,
-      tone: "bg-muted text-foreground",
+      mark: { app: missing },
       title: `Add ${LABEL[missing]}`,
       note: `${added} added`,
       href: `/upload/${missing}`,
@@ -66,8 +65,7 @@ export function InsightsNextRow({
   }
   if (data.tinder.length > 0 && data.hinge.length > 0) {
     items.push({
-      icon: Layers,
-      tone: "bg-muted text-foreground",
+      mark: { icon: Layers, tone: "bg-muted text-foreground" },
       title: "All apps",
       note: "Tinder · Hinge combined",
       href: "/app/insights/all",
@@ -92,11 +90,15 @@ export function InsightsNextRow({
             href={item.href}
             className="hover:bg-muted/40 group flex items-center gap-3.5 px-5 py-4 transition-colors"
           >
-            <span
-              className={`flex size-9 shrink-0 items-center justify-center rounded-lg ${item.tone}`}
-            >
-              <item.icon className="size-4" />
-            </span>
+            {"app" in item.mark ? (
+              <AppLogo app={item.mark.app} className="size-9 rounded-lg" />
+            ) : (
+              <span
+                className={`flex size-9 shrink-0 items-center justify-center rounded-lg ${item.mark.tone}`}
+              >
+                <item.mark.icon className="size-4" />
+              </span>
+            )}
             <span className="flex min-w-0 flex-1 flex-col">
               <span className="text-sm font-semibold">{item.title}</span>
               <span className="ss-mono text-muted-foreground truncate text-xs">

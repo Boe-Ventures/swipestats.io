@@ -15,7 +15,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import {
-  Dialog,
+  DialogRoot,
   DialogContent,
   DialogTitle,
   DialogDescription,
@@ -421,7 +421,7 @@ export function ChatWorkspace() {
           )}
         </div>
       </section>
-      <Dialog
+      <DialogRoot
         open={Boolean(deleteId)}
         onOpenChange={(open) => {
           if (!open) setDeleteId(null);
@@ -447,7 +447,7 @@ export function ChatWorkspace() {
             </Button>
           </div>
         </DialogContent>
-      </Dialog>
+      </DialogRoot>
     </div>
   );
 }

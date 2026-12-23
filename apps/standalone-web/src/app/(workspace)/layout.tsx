@@ -14,12 +14,12 @@ import { getSession } from "@/server/better-auth/server";
 
 import { AppMain } from "../app/AppMain";
 import { AppSidebar } from "../app/AppSidebar";
+import { StartGuestAccount } from "./upload/_components/StartGuestAccount";
 
 /**
  * The app shell for pages that people reach before they have an account,
  * such as the upload flow. Unlike `/app`, it never redirects to sign-in: a
- * visitor without a session sees the same sidebar as a guest, and the upload
- * creates the guest session when it is submitted.
+ * visitor without a session gets a guest account as they enter.
  */
 export default async function WorkspaceLayout({
   children,
@@ -56,6 +56,7 @@ export default async function WorkspaceLayout({
               </Link>
             </header>
             <AppMain>{children}</AppMain>
+            {!session?.user && <StartGuestAccount />}
           </SidebarInset>
         </SidebarProvider>
       </InsightsChatShell>

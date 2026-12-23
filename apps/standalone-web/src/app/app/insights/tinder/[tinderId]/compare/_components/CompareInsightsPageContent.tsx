@@ -2,7 +2,6 @@
 
 import { BarChart3 } from "lucide-react";
 import { ButtonLink } from "@/components/ui/button";
-import { ShareButton } from "@/components/ShareButton";
 import { useComparison } from "../../ComparisonProvider";
 import { useTinderProfile } from "../../TinderProfileProvider";
 import { CompareInsightsContent } from "./CompareInsightsContent";
@@ -32,10 +31,6 @@ export function CompareInsightsPageContent() {
 
           {/* Action Buttons */}
           <div className="flex gap-2">
-            <ShareButton
-              title="My SwipeStats Comparison"
-              text="Check out my Tinder profile comparison!"
-            />
             <ButtonLink
               variant="outline"
               size="sm"

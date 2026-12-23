@@ -5,7 +5,7 @@ import { Wand2 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import {
-  Dialog,
+  DialogRoot,
   DialogContent,
   DialogHeader,
   DialogTitle,
@@ -60,7 +60,7 @@ export function AddProfileDialog({
   onVariation,
 }: AddProfileDialogProps) {
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <DialogRoot open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
           <DialogTitle>Add profile</DialogTitle>
@@ -162,6 +162,6 @@ export function AddProfileDialog({
           </TabsContent>
         </Tabs>
       </DialogContent>
-    </Dialog>
+    </DialogRoot>
   );
 }

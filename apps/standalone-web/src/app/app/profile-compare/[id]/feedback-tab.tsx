@@ -12,7 +12,7 @@ import {
 } from "@tanstack/react-query";
 
 import { Button } from "@/components/ui/button";
-import { SimpleDialog } from "@/components/ui/dialog";
+import { Dialog } from "@/components/ui/dialog";
 import { cn } from "@/components/ui/lib/utils";
 import { SwipeStatsMark } from "@/components/ui/SwipeStatsMark";
 import { toast } from "@/components/ui/toast";
@@ -319,7 +319,7 @@ function RoastSetupDialog({
   const creator = lens !== DEFAULT_PROFILE_ROAST_LENS;
 
   return (
-    <SimpleDialog
+    <Dialog
       open
       onOpenChange={(open) => !open && onClose()}
       size="xl"
@@ -377,7 +377,7 @@ function RoastSetupDialog({
           )}
         </div>
       </div>
-    </SimpleDialog>
+    </Dialog>
   );
 }
 

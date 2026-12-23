@@ -19,13 +19,66 @@ import {
   tinderProfileTable,
 } from "@/server/db/schema";
 import { DomainError } from "@/server/domains/error";
-import { deleteBlob, uploadBlob } from "@/server/services/blob.service";
+import {
+  deleteBlob,
+  isTrustedVercelBlobUrl,
+  uploadBlob,
+} from "@/server/services/blob.service";
 
 export const BROWSER_BLUR_MODEL = "browser-mediapipe";
 const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
 const MAX_DIMENSION = 2048;
 
 export type BlurredPhotoProvider = "tinder" | "hinge";
+
+const BLURRED_ONLY_PATH = "tinder-photos/blurred-only/";
+
+/**
+ * True for a photo saved without its original: the stored file is the blurred
+ * copy itself. With `userId`, only for files that user uploaded.
+ */
+export function isBlurredOnlyUrl(url: string, userId = "") {
+  return (
+    isTrustedVercelBlobUrl(url) &&
+    new URL(url).pathname.startsWith(
+      `/${BLURRED_ONLY_PATH}${userId ? `${userId}/` : ""}`,
+    )
+  );
+}
+
+/** Re-encodes so only plain JPEG pixels are stored, with no metadata. */
+async function cleanJpeg(jpegBase64: string): Promise<Buffer> {
+  const source = Buffer.from(jpegBase64, "base64");
+  if (source.byteLength === 0 || source.byteLength > MAX_IMAGE_BYTES) {
+    throw new DomainError({ code: "BAD_REQUEST", message: "Invalid image" });
+  }
+  try {
+    return await sharp(source)
+      .rotate()
+      .resize(MAX_DIMENSION, MAX_DIMENSION, {
+        fit: "inside",
+        withoutEnlargement: true,
+      })
+      .jpeg({ quality: 88 })
+      .toBuffer();
+  } catch {
+    throw new DomainError({ code: "BAD_REQUEST", message: "Invalid image" });
+  }
+}
+
+/**
+ * Stores a blurred photo before its profile is saved, for an upload that
+ * leaves the originals out. The export is sent with this URL in place of the
+ * provider's, so the original link never reaches the server.
+ */
+export async function storeBlurredOnlyPhoto(userId: string, jpeg: string) {
+  const blob = await uploadBlob(
+    `${BLURRED_ONLY_PATH}${userId}/photo.jpg`,
+    await cleanJpeg(jpeg),
+    { access: "public", addRandomSuffix: true, contentType: "image/jpeg" },
+  );
+  return { url: blob.url };
+}
 
 async function ownerOf(provider: BlurredPhotoProvider, profileId: string) {
   const profile =
@@ -80,25 +133,7 @@ export async function saveBrowserBlurredPhoto(input: {
     return { saved: false as const };
   }
 
-  const source = Buffer.from(input.jpegBase64, "base64");
-  if (source.byteLength === 0 || source.byteLength > MAX_IMAGE_BYTES) {
-    throw new DomainError({ code: "BAD_REQUEST", message: "Invalid image" });
-  }
-  // Re-encode so only plain JPEG pixels are stored, with no metadata.
-  let buffer: Buffer;
-  try {
-    buffer = await sharp(source)
-      .rotate()
-      .resize(MAX_DIMENSION, MAX_DIMENSION, {
-        fit: "inside",
-        withoutEnlargement: true,
-      })
-      .jpeg({ quality: 88 })
-      .toBuffer();
-  } catch {
-    throw new DomainError({ code: "BAD_REQUEST", message: "Invalid image" });
-  }
-
+  const buffer = await cleanJpeg(input.jpegBase64);
   const blob = await uploadBlob(
     `${input.provider}-photos/blurred/${input.profileId}/${pending[0]!.id}.jpg`,
     buffer,

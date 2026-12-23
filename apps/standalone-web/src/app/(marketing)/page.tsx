@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { AppName } from "@/components/AppLogo";
 import { withInternalUtm } from "@/lib/cta-links";
 import { Check, Database, Upload } from "lucide-react";
 import { marketingButton } from "./_components/marketing-ui";
@@ -62,8 +63,9 @@ function Hero() {
               Tinder/Hinge/Bumble typewriter variant (_components/HeroHeadlineRotating). */}
           <h1 className="ss-display">Is it you, or is it the app?</h1>
           <p className="ss-lede max-w-[600px]">
-            Upload your Tinder, Hinge or Raya export. See every swipe, match and
-            message as charts, and where you rank among people like you.
+            Upload your <AppName app="tinder" />, <AppName app="hinge" /> or{" "}
+            <AppName app="raya" /> export. See every swipe, match and message as
+            charts, and where you rank among people like you.
           </p>
           <div className="flex flex-wrap items-center justify-center gap-3">
             <Link

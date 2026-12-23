@@ -27,7 +27,10 @@ export type ThreadMessage = {
 
 export type ThreadSource = {
   matchId: string;
+  /** The uploader's own messages. The match's text never gets this far. */
   messages: ThreadMessage[];
+  /** Whether the match wrote back; null when the export cannot tell. */
+  replied: boolean | null;
   /** Hinge `we_met.did_meet_subject`; null for Tinder. */
   weMetAnswer: string | null;
 };
@@ -178,6 +181,17 @@ export function classifyThreadByRule(
     inputHash,
     classifiedAt: now.toISOString(),
   };
+  if (source.replied !== null) {
+    return {
+      ...base,
+      method: "BOTH_SIDES",
+      verdict: source.replied ? "TWO_WAY" : "ONE_WAY",
+      confidence: 1,
+      reason: source.replied
+        ? "Both people wrote in this chat."
+        : "The export has no reply in this chat.",
+    };
+  }
   if (source.weMetAnswer?.trim().toLowerCase() === "yes") {
     return {
       ...base,

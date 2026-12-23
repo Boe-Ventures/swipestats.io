@@ -5,7 +5,7 @@ import { Command as CommandPrimitive } from "cmdk";
 import { SearchIcon } from "lucide-react";
 
 import {
-  Dialog,
+  DialogRoot,
   DialogContent,
   DialogDescription,
   DialogHeader,
@@ -36,14 +36,14 @@ function CommandDialog({
   className,
   showCloseButton = true,
   ...props
-}: React.ComponentProps<typeof Dialog> & {
+}: React.ComponentProps<typeof DialogRoot> & {
   title?: string;
   description?: string;
   className?: string;
   showCloseButton?: boolean;
 }) {
   return (
-    <Dialog {...props}>
+    <DialogRoot {...props}>
       <DialogHeader className="sr-only">
         <DialogTitle>{title}</DialogTitle>
         <DialogDescription>{description}</DialogDescription>
@@ -56,7 +56,7 @@ function CommandDialog({
           {children}
         </Command>
       </DialogContent>
-    </Dialog>
+    </DialogRoot>
   );
 }
 

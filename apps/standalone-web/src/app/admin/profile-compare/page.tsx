@@ -19,13 +19,7 @@ import { useDomain } from "@/domain/react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+import { Select } from "@/components/ui/select";
 import {
   Accordion,
   AccordionContent,
@@ -112,16 +106,14 @@ export default function AdminProfileComparePage() {
               setVisibility(nextVisibility);
               setPage(1);
             }}
-          >
-            <SelectTrigger className="w-[150px]">
-              <SelectValue placeholder="Visibility" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">All</SelectItem>
-              <SelectItem value="public">Public (shared)</SelectItem>
-              <SelectItem value="private">Private</SelectItem>
-            </SelectContent>
-          </Select>
+            className="w-[150px]"
+            placeholder="Visibility"
+            options={[
+              { value: "all", label: "All" },
+              { value: "public", label: "Public (shared)" },
+              { value: "private", label: "Private" },
+            ]}
+          />
           <Select
             value={sort}
             onValueChange={(nextSort) => {
@@ -129,16 +121,14 @@ export default function AdminProfileComparePage() {
               setSort(nextSort);
               setPage(1);
             }}
-          >
-            <SelectTrigger className="w-[170px]">
-              <SelectValue placeholder="Sort" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="recent">Most recent</SelectItem>
-              <SelectItem value="feedback">Most feedback</SelectItem>
-              <SelectItem value="columns">Most columns</SelectItem>
-            </SelectContent>
-          </Select>
+            className="w-[170px]"
+            placeholder="Sort"
+            options={[
+              { value: "recent", label: "Most recent" },
+              { value: "feedback", label: "Most feedback" },
+              { value: "columns", label: "Most columns" },
+            ]}
+          />
         </div>
       </div>
 

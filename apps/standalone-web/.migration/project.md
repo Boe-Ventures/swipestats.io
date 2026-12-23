@@ -12,8 +12,8 @@ Updated on 2026-07-23 by rebasing the existing migration onto current
 - Converted supported `asChild` consumers to `render`, accordion and
   ToggleGroup values to arrays, Select handlers to nullable-safe callbacks,
   and Radix state/CSS hooks to Base UI presence attributes and variables.
-- Preserved SwipeStats-specific Button sizes/loading, SimpleDialog layout,
-  typed SimpleSelect, form accessibility, theme storage, and responsive Vaul
+- Preserved SwipeStats-specific Button sizes/loading, Dialog layout,
+  typed Select, form accessibility, theme storage, and responsive Vaul
   bridges.
 - Kept React Hook Form and Zod. Formisch, Valibot, TanStack Form, and oRPC are
   intentionally outside this migration.

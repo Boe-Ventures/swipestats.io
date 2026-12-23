@@ -1,4 +1,4 @@
-import { and, asc, eq, sql } from "drizzle-orm";
+import { and, asc, eq, ne, sql } from "drizzle-orm";
 import { buildOpeningLineAnalysis } from "@/lib/opening-line-analysis";
 import {
   hingeProfileTable,
@@ -34,9 +34,13 @@ export async function getOpeningLineAnalysis(
       code: "NOT_FOUND",
       message: "Owned profile not found.",
     });
-  const ownedMessages = eq(
-    tinder ? messageTable.tinderProfileId : messageTable.hingeProfileId,
-    input.profileId,
+  // Openers are the user's own words; replies in newer exports are not.
+  const ownedMessages = and(
+    eq(
+      tinder ? messageTable.tinderProfileId : messageTable.hingeProfileId,
+      input.profileId,
+    ),
+    ne(messageTable.sender, "match"),
   );
   const metrics = db
     .select({

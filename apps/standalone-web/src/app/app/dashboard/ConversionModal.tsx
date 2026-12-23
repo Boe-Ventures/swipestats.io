@@ -26,7 +26,7 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Field, FieldLabel } from "@/components/ui/form-new";
-import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
+import { DialogRoot, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { cn } from "@/components/ui/lib/utils";
 import { authClient } from "@/server/better-auth/client";
 import { useDomain } from "@/domain/react";
@@ -204,7 +204,7 @@ export function ConversionModal({
   };
 
   return (
-    <Dialog
+    <DialogRoot
       open={open}
       onOpenChange={(next) => (next ? onOpenChange(true) : handleClose())}
     >
@@ -214,7 +214,7 @@ export function ConversionModal({
       >
         <div className="flex min-w-0 flex-col gap-5 pt-6 pb-7 md:flex-[1_1_400px] md:px-8 md:pt-7">
           <div className="flex flex-col gap-2.5 pr-10">
-            <p className="ss-label">Guest session · this browser only</p>
+            <p className="ss-label">Guest account</p>
             <DialogTitle className="ss-heading justify-start text-left text-[28px] leading-[34px]">
               Save your results
             </DialogTitle>
@@ -517,6 +517,6 @@ export function ConversionModal({
           </ul>
         </aside>
       </DialogContent>
-    </Dialog>
+    </DialogRoot>
   );
 }

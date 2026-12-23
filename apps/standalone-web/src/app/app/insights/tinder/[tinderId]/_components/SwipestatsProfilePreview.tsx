@@ -5,7 +5,7 @@ import { format } from "date-fns";
 import { useTinderProfile } from "../TinderProfileProvider";
 import { useDomain } from "@/domain/react";
 import { useQuery } from "@tanstack/react-query";
-import { ProfilePhotoGrid } from "@/app/(marketing)/upload/_components/ProfilePhotoGrid";
+import { ProfilePhotoGrid } from "./ProfilePhotoGrid";
 
 function getGenderDisplay(gender: string) {
   switch (gender) {

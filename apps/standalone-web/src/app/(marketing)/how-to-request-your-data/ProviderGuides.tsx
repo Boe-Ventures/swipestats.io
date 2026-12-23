@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { ExternalLink, Mail } from "lucide-react";
+import { AppLogo } from "@/components/AppLogo";
 import { withInternalUtm } from "@/lib/cta-links";
 import { cn } from "@/components/ui/lib/utils";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -291,7 +292,7 @@ const providers: Provider[] = [
     },
     secondaryCta: {
       label: "Join the Bumble waitlist",
-      href: "/upload?provider=bumble",
+      href: "/upload/bumble",
     },
     note: (
       <>
@@ -313,7 +314,10 @@ function ProviderPanel({ provider }: { provider: Provider }) {
     <div className="flex flex-wrap gap-x-24 gap-y-10 pt-8">
       <div className="flex max-w-[380px] min-w-0 flex-[1_1_300px] flex-col gap-4">
         <p className="ss-label ss-label-rose">{provider.meta}</p>
-        <h3 className="ss-heading text-[30px] leading-9">{provider.name}</h3>
+        <h3 className="ss-heading flex items-center gap-3 text-[30px] leading-9">
+          <AppLogo app={provider.id} className="size-9 rounded-[10px]" />
+          {provider.name}
+        </h3>
         <p className="ss-body">{provider.summary}</p>
         <div className="mt-2 flex flex-wrap gap-2.5">
           <a
@@ -407,6 +411,7 @@ export function ProviderGuides() {
             value={p.id}
             className="px-2 text-[14px] sm:px-[18px]"
           >
+            <AppLogo app={p.id} />
             {p.name}
           </TabsTrigger>
         ))}

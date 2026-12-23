@@ -21,7 +21,7 @@ export function CtaSplit({
 }: {
   label: string;
   title: string;
-  lead: string;
+  lead: React.ReactNode;
   actions: React.ReactNode;
   visual: React.ReactNode;
   /** The picture sits on the bottom edge and is cut off there. */

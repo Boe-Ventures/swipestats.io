@@ -29,11 +29,11 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { useDomain, type RouterOutputs } from "@/domain/react";
 import {
-  Dialog,
+  DialogRoot,
   DialogContent,
   DialogHeader,
   DialogTitle,
-  SimpleDialog,
+  Dialog,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -201,7 +201,7 @@ export function RoastProfileDialog({
   };
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <DialogRoot open={open} onOpenChange={onOpenChange}>
       <DialogContent size="lg">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
@@ -308,7 +308,7 @@ export function RoastProfileDialog({
           />
         )}
       </DialogContent>
-    </Dialog>
+    </DialogRoot>
   );
 }
 
@@ -1548,7 +1548,7 @@ function PhotoDetail({
         </div>
       </div>
       {photo.url && photo.contentId && (
-        <SimpleDialog
+        <Dialog
           title="Crop photo"
           description={`How ${appName} shows this photo`}
           open={cropOpen}
@@ -1579,7 +1579,7 @@ function PhotoDetail({
             onChange={setDraftCrop}
             appName={appName}
           />
-        </SimpleDialog>
+        </Dialog>
       )}
     </>
   );

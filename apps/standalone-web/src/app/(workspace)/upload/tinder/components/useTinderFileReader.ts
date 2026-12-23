@@ -9,7 +9,7 @@ import { extractTinderData } from "@/lib/upload/extract-tinder-data";
 import { findUniqueTinderDataJsonPath } from "@/lib/upload/tinder-zip";
 import { isGenderDataUnknown } from "@/lib/utils/gender";
 
-import { countMatchMessages } from "../tinder-upload-summary";
+import { useExportSwitch } from "../../_components/exportSwitch";
 
 export type ReadPhase = "idle" | "opening" | "cleaning" | "done" | "error";
 
@@ -27,8 +27,6 @@ export interface ReadError {
 
 export interface ReadResult {
   payload: SwipestatsProfilePayload;
-  /** Messages from matches in the raw file. */
-  matchMessagesRemoved: number | null;
   /** The zip's own photo files, by file name, for blurring in the browser. */
   photoFiles: ReadonlyMap<string, File>;
 }
@@ -137,6 +135,7 @@ export function useTinderFileReader(onRead: (result: ReadResult) => void) {
       if (isZip(input)) {
         try {
           const zip = await new JSZip().loadAsync(input);
+          if (belongsElsewhere(Object.keys(zip.files), [input])) return;
           let path: string;
           try {
             path = findUniqueTinderDataJsonPath(Object.keys(zip.files));
@@ -173,12 +172,12 @@ export function useTinderFileReader(onRead: (result: ReadResult) => void) {
           throw zipError;
         }
       } else {
+        if (belongsElsewhere([input.name], [input])) return;
         jsonContent = await input.text();
       }
 
       setPhase("cleaning");
       const payload = await extractTinderData(jsonContent);
-      const matchMessagesRemoved = countMatchMessages(jsonContent);
 
       const json = payload.anonymizedTinderJson;
       const photoCount = Array.isArray(json.Photos) ? json.Photos.length : 0;
@@ -199,7 +198,7 @@ export function useTinderFileReader(onRead: (result: ReadResult) => void) {
       });
 
       setPhase("done");
-      onRead({ payload, matchMessagesRemoved, photoFiles });
+      onRead({ payload, photoFiles });
     } catch (err) {
       console.error("Error processing Tinder file:", err);
       const message =
@@ -225,6 +224,11 @@ export function useTinderFileReader(onRead: (result: ReadResult) => void) {
       busy.current = false;
     }
   };
+
+  const belongsElsewhere = useExportSwitch(
+    "tinder",
+    ([first]) => first && void read(first),
+  );
 
   const reset = () => {
     setPhase("idle");

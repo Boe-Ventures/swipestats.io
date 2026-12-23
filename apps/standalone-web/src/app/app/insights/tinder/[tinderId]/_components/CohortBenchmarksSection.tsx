@@ -19,7 +19,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import {
-  Select,
+  SelectRoot,
   SelectContent,
   SelectItem,
   SelectTrigger,
@@ -319,7 +319,7 @@ function PaidCohortBenchmarks() {
           </div>
 
           <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
-            <Select
+            <SelectRoot
               value={swipeRankPeriodKey(selected.period)}
               items={kindPeriods.map((item) => ({
                 value: swipeRankPeriodKey(item.period),
@@ -345,7 +345,7 @@ function PaidCohortBenchmarks() {
                   </SelectItem>
                 ))}
               </SelectContent>
-            </Select>
+            </SelectRoot>
             <div className="flex h-11 w-full items-center rounded-md border p-1 sm:w-auto">
               <Button
                 type="button"

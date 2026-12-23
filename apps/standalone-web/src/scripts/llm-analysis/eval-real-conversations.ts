@@ -212,6 +212,7 @@ function toSource(
   return {
     matchId: `eval_${index}`,
     weMetAnswer: testCase.weMet ?? null,
+    replied: null,
     stored: null,
     messages: testCase.steps.map(([gap, text, type], order) => {
       at += gap * 60_000;

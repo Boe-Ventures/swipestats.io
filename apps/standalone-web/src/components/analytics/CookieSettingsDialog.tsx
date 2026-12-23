@@ -5,7 +5,7 @@ import { Lock } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Chip } from "@/components/ui/chip";
-import { SimpleDialog } from "@/components/ui/dialog";
+import { Dialog } from "@/components/ui/dialog";
 import { Switch } from "@/components/ui/switch";
 import {
   ALL_OFF,
@@ -74,7 +74,7 @@ export function CookieSettingsDialog({
     setDraft((current) => ({ ...current, [key]: value }));
 
   return (
-    <SimpleDialog
+    <Dialog
       open={open}
       onOpenChange={onOpenChange}
       title="Cookie settings"
@@ -123,6 +123,6 @@ export function CookieSettingsDialog({
           </li>
         ))}
       </ul>
-    </SimpleDialog>
+    </Dialog>
   );
 }

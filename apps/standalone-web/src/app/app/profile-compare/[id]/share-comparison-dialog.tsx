@@ -4,7 +4,7 @@ import Image from "next/image";
 import { Check, Copy, Flame, Link2 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
-import { SimpleDialog } from "@/components/ui/dialog";
+import { Dialog } from "@/components/ui/dialog";
 import { toast } from "@/components/ui/toast";
 import type { RouterOutputs } from "@/domain/react";
 import { cropStyle } from "@/lib/photo-crop";
@@ -57,7 +57,7 @@ export function ShareComparisonDialog({
   };
 
   return (
-    <SimpleDialog
+    <Dialog
       open={open}
       onOpenChange={onOpenChange}
       title={`Share ${comparison.name || "this comparison"}`}
@@ -149,6 +149,6 @@ export function ShareComparisonDialog({
           ) : null}
         </div>
       </div>
-    </SimpleDialog>
+    </Dialog>
   );
 }

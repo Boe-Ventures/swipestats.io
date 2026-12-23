@@ -5,10 +5,10 @@ import { Plus, X } from "lucide-react";
 import { z } from "zod";
 
 import { Button } from "@/components/ui/button";
-import { SimpleDialog } from "@/components/ui/dialog";
+import { Dialog } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import {
-  Select,
+  SelectRoot,
   SelectContent,
   SelectItem,
   SelectTrigger,
@@ -160,7 +160,7 @@ export function CreateComparisonDialog({
   };
 
   return (
-    <SimpleDialog
+    <Dialog
       title="Create New Comparison"
       description="Compare your dating profiles across different apps"
       open={open}
@@ -245,7 +245,7 @@ export function CreateComparisonDialog({
                           <Badge variant="secondary" className="min-w-[80px]">
                             Profile {index + 1}
                           </Badge>
-                          <Select
+                          <SelectRoot
                             value={app}
                             onValueChange={(value) => {
                               if (value !== null)
@@ -266,7 +266,7 @@ export function CreateComparisonDialog({
                                 </SelectItem>
                               ))}
                             </SelectContent>
-                          </Select>
+                          </SelectRoot>
                           {columns.length > 1 && (
                             <Button
                               type="button"
@@ -437,6 +437,6 @@ export function CreateComparisonDialog({
           </div>
         </form>
       </FormProvider>
-    </SimpleDialog>
+    </Dialog>
   );
 }

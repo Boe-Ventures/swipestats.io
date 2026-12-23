@@ -127,8 +127,15 @@ describe("extractTinderData", () => {
       messages: [
         {
           to: 1,
+          sender: "user",
           message: "hello",
           sent_date: "2026-01-12T12:00:00.000Z",
+        },
+        {
+          to: 1,
+          sender: "match",
+          message: "the match's own words",
+          sent_date: "2026-01-12T12:05:00.000Z",
         },
       ],
     });
@@ -142,6 +149,7 @@ describe("extractTinderData", () => {
 
     const withoutOptionalConsent = filterPayloadByConsent(payload, {
       photos: false,
+      originals: false,
       work: false,
       terms: true,
     });

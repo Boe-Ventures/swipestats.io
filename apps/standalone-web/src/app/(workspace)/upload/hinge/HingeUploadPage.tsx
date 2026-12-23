@@ -18,17 +18,17 @@ import {
 } from "@/lib/utils/timezone";
 import { authClient } from "@/server/better-auth/client";
 
-import { DevAdminPanel } from "../../../(marketing)/upload/_components/DevAdminPanel";
-import { kicker } from "../_components/panel";
+import { DevAdminPanel } from "../_components/DevAdminPanel";
 import { useBlurredPhotos } from "../_components/useBlurredPhotos";
-import { UploadStep } from "../_components/UploadStep";
-import { HingeCheckStep } from "./components/HingeCheckStep";
+import { PreviewStep } from "../_components/PreviewStep";
+import { UploadFrame } from "../_components/UploadFrame";
+import { HingeChoices } from "./components/HingeChoices";
 import { HingeFileStep } from "./components/HingeFileStep";
 import {
   HingeScenarioNotice,
   type SavedHistory,
 } from "./components/HingeScenarioNotice";
-import { HingeSummaryPanel } from "./components/HingeSummaryPanel";
+import { HingePreview } from "./components/HingeSummaryPanel";
 import { useHingeFileReader } from "./components/useHingeFileReader";
 import { useHingeSubmit } from "./components/useHingeSubmit";
 import {
@@ -38,52 +38,7 @@ import {
   withoutBrokenPhotos,
 } from "./hinge-upload-summary";
 
-function RequestStep({ done }: { done: boolean }) {
-  return (
-    <UploadStep
-      n={1}
-      state={done ? "done" : "active"}
-      title="Get your export from Hinge"
-      aside={
-        done ? (
-          <span className="text-muted-foreground font-mono text-[11.5px]">
-            Done
-          </span>
-        ) : undefined
-      }
-    >
-      {!done && (
-        <div className="text-muted-foreground flex flex-col gap-2 text-sm leading-[21px]">
-          <p>
-            In the Hinge app, tap your photo, then Account Settings, then
-            Download My Data. Hinge emails a download link, usually within 24 to
-            48 hours. Already have the zip? Go straight to step 2.
-          </p>
-          <p>
-            Deleted your account? Ask Hinge for it through their{" "}
-            <a
-              href="https://help.hinge.co/hc/en-us"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="text-primary font-semibold hover:underline"
-            >
-              help center
-            </a>
-            .
-          </p>
-        </div>
-      )}
-    </UploadStep>
-  );
-}
-
-export function HingeUploadPage({
-  isUpdate,
-  isDebug,
-}: {
-  isUpdate: boolean;
-  isDebug: boolean;
-}) {
+export function HingeUploadPage({ isDebug }: { isDebug: boolean }) {
   const { trackEvent } = useAnalytics();
   const domain = useDomain();
   const queryClient = useQueryClient();
@@ -241,6 +196,8 @@ export function HingeUploadPage({
       })
     : [];
   const blur = useBlurredPhotos(consent.sharePhotos ? photoSources : []);
+  const photos =
+    finalPayload && consent.sharePhotos ? photoList(finalPayload) : [];
 
   const submitter = useHingeSubmit({
     payload: finalPayload,
@@ -252,146 +209,144 @@ export function HingeUploadPage({
     blurredPhotos: blur.uploads,
   });
 
-  const blockedReason = identityMismatch
-    ? "This export can't be uploaded to this account."
-    : isBackwardMerge
-      ? "Older accounts can't be merged into newer ones."
-      : guestProfileId && !replaceConfirmed && !consent.terms
-        ? "Choose to replace your guest data and tick the terms to upload."
-        : guestProfileId && !replaceConfirmed
-          ? "Choose to replace your guest data, or create an account first."
-          : !consent.terms
-            ? "Tick the terms to upload."
-            : null;
+  const blockedReason = contextLoading
+    ? "Checking your saved profile."
+    : identityMismatch
+      ? "This export can't be uploaded to this account."
+      : isBackwardMerge
+        ? "Older accounts can't be merged into newer ones."
+        : guestProfileId && !replaceConfirmed && !consent.terms
+          ? "Choose to replace your guest data and tick the terms to upload."
+          : guestProfileId && !replaceConfirmed
+            ? "Choose to replace your guest data, or create an account first."
+            : !consent.terms
+              ? "Tick the terms to upload."
+              : blur.blurring > 0
+                ? `Blurring faces, ${blur.done} of ${blur.total}.`
+                : null;
 
   const submitLabel = guestProfileId
-    ? "Replace and open insights"
+    ? "Replace"
     : scenario === "same_hingeId"
       ? "Add to my profile"
       : scenario === "different_hingeId"
-        ? "Merge and open insights"
-        : "Upload and open insights";
+        ? "Merge"
+        : "Upload";
 
-  const ready = !!payload && !!uploadContext && !contextLoading;
-  const hasSession = !!session?.user;
+  const ready = !!payload && !!summary && !!uploadContext;
   const startOver = () => {
     setPayload(null);
     reader.reset();
   };
 
   return (
-    <div className="flex flex-col gap-7">
-      <header>
-        <p className={kicker}>Hinge</p>
-        <h1 className="text-foreground mt-1.5 text-[clamp(30px,4vw,44px)] leading-[1.03] font-bold tracking-[-0.035em]">
-          {isUpdate ? "Update your Hinge data" : "Add your Hinge data"}
-        </h1>
-        <p className="text-muted-foreground mt-1.5 text-[15px]">
-          {isUpdate
-            ? "Choose your newest export. New days are added to your saved history."
-            : "Your export is read and cleaned in this browser. You check it before anything is sent."}
-        </p>
-      </header>
-
-      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_380px]">
-        <div className="bg-card overflow-hidden rounded-[18px] border">
-          <RequestStep done={!!payload || isUpdate} />
-          <HingeFileStep
-            phase={reader.phase}
-            file={reader.file}
-            error={reader.error}
-            format={reader.format}
-            names={reader.names}
-            summary={summary}
-            checking={!!payload && !ready}
-            onFiles={(files) => {
-              setPayload(null);
-              void reader.read(files);
-            }}
-            onChange={startOver}
-          />
-          <HingeCheckStep
-            ready={ready}
-            summary={summary}
-            notice={
-              scenario && fileRange ? (
-                <HingeScenarioNotice
-                  scenario={scenario}
-                  hasSession={hasSession}
-                  isGuest={session?.user.isAnonymous ?? false}
-                  file={fileRange}
-                  history={history}
-                  savedHingeId={savedHingeId}
-                  savedSignup={savedSignup}
-                  fileSignup={fileSignup}
-                  isBackwardMerge={isBackwardMerge}
-                  identityMismatch={identityMismatch}
-                  guestChoice={
-                    guestProfileId && payload
-                      ? {
-                          replace: replaceConfirmed,
-                          onReplace: (replace) =>
-                            setReplaceChoice(
-                              replace
-                                ? { profileId: guestProfileId, payload }
-                                : null,
-                            ),
-                          onCreateAccount: () => setConversionOpen(true),
-                          disabled: submitter.busy,
-                        }
-                      : null
-                  }
-                />
-              ) : null
+    <>
+      <UploadFrame
+        app="hinge"
+        step={!ready ? 1 : submitter.phase === "idle" ? 2 : 3}
+      >
+        {ready ? (
+          <PreviewStep
+            fileName={reader.file?.name}
+            days={summary.days}
+            onChangeFile={startOver}
+            photos={photos}
+            blur={blur}
+            onBrokenPhoto={(url) =>
+              setBrokenPhotos((prev) => new Set(prev).add(url))
             }
-            consent={consent}
-            onConsent={(next) => {
-              if (next.sharePhotos !== consent.sharePhotos) {
-                trackEvent("upload_consent_photos_toggled", {
-                  provider: "hinge",
-                  consentGiven: next.sharePhotos,
-                });
-              }
-              if (next.shareWorkInfo !== consent.shareWorkInfo) {
-                trackEvent("upload_consent_work_toggled", {
-                  provider: "hinge",
-                  consentGiven: next.shareWorkInfo,
-                });
-              }
-              setConsent(next);
-            }}
+            preview={
+              <HingePreview
+                payload={payload}
+                summary={summary}
+                consent={consent}
+                blur={blur}
+                hasPhotos={photos.length > 0}
+              />
+            }
+            terms={consent.terms}
+            onTerms={(terms) => setConsent({ ...consent, terms })}
             blockedReason={blockedReason}
             submitLabel={submitLabel}
             onSubmit={() => void submitter.submit()}
             phase={submitter.phase}
             error={submitter.error}
             blurredCount={blur.uploads.length}
-          />
-        </div>
-
-        <div className="flex flex-col gap-4 lg:sticky lg:top-6">
-          <HingeSummaryPanel
-            payload={payload}
-            summary={summary}
-            consent={consent}
-            blur={blur}
-            onBrokenPhoto={(url) =>
-              setBrokenPhotos((prev) => new Set(prev).add(url))
-            }
-          />
-          {showDevTools &&
-            uploadContext &&
-            scenario !== "new_user" &&
-            scenario !== "new_profile" && (
-              <DevAdminPanel
-                provider="hinge"
-                uploadContext={uploadContext}
-                onDeleteProfile={(id) => deleteProfile.mutate({ hingeId: id })}
-                isDeletingProfile={deleteProfile.isPending}
+          >
+            {scenario && fileRange ? (
+              <HingeScenarioNotice
+                scenario={scenario}
+                file={fileRange}
+                history={history}
+                savedHingeId={savedHingeId}
+                savedSignup={savedSignup}
+                fileSignup={fileSignup}
+                isBackwardMerge={isBackwardMerge}
+                identityMismatch={identityMismatch}
+                guestChoice={
+                  guestProfileId && payload
+                    ? {
+                        replace: replaceConfirmed,
+                        onReplace: (replace) =>
+                          setReplaceChoice(
+                            replace
+                              ? { profileId: guestProfileId, payload }
+                              : null,
+                          ),
+                        onCreateAccount: () => setConversionOpen(true),
+                        disabled: submitter.busy,
+                      }
+                    : null
+                }
               />
-            )}
-        </div>
-      </div>
+            ) : null}
+            <HingeChoices
+              summary={summary}
+              consent={consent}
+              onConsent={(next) => {
+                if (next.sharePhotos !== consent.sharePhotos) {
+                  trackEvent("upload_consent_photos_toggled", {
+                    provider: "hinge",
+                    consentGiven: next.sharePhotos,
+                  });
+                }
+                if (next.shareWorkInfo !== consent.shareWorkInfo) {
+                  trackEvent("upload_consent_work_toggled", {
+                    provider: "hinge",
+                    consentGiven: next.shareWorkInfo,
+                  });
+                }
+                setConsent(next);
+              }}
+            />
+          </PreviewStep>
+        ) : (
+          <HingeFileStep
+            phase={reader.phase}
+            file={reader.file}
+            error={reader.error}
+            format={reader.format}
+            names={reader.names}
+            checking={!!payload}
+            onFiles={(files) => {
+              setPayload(null);
+              void reader.read(files);
+            }}
+            onChange={startOver}
+          />
+        )}
+      </UploadFrame>
+      {showDevTools &&
+        uploadContext &&
+        scenario !== "new_user" &&
+        scenario !== "new_profile" && (
+          <DevAdminPanel
+            provider="hinge"
+            uploadContext={uploadContext}
+            onDeleteProfile={(id) => deleteProfile.mutate({ hingeId: id })}
+            isDeletingProfile={deleteProfile.isPending}
+          />
+        )}
 
       {isDebug && payload && (
         <details className="bg-muted rounded-lg border p-4">
@@ -415,6 +370,6 @@ export function HingeUploadPage({
           });
         }}
       />
-    </div>
+    </>
   );
 }

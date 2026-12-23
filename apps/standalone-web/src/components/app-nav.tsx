@@ -6,7 +6,6 @@ import {
   BarChart3,
   Briefcase,
   Columns2,
-  Flame,
   Heart,
   Image as ImageIcon,
   Layers,
@@ -17,6 +16,7 @@ import {
   Users,
 } from "lucide-react";
 
+import { AppLogo } from "@/components/AppLogo";
 import {
   SidebarGroup,
   SidebarGroupContent,
@@ -35,7 +35,7 @@ import { SwipeStatsMark } from "@/components/ui/SwipeStatsMark";
 
 type NavItem = {
   label: string;
-  icon: React.ComponentType<React.ComponentProps<"svg">>;
+  icon: React.ComponentType;
   /** No href means the page doesn't exist yet: shown with a Soon badge. */
   href?: string;
   /** Opens the chat panel instead of navigating. */
@@ -50,24 +50,8 @@ export type AppNavGroup = { label?: string; items: NavItem[] };
 /** An uploaded app: `null` means none uploaded, `undefined` not known yet. */
 type UploadedApp = { href: string; matches?: number } | null | undefined;
 
-function HingeIcon(props: React.ComponentProps<"svg">) {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth={2}
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-      {...props}
-    >
-      <path d="M7 4v16" />
-      <path d="M17 4v16" />
-      <path d="M7 12h10" />
-    </svg>
-  );
-}
+const TinderLogo = () => <AppLogo app="tinder" />;
+const HingeLogo = () => <AppLogo app="hinge" />;
 
 const nf = new Intl.NumberFormat("en-US");
 
@@ -116,9 +100,18 @@ export function appNavGroups({
               },
             ]
           : []),
-        appItem("Tinder", Flame, tinder, "/upload/tinder"),
-        appItem("Hinge", HingeIcon, hinge, "/upload/hinge"),
-        { label: "Add an app", icon: Plus, href: "/upload" },
+        appItem("Tinder", TinderLogo, tinder, "/upload/tinder"),
+        appItem("Hinge", HingeLogo, hinge, "/upload/hinge"),
+        {
+          label: "Add an app",
+          icon: Plus,
+          href: "/upload",
+          // Tinder and Hinge light up their own row on their upload page.
+          activeWhen: (p) =>
+            p === "/upload" ||
+            p.startsWith("/upload/raya") ||
+            p.startsWith("/upload/bumble"),
+        },
       ],
     },
     {

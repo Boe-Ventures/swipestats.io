@@ -60,7 +60,10 @@ function metaProvider(meta: MetaRow): {
   throw new Error(`profile_meta ${meta.id} has no provider profile`);
 }
 
-/** Load each messaged match with its outgoing messages and stored receipt. */
+/**
+ * Load each match the uploader wrote to, with their own messages, whether the
+ * match replied, and the stored receipt.
+ */
 export async function loadThreadSources(
   provider: RealConversationProvider,
   profileId: string,
@@ -76,6 +79,7 @@ export async function loadThreadSources(
       messageType: messageTable.messageType,
       sentDate: messageTable.sentDate,
       order: messageTable.order,
+      sender: messageTable.sender,
       weMet: matchTable.weMet,
       stored: matchTable.conversationEstimate,
     })
@@ -87,7 +91,17 @@ export async function loadThreadSources(
     string,
     ThreadSource & { stored: MatchConversationEstimate | null }
   >();
+  // An export either holds both sides or only the uploader's. With no match
+  // message anywhere, a quiet chat says nothing about replies.
+  const hasBothSides = rows.some((row) => row.sender === "match");
+  const replied = new Set(
+    rows.flatMap((row) => (row.sender === "match" ? [row.matchId] : [])),
+  );
+  const unknown = new Set(
+    rows.flatMap((row) => (row.sender === "unknown" ? [row.matchId] : [])),
+  );
   for (const row of rows) {
+    if (row.sender === "match") continue;
     const message: ThreadMessage = {
       content: row.content,
       messageType: row.messageType,
@@ -101,6 +115,11 @@ export async function loadThreadSources(
       byMatch.set(row.matchId, {
         matchId: row.matchId,
         messages: [message],
+        replied: replied.has(row.matchId)
+          ? true
+          : hasBothSides && !unknown.has(row.matchId)
+            ? false
+            : null,
         weMetAnswer: row.weMet?.did_meet_subject ?? null,
         stored: row.stored,
       });
@@ -152,7 +171,9 @@ export function planThreads(
     if (
       stored &&
       stored.version === REAL_CONVERSATION_VERSION &&
-      stored.inputHash === inputHash
+      stored.inputHash === inputHash &&
+      // A guess gives way once the export shows who replied.
+      (source.replied === null || stored.method === "BOTH_SIDES")
     ) {
       settled.set(source.matchId, stored);
       reused += 1;
@@ -342,6 +363,8 @@ export type RealConversationsState = {
   count: number | null;
   unclear: number | null;
   conversationsWithMessages: number;
+  /** Chats with a saved verdict so far, while a run is under way. */
+  read: number | null;
 };
 
 /** The estimate state for one profile, or null when it has no profile_meta. */
@@ -363,11 +386,44 @@ export async function readRealConversationsState(
     .from(profileMetaTable)
     .where(eq(column, profileId))
     .limit(1);
-  return row ?? null;
+  if (!row) return null;
+  if (row.status !== "PENDING" && row.status !== "RUNNING") {
+    return { ...row, read: null };
+  }
+  // Every step saves its receipts, so they are the progress.
+  const read = await db.$count(
+    matchTable,
+    and(
+      eq(
+        provider === "TINDER"
+          ? matchTable.tinderProfileId
+          : matchTable.hingeProfileId,
+        profileId,
+      ),
+      sql`${matchTable.conversationEstimate}->>'version' = ${REAL_CONVERSATION_VERSION}`,
+    ),
+  );
+  return { ...row, read };
 }
 
 export function realConversationsAvailable() {
   return Boolean(env.ANTHROPIC_API_KEY);
+}
+
+/**
+ * A failed attempt goes back to PENDING. Try again right away instead of
+ * leaving the owner waiting for the hourly cron; saved verdicts are reused.
+ * The last allowed failure marks the row FAILED, so the next claim is skipped.
+ */
+async function runRequestedEstimate(metaId: string) {
+  const deadline = Date.now() + 600_000;
+  let result: RealConversationRunResult;
+  do {
+    result = await estimateRealConversationsForMeta({
+      metaId,
+      budgetMs: Math.max(0, deadline - Date.now()),
+    });
+  } while (result.status === "failed");
 }
 
 /**
@@ -385,10 +441,7 @@ export async function requestRealConversationEstimate(
   await requestRealConversationEstimates([metaId]);
   const state = await readRealConversationsState(provider, profileId);
   if (state?.status === "PENDING") {
-    const job = estimateRealConversationsForMeta({
-      metaId,
-      budgetMs: 600_000,
-    }).catch((error: unknown) => {
+    const job = runRequestedEstimate(metaId).catch((error: unknown) => {
       console.error("[real-conversations] requested estimate crashed", error);
     });
     try {

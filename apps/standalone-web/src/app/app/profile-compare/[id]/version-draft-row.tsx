@@ -24,7 +24,7 @@ import { CSS } from "@dnd-kit/utilities";
 
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
-import { SimpleDialog } from "@/components/ui/dialog";
+import { Dialog } from "@/components/ui/dialog";
 import { cn } from "@/components/ui/lib/utils";
 import { useDomain } from "@/domain/react";
 import { cropStyle, type PhotoCrop } from "@/lib/photo-crop";
@@ -288,7 +288,7 @@ export function VersionMaker({
       />
 
       {cropping && (
-        <SimpleDialog
+        <Dialog
           title="Crop photo"
           description={`How ${nextName} shows this photo`}
           open
@@ -321,7 +321,7 @@ export function VersionMaker({
             onChange={setDraftCrop}
             appName={nextName}
           />
-        </SimpleDialog>
+        </Dialog>
       )}
     </div>
   );
@@ -437,7 +437,7 @@ function AddPhotoDialog({
   );
 
   return (
-    <SimpleDialog
+    <Dialog
       title="Add a photo"
       description="From this profile or your photo library"
       open={open}
@@ -498,7 +498,7 @@ function AddPhotoDialog({
           </p>
         )}
       </div>
-    </SimpleDialog>
+    </Dialog>
   );
 }
 

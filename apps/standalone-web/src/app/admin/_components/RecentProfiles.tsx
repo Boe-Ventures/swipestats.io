@@ -8,7 +8,7 @@ import { useDomain } from "@/domain/react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import {
-  Select,
+  SelectRoot,
   SelectContent,
   SelectItem,
   SelectTrigger,
@@ -46,7 +46,7 @@ export function RecentProfiles() {
         </h2>
         <div className="flex items-center gap-3">
           <Filter className="dark:text-muted-foreground h-4 w-4 text-gray-500" />
-          <Select
+          <SelectRoot
             value={platform ?? "all"}
             onValueChange={(v) => {
               setPlatform(oneOf(PLATFORMS, v, null));
@@ -63,7 +63,7 @@ export function RecentProfiles() {
                 </SelectItem>
               ))}
             </SelectContent>
-          </Select>
+          </SelectRoot>
         </div>
       </div>
 

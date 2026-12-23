@@ -13,6 +13,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 
+import { AppLogo } from "@/components/AppLogo";
 import { marketingButton } from "@/app/(marketing)/_components/marketing-ui";
 import { cn } from "@/components/ui/lib/utils";
 import { useAnalytics } from "@/contexts/AnalyticsProvider";
@@ -85,14 +86,14 @@ function InsightsVisual() {
   );
 }
 
-function ProfilePreview({ app, tint }: { app: string; tint: string }) {
+function ProfilePreview({ app }: { app: "tinder" | "hinge" }) {
   return (
     <div className="dark:border-border dark:bg-card w-[46%] rounded-[18px] border border-gray-200 bg-white p-2.5 shadow-sm">
       <div className="flex items-center justify-between">
         <span className="dark:text-foreground text-[10px] font-bold text-gray-800">
-          {app}
+          {app === "tinder" ? "Tinder" : "Hinge"}
         </span>
-        <span className={cn("h-1.5 w-1.5 rounded-full", tint)} />
+        <AppLogo app={app} />
       </div>
       <div className="mt-2 aspect-[4/5] rounded-xl bg-[linear-gradient(145deg,#e5e7eb,#f9fafb_55%,#d1d5db)]" />
       <div className="dark:bg-accent mt-2 h-1.5 w-3/4 rounded-full bg-gray-200" />
@@ -104,8 +105,8 @@ function ProfilePreview({ app, tint }: { app: string; tint: string }) {
 function ProfileCompareVisual() {
   return (
     <div className="relative flex min-h-52 w-full items-center justify-center gap-3 rounded-2xl border border-violet-200/70 bg-violet-50 p-4 dark:border-violet-800/70 dark:bg-violet-950/40">
-      <ProfilePreview app="Tinder" tint="bg-rose-500" />
-      <ProfilePreview app="Hinge" tint="bg-violet-500" />
+      <ProfilePreview app="tinder" />
+      <ProfilePreview app="hinge" />
       <div className="dark:bg-card absolute bottom-3 left-1/2 -translate-x-1/2 rounded-full border border-violet-200 bg-white px-3 py-1 font-mono text-[9px] font-semibold tracking-[0.08em] whitespace-nowrap text-violet-700 uppercase shadow-sm dark:border-violet-800 dark:text-violet-400">
         Side by side
       </div>

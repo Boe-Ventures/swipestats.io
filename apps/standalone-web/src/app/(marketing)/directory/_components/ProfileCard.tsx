@@ -9,6 +9,7 @@ import {
   Calendar,
 } from "lucide-react";
 import { formatDistanceToNow, format, subDays } from "date-fns";
+import { AppLogo } from "@/components/AppLogo";
 import type { DirectoryProfile } from "@/lib/types/directory";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/components/ui";
@@ -48,8 +49,8 @@ export function ProfileCard({
 }: ProfileCardProps) {
   const profileHref =
     profile.platform === "tinder"
-      ? `/app/insights/tinder/${profile.id}`
-      : `/app/insights/hinge/${profile.id}`;
+      ? `/insights/tinder/${profile.id}`
+      : `/insights/hinge/${profile.id}`;
 
   // Format match rate as percentage
   const matchRate = profile.matchRate
@@ -224,14 +225,8 @@ export function ProfileCard({
 
           {/* Platform badge for browse mode only */}
           {variant === "browse" && (
-            <Badge
-              variant="outline"
-              className={cn(
-                profile.platform === "tinder"
-                  ? "border-pink-200 bg-pink-100 text-pink-700 dark:border-pink-800 dark:bg-pink-900/30 dark:text-pink-300"
-                  : "border-purple-200 bg-purple-100 text-purple-700 dark:border-purple-800 dark:bg-purple-900/30 dark:text-purple-300",
-              )}
-            >
+            <Badge variant="outline" className="gap-1.5">
+              <AppLogo app={profile.platform} className="size-3.5 rounded" />
               {profile.platform === "tinder" ? "Tinder" : "Hinge"}
             </Badge>
           )}

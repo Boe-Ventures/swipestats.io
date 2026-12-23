@@ -1,9 +1,10 @@
 import { InsightsChatScope } from "@/components/assistant/InsightsChatShell";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { eq } from "drizzle-orm";
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
 
+import { checkAdminAuth } from "@/lib/admin-auth";
 import { getSession } from "@/server/better-auth/server";
 import { db } from "@/server/db";
 import { hingeProfileTable } from "@/server/db/schema";
@@ -39,6 +40,10 @@ export default async function HingeInsightsLayout({
 
   // Determine ownership for readonly flag
   const isOwner = session?.user?.id === profile.userId;
+  // Everyone else gets the public stats page, as on Tinder.
+  if (!isOwner && !(await checkAdminAuth()).isAuthorized) {
+    redirect(`/insights/hinge/${hingeId}`);
+  }
   const isAnonymous = session?.user?.isAnonymous ?? false;
 
   return (

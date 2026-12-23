@@ -12,7 +12,7 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/components/ui/lib/utils";
 import { Input } from "@/components/ui/input";
 import {
-  Dialog,
+  DialogRoot,
   DialogContent,
   DialogDescription,
   DialogFooter,
@@ -589,7 +589,7 @@ export function ComparisonDetail({ comparison }: ComparisonDetailProps) {
       />
 
       {/* Settings Dialog */}
-      <Dialog open={settingsOpen} onOpenChange={setSettingsOpen}>
+      <DialogRoot open={settingsOpen} onOpenChange={setSettingsOpen}>
         <DialogContent>
           <DialogHeader>
             <DialogTitle>Comparison Settings</DialogTitle>
@@ -682,7 +682,7 @@ export function ComparisonDetail({ comparison }: ComparisonDetailProps) {
             </form>
           </FormProvider>
         </DialogContent>
-      </Dialog>
+      </DialogRoot>
 
       <ShareComparisonDialog
         comparison={comparison}

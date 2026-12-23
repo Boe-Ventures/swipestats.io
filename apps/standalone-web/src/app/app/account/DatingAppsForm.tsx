@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { Plus } from "lucide-react";
+import { AppLogo } from "@/components/AppLogo";
 import { Chip } from "@/components/ui/chip";
 import { Input } from "@/components/ui/input";
 import { Field, FieldLabel } from "@/components/ui/form-new";
@@ -67,11 +68,21 @@ export function DatingAppsForm() {
   useSaveGroupEntry({ dirty, pending: updateDatingApps.isPending, save });
 
   const apps = [
-    { name: "Tinder", on: activeOnTinder, set: setActiveOnTinder },
-    { name: "Hinge", on: activeOnHinge, set: setActiveOnHinge },
-    { name: "Bumble", on: activeOnBumble, set: setActiveOnBumble },
-    { name: "Happn", on: activeOnHappn, set: setActiveOnHappn },
-  ];
+    {
+      name: "Tinder",
+      logo: "tinder",
+      on: activeOnTinder,
+      set: setActiveOnTinder,
+    },
+    { name: "Hinge", logo: "hinge", on: activeOnHinge, set: setActiveOnHinge },
+    {
+      name: "Bumble",
+      logo: "bumble",
+      on: activeOnBumble,
+      set: setActiveOnBumble,
+    },
+    { name: "Happn", logo: null, on: activeOnHappn, set: setActiveOnHappn },
+  ] as const;
 
   return (
     <SettingRow
@@ -97,6 +108,7 @@ export function DatingAppsForm() {
               selected={app.on}
               onClick={() => app.set(!app.on)}
             >
+              {app.logo && <AppLogo app={app.logo} />}
               {app.name}
             </Chip>
           ))}

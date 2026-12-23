@@ -1,17 +1,10 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { format } from "date-fns";
 
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
-import {
-  Select,
+  SelectRoot,
   SelectContent,
   SelectItem,
   SelectTrigger,
@@ -23,13 +16,12 @@ import { useTinderProfile } from "../TinderProfileProvider";
 type MetricKey = "swipes" | "matches" | "messagesSent" | "appOpens";
 type Metric = "all" | MetricKey;
 
-const METRICS: { key: Exclude<Metric, "all">; label: string; color: string }[] =
-  [
-    { key: "swipes", label: "Swipes", color: "var(--data-likes)" },
-    { key: "matches", label: "Matches", color: "var(--data-matches)" },
-    { key: "messagesSent", label: "Messages sent", color: "var(--data-sent)" },
-    { key: "appOpens", label: "App opens", color: "var(--data-opens)" },
-  ];
+const METRICS: { key: MetricKey; label: string }[] = [
+  { key: "swipes", label: "Swipes" },
+  { key: "matches", label: "Matches" },
+  { key: "messagesSent", label: "Messages sent" },
+  { key: "appOpens", label: "App opens" },
+];
 
 type Day = {
   date: Date;
@@ -39,6 +31,17 @@ type Day = {
   appOpens: number;
 };
 
+// Days are stored as UTC dates, so they are named in UTC too.
+const monthLabel = new Intl.DateTimeFormat("en-US", {
+  month: "short",
+  timeZone: "UTC",
+});
+const dayLabel = new Intl.DateTimeFormat("en-US", {
+  weekday: "short",
+  month: "short",
+  day: "numeric",
+  timeZone: "UTC",
+});
 const n = (v: number) => v.toLocaleString("en-US");
 // Monday is the first row.
 const weekdayIndex = (d: Date) => (d.getUTCDay() + 6) % 7;
@@ -54,16 +57,12 @@ function levels(values: number[]) {
     v <= 0 ? 0 : v <= cuts[0]! ? 1 : v <= cuts[1]! ? 2 : v <= cuts[2]! ? 3 : 4;
 }
 
-const SHADE = ["", "20%", "40%", "65%", "100%"];
-/** The All view reads as one strong red ramp. */
-const ALL_SHADE = ["", "30%", "55%", "80%", "100%"];
-const ALL_COLOR = "var(--primary)";
+/** SwipeStats red, from quiet to busy. */
+const SHADE = ["", "25%", "50%", "75%", "100%"];
 
 /**
- * A year of Tinder activity, one cell a day, Monday to Sunday. One metric at
- * a time, or "All": swipes shade the cell in SwipeStats red, a white dot
- * marks match days, a dark band marks days you sent messages and a red ring
- * marks days you opened the app without swiping.
+ * A year of Tinder activity, one cell a day, Monday to Sunday: the redder the
+ * day, the busier it was. "All" weighs the four metrics equally.
  */
 export function ActivityCalendar() {
   const { usage } = useTinderProfile();
@@ -130,7 +129,7 @@ export function ActivityCalendar() {
 
     // Month labels sit over the week that holds the 1st.
     const months = Array.from({ length: 12 }, (_, m) => ({
-      label: format(utc(activeYear, m, 1), "MMM"),
+      label: monthLabel.format(utc(activeYear, m, 1)),
       week: Math.floor((offset + dayOfYear(utc(activeYear, m, 1))) / 7),
     }));
 
@@ -152,7 +151,6 @@ export function ActivityCalendar() {
         active: active.length,
         matchDays: list.filter((d) => d.matches > 0).length,
         messageDays: list.filter((d) => d.messagesSent > 0).length,
-        openedOnly: list.filter((d) => d.appOpens > 0 && d.swipes === 0).length,
         streak: best,
         busiest,
       },
@@ -160,21 +158,13 @@ export function ActivityCalendar() {
   }, [byYear, activeYear]);
 
   if (!view || activeYear === undefined) return null;
-  const single = METRICS.find((m) => m.key === metric);
 
   return (
     <Card>
       <CardHeader>
-        <div className="flex items-start justify-between gap-4">
-          <div className="space-y-1.5">
-            <CardTitle>Activity calendar</CardTitle>
-            <CardDescription className="ss-mono text-xs">
-              {single
-                ? `${single.label} per day · Mon to Sun`
-                : "Swipes · matches · messages sent · app opens · Mon to Sun"}
-            </CardDescription>
-          </div>
-          <Select
+        <div className="flex items-center justify-between gap-4">
+          <CardTitle>Activity calendar</CardTitle>
+          <SelectRoot
             value={String(activeYear)}
             onValueChange={(v) => v !== null && setYear(Number(v))}
           >
@@ -188,25 +178,12 @@ export function ActivityCalendar() {
                 </SelectItem>
               ))}
             </SelectContent>
-          </Select>
+          </SelectRoot>
         </div>
       </CardHeader>
       <CardContent className="flex flex-col gap-5">
         <div className="flex flex-wrap gap-2">
-          <button
-            type="button"
-            onClick={() => setMetric("all")}
-            aria-pressed={metric === "all"}
-            className={cn(
-              "h-8 rounded-full px-3.5 text-sm font-medium transition-colors",
-              metric === "all"
-                ? "bg-foreground text-background"
-                : "bg-muted hover:bg-muted/70",
-            )}
-          >
-            All
-          </button>
-          {METRICS.map((m) => {
+          {[{ key: "all" as const, label: "All" }, ...METRICS].map((m) => {
             const on = metric === m.key;
             return (
               <button
@@ -216,23 +193,22 @@ export function ActivityCalendar() {
                 aria-pressed={on}
                 className={cn(
                   "flex h-8 items-center gap-2 rounded-full px-3.5 text-sm font-medium transition-colors",
-                  on ? "text-white" : "bg-muted hover:bg-muted/70",
+                  on
+                    ? "bg-foreground text-background"
+                    : "bg-muted hover:bg-muted/70",
                 )}
-                style={on ? { background: m.color } : undefined}
               >
-                <span
-                  className="size-2 rounded-full"
-                  style={{ background: on ? "white" : m.color }}
-                />
                 {m.label}
-                <span
-                  className={cn(
-                    "ss-mono text-xs",
-                    on ? "text-white/85" : "text-muted-foreground",
-                  )}
-                >
-                  {n(view.totals[m.key])}
-                </span>
+                {m.key !== "all" && (
+                  <span
+                    className={cn(
+                      "ss-mono text-xs",
+                      on ? "opacity-75" : "text-muted-foreground",
+                    )}
+                  >
+                    {n(view.totals[m.key])}
+                  </span>
+                )}
               </button>
             );
           })}
@@ -273,7 +249,7 @@ export function ActivityCalendar() {
             >
               {view.cells.map((c, i) =>
                 c ? (
-                  <DayCell key={i} day={c} metric={metric} view={view} />
+                  <DayCell key={i} day={c} metric={metric} level={view.level} />
                 ) : (
                   <span key={i} />
                 ),
@@ -289,10 +265,6 @@ export function ActivityCalendar() {
                 <Stat label="Active days" value={n(view.stats.active)} />
                 <Stat label="Match days" value={n(view.stats.matchDays)} />
                 <Stat label="Message days" value={n(view.stats.messageDays)} />
-                <Stat
-                  label="Opened, no swipes"
-                  value={n(view.stats.openedOnly)}
-                />
               </>
             ) : (
               <>
@@ -304,56 +276,23 @@ export function ActivityCalendar() {
                 {view.stats.busiest && view.stats.busiest.swipes > 0 && (
                   <Stat
                     label="Busiest day"
-                    value={`${format(view.stats.busiest.date, "EEE MMM d")} · ${n(view.stats.busiest.swipes)}`}
+                    value={`${dayLabel.format(view.stats.busiest.date)} · ${n(view.stats.busiest.swipes)}`}
                   />
                 )}
               </>
             )}
           </div>
-          {metric === "all" ? (
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs">
-              <span className="flex items-center gap-1.5">
-                Swipes
-                {[1, 2, 3, 4].map((l) => (
-                  <span
-                    key={l}
-                    className="size-2.5 rounded-[3px]"
-                    style={{ background: shade(ALL_COLOR, l, ALL_SHADE) }}
-                  />
-                ))}
-              </span>
-              <span className="flex items-center gap-1.5">
-                <span className="bg-primary flex size-2.5 items-center justify-center rounded-[3px]">
-                  <span className="size-1 rounded-full bg-white" />
-                </span>
-                Matches
-              </span>
-              <span className="flex items-center gap-1.5">
-                <span className="bg-muted relative size-2.5 overflow-hidden rounded-[3px]">
-                  <span className="bg-foreground absolute inset-x-0 bottom-0 h-[3px]" />
-                </span>
-                Messages sent
-              </span>
-              <span className="flex items-center gap-1.5">
-                <span className="border-primary size-2.5 rounded-[3px] border-[1.5px]" />
-                Opened, no swipes
-              </span>
-            </div>
-          ) : (
-            <div className="flex items-center gap-1.5 text-xs">
-              Less
-              {[0, 1, 2, 3, 4].map((l) => (
-                <span
-                  key={l}
-                  className="bg-muted size-2.5 rounded-[3px]"
-                  style={
-                    l ? { background: shade(single!.color, l) } : undefined
-                  }
-                />
-              ))}
-              More
-            </div>
-          )}
+          <div className="flex items-center gap-1.5 text-xs">
+            Less
+            {SHADE.map((_, l) => (
+              <span
+                key={l}
+                className="bg-muted size-2.5 rounded-[3px]"
+                style={shade(l)}
+              />
+            ))}
+            More
+          </div>
         </div>
       </CardContent>
     </Card>
@@ -366,8 +305,11 @@ function dayOfYear(d: Date) {
   );
 }
 
-function shade(color: string, level: number, steps = SHADE) {
-  return `color-mix(in oklch, ${color} ${steps[level]}, var(--muted))`;
+function shade(level: number) {
+  if (!level) return undefined;
+  return {
+    background: `color-mix(in oklch, var(--primary) ${SHADE[level]}, var(--muted))`,
+  };
 }
 
 function Stat({ label, value }: { label: string; value: string }) {
@@ -379,54 +321,27 @@ function Stat({ label, value }: { label: string; value: string }) {
   );
 }
 
-type View = {
-  level: Record<Exclude<Metric, "all">, (v: number) => number>;
-};
-
 function DayCell({
   day,
   metric,
-  view,
+  level,
 }: {
   day: Day;
   metric: Metric;
-  view: View;
+  level: Record<MetricKey, (v: number) => number>;
 }) {
-  const title = `${format(day.date, "EEE MMM d")}: ${n(day.swipes)} swipes, ${n(day.matches)} matches, ${n(day.messagesSent)} messages sent, ${n(day.appOpens)} app opens`;
-  if (metric !== "all") {
-    const m = METRICS.find((x) => x.key === metric)!;
-    const l = view.level[metric](day[metric]);
-    return (
-      <span
-        title={title}
-        className="bg-muted aspect-square rounded-[3px]"
-        style={l ? { background: shade(m.color, l) } : undefined}
-      />
-    );
-  }
-  const l = view.level.swipes(day.swipes);
-  const openedOnly = day.appOpens > 0 && day.swipes === 0;
+  const shown =
+    metric === "all"
+      ? Math.ceil(
+          METRICS.reduce((sum, m) => sum + level[m.key](day[m.key]), 0) /
+            METRICS.length,
+        )
+      : level[metric](day[metric]);
   return (
     <span
-      title={title}
-      className={cn(
-        "bg-muted relative flex aspect-square items-center justify-center overflow-hidden rounded-[3px]",
-        openedOnly && "border-primary border-[1.5px]",
-      )}
-      style={l ? { background: shade(ALL_COLOR, l, ALL_SHADE) } : undefined}
-    >
-      {day.matches > 0 && (
-        <span
-          className={cn(
-            "rounded-full",
-            l ? "bg-white" : "bg-primary",
-            day.matches >= 3 ? "size-[40%]" : "size-[24%]",
-          )}
-        />
-      )}
-      {day.messagesSent > 0 && (
-        <span className="bg-foreground/80 absolute inset-x-0 bottom-0 h-[18%]" />
-      )}
-    </span>
+      title={`${dayLabel.format(day.date)}: ${n(day.swipes)} swipes, ${n(day.matches)} matches, ${n(day.messagesSent)} messages sent, ${n(day.appOpens)} app opens`}
+      className="bg-muted aspect-square rounded-[3px]"
+      style={shade(shown)}
+    />
   );
 }

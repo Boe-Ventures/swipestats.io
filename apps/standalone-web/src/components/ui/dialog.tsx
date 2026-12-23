@@ -35,14 +35,14 @@ function useDialogIsDesktop() {
   const isDesktop = React.useContext(DialogResponsiveContext);
 
   if (isDesktop === null) {
-    throw new Error("Responsive dialog parts must be used within Dialog");
+    throw new Error("Responsive dialog parts must be used within DialogRoot");
   }
 
   return isDesktop;
 }
 
 // Original Dialog Components (Desktop)
-function DialogRoot({
+function DesktopDialogRoot({
   ...props
 }: Omit<DialogPrimitive.Root.Props, "children"> & {
   children?: React.ReactNode;
@@ -119,7 +119,7 @@ function DialogContentPrimitive({
       <DialogPrimitive.Popup
         data-slot="dialog-content"
         className={cn(
-          "bg-background rounded-panel fixed top-[50%] left-[50%] z-50 flex max-h-[calc(100dvh-4rem)] w-full max-w-[calc(100%-2rem)] translate-x-[-50%] translate-y-[-50%] flex-col gap-4 border p-(--dialog-gutter) shadow-lg transition-[opacity,transform] duration-200 [--dialog-gutter:--spacing(6)] data-ending-style:scale-95 data-ending-style:opacity-0 data-starting-style:scale-95 data-starting-style:opacity-0",
+          "bg-background rounded-panel fixed top-[50%] left-[50%] z-50 flex max-h-[calc(100dvh-4rem)] w-full max-w-[calc(100%-2rem)] translate-x-[-50%] translate-y-[-50%] flex-col gap-4 border p-(--dialog-gutter) shadow-lg transition-[opacity,transform] duration-200 outline-none [--dialog-gutter:--spacing(6)] data-ending-style:scale-95 data-ending-style:opacity-0 data-starting-style:scale-95 data-starting-style:opacity-0",
           SCROLL_WITHOUT_BODY,
           {
             "sm:max-w-lg": size === "default",
@@ -209,7 +209,7 @@ function DialogDescriptionPrimitive({
 }
 
 // Responsive Dialog Components (Public API)
-type DialogProps = {
+type DialogRootProps = {
   open?: boolean;
   defaultOpen?: boolean;
   onOpenChange?: (open: boolean) => void;
@@ -217,7 +217,7 @@ type DialogProps = {
   children?: React.ReactNode;
 };
 
-function Dialog(props: DialogProps) {
+function DialogRoot(props: DialogRootProps) {
   const isDesktop = useMediaQuery("(min-width: 768px)");
 
   // The server can't know the width, so it renders the desktop dialog, and
@@ -239,7 +239,7 @@ function Dialog(props: DialogProps) {
           <DrawerKeyboardAware>{props.children}</DrawerKeyboardAware>
         </Drawer>
       ) : (
-        <DialogRoot {...props} />
+        <DesktopDialogRoot {...props} />
       )}
     </DialogResponsiveContext.Provider>
   );
@@ -431,7 +431,7 @@ function DialogPortal({
 }
 
 export {
-  Dialog,
+  DialogRoot,
   DialogBody,
   DialogClose,
   DialogContent,
@@ -444,14 +444,13 @@ export {
   DialogTrigger,
 };
 
-// SimpleDialog - A less verbose way to create dialogs
-type SimpleDialogProps = {
+type DialogProps = {
   title: React.ReactNode;
   /** Fixed toolbar or tabs between the header and scrolling body. */
   subHeader?: React.ReactNode;
   description?: string;
   children: React.ReactNode;
-  trigger?: React.ReactNode;
+  trigger?: React.ReactElement;
   footer?: React.ReactNode;
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
@@ -460,7 +459,7 @@ type SimpleDialogProps = {
   size?: "default" | "sm" | "lg" | "xl" | "sheet" | "2xl" | "full";
 };
 
-export function SimpleDialog({
+export function Dialog({
   title,
   subHeader,
   description,
@@ -472,12 +471,10 @@ export function SimpleDialog({
   className,
   showCloseButton = true,
   size = "default",
-}: SimpleDialogProps) {
+}: DialogProps) {
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      {trigger && React.isValidElement(trigger) && (
-        <DialogTrigger render={trigger} />
-      )}
+    <DialogRoot open={open} onOpenChange={onOpenChange}>
+      {trigger && <DialogTrigger render={trigger} />}
       <DialogContent
         className={className}
         showCloseButton={showCloseButton}
@@ -488,17 +485,26 @@ export function SimpleDialog({
           {description && <DialogDescription>{description}</DialogDescription>}
         </DialogHeader>
         {subHeader != null && (
-          <div className="shrink-0 pt-4 pb-3">{subHeader}</div>
+          <div className="shrink-0 pt-2 pb-3 md:pb-2">{subHeader}</div>
         )}
-        <DialogBody>
-          <div className={subHeader != null ? "pb-4" : "py-4"}>{children}</div>
+        {/* One gutter of space above and below the content. Without a footer the
+            panel's own padding is that space; pb-1 keeps focus rings unclipped. */}
+        <DialogBody className={footer ? undefined : "-mb-1"}>
+          <div
+            className={cn(
+              subHeader == null && "pt-2",
+              footer ? "pb-4 md:pb-2" : "pb-1",
+            )}
+          >
+            {children}
+          </div>
         </DialogBody>
         {footer && (
-          <DialogFooter className="border-t py-3">
+          <DialogFooter className="border-t pt-4 pb-0">
             <div className="w-full">{footer}</div>
           </DialogFooter>
         )}
       </DialogContent>
-    </Dialog>
+    </DialogRoot>
   );
 }

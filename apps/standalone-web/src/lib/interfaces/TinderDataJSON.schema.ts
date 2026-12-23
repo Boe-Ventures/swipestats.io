@@ -88,9 +88,9 @@ const tinderMaximumAgePreferenceSchema = z.union([
 
 // REVIEW(provider assumption): Tinder's exported `to` field is a zero-based,
 // provider-local match reference, not a message-direction flag. Historical
-// rows reach well beyond 1 and are constant within a thread. Late-2026
-// exports also include the match's messages; extraction keeps only
-// `from: "You"`.
+// rows reach well beyond 1 and are constant within a thread. Older exports
+// hold only the uploader's messages (`from: "You"`); late-2026 exports also
+// hold the match's messages, marked by a `from` such as "Match 3".
 const tinderMatchReferenceSchema = z
   .number()
   .int()
@@ -109,16 +109,36 @@ export const messageSchema = z
     // and tombstone). Unknown values are intentionally mapped to OTHER.
     type: z.union([z.string(), z.number()]).optional(),
     fixed_height: z.string().optional(),
+    reactions: z.array(z.unknown()).optional(),
   })
   .passthrough();
+
+// Who wrote a message, derived from the raw `from`. The provider's "Match N"
+// label is not kept. Optional: blobs saved before December 2026 lack it, and
+// single-sided exports (every `from` is "You") omit it on purpose.
+export const tinderMessageSenderSchema = z.enum(["user", "match"]);
+
+// Emoji reactions on a message, with each reactor mapped like `from`. Raw
+// exports name reactors "You" or "Match N"; only the side is kept.
+export const tinderMessageReactionSchema = z
+  .object({
+    emoji: z.string().min(1).max(32),
+    count: z.number().int().min(0).max(1000),
+    by: z.array(tinderMessageSenderSchema),
+  })
+  .strict();
+export type TinderMessageReaction = z.infer<typeof tinderMessageReactionSchema>;
 
 const anonymizedMessageSchema = z
   .object({
     to: tinderMatchReferenceSchema,
+    sender: tinderMessageSenderSchema.optional(),
     message: z.string().optional(),
     sent_date: parseableDateStringSchema,
     type: z.union([z.string(), z.number()]).optional(),
     fixed_height: z.string().optional(),
+    gif_description: z.string().max(500).optional(),
+    reactions: z.array(tinderMessageReactionSchema).optional(),
   })
   .strict();
 

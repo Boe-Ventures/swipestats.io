@@ -12,7 +12,7 @@ import {
 
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Button, ButtonLink } from "@/components/ui/button";
-import { SimpleDialog } from "@/components/ui/dialog";
+import { Dialog } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/components/ui/lib/utils";
 import { Switch } from "@/components/ui/switch";
@@ -404,7 +404,7 @@ export function YourVersion({
         </label>
       </div>
 
-      <SimpleDialog
+      <Dialog
         open={adding}
         onOpenChange={setAdding}
         size="sheet"
@@ -431,7 +431,7 @@ export function YourVersion({
             </button>
           ))}
         </div>
-      </SimpleDialog>
+      </Dialog>
     </FlowScreen>
   );
 }

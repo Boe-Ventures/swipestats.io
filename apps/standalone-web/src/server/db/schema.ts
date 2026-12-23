@@ -54,6 +54,7 @@ import type {
   AnonymizedTinderDataJSON,
   AnonymizedTinderUser,
 } from "@/lib/interfaces/TinderDataJSON";
+import type { TinderMessageReaction } from "@/lib/interfaces/TinderDataJSON.schema";
 import type { AnonymizedHingeDataJSON } from "@/lib/interfaces/HingeDataJSON";
 import type {
   Cannabis,
@@ -155,6 +156,18 @@ export const messageTypeEnum = pgEnum("MessageType", [
   "ACTIVITY",
   "CONTACT_CARD",
   "OTHER",
+]);
+
+// Who wrote a message. Rows stored before sender tracking are UNKNOWN.
+export const messageSenderEnum = pgEnum("MessageSender", [
+  "user",
+  "match",
+  "unknown",
+]);
+// How the sender was learned: from the export itself or inferred by a model.
+export const messageSenderSourceEnum = pgEnum("MessageSenderSource", [
+  "export",
+  "inferred",
 ]);
 
 export const swipestatsTierEnum = pgEnum("SwipestatsTier", [
@@ -941,6 +954,13 @@ export const matchTable = pgTable(
     // AI-estimated "real conversation" receipt (server-only; never returned to
     // public viewers). See src/lib/real-conversations/contract.ts.
     conversationEstimate: t.jsonb().$type<MatchConversationEstimate>(),
+    // Per-side counts and the match's reply time. Null unless every message in
+    // the conversation has a known sender. With known senders,
+    // responseTimeMedianSeconds is the uploader's reply time and
+    // messageImbalanceRatio is the uploader's share of messages (0.5 = even).
+    userMessageCount: t.integer(),
+    matchMessageCount: t.integer(),
+    matchResponseTimeMedianSeconds: t.integer(),
     tinderMatchId: t.text(),
     tinderProfileId: t
       .text()
@@ -951,6 +971,9 @@ export const matchTable = pgTable(
     match: t.jsonb().$type<HingeMatchEvent>(),
     likedAt: t.timestamp(),
     matchedAt: t.timestamp(),
+    // Hashed CSV match_id. CSV threads have no match event or timestamp, so
+    // this is their identity across re-uploads; null for matches.json rows.
+    hingeConversationId: t.text(),
     hingeProfileId: t
       .text()
       .references(() => hingeProfileTable.hingeId, { onDelete: "cascade" }),
@@ -986,8 +1009,14 @@ export const messageTable = pgTable(
     content: t.text().notNull(),
     charCount: t.integer().notNull(),
     messageType: messageTypeEnum().notNull(),
+    sender: messageSenderEnum().notNull().default("unknown"),
+    senderSource: messageSenderSourceEnum(),
+    // Emoji reactions from the export, reactors mapped to user or match.
+    // Null when the export had none or predates reaction support.
+    reactions: t.jsonb().$type<TinderMessageReaction[]>(),
     type: t.text(),
     gifUrl: t.text(),
+    gifDescription: t.text(),
     order: t.integer().notNull(),
     language: t.text().$type<LanguageCode>(),
     timeSinceLastMessageRelative: t.text(),
@@ -1013,6 +1042,7 @@ export const messageTable = pgTable(
 );
 
 export type Message = typeof messageTable.$inferSelect;
+export type MessageSender = (typeof messageSenderEnum.enumValues)[number];
 export type MessageInsert = typeof messageTable.$inferInsert;
 
 export const mediaTable = pgTable(

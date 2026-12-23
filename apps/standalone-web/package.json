@@ -37,7 +37,7 @@
     "dev:webpack": "LOCAL_DEV_BUNDLER=webpack node scripts/local-dev.mjs",
     "format:check": "prettier --check \"**/*.{ts,tsx,js,jsx,mdx,json}\" --cache",
     "format:write": "prettier --write \"**/*.{ts,tsx,js,jsx,mdx,json}\" --cache",
-    "lint": "oxlint --type-aware --report-unused-disable-directives .",
+    "lint": "node scripts/check-controls.mjs && oxlint --type-aware --report-unused-disable-directives .",
     "lint:fix": "oxlint --type-aware --fix .",
     "ls:overview": "bun run src/scripts/lemonsqueezy/overview.ts",
     "locations:extract": "bun run src/scripts/llm-analysis/extract-locations-v2.ts",

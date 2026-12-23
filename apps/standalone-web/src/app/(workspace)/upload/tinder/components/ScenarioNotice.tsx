@@ -7,8 +7,6 @@ import type { UploadScenario } from "./useTinderSubmit";
 
 export function ScenarioNotice({
   scenario,
-  hasSession,
-  isGuest,
   saved,
   file,
   savedTinderId,
@@ -17,8 +15,6 @@ export function ScenarioNotice({
   identityMismatch,
 }: {
   scenario: UploadScenario;
-  hasSession: boolean;
-  isGuest: boolean;
   saved: Range | null;
   file: Range;
   savedTinderId: string | null;
@@ -68,7 +64,7 @@ export function ScenarioNotice({
       >
         <p className="text-muted-foreground">
           {newDays === 0
-            ? `Your saved history already covers every day in it (${when(file.first)} to ${when(file.last)}). Uploading refreshes those days. Nothing saved is removed and your profile link stays the same.`
+            ? "Every day of activity in it is already saved. Nothing saved is removed."
             : "Nothing saved is removed and your profile link stays the same."}
         </p>
         {saved && <HistoryTimeline saved={saved} file={file} />}
@@ -96,30 +92,6 @@ export function ScenarioNotice({
     );
   }
 
-  // new_user or new_profile
-  if (!hasSession || isGuest) {
-    return (
-      <Notice tone="soft" title="This creates a new profile">
-        <p className="text-muted-foreground">
-          {hasSession
-            ? "It goes into your guest session on this browser."
-            : "You're not signed in, so it goes into a guest session on this browser."}{" "}
-          It won&apos;t bring back history from another account.
-        </p>
-        <Link
-          href="/signin?returnTo=%2Fupload%2Ftinder"
-          className="text-primary mt-1.5 inline-block font-semibold hover:underline"
-        >
-          Have an account? Sign in first
-        </Link>
-      </Notice>
-    );
-  }
-  return (
-    <Notice tone="soft" title="This adds Tinder to your account">
-      <p className="text-muted-foreground">
-        Your Tinder insights open as soon as the upload is processed.
-      </p>
-    </Notice>
-  );
+  // A first upload needs no explaining.
+  return null;
 }

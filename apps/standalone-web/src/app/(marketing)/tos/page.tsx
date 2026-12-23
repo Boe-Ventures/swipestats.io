@@ -76,9 +76,10 @@ export default function TosPage() {
         </p>
         <p>
           <strong>Important:</strong> SwipeStats is not affiliated with Tinder,
-          Hinge, Bumble, or any dating platform. Tinder® and Hinge® are
+          Hinge, Bumble, Raya, or any dating platform. Tinder® and Hinge® are
           trademarks of Match Group, LLC. Bumble® is a trademark of Bumble
-          Holding Limited.
+          Holding Limited. All app names and logos belong to their owners and
+          are used only to identify the apps.
         </p>
         <p>
           We do our best to keep the service running, but we can&apos;t

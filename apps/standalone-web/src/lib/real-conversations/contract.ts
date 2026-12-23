@@ -1,10 +1,10 @@
 /**
  * "Real conversations" are matches where both people took part in the chat.
  *
- * Tinder and Hinge exports contain only the uploader's own messages, so a
- * reply is never observed directly. The verdict is inferred from the
- * uploader's side of each thread (timing, follow-ups that answer something,
- * contact swaps, plans) and is always presented as an estimate.
+ * Exports from late 2026 hold both sides, so a reply is read straight from the
+ * file. Older exports hold only the uploader's messages: there the verdict is
+ * inferred from the uploader's side of each thread (timing, follow-ups that
+ * answer something, contact swaps, plans).
  *
  * This module is a dependency-free leaf so the schema, server services and
  * client components can share the same vocabulary.
@@ -25,6 +25,8 @@ export type RealConversationVerdict =
  * deterministic shortcuts keep cost down and are exact where they apply.
  */
 export type RealConversationMethod =
+  /** The export holds both sides, so whether they replied is known. */
+  | "BOTH_SIDES"
   /** One outgoing message and nothing after it: no evidence of a reply. */
   | "SINGLE_MESSAGE"
   /** Hinge "we met: Yes" follow-up: the provider recorded an in-person meet. */

@@ -8,6 +8,10 @@ import type {
 } from "@/server/db/schema";
 import { normalizeTinderUsageDateKey } from "@/lib/profile.utils";
 import { adjacentPairs, getMedian } from "../meta-utils.service";
+import {
+  tinderUploaderMessages,
+  tinderUploaderResponseGapsSeconds,
+} from "./messages.service";
 
 export type TinderProfileWithUsageAndMatches = TinderProfile & {
   usage: TinderUsage[];
@@ -105,7 +109,10 @@ export function getMessagesMetaFromMatches(
 
   const conversationLengths: { days: number; messages: number }[] = [];
 
-  matches.forEach((conversation) => {
+  matches.forEach((match) => {
+    // Profile-level conversation stats describe the uploader's side, as they
+    // did before exports held the match's messages, so cohorts stay comparable.
+    const conversation = { messages: tinderUploaderMessages(match.messages) };
     const messagesSent = conversation.messages.length;
     meta.averageConversationMessageCount += messagesSent;
 
@@ -443,17 +450,17 @@ export function computeProfileMeta(
   // REVIEW(provider assumption): Tinder's Messages collection is treated as a
   // conversation export, not a complete match ledger. A zero-message entry
   // means no exported outgoing message; it does not prove who ghosted whom.
-  // Compute conversation stats from matches
+  // These profile-level counts use the uploader's messages only (rows with an
+  // unknown sender count as theirs), so profiles stay comparable across export
+  // vintages whether or not the export held the match's side.
+  const uploaderMessagesByMatch = matchesInRange.map((m) =>
+    tinderUploaderMessages(m.messages),
+  );
   const conversationCount = matchesInRange.length;
-  const conversationsWithMessages = matchesInRange.filter(
-    (m) => m.messages.length > 0,
+  const conversationsWithMessages = uploaderMessagesByMatch.filter(
+    (messages) => messages.length > 0,
   ).length;
   const ghostedCount = conversationCount - conversationsWithMessages;
-
-  // Compute aggregate message metrics from match-level data
-  const matchesWithMessages = matchesInRange.filter(
-    (m) => m.messages.length > 0,
-  );
 
   // Response time: both median and mean
   const responseTimesValid = matchesInRange
@@ -463,18 +470,12 @@ export function computeProfileMeta(
     responseTimesValid.length > 0
       ? Math.round(getMedian(responseTimesValid))
       : null;
-  const pooledCadenceGaps = matchesInRange.flatMap((match) => {
-    const ordered = [...match.messages].sort(
-      (left, right) => left.sentDate.getTime() - right.sentDate.getTime(),
-    );
-    return adjacentPairs(ordered).map(([previous, message]) =>
-      Math.floor(
-        (message.sentDate.getTime() - previous.sentDate.getTime()) / 1000,
-      ),
-    );
-  });
-  // This is the true message-weighted mean across every adjacent outgoing
-  // message gap. It deliberately differs from the conversation-weighted
+  const pooledCadenceGaps = matchesInRange.flatMap((match) =>
+    tinderUploaderResponseGapsSeconds(match.messages),
+  );
+  // This is the true message-weighted mean across every uploader response
+  // gap (reply times when senders are known, otherwise gaps between outgoing
+  // messages). It deliberately differs from the conversation-weighted
   // median-of-medians stored in averageResponseTimeSeconds.
   const meanResponseTimeSeconds =
     pooledCadenceGaps.length > 0
@@ -494,7 +495,9 @@ export function computeProfileMeta(
     durationsValid.length > 0 ? Math.max(...durationsValid) : null;
 
   // Average and median messages per conversation (only counting conversations with messages)
-  const messageCounts = matchesWithMessages.map((m) => m.messages.length);
+  const messageCounts = uploaderMessagesByMatch
+    .map((messages) => messages.length)
+    .filter((count) => count > 0);
   const averageMessagesPerConversation =
     messageCounts.length > 0
       ? messageCounts.reduce((sum, count) => sum + count, 0) /

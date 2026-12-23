@@ -8,7 +8,7 @@ import { buildHingeInsightsSeries } from "@/lib/hinge/daily-usage";
 import { DomainError } from "@/server/domains/error";
 import { z } from "zod";
 import { differenceInYears } from "date-fns";
-import { eq } from "drizzle-orm";
+import { eq, isNull } from "drizzle-orm";
 import { hingeProfileTable } from "@/server/db/schema";
 import { publicProcedure } from "../procedure";
 
@@ -122,6 +122,9 @@ const hingeProfileProcedures = {
         },
         with: {
           matches: {
+            // CSV conversations have no match event; legacy match views
+            // must not count them (docs/ops/hinge-csv-exports.md).
+            where: (matches) => isNull(matches.hingeConversationId),
             columns: {
               id: true,
               matchedAt: true,

@@ -34,7 +34,7 @@ export function HingeInsightsSummary({
     {
       label: "Likes",
       value: n(summary.likes),
-      note: likeNotes.length > 0 ? likeNotes.join(" · ") : "sent by you",
+      note: likeNotes.length > 0 ? likeNotes.join(" · ") : "sent",
     },
     {
       label: "Match rate",
@@ -50,7 +50,7 @@ export function HingeInsightsSummary({
       value: n(summary.messagesSent),
       note: receivedFrom
         ? `${n(summary.messagesReceived)} received since ${month(receivedFrom)}`
-        : "by you",
+        : "",
     },
     {
       label: "Days active",
@@ -64,7 +64,12 @@ export function HingeInsightsSummary({
 
   return (
     <div className="flex flex-col gap-7">
-      <InsightsPageHeader app="Hinge" period={period} actions={actions} />
+      <InsightsPageHeader
+        app="Hinge"
+        logo="hinge"
+        period={period}
+        actions={actions}
+      />
       <div className="ss-cells grid-cols-2 lg:grid-cols-4">
         {cells.map((c) => (
           <div
@@ -92,11 +97,14 @@ export function HingeSection({
   title,
   aside,
   description,
+  footer,
   children,
 }: {
   title: string;
   aside?: React.ReactNode;
   description?: React.ReactNode;
+  /** Full-width strip along the card's bottom edge. */
+  footer?: React.ReactNode;
   children: React.ReactNode;
 }) {
   return (
@@ -115,6 +123,11 @@ export function HingeSection({
         )}
       </div>
       {children}
+      {footer && (
+        <div className="-mx-5 mt-2 -mb-5 overflow-hidden rounded-b-[inherit] sm:-mx-6 sm:-mb-6">
+          {footer}
+        </div>
+      )}
     </section>
   );
 }

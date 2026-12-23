@@ -1,38 +1,15 @@
 "use client";
 import { Plus } from "lucide-react";
-import Image from "next/image";
 import Link from "next/link";
 import { PROVIDER_CONFIGS } from "@/app/app/profile-compare/[id]/provider-config";
+import { AppLogo } from "@/components/AppLogo";
 import { cn } from "@/components/ui/lib/utils";
 import type { Profile } from "./types";
 
 const chip =
   "bg-card text-foreground inline-flex h-7 shrink-0 items-center gap-1.5 rounded-full border px-2.5 text-xs transition-colors hover:border-primary/40";
 
-function ProviderGlyph({ provider }: { provider: Profile["provider"] }) {
-  const config = PROVIDER_CONFIGS[provider];
-  if (config.iconImage)
-    return (
-      <span className="relative size-4 shrink-0 overflow-hidden rounded-full">
-        <Image
-          src={config.iconImage}
-          alt=""
-          fill
-          sizes="16px"
-          className="object-cover"
-        />
-      </span>
-    );
-  const Icon = config.icon;
-  return (
-    <span
-      className="grid size-4 shrink-0 place-items-center rounded-full text-white"
-      style={{ backgroundColor: config.brandColor }}
-    >
-      <Icon className="size-2.5" />
-    </span>
-  );
-}
+const LOGO = { TINDER: "tinder", HINGE: "hinge" } as const;
 
 /** The data this chat can read, shown as chips inside the composer. */
 export function DataScope({
@@ -63,7 +40,7 @@ export function DataScope({
               "border-primary/40 bg-primary/5 text-primary",
           )}
         >
-          <ProviderGlyph provider={profile.provider} />
+          <AppLogo app={LOGO[profile.provider]} />
           {PROVIDER_CONFIGS[profile.provider].name}
         </Link>
       ))}

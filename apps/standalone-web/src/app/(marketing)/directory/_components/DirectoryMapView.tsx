@@ -10,6 +10,7 @@ import MapboxMap, {
 import { MapPin, Calendar } from "lucide-react";
 import Link from "next/link";
 import { formatDistanceToNow } from "date-fns";
+import { AppLogo } from "@/components/AppLogo";
 import { env } from "@/env";
 import { getCountryCoordinates, addJitter } from "@/lib/country-coordinates";
 import { AvatarMarker } from "./AvatarMarker";
@@ -137,8 +138,8 @@ export function DirectoryMapView({
 
   const profileHref = (profile: DirectoryProfile) =>
     profile.platform === "tinder"
-      ? `/app/insights/tinder/${profile.id}`
-      : `/app/insights/hinge/${profile.id}`;
+      ? `/insights/tinder/${profile.id}`
+      : `/insights/hinge/${profile.id}`;
 
   const formatMatchRate = (rate: number | null) =>
     rate ? `${(rate * 100).toFixed(1)}%` : "N/A";
@@ -258,13 +259,8 @@ export function DirectoryMapView({
                     {selectedProfileData.gender},{" "}
                     {selectedProfileData.ageAtUpload}
                   </h3>
-                  <span
-                    className={`rounded-full px-2 py-0.5 text-xs font-semibold ${
-                      selectedProfileData.platform === "tinder"
-                        ? "bg-pink-100 text-pink-700 dark:bg-pink-900/30 dark:text-pink-300"
-                        : "bg-purple-100 text-purple-700 dark:bg-purple-900/30 dark:text-purple-300"
-                    }`}
-                  >
+                  <span className="flex items-center gap-1.5 text-xs font-semibold">
+                    <AppLogo app={selectedProfileData.platform} />
                     {selectedProfileData.platform === "tinder"
                       ? "Tinder"
                       : "Hinge"}

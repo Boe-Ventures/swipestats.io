@@ -42,7 +42,7 @@ export function HingeActivityChart() {
       events={events}
       readonly={readonly}
       title="Hinge activity"
-      description="totals from your Hinge activity"
+      description={`totals from ${readonly ? "" : "your "}Hinge activity`}
       seriesLabels={SERIES_LABELS}
       tooltipLabels={TOOLTIP_LABELS}
       hiddenMetrics={hiddenMetrics}

@@ -6,6 +6,7 @@ import { ArrowRight, Trophy } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
+import { cn } from "@/components/ui/lib/utils";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   formatSwipeRankPeriodLabel,
@@ -29,6 +30,48 @@ function peerLabel(definition: string) {
   );
 }
 
+/** A field larger than this is drawn to scale instead of one mark each. */
+const MAX_MARKS = 72;
+
+/** The field standing in line, first place on the left, with you stood out. */
+function RankLineUp({
+  rank,
+  fieldSize,
+  tieCount,
+}: {
+  rank: number;
+  fieldSize: number;
+  tieCount: number | null;
+}) {
+  const marks = Math.min(fieldSize, MAX_MARKS);
+  const you =
+    fieldSize <= 1
+      ? 0
+      : Math.round(((rank - 1) / (fieldSize - 1)) * (marks - 1));
+  // Everyone sharing your rank counts as level with you, not behind.
+  const behind = fieldSize - rank - ((tieCount ?? 1) - 1);
+  return (
+    <div className="mt-auto flex flex-col gap-2">
+      <div className="flex h-9 items-end justify-between" aria-hidden>
+        {Array.from({ length: marks }, (_, i) => (
+          <span
+            key={i}
+            className={cn(
+              "h-4.5 w-0.75 rounded-full",
+              i < you ? "bg-muted-foreground/70" : "bg-border",
+              i === you && "bg-primary h-9 w-1.25",
+            )}
+          />
+        ))}
+      </div>
+      <div className="ss-mono text-muted-foreground flex justify-between text-xs">
+        <span>{n(rank - 1)} ahead</span>
+        <span>{n(behind)} behind</span>
+      </div>
+    </div>
+  );
+}
+
 function RankCell({
   label,
   placement,
@@ -39,13 +82,12 @@ function RankCell({
     rank: number | null;
     fieldSize: number;
     topShare: number | null;
+    tieCount: number | null;
   };
   field: string;
 }) {
   const top = formatSwipeRankTopShare(placement.topShare);
   const { rank, fieldSize } = placement;
-  // #1 sits at the left end, the last place at the right.
-  const at = rank === null || fieldSize <= 1 ? 0 : (rank - 1) / (fieldSize - 1);
   return (
     <div className="flex min-w-0 flex-col gap-3 p-5">
       <div className="flex items-center justify-between gap-3">
@@ -65,22 +107,11 @@ function RankCell({
         </span>
       </p>
       {rank !== null && (
-        <div>
-          <div className="bg-muted relative h-1.5 rounded-full">
-            <div
-              className="bg-primary absolute inset-y-0 left-0 rounded-full"
-              style={{ width: `${at * 100}%` }}
-            />
-            <span
-              className="border-primary bg-card absolute top-1/2 size-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-[3px]"
-              style={{ left: `${at * 100}%` }}
-            />
-          </div>
-          <div className="ss-mono text-muted-foreground mt-1.5 flex justify-between text-[10px]">
-            <span>#1</span>
-            <span>#{n(fieldSize)}</span>
-          </div>
-        </div>
+        <RankLineUp
+          rank={rank}
+          fieldSize={fieldSize}
+          tieCount={placement.tieCount}
+        />
       )}
     </div>
   );

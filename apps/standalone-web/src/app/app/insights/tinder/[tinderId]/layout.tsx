@@ -1,9 +1,11 @@
 import { InsightsChatScope } from "@/components/assistant/InsightsChatShell";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { eq } from "drizzle-orm";
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
 
+import { checkAdminAuth } from "@/lib/admin-auth";
+import { isDemoProfile } from "@/lib/constants/demoProfiles";
 import { getSession } from "@/server/better-auth/server";
 import { db } from "@/server/db";
 import { tinderProfileTable } from "@/server/db/schema";
@@ -79,6 +81,15 @@ export default async function TinderInsightsLayout({
 
   // Determine ownership for readonly flag
   const isOwner = session?.user?.id === profileRow.userId;
+  // A shared link promises stats only, so editing it to /app must not open the
+  // full profile. The demo profile is meant to be browsed here.
+  if (
+    !isOwner &&
+    !isDemoProfile(tinderId) &&
+    !(await checkAdminAuth()).isAuthorized
+  ) {
+    redirect(`/insights/tinder/${tinderId}`);
+  }
   const isAnonymous = session?.user?.isAnonymous ?? false;
   const { userId: _ownerId, ...profile } = profileRow;
   if (!isOwner) {

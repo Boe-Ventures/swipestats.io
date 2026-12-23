@@ -1,10 +1,4 @@
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+import { Select } from "@/components/ui/select";
 import type { TimeGranularity } from "@/lib/utils/aggregateUsage";
 import { cn } from "@/components/ui/lib/utils";
 
@@ -22,23 +16,17 @@ export function GranularitySelector({
   return (
     <Select
       value={value}
-      onValueChange={(nextValue) => nextValue !== null && onChange(nextValue)}
-    >
-      <SelectTrigger
-        className={cn("w-[132px] sm:w-[140px]", className)}
-        aria-label="Select granularity"
-      >
-        <SelectValue placeholder="Select granularity">
-          {value.charAt(0).toUpperCase() + value.slice(1)}
-        </SelectValue>
-      </SelectTrigger>
-      <SelectContent>
-        <SelectItem value="daily">Daily</SelectItem>
-        <SelectItem value="weekly">Weekly</SelectItem>
-        <SelectItem value="monthly">Monthly</SelectItem>
-        <SelectItem value="quarterly">Quarterly</SelectItem>
-        <SelectItem value="yearly">Yearly</SelectItem>
-      </SelectContent>
-    </Select>
+      onValueChange={onChange}
+      className={cn("w-[132px] sm:w-[140px]", className)}
+      aria-label="Select granularity"
+      placeholder="Select granularity"
+      options={[
+        { value: "daily", label: "Daily" },
+        { value: "weekly", label: "Weekly" },
+        { value: "monthly", label: "Monthly" },
+        { value: "quarterly", label: "Quarterly" },
+        { value: "yearly", label: "Yearly" },
+      ]}
+    />
   );
 }

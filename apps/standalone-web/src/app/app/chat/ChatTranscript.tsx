@@ -1,5 +1,6 @@
 "use client";
 import { isToolUIPart, type ToolUIPart, type UIMessage } from "ai";
+import { AppLogo } from "@/components/AppLogo";
 import type { RouterOutputs } from "@/domain/react";
 import {
   ArrowRight,
@@ -411,7 +412,7 @@ function ToolResult({ name, output }: { name: string; output: unknown }) {
             href={p.href}
             className="text-primary flex items-center gap-2 text-xs"
           >
-            <BarChart3 className="size-3.5" />
+            <AppLogo app={p.provider === "TINDER" ? "tinder" : "hinge"} />
             {p.provider === "TINDER" ? "Tinder" : "Hinge"} profile
             <ArrowRight className="ml-auto size-3" />
           </Link>

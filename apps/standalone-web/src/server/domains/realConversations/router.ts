@@ -8,7 +8,7 @@ import {
   realConversationsAvailable,
   requestRealConversationEstimate,
 } from "@/server/services/real-conversations/real-conversations.service";
-import { protectedProcedure } from "../procedure";
+import { aiProcedure, protectedProcedure } from "../procedure";
 import type { DomainContext } from "../context";
 
 const profileInput = z.object({
@@ -43,8 +43,8 @@ async function assertOwner(
 }
 
 /**
- * On-demand "real conversations" estimate. Free for the owner and never run
- * for profiles nobody asked about.
+ * On-demand "real conversations" count, a paid AI feature. Never run for
+ * profiles nobody asked about.
  */
 export const realConversationsRouter = {
   status: protectedProcedure
@@ -54,7 +54,7 @@ export const realConversationsRouter = {
       return readRealConversationsState(input.provider, input.profileId);
     }),
 
-  request: protectedProcedure
+  request: aiProcedure
     .input(profileInput)
     .handler(async ({ context: ctx, input }) => {
       await assertOwner(ctx, input);

@@ -8,7 +8,7 @@ import { HistoryTimeline, Notice, type Range } from "../../_components/Notice";
  * the saved one, so the scenario comes from the account's saved Raya profile.
  */
 export type RayaScenario =
-  | { kind: "new"; hasSession: boolean; isGuest: boolean }
+  | { kind: "new" }
   | { kind: "update"; saved: Range; rayaId: string }
   | { kind: "other_account" };
 
@@ -56,28 +56,6 @@ export function RayaScenarioNotice({
     );
   }
 
-  if (!scenario.hasSession || scenario.isGuest) {
-    return (
-      <Notice tone="soft" title="This creates a new profile">
-        <p className="text-muted-foreground">
-          {scenario.hasSession
-            ? "It goes into your guest session on this browser."
-            : "You're not signed in, so it goes into a guest session on this browser."}
-        </p>
-        <Link
-          href="/signin?returnTo=%2Fupload%2Fraya"
-          className="text-primary mt-1.5 inline-block font-semibold hover:underline"
-        >
-          Have an account? Sign in first
-        </Link>
-      </Notice>
-    );
-  }
-  return (
-    <Notice tone="soft" title="This adds Raya to your account">
-      <p className="text-muted-foreground">
-        Your Raya insights open as soon as the upload is processed.
-      </p>
-    </Notice>
-  );
+  // A first upload needs no explaining.
+  return null;
 }

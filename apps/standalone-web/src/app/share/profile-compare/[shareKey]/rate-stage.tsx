@@ -18,7 +18,7 @@ import {
 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
-import { SimpleDialog } from "@/components/ui/dialog";
+import { Dialog } from "@/components/ui/dialog";
 import { cn } from "@/components/ui/lib/utils";
 import { Textarea } from "@/components/ui/textarea";
 import { toast } from "@/components/ui/toast";
@@ -349,7 +349,7 @@ export function RateStage({
         </aside>
       </div>
 
-      <SimpleDialog
+      <Dialog
         open={sheet === "comment"}
         onOpenChange={(open) => !open && setSheet(null)}
         size="sheet"
@@ -365,8 +365,8 @@ export function RateStage({
             setSheet(null);
           }}
         />
-      </SimpleDialog>
-      <SimpleDialog
+      </Dialog>
+      <Dialog
         open={sheet === "change"}
         onOpenChange={(open) => !open && setSheet(null)}
         size="sheet"
@@ -384,7 +384,7 @@ export function RateStage({
             if (patch.suggestion !== "crop") setSheet(null);
           }}
         />
-      </SimpleDialog>
+      </Dialog>
     </div>
   );
 }

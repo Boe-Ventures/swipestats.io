@@ -22,13 +22,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { ChartContainer, ChartTooltip } from "@/components/ui/chart";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+import { Select } from "@/components/ui/select";
 
 import { useTinderProfile } from "../../TinderProfileProvider";
 import { ActivityTooltipContent } from "@/app/app/insights/_shared/ActivityTooltipContent";
@@ -268,23 +262,17 @@ export function SwipeActivityComboChart() {
             />
             <Select
               value={timeRange}
-              onValueChange={(nextValue) =>
-                nextValue !== null && setTimeRange(nextValue)
-              }
-            >
-              <SelectTrigger
-                className="w-[160px]"
-                aria-label="Select time range"
-              >
-                <SelectValue placeholder="Select range" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="7d">Last 7 days</SelectItem>
-                <SelectItem value="30d">Last 30 days</SelectItem>
-                <SelectItem value="90d">Last 3 months</SelectItem>
-                <SelectItem value="all">All time</SelectItem>
-              </SelectContent>
-            </Select>
+              onValueChange={setTimeRange}
+              className="w-[160px]"
+              aria-label="Select time range"
+              placeholder="Select range"
+              options={[
+                { value: "7d", label: "Last 7 days" },
+                { value: "30d", label: "Last 30 days" },
+                { value: "90d", label: "Last 3 months" },
+                { value: "all", label: "All time" },
+              ]}
+            />
           </div>
         </div>
 

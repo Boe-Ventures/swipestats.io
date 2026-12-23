@@ -19,7 +19,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import {
-  Dialog,
+  DialogRoot,
   DialogContent,
   DialogHeader,
   DialogTitle,
@@ -389,7 +389,7 @@ export function ComparisonInspector({ id }: { id: string }) {
       })}
 
       {/* Lightbox */}
-      <Dialog open={!!lightbox} onOpenChange={() => setLightbox(null)}>
+      <DialogRoot open={!!lightbox} onOpenChange={() => setLightbox(null)}>
         <DialogContent className="max-w-3xl">
           <DialogHeader>
             <DialogTitle className="flex items-center justify-between">
@@ -448,7 +448,7 @@ export function ComparisonInspector({ id }: { id: string }) {
             </div>
           )}
         </DialogContent>
-      </Dialog>
+      </DialogRoot>
     </div>
   );
 }

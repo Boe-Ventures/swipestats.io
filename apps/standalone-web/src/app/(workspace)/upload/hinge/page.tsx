@@ -12,7 +12,7 @@ const hingeUploadOgImage = marketingOgImage({
   screenshot: "/images/og/screenshots/upload-hinge.jpg",
 });
 
-// Dynamic because of searchParams (?update=true, ?debug=true).
+// Dynamic because of searchParams (?debug=true).
 export const dynamic = "force-dynamic";
 export const revalidate = 3600;
 
@@ -52,10 +52,5 @@ export default async function HingeUpload({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const params = await searchParams;
-  return (
-    <HingeUploadPage
-      isUpdate={params.update === "true"}
-      isDebug={params.debug === "true"}
-    />
-  );
+  return <HingeUploadPage isDebug={params.debug === "true"} />;
 }

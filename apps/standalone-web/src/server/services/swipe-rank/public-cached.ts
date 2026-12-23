@@ -16,7 +16,7 @@ import {
  */
 export const cachedPublicSwipeRankLeaderboard = unstable_cache(
   getPublicSwipeRankLeaderboard,
-  ["swipe-rank-public-leaderboard-v8", SWIPE_RANK_PUBLIC_CACHE_NAMESPACE],
+  ["swipe-rank-public-leaderboard-v9", SWIPE_RANK_PUBLIC_CACHE_NAMESPACE],
   { revalidate: 60, tags: [SWIPE_RANK_PUBLIC_CACHE_TAG] },
 );
 

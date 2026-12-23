@@ -22,13 +22,7 @@ import {
 } from "./form-new";
 import { Input } from "./input";
 import { Textarea } from "./textarea";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "./select";
+import { Select } from "./select";
 import { Checkbox } from "./checkbox";
 import { RadioGroup, RadioGroupItem } from "./radio-group";
 import { Switch } from "./switch";
@@ -137,19 +131,18 @@ export function SelectFormExample() {
             <FieldLabel htmlFor={getFormFieldIds(field.name).controlId}>
               Country
             </FieldLabel>
-            <Select value={field.value} onValueChange={field.onChange}>
-              <SelectTrigger
-                id={getFormFieldIds(field.name).controlId}
-                aria-invalid={fieldState.invalid}
-              >
-                <SelectValue placeholder="Select a country" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="us">United States</SelectItem>
-                <SelectItem value="ca">Canada</SelectItem>
-                <SelectItem value="uk">United Kingdom</SelectItem>
-              </SelectContent>
-            </Select>
+            <Select
+              value={field.value}
+              onValueChange={field.onChange}
+              id={getFormFieldIds(field.name).controlId}
+              aria-invalid={fieldState.invalid}
+              placeholder="Select a country"
+              options={[
+                { value: "us", label: "United States" },
+                { value: "ca", label: "Canada" },
+                { value: "uk", label: "United Kingdom" },
+              ]}
+            />
             <FieldDescription>
               Select your country of residence.
             </FieldDescription>
@@ -395,20 +388,18 @@ export function ResponsiveFormExample() {
               </FieldDescription>
               {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
             </FieldContent>
-            <Select value={field.value} onValueChange={field.onChange}>
-              <SelectTrigger
-                id={getFormFieldIds(field.name).controlId}
-                aria-invalid={fieldState.invalid}
-                className="md:w-[180px]"
-              >
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="en">English</SelectItem>
-                <SelectItem value="es">Spanish</SelectItem>
-                <SelectItem value="fr">French</SelectItem>
-              </SelectContent>
-            </Select>
+            <Select
+              value={field.value}
+              onValueChange={field.onChange}
+              id={getFormFieldIds(field.name).controlId}
+              aria-invalid={fieldState.invalid}
+              className="md:w-[180px]"
+              options={[
+                { value: "en", label: "English" },
+                { value: "es", label: "Spanish" },
+                { value: "fr", label: "French" },
+              ]}
+            />
           </Field>
         )}
       />

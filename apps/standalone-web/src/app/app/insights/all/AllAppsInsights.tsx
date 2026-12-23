@@ -3,11 +3,11 @@
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowRight, Users } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import { format } from "date-fns";
 
+import { AppLogo } from "@/components/AppLogo";
 import { InsightsChatTrigger } from "@/components/assistant/InsightsChatShell";
-import { ButtonLink } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/components/ui/lib/utils";
@@ -261,22 +261,7 @@ export function AllAppsInsights() {
       <InsightsPageHeader
         app="All apps"
         period={period}
-        actions={
-          <div className="flex flex-wrap gap-2">
-            <InsightsChatTrigger />
-            {data.rows[0] && (
-              <ButtonLink
-                href={`${data.rows[0].href}/compare`}
-                variant="outline"
-                size="sm"
-                className="gap-2"
-              >
-                <Users className="h-4 w-4" />
-                <span className="hidden sm:inline">Compare</span>
-              </ButtonLink>
-            )}
-          </div>
-        }
+        actions={<InsightsChatTrigger />}
       />
 
       <Card className="grid gap-0 py-0 sm:grid-cols-2 lg:grid-cols-5 lg:divide-x">
@@ -341,10 +326,7 @@ export function AllAppsInsights() {
                 <tr key={r.app} className="border-b last:border-0">
                   <td className="px-5 py-3.5 font-semibold">
                     <span className="flex items-center gap-2.5">
-                      <span
-                        className="size-2.5 rounded-[3px]"
-                        style={{ background: APPS[r.app].color }}
-                      />
+                      <AppLogo app={r.app} className="size-5 rounded-md" />
                       {APPS[r.app].label}
                     </span>
                   </td>
@@ -441,8 +423,11 @@ function RateColumn({
               : Math.min(r.value, 1);
         return (
           <div key={r.app} className="flex flex-col gap-1.5">
-            <div className="flex items-baseline justify-between">
-              <span className="text-sm">{APPS[r.app].label}</span>
+            <div className="flex items-center justify-between">
+              <span className="flex items-center gap-2 text-sm">
+                <AppLogo app={r.app} />
+                {APPS[r.app].label}
+              </span>
               <span className="ss-num text-2xl font-bold">
                 {r.value === null
                   ? "N/A"

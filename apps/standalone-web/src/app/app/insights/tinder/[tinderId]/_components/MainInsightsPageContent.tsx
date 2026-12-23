@@ -2,8 +2,6 @@
 
 import { InsightsChatTrigger } from "@/components/assistant/InsightsChatShell";
 
-import { Users } from "lucide-react";
-import { ButtonLink } from "@/components/ui/button";
 import { useTinderProfile } from "../TinderProfileProvider";
 import { InsightsNextRow } from "@/app/app/insights/_shared/InsightsNextRow";
 import { ActivityCalendar } from "./ActivityCalendar";
@@ -38,16 +36,8 @@ export function MainInsightsPageContent() {
       <ShareButton
         title="My SwipeStats"
         text="Check out my Tinder analytics!"
+        path={`/insights/tinder/${tinderId}`}
       />
-      <ButtonLink
-        href={`/app/insights/tinder/${tinderId}/compare`}
-        variant="outline"
-        size="sm"
-        className="gap-2"
-      >
-        <Users className="h-4 w-4" />
-        <span className="hidden sm:inline">Compare</span>
-      </ButtonLink>
     </div>
   );
 
@@ -58,7 +48,7 @@ export function MainInsightsPageContent() {
       <MasterActivityChart />
 
       {/* The swipe funnel Sankey beside who the profile is. */}
-      <div className="grid gap-6 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         <TinderInsightsFunnel />
         <ProfileOverview
           className="w-full"

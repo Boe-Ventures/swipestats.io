@@ -3,7 +3,7 @@
 import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
-import { SimpleDialog } from "@/components/ui/dialog";
+import { Dialog } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Field, FieldLabel, FieldDescription } from "@/components/ui/form-new";
 import { toast } from "@/components/ui/toast";
@@ -122,7 +122,7 @@ export function PublishDialog({
     createColumnMutation.isPending;
 
   return (
-    <SimpleDialog
+    <Dialog
       title={ownerName ? `Send to ${ownerName}` : "Send your version"}
       description="Add your name so they know whose version it is."
       open={open}
@@ -167,6 +167,6 @@ export function PublishDialog({
           </FieldDescription>
         </Field>
       </form>
-    </SimpleDialog>
+    </Dialog>
   );
 }

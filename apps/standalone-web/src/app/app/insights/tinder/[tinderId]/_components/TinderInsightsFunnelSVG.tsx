@@ -1,5 +1,6 @@
 import { useId, useLayoutEffect, useRef, useState } from "react";
 
+import { cn } from "@/components/ui/lib/utils";
 import {
   calculateStageWidth,
   createTransitionPath,
@@ -19,7 +20,6 @@ interface StageData {
   prevStageHalfWidth?: number; // Half-width of previous stage for path calculation
   isDropout?: boolean; // Dropout stages have lower opacity
   dropoutSide?: "left" | "right"; // Which side the dropout text appears
-  approximate?: boolean; // Estimated values render with a leading "≈"
   note?: string; // Small caption under the label (e.g. estimate provenance)
 }
 
@@ -45,6 +45,12 @@ interface TinderInsightsFunnelSVGProps {
   hasCustomData: boolean;
   variant: FunnelVariant;
   theme: "light" | "dark";
+  /** Starts the top bubble; a visitor's page is not about "you". */
+  headline?: string;
+  /** Spreads the rows to fill a flex-column parent taller than the chart. */
+  fillHeight?: boolean;
+  /** Hints at the real-chats stage before its AI estimate exists. */
+  pendingRealChats?: "idle" | "running";
 }
 
 export function TinderInsightsFunnelSVG({
@@ -53,12 +59,18 @@ export function TinderInsightsFunnelSVG({
   hasCustomData,
   variant,
   theme,
+  headline = "You swiped",
+  fillHeight = false,
+  pendingRealChats,
 }: TinderInsightsFunnelSVGProps) {
   const svgRef = useRef<SVGSVGElement>(null);
+  const frameRef = useRef<HTMLDivElement>(null);
+  const [frameRatio, setFrameRatio] = useState(0);
   const [textWidths, setTextWidths] = useState<Record<string, number>>({});
   const instanceId = useId().replace(/:/g, "");
   const backgroundId = `funnel-background-${instanceId}`;
   const dropoutId = `funnel-dropout-${instanceId}`;
+  const pendingId = `funnel-pending-${instanceId}`;
   const shadowId = `funnel-shadow-${instanceId}`;
   // Get theme-appropriate colors with variant
   const colors = getFunnelColors(theme, variant);
@@ -66,7 +78,6 @@ export function TinderInsightsFunnelSVG({
   // SVG coordinate system
   const viewBoxWidth = 1000;
   const centerX = viewBoxWidth / 2;
-  const stageSpacing = 256; // Vertical spacing between stages
   const maxWidth = 320; // Maximum width for widest stage
   const combinedSwipesTotal =
     (globalMeta.swipeLikesTotal ?? 0) + (globalMeta.swipePassesTotal ?? 0);
@@ -87,9 +98,36 @@ export function TinderInsightsFunnelSVG({
         0,
       )
     : 0;
+  // Rows sit `stageSpacing` apart, more when there is height to fill.
+  const firstRowY = 300;
+  const lastRow = 3 + (hasRealConversations ? 1 : 0) + (hasCustomData ? 2 : 0);
+  // 40 above the first bubble; the last bubble, its label and a gutter below.
+  // Reported outcomes already take the place the pending stage would hang in.
+  const showsPending = !!pendingRealChats && !hasCustomData;
+  const heightFor = (spacing: number) =>
+    40 + lastRow * spacing + (showsPending ? 266 : 176);
+  const stageSpacing = fillHeight
+    ? Math.min(
+        Math.max((frameRatio * viewBoxWidth - heightFor(0)) / lastRow, 256),
+        420,
+      )
+    : 256;
+  const rowY = (row: number) => firstRowY + row * stageSpacing;
   // Rows below "messaged records" shift down one step when the estimate exists.
   const rowShift = hasRealConversations ? stageSpacing : 0;
   const maxValue = combinedSwipesTotal || 1; // Avoid division by zero
+
+  useLayoutEffect(() => {
+    const frame = frameRef.current;
+    if (!fillHeight || !frame) return;
+    const observer = new ResizeObserver(() => {
+      if (frame.clientWidth > 0) {
+        setFrameRatio(frame.clientHeight / frame.clientWidth);
+      }
+    });
+    observer.observe(frame);
+    return () => observer.disconnect();
+  }, [fillHeight]);
 
   useLayoutEffect(() => {
     let active = true;
@@ -136,18 +174,7 @@ export function TinderInsightsFunnelSVG({
       return { startY: 0, height: 2000 + rowShift };
     }
     // For neutral variant, crop top and bottom whitespace
-    const startY = 260; // Just above the first bubble at Y=300
-    // The estimate row carries a two-line caption, so it needs extra room
-    // when it is the last row.
-    if (hasCustomData) {
-      // Last row at Y=1580, plus bubble (56) + label (40) + padding (80)
-      return { startY, height: 1756 + rowShift - startY };
-    }
-    // Without custom data, last row at Y=1068 (or the estimate row below it)
-    return {
-      startY,
-      height: (hasRealConversations ? 1324 + 210 : 1244) - startY,
-    };
+    return { startY: firstRowY - 40, height: heightFor(stageSpacing) };
   };
   const { startY: viewBoxStartY, height: viewBoxHeight } = getViewBoxParams();
 
@@ -181,23 +208,23 @@ export function TinderInsightsFunnelSVG({
   // Build stage data array
   const stages: StageData[] = [];
 
-  // Row 0 (Y=300): Total Swipes (just the title bubble)
+  // Row 0: Total Swipes (just the title bubble)
   const totalSwipesX = centerX;
-  const totalSwipesY = 300;
+  const totalSwipesY = rowY(0);
   stages.push({
     id: "total-swipes",
     value: combinedSwipesTotal,
-    label: "You swiped",
+    label: headline,
     labelPosition: "above",
     x: totalSwipesX,
     y: totalSwipesY,
     showPath: false,
   });
 
-  // Row 1 (Y=556): Left Swipes (dropout) and Right Swipes
+  // Row 1: Left Swipes (dropout) and Right Swipes
   const leftSwipesX = 300;
   const rightSwipesX = 700;
-  const row1Y = 556;
+  const row1Y = rowY(1);
 
   stages.push({
     id: "left-swipes",
@@ -228,10 +255,10 @@ export function TinderInsightsFunnelSVG({
   // Matches/right swipes and exported messages come from separate aggregate
   // ledgers. The off-path values below describe records missing from the next
   // exported stage. They are bounded at zero and avoid causal outcome labels.
-  // Row 2 (Y=812): match records and right swipes without a match record
+  // Row 2: match records and right swipes without a match record
   const matchesX = 550;
   const noMatchRecordX = 800;
-  const row2Y = 812;
+  const row2Y = rowY(2);
 
   stages.push({
     id: "matches",
@@ -261,10 +288,10 @@ export function TinderInsightsFunnelSVG({
     });
   }
 
-  // Row 3 (Y=1068): message records and matches without a message record
+  // Row 3: message records and matches without a message record
   const chatsX = 400;
   const noMessageRecordX = 620;
-  const row3Y = 1068;
+  const row3Y = rowY(3);
 
   stages.push({
     id: "chats",
@@ -294,7 +321,7 @@ export function TinderInsightsFunnelSVG({
     });
   }
 
-  // Row 4 (Y=1324): AI-estimated two-way conversations. Exports contain only
+  // Row 4: AI-estimated two-way conversations. Exports contain only
   // the uploader's messages, so this is inferred, never observed, and is
   // labelled as an estimate wherever it appears.
   const realConversationsX = 320;
@@ -304,25 +331,23 @@ export function TinderInsightsFunnelSVG({
     maxWidth,
   );
   if (hasRealConversations) {
-    const row4Y = 1324;
+    const row4Y = rowY(4);
     stages.push({
       id: "real-conversations",
       value: realConversations,
-      label: "real conversations",
+      label: "real chats",
       labelPosition: "left",
       x: realConversationsX,
       y: row4Y,
       showPath: true,
       prevStageX: chatsX,
       prevStageHalfWidth: chatsWidth / 2,
-      approximate: true,
-      note: "AI estimate from your messages",
     });
     if (notRealConversationTotal > 0) {
       stages.push({
         id: "not-real-conversation",
         value: notRealConversationTotal,
-        label: "one-sided or unclear",
+        label: "no clear reply",
         labelPosition: "right",
         x: 600,
         y: row4Y,
@@ -331,7 +356,6 @@ export function TinderInsightsFunnelSVG({
         prevStageHalfWidth: chatsWidth / 2,
         isDropout: true,
         dropoutSide: "right",
-        approximate: true,
       });
     }
   }
@@ -346,7 +370,7 @@ export function TinderInsightsFunnelSVG({
       maxWidth,
     );
     const datesX = 300;
-    const datesY = 1324 + rowShift;
+    const datesY = rowY(4) + rowShift;
 
     stages.push({
       id: "dates",
@@ -362,12 +386,12 @@ export function TinderInsightsFunnelSVG({
         : chatsWidth / 2,
     });
 
-    // Row 5 (Y=1580): independently reported outcomes
+    // Row 5: independently reported outcomes
     const relationshipsValue = customData.relationshipsStarted ?? 0;
     const sexualEncountersValue = customData.sleptWithEventually ?? 0;
     const relationshipsX = 200;
     const sexualEncountersX = 450;
-    const row5Y = 1580 + rowShift;
+    const row5Y = rowY(5) + rowShift;
 
     stages.push({
       id: "relationships",
@@ -395,14 +419,27 @@ export function TinderInsightsFunnelSVG({
   }
 
   return (
-    <div className="relative w-full overflow-hidden rounded-lg">
+    <div
+      ref={frameRef}
+      className={cn(
+        "relative w-full overflow-hidden",
+        fillHeight ? "shrink-0 grow" : "rounded-lg",
+      )}
+    >
+      {/* Holds the chart's own height, so the SVG can fill what is added. */}
+      {fillHeight && (
+        <div style={{ aspectRatio: `${viewBoxWidth} / ${heightFor(256)}` }} />
+      )}
       <svg
         ref={svgRef}
         viewBox={`0 ${viewBoxStartY} ${viewBoxWidth} ${viewBoxHeight}`}
-        className="h-auto w-full"
+        className={fillHeight ? "absolute inset-0 size-full" : "h-auto w-full"}
         role="img"
         aria-label="Observed Tinder activity and reported outcomes"
-        style={{ maxHeight: "1200px", fontVariantNumeric: "tabular-nums" }}
+        style={{
+          maxHeight: fillHeight ? undefined : "1200px",
+          fontVariantNumeric: "tabular-nums",
+        }}
       >
         <desc>
           Your Tinder export shows {combinedSwipesTotal.toLocaleString()}{" "}
@@ -410,7 +447,7 @@ export function TinderInsightsFunnelSVG({
           {globalMeta.conversationsWithMessages.toLocaleString()} matches with
           messages.
           {hasRealConversations
-            ? ` About ${realConversations.toLocaleString()} messaged matches look like two-way conversations. This is an AI estimate from your own messages, because exports do not include replies.`
+            ? ` In ${realConversations.toLocaleString()} of them, both of you wrote.`
             : ""}
         </desc>
 
@@ -425,6 +462,27 @@ export function TinderInsightsFunnelSVG({
           <linearGradient id={dropoutId} x1="0%" y1="0%" x2="0%" y2="100%">
             <stop offset="30%" stopColor={colors.pathDropoutGradientStart} />
             <stop offset="100%" stopColor={colors.pathDropoutGradientEnd} />
+          </linearGradient>
+
+          {/* The stage the AI fills in, fading out until it has */}
+          <linearGradient id={pendingId} x1="0%" y1="0%" x2="0%" y2="100%">
+            <stop
+              offset="0%"
+              stopColor={
+                pendingRealChats === "running"
+                  ? "var(--primary)"
+                  : colors.pathMain
+              }
+            />
+            <stop
+              offset="100%"
+              stopColor={
+                pendingRealChats === "running"
+                  ? "var(--primary)"
+                  : colors.pathMain
+              }
+              stopOpacity="0.15"
+            />
           </linearGradient>
 
           {/* Drop shadow for bubbles */}
@@ -459,6 +517,42 @@ export function TinderInsightsFunnelSVG({
           >
             Your Tinder Insights
           </text>
+        )}
+
+        {showsPending && (
+          <g
+            className={cn(
+              pendingRealChats === "running" && "motion-safe:animate-pulse",
+            )}
+          >
+            {[
+              { x: 340, label: "real chats", side: -1 },
+              { x: 600, label: "no clear reply", side: 1 },
+            ].map(({ x, label, side }) => (
+              <g key={label} transform={`translate(${x},${rowY(3) + 194})`}>
+                <path
+                  d={createTransitionPath(chatsX, chatsWidth / 2, x, 5, 138)}
+                  fill={`url(#${pendingId})`}
+                />
+                <g
+                  fill={colors.textDropout}
+                  opacity={colors.textDropoutOpacity}
+                  fontSize="30"
+                >
+                  <text y="42" textAnchor="middle" fontWeight="bold">
+                    ?
+                  </text>
+                  <text
+                    x={side * 28}
+                    y="42"
+                    textAnchor={side < 0 ? "end" : "start"}
+                  >
+                    {label}
+                  </text>
+                </g>
+              </g>
+            ))}
+          </g>
         )}
 
         {/* Render paths first (so they appear behind bubbles) */}
@@ -506,9 +600,9 @@ export function TinderInsightsFunnelSVG({
             maxValue,
             maxWidth,
           );
-          const numberText = `${stage.approximate ? "≈" : ""}${stage.value.toLocaleString()}`;
+          const numberText = stage.value.toLocaleString();
           const estimatedTextWidth =
-            (isTopBubble ? `You swiped ${numberText} times` : numberText)
+            (isTopBubble ? `${headline} ${numberText} times` : numberText)
               .length * 19;
           const bubble = calculateBubbleDimensions(
             stageWidth,
@@ -555,7 +649,6 @@ export function TinderInsightsFunnelSVG({
                         textAnchor="middle"
                         opacity={colors.textDropoutOpacity}
                       >
-                        {stage.approximate ? "≈" : ""}
                         {(stage.value ?? 0).toLocaleString()}
                       </text>
                       <text
@@ -587,7 +680,7 @@ export function TinderInsightsFunnelSVG({
 
                   {/* Label text - positioned based on labelPosition */}
                   {stage.labelPosition === "above" ? (
-                    // Top bubble - "You swiped X times" inside the bubble
+                    // Top bubble - "{headline} X times" inside the bubble
                     <text
                       data-bubble-text={stage.id}
                       x="0"
@@ -596,7 +689,7 @@ export function TinderInsightsFunnelSVG({
                       fontSize="30"
                       textAnchor="middle"
                     >
-                      You swiped{" "}
+                      {headline}{" "}
                       <tspan fontWeight="bold">
                         {(stage.value ?? 0).toLocaleString()}
                       </tspan>

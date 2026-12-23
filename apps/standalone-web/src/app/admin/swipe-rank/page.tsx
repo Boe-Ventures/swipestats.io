@@ -42,6 +42,7 @@ import {
 import { Input } from "@/components/ui/input";
 import {
   Select,
+  SelectRoot,
   SelectContent,
   SelectItem,
   SelectTrigger,
@@ -503,7 +504,7 @@ export default function AdminSwipeRankPage() {
               >
                 Available period
               </label>
-              <Select
+              <SelectRoot
                 value={selectedPeriodKey}
                 onValueChange={(value) => {
                   if (value === null) return;
@@ -527,7 +528,7 @@ export default function AdminSwipeRankPage() {
                     </SelectItem>
                   ))}
                 </SelectContent>
-              </Select>
+              </SelectRoot>
             </div>
             <div className="min-w-[220px]">
               <label
@@ -543,20 +544,18 @@ export default function AdminSwipeRankPage() {
                   setAiReview(value);
                   setPage(1);
                 }}
-              >
-                <SelectTrigger id="swipe-rank-ai-review">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="ALL">All profiles</SelectItem>
-                  <SelectItem value="UNREVIEWED">Unreviewed</SelectItem>
-                  <SelectItem value="NEEDS_REVIEW">Needs review</SelectItem>
-                  <SelectItem value="EXCLUDE_RECOMMENDED">
-                    Exclusion recommended
-                  </SelectItem>
-                  <SelectItem value="CLEAR">Clear</SelectItem>
-                </SelectContent>
-              </Select>
+                id="swipe-rank-ai-review"
+                options={[
+                  { value: "ALL", label: "All profiles" },
+                  { value: "UNREVIEWED", label: "Unreviewed" },
+                  { value: "NEEDS_REVIEW", label: "Needs review" },
+                  {
+                    value: "EXCLUDE_RECOMMENDED",
+                    label: "Exclusion recommended",
+                  },
+                  { value: "CLEAR", label: "Clear" },
+                ]}
+              />
             </div>
           </div>
 
@@ -1066,7 +1065,7 @@ function FilterSelect({
       >
         {label}
       </label>
-      <Select
+      <SelectRoot
         value={value}
         onValueChange={(next) => next !== null && onChange(next)}
       >
@@ -1081,7 +1080,7 @@ function FilterSelect({
             </SelectItem>
           ))}
         </SelectContent>
-      </Select>
+      </SelectRoot>
     </div>
   );
 }

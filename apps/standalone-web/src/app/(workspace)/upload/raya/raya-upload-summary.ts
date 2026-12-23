@@ -1,12 +1,9 @@
-import type {
-  RayaArchiveFiles,
-  SwipestatsRayaProfilePayload,
-} from "@/lib/interfaces/RayaDataJSON";
+import type { SwipestatsRayaProfilePayload } from "@/lib/interfaces/RayaDataJSON";
 
 export const nf = new Intl.NumberFormat("en-US");
 
-export const plural = (n: number, word: string) =>
-  `${nf.format(n)} ${word}${n === 1 ? "" : "s"}`;
+export const plural = (n: number, word: string, many = `${word}s`) =>
+  `${nf.format(n)} ${n === 1 ? word : many}`;
 
 /** The files `extractRayaData` needs. Everything else in the zip is ignored. */
 export const REQUIRED_RAYA_FILES = [
@@ -33,8 +30,8 @@ export interface RayaUploadSummary {
   matches: number;
   messagesSent: number;
   photos: number;
-  /** Occupation and company, when present. */
-  workFields: number;
+  /** "Occupation at Company", if the export has either. */
+  job: string | null;
   firstDay: Date;
   lastDay: Date;
 }
@@ -56,43 +53,9 @@ export function summarizeRayaPayload(
     matches: Summary.matches,
     messagesSent: Summary.messagesSent,
     photos: User.photos.length,
-    workFields: (User.occupation ? 1 : 0) + (User.company ? 1 : 0),
+    job: [User.occupation, User.company].filter(Boolean).join(" at ") || null,
     firstDay: rayaDay(Summary.firstActivityAt),
     lastDay: rayaDay(Summary.lastActivityAt),
-  };
-}
-
-/**
- * Counts of what the extractor leaves behind, read from the raw files the
- * browser already opened. Null when the file is not in the zip.
- */
-export interface RayaLeftBehind {
-  messageTexts: number | null;
-  contacts: number | null;
-  locations: number | null;
-}
-
-function countRecords(files: RayaArchiveFiles, name: string): number | null {
-  const entry = Object.entries(files).find(([path]) => baseName(path) === name);
-  if (!entry) return null;
-  try {
-    const value: unknown = JSON.parse(entry[1]);
-    return Array.isArray(value) ? value.length : null;
-  } catch {
-    return null;
-  }
-}
-
-export function countLeftBehind(files: RayaArchiveFiles): RayaLeftBehind {
-  const current = countRecords(files, "current_locations.json");
-  const checkIns = countRecords(files, "location_check_ins.json");
-  return {
-    messageTexts: countRecords(files, "messages.json"),
-    contacts: countRecords(files, "contacts.json"),
-    locations:
-      current === null && checkIns === null
-        ? null
-        : (current ?? 0) + (checkIns ?? 0),
   };
 }
 

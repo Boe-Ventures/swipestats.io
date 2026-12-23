@@ -6,7 +6,7 @@ import { Plus } from "lucide-react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { Button } from "@/components/ui/button";
-import { SimpleDialog } from "@/components/ui/dialog";
+import { Dialog } from "@/components/ui/dialog";
 import { Skeleton } from "@/components/ui/skeleton";
 import { toast } from "@/components/ui/toast";
 import { useDomain } from "@/domain/react";
@@ -96,7 +96,7 @@ export function ComparisonList() {
       </div>
 
       <CreateComparisonDialog open={createOpen} onOpenChange={setCreateOpen} />
-      <SimpleDialog
+      <Dialog
         open={toDelete !== null}
         onOpenChange={(open) => {
           if (!open) setToDelete(null);
@@ -121,7 +121,7 @@ export function ComparisonList() {
           This deletes the comparison and everything in it. You can&apos;t undo
           this.
         </p>
-      </SimpleDialog>
+      </Dialog>
     </div>
   );
 }

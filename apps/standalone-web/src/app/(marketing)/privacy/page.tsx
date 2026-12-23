@@ -138,7 +138,11 @@ export default function PrivacyPage() {
             Daily usage stats (app opens, swipes, matches, messages
             sent/received)
           </li>
-          <li>Match and conversation metadata</li>
+          <li>
+            Your conversations: the text, time and sender of each message,
+            including your matches&apos; replies when the export has them
+          </li>
+          <li>Bio, interests, city, job and school</li>
           <li>Photos</li>
         </ul>
         <p>
@@ -166,7 +170,11 @@ export default function PrivacyPage() {
           <li>Age, preferences, and dating intent</li>
           <li>Account signup date</li>
           <li>Country-level location (not city or address)</li>
-          <li>Match and conversation data</li>
+          <li>
+            Matches and conversations: the text, time and sender of each
+            message, including your matches&apos; replies when the export has
+            them
+          </li>
           <li>Prompts and media</li>
           <li>Device type (not device ID)</li>
         </ul>
