@@ -1,11 +1,13 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 
 import {
   FunnelAiFlow,
   type FunnelAiPhase,
 } from "@/app/app/insights/_shared/FunnelAiFlow";
+import { useTinderProfile } from "@/app/app/insights/tinder/[tinderId]/TinderProfileProvider";
+import { useTheme } from "@/components/ui/theme";
 
 // Rounded estimates from local AI passes over the demo profile's 1,265
 // threads. Each real chat either went somewhere (a plan, or a move to
@@ -13,20 +15,25 @@ import {
 const chats = 560;
 const furthered = 260;
 
-type DemoProps = {
-  messages: number;
-  swipes: number;
-  theme: "light" | "dark";
-};
-
-/** The landing page's funnel: a short fake run that reveals demo numbers. */
-export function FunnelAiDemo({ messages, swipes, theme }: DemoProps) {
+/**
+ * Continues the demo window's swipe funnel: a short fake run that reveals
+ * demo numbers.
+ */
+export function FunnelAiDemo({ onReady }: { onReady: () => void }) {
+  const { meta } = useTinderProfile();
+  const { resolvedTheme } = useTheme();
   const panel = useRef<HTMLDivElement>(null);
   const [phase, setPhase] = useState<FunnelAiPhase>("idle");
 
+  function reveal() {
+    setPhase("ready");
+    onReady();
+  }
+
+  const finish = useEffectEvent(reveal);
   useEffect(() => {
     if (phase !== "loading") return;
-    const timer = window.setTimeout(() => setPhase("ready"), 1200);
+    const timer = window.setTimeout(finish, 1200);
     return () => window.clearTimeout(timer);
   }, [phase]);
 
@@ -46,15 +53,18 @@ export function FunnelAiDemo({ messages, swipes, theme }: DemoProps) {
   function play() {
     if (phase !== "idle") return;
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)");
-    setPhase(reduce.matches ? "ready" : "loading");
+    if (reduce.matches) reveal();
+    else setPhase("loading");
   }
 
+  if (!meta) return null;
+
   return (
-    <div ref={panel}>
+    <div ref={panel} className="@container">
       <FunnelAiFlow
-        messages={messages}
-        swipes={swipes}
-        theme={theme}
+        messages={meta.conversationsWithMessages}
+        swipes={meta.swipeLikesTotal + meta.swipePassesTotal}
+        theme={resolvedTheme}
         chats={chats}
         furthered={furthered}
         phase={phase}

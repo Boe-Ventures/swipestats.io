@@ -20,8 +20,11 @@ import { readyRealConversationsCount } from "@/lib/real-conversations/contract";
 
 export function TinderInsightsFunnel({
   variant = "neutral",
+  children,
 }: {
   variant?: FunnelVariant;
+  /** Continues the chart below its last stage, for the homepage demo. */
+  children?: React.ReactNode;
 } = {}) {
   const { profile, meta, tinderId, readonly, isOwner } = useTinderProfile();
   const domain = useDomain();
@@ -158,6 +161,7 @@ export function TinderInsightsFunnel({
               count={`${meta.conversationsWithMessages.toLocaleString("en-US")} messaged ${meta.conversationsWithMessages === 1 ? "match" : "matches"}`}
             />
           )}
+          {children}
         </CardContent>
       </Card>
 

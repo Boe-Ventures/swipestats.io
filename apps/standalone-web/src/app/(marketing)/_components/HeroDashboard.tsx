@@ -1,5 +1,8 @@
 "use client";
 
+import { useState } from "react";
+import Link from "next/link";
+
 import { AppNavBrand, AppNavMenu, appNavGroups } from "@/components/app-nav";
 import {
   Sidebar,
@@ -10,6 +13,9 @@ import {
 import { cn } from "@/components/ui/lib/utils";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useDemoProfile } from "../InsightsShowcase";
+import { withInternalUtm } from "@/lib/cta-links";
+import { FunnelAiDemo } from "./FunnelAiDemo";
+import { marketingButton } from "./marketing-ui";
 import { TinderProfileProvider } from "@/app/app/insights/tinder/[tinderId]/TinderProfileProvider";
 import { MasterActivityChart } from "@/app/app/insights/tinder/[tinderId]/_components/charts/MasterActivityChart";
 import { InsightsSummary } from "@/app/app/insights/tinder/[tinderId]/_components/InsightsSummary";
@@ -48,6 +54,32 @@ function DemoPhotos() {
           />
         ))}
       </div>
+    </div>
+  );
+}
+
+/** Fills the space the revealed AI stages open up beside them. */
+function FunnelCta() {
+  return (
+    <div className="motion-safe:animate-in motion-safe:fade-in flex flex-1 flex-col items-start justify-center gap-4 rounded-xl border border-rose-200 bg-rose-50 p-6 motion-safe:duration-700 dark:border-rose-900 dark:bg-rose-950/40">
+      <div className="flex flex-col gap-1.5">
+        <p className="text-lg font-semibold tracking-tight">
+          See what your matches turned into
+        </p>
+        <p className="text-muted-foreground text-sm">
+          AI estimates replies and plans from your anonymized chats.
+        </p>
+      </div>
+      <Link
+        href={withInternalUtm("/upload", {
+          medium: "homepage_funnel",
+          campaign: "upload_data",
+          content: "upload",
+        })}
+        className={marketingButton({ variant: "primary" })}
+      >
+        Build your own funnel
+      </Link>
     </div>
   );
 }
@@ -100,6 +132,7 @@ function DemoSidebar({
  */
 export function HeroDashboard() {
   const { demoData, containerRef } = useDemoProfile();
+  const [revealed, setRevealed] = useState(false);
   const matches = demoData?.profile.profileMeta[0]?.matchesTotal;
 
   return (
@@ -138,7 +171,9 @@ export function HeroDashboard() {
                 <InsightsSummary compact />
                 <MasterActivityChart />
                 <div className="grid gap-4 @[680px]/demo:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
-                  <TinderInsightsFunnel />
+                  <TinderInsightsFunnel>
+                    <FunnelAiDemo onReady={() => setRevealed(true)} />
+                  </TinderInsightsFunnel>
                   <div className="flex min-w-0 flex-col gap-4">
                     <ProfileOverview
                       className="w-full self-auto"
@@ -146,6 +181,7 @@ export function HeroDashboard() {
                       photos={<DemoPhotos />}
                     />
                     <MessagesMetaCard />
+                    {revealed && <FunnelCta />}
                   </div>
                 </div>
               </TinderProfileProvider>
