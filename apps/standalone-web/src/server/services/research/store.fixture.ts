@@ -78,12 +78,13 @@ const { createTextStore } = await import("@/server/services/research/store");
 const store = createTextStore("postgresql://test:test@localhost/test");
 try {
   await pg.exec(`
-    CREATE TABLE tinder_profile (tinder_id text primary key);
+    CREATE TABLE tinder_profile (tinder_id text primary key, user_id text);
+    CREATE TABLE original_anonymized_file (user_id text NOT NULL, data_provider text NOT NULL, created_at timestamp NOT NULL);
     CREATE TABLE hinge_profile (hinge_id text primary key);
     CREATE TABLE match (id text primary key, tinder_profile_id text REFERENCES tinder_profile, hinge_profile_id text REFERENCES hinge_profile);
     CREATE TABLE message (id text primary key, match_id text REFERENCES match, content text NOT NULL, content_raw text NOT NULL,
       content_sanitized text, "order" integer, sent_date_raw text, message_type text, sender text NOT NULL DEFAULT 'unknown');
-    INSERT INTO tinder_profile VALUES ('tinder-source');
+    INSERT INTO tinder_profile VALUES ('tinder-source', 'uploader');
     INSERT INTO hinge_profile VALUES ('hinge-source');
     INSERT INTO match VALUES ('t-match', 'tinder-source', null), ('h-match', null, 'hinge-source');
     INSERT INTO message VALUES
@@ -114,6 +115,17 @@ try {
     store.preflight([{ ...tinder, sourceId: "missing" }]),
   ).rejects.toThrow("missing");
   expect((await store.pendingMembers()).length).toBe(2);
+  // An unknown sender in a two-sided export may be the match's own words.
+  await pg.exec(
+    "INSERT INTO original_anonymized_file VALUES ('uploader', 'TINDER', '2026-07-08')",
+  );
+  expect((await store.pendingMembers()).map((m) => m.provider)).toEqual([
+    "HINGE",
+  ]);
+  expect(await store.page(tinder, "")).toEqual([]);
+  expect(await store.profile(tinder)).toEqual([]);
+  expect((await store.preflight([tinder])).messages).toBe(0);
+  await pg.exec("DELETE FROM original_anonymized_file");
   const initial = (await store.page(tinder, ""))[0]!;
   // A failed whole-profile read must fall back without skipping its first page.
   pageTimeouts = 1;

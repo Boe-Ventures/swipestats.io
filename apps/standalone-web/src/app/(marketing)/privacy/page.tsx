@@ -39,9 +39,11 @@ export default function PrivacyPage() {
             from your dating app data before storing it
           </li>
           <li>
-            <strong>We do store your photos</strong> anonymously (not linked to
-            your name or contact info) to power features like profile
-            comparisons
+            <strong>We do store your photos</strong>, without your name or
+            contact info. We blur faces and show other people only blurred
+            copies that passed a privacy check, unless you share an original
+            yourself. Our AI provider processes photos when you use an AI photo
+            feature and when we check them
           </li>
           <li>
             We never sell your personal data. We license anonymized datasets,
@@ -146,11 +148,9 @@ export default function PrivacyPage() {
           <li>Photos</li>
         </ul>
         <p>
-          We retain each accepted anonymized Tinder export as a historical
-          revision in private object storage. The raw JSON is not stored in our
-          Postgres database. A short-lived public upload object is used only to
-          transport the file from your browser and is removed after the private
-          revision and profile update commit.
+          We keep each accepted anonymized Tinder export as a historical
+          revision in cloud file storage, under a long random link that we do
+          not publish. The raw JSON is not stored in our Postgres database.
         </p>
 
         <p>
@@ -428,10 +428,13 @@ export default function PrivacyPage() {
         </p>
 
         <h3>What &quot;anonymized&quot; actually means</h3>
-        <p>We remove or generalize data so it can&apos;t identify you:</p>
+        <p>
+          We remove or generalize the details that directly identify you. This
+          is automated, so it can miss something:
+        </p>
         <ul>
           <li>
-            <strong>Direct identifiers removed:</strong> Names, usernames,
+            <strong>Direct identifiers removed:</strong> Your name, username,
             contact info, exact locations
           </li>
           <li>
@@ -439,8 +442,10 @@ export default function PrivacyPage() {
             birth date, employer, school, and SwipeStats account are left out
           </li>
           <li>
-            <strong>Your messages redacted:</strong> Names, phone numbers,
-            social handles, and places are replaced with tags like [NAME]
+            <strong>Your messages redacted:</strong> Full names, contact
+            details, social handles, home addresses, and other private locations
+            are replaced with tags like [PHONE_NUMBER]. First names, cities, and
+            public places can remain
           </li>
           <li>
             <strong>Your matches left out:</strong> Messages written by your
@@ -503,6 +508,18 @@ export default function PrivacyPage() {
               <td>Database content</td>
               <td>PostgreSQL hosting</td>
               <td>Encryption at rest and in transit, DPA</td>
+            </tr>
+            <tr>
+              <td>Anthropic</td>
+              <td>Photos, messages, and profile details an AI task needs</td>
+              <td>AI features and privacy checks</td>
+              <td>DPA</td>
+            </tr>
+            <tr>
+              <td>OpenAI, Typesafe AI</td>
+              <td>Message text without account details</td>
+              <td>Finding and redacting personal details in messages</td>
+              <td>Used only to anonymize research data</td>
             </tr>
             <tr>
               <td>LemonSqueezy (Stripe)</td>
@@ -575,7 +592,8 @@ export default function PrivacyPage() {
             <strong>European Union:</strong> Cloud infrastructure
           </li>
           <li>
-            <strong>United States:</strong> Vercel, Neon, PostHog, LemonSqueezy
+            <strong>United States:</strong> Vercel, Neon, PostHog, LemonSqueezy,
+            Anthropic, OpenAI, Typesafe AI
           </li>
         </ul>
 
