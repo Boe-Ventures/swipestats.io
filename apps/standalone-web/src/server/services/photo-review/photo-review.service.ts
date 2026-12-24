@@ -77,7 +77,7 @@ async function reviewProfile(job: UploadJob, lastStart: number) {
 /** Cron entry point. */
 export async function processPhotoReviews(input: { budgetMs: number }) {
   if (!env.ANTHROPIC_API_KEY)
-    return { done: 0, deferred: 0, retrying: 0, failed: 0 };
+    return { done: 0, deferred: 0, retrying: 0, failed: 0, paused: 0 };
   return runUploadJobs({
     kind: "PHOTOS",
     budgetMs: input.budgetMs,

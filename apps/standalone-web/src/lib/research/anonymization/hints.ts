@@ -37,8 +37,7 @@ const rules: [RegExp, string][] = [
   ],
 ];
 
-/** A message that is only a username-like word, in lower case. */
-export function standalone(text: string) {
+function standalone(text: string) {
   if (text.length > 60) return;
   const s = text
     .trim()

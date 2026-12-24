@@ -94,14 +94,20 @@ export async function runUploadJobs(input: {
   quietMs: number;
   /**
    * Does one profile. Not finished means it ran out of time, and progressed
-   * means it saved something that the next pass will not repeat.
+   * means it saved something that the next pass will not repeat. Paused means
+   * a service is down or over its limit, so the run stops and no attempt counts.
    */
   work: (
     job: UploadJob,
     lastStart: number,
-  ) => Promise<{ finished: boolean; progressed: boolean; errors: string[] }>;
+  ) => Promise<{
+    finished: boolean;
+    progressed: boolean;
+    paused?: boolean;
+    errors: string[];
+  }>;
 }) {
-  const counts = { done: 0, deferred: 0, retrying: 0, failed: 0 };
+  const counts = { done: 0, deferred: 0, retrying: 0, failed: 0, paused: 0 };
   const lastStart = Date.now() + input.budgetMs - input.stepMs;
   while (Date.now() < lastStart) {
     const job = await claimNext(input.kind, input.quietMs);
@@ -112,14 +118,28 @@ export async function runUploadJobs(input: {
     }
     let finished = true;
     let progressed = false;
+    let paused: boolean | undefined;
     let errors: string[];
     try {
-      ({ finished, progressed, errors } = await input.work(job, lastStart));
+      ({ finished, progressed, paused, errors } = await input.work(
+        job,
+        lastStart,
+      ));
     } catch (error) {
       errors = [errorText(error)];
     }
     const lastError = errors.join(" ").slice(0, 1_000) || null;
-    if (!finished && (progressed || errors.length === 0)) {
+    if (paused) {
+      // Goes to the back, so one bad profile cannot block the queue for good.
+      await settle(job, {
+        status: "PENDING",
+        attempts: job.attempts - 1,
+        queuedAt: new Date(),
+        lastError,
+      });
+      counts.paused += 1;
+      break;
+    } else if (!finished && (progressed || errors.length === 0)) {
       // Out of time, not a failure: the finished steps are already saved.
       await settle(job, {
         status: "PENDING",

@@ -4,46 +4,28 @@ Run the commands below from the standalone web app directory. Store private
 inputs, worker state, model attempts and exports outside the checkout or under
 ignored `temp/`. Only fictional examples belong in Git.
 
-## Automatic redaction after an upload
+## Redaction after an upload
 
-Every upload queues its profile in `upload_job`, and
-`/api/cron/message-redaction` works the queue off every ten minutes. Claude
-Sonnet 5.6 reads every chat under the same rules as the operator worker below,
-so there is no separate screening step. The owner keeps seeing the
-original text. The redacted copy and its receipt are for research.
-
-A chat that fails three times, or that Claude declines, keeps no receipt. The
-export refuses a cohort that contains one, so leave that profile out or process
-it with the operator worker. Old uploads are not queued.
-
-A different model or prompt gets a new receipt fingerprint. Before accepting
-one, compare it with chats the operator worker has already redacted:
+Every upload queues its profile in `upload_job`. The site never redacts
+messages itself. An operator's Mac works the queue off with the same Jev and
+Codex worker described below, so uploads wait while the Mac is off:
 
 ```sh
-bun --env-file=.env.research-text.local run privacy:compare-research-text \
-  --cohort temp/text-redaction/study-cohort.json \
-  --output temp/text-redaction/compare --limit 300
+bun --env-file=.env.research-text.local run privacy:redact-uploads \
+  --output temp/text-redaction/uploads
 ```
 
-Add `--model` to try another model on the same chats. On 24 December 2026, 300
-chats with 162 redacted messages gave this result:
+It needs `TEXT_REDACTION_DATABASE_URL`, `TYPESAFE_API_KEY` and a Codex login
+with a ChatGPT subscription. It exits when the queue is empty, so it can run on
+a schedule. `--jev-cap` limits the Jev spend of one run and defaults to $1.
 
-| Model      | Missed | Real leaks                    | Extra | Rewritten |
-| ---------- | ------ | ----------------------------- | ----- | --------- |
-| Haiku 5.5  | 5      | 1 username, 2 clues to a home | 1     | 0         |
-| Sonnet 5.6 | 2      | 0                             | 2     | 0         |
+A Codex usage limit, an outage or the Jev cap ends the run without counting as
+an attempt, and the next run continues. A profile with a chat that gets no valid
+answer fails after three attempts. That chat keeps no receipt, and the export
+refuses a cohort that contains one. Uploads from before this queue are not in
+it. Process those with the cohort commands below.
 
-Half the chats were picked because they held contact details, so these are not
-rates for ordinary uploads. Details that both models and the operator worker
-missed do not show up.
-
-It needs `ANTHROPIC_API_KEY` and never writes to the database. It prints counts:
-`missed` (contact details still readable), `extra` (edited where the accepted
-copy was not) and `rewritten` (other text changed too). The disagreements are
-saved in the output directory. They contain private text, so delete them after
-review.
-
-## Operator processing and export
+## Processing and export
 
 Uploads invalidate receipts in `src/server/services/research/queue.ts` in
 the same transaction as the source update. An operator runs the worker

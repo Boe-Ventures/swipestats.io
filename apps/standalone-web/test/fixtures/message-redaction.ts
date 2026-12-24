@@ -1,15 +1,16 @@
 // Run in its own process. The real queue and store SQL run against PostgreSQL;
-// only the database transport and Claude are replaced.
+// only the database transport, Jev and Codex are replaced.
 import "../setup";
 import assert from "node:assert/strict";
-import { readdir } from "node:fs/promises";
+import { mkdtemp, readdir, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
 import { mock } from "bun:test";
 import { PGlite } from "@electric-sql/pglite";
 import { eq, isNotNull, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/pglite";
 import * as schema from "@/server/db/schema";
 
-process.env.ANTHROPIC_API_KEY = "test";
 process.env.DATABASE_URL = "postgresql://test:test@localhost/test";
 const pg = await PGlite.create();
 const db = drizzle(pg, { schema, casing: "snake_case" });
@@ -48,33 +49,50 @@ type Editable = { id: string; messages: { id: string; content: string }[] }[];
 let outage = false;
 let calls = 0;
 let duringCall: () => Promise<unknown> = () => Promise.resolve();
-const ai = await import("ai");
-await mock.module("ai", () => ({
-  ...ai,
-  generateText: async ({ prompt }: { prompt: string }) => {
-    calls += 1;
-    if (outage) throw new Error("model down");
-    await duringCall();
-    const { editable } = JSON.parse(prompt.split("\n").at(-1)!) as {
-      editable: Editable;
-    };
-    const messages = editable.flatMap((chat) => chat.messages);
-    if (messages.some((message) => message.content.includes("declined")))
-      return { text: "", finishReason: "content-filter" };
-    return {
-      finishReason: "stop",
-      text: JSON.stringify({
-        messages: messages
-          .filter((message) => message.content.includes("sample_user"))
-          .map((message) => ({
-            id: message.id,
-            content: message.content.replace("sample_user", "[SOCIAL_HANDLE]"),
-          })),
-        keptIds: [],
-      }),
-    };
-  },
-}));
+// Jev flags every chat that mentions one of these words.
+globalThis.fetch = Object.assign(
+  async (_url: unknown, init?: RequestInit) =>
+    Response.json({
+      model: "jev-1.16.0",
+      answers: {
+        contains_identifiers: {
+          noul: /sample_user|unanswerable/.test(
+            JSON.stringify(
+              (JSON.parse(init?.body as string) as { state: unknown }).state,
+            ),
+          )
+            ? 0.9
+            : 0,
+        },
+      },
+      usage: { input_tokens: 100 },
+    }),
+  { preconnect: () => undefined },
+);
+const runCodex = async ({ prompt }: { prompt: string }) => {
+  calls += 1;
+  if (outage) throw new Error("Codex exited 1");
+  await duringCall();
+  const { editable } = JSON.parse(prompt.split("\n").at(-1)!) as {
+    editable: Editable;
+  };
+  const messages = editable.flatMap((chat) => chat.messages);
+  const usage = { input_tokens: 0, cached_input_tokens: 0, output_tokens: 0 };
+  if (messages.some((message) => message.content.includes("unanswerable")))
+    return { response: "", usage };
+  return {
+    usage,
+    response: JSON.stringify({
+      messages: messages
+        .filter((message) => message.content.includes("sample_user"))
+        .map((message) => ({
+          id: message.id,
+          content: message.content.replace("sample_user", "[SOCIAL_HANDLE]"),
+        })),
+      keptIds: [],
+    }),
+  };
+};
 
 for (const file of (await readdir("drizzle"))
   .filter((name) => name.endsWith(".sql"))
@@ -86,13 +104,23 @@ await pg.exec("SET session_replication_role = replica");
 const { queueUploadJob } = await import("@/server/services/upload-jobs/queue");
 const { processMessageRedactions } =
   await import("@/server/services/message-redaction/message-redaction.service");
+const { runUploadJobs } = await import("@/server/services/upload-jobs/run");
+const { JevBudget } = await import("@/lib/research/anonymization/budget");
 const { isCurrent } = await import("@/lib/research/anonymization/receipts");
 const { createTextStore } = await import("@/server/services/research/store");
 
 const store = createTextStore(process.env.DATABASE_URL);
 const jobs = schema.uploadJobTable;
 const messages = schema.messageTable;
-const run = () => processMessageRedactions({ budgetMs: 600_000 });
+const directory = await mkdtemp(path.join(tmpdir(), "message-redaction-"));
+const run = () =>
+  processMessageRedactions({
+    connectionString: process.env.DATABASE_URL!,
+    jevApiKey: "test",
+    budget: new JevBudget(0, 1),
+    directory,
+    runCodex,
+  });
 type Owner = { tinderProfileId: string } | { hingeProfileId: string };
 const chat = async (id: string, owner: Owner, texts: string[]) => {
   await db.insert(schema.matchTable).values({
@@ -169,8 +197,8 @@ await settleDown();
 await run();
 assert.equal(calls, 0);
 
-// A chat Claude declines stays out, and its neighbours are still redacted.
-await chat("t4", tinder, ["declined"]);
+// A chat without a valid answer stays out, and its neighbours are still redacted.
+await chat("t4", tinder, ["unanswerable"]);
 await chat("t5", tinder, ["sample_user again"]);
 await queue("tinder", "T");
 for (let attempt = 0; attempt < 3; attempt++) {
@@ -181,16 +209,17 @@ assert.equal((await job("T")).status, "FAILED");
 assert.deepEqual(await ready("TINDER", "T"), ["t1", "t2", "t3", "t5"]);
 assert.doesNotMatch((await job("T")).lastError!, /sample_user/);
 
-// An outage costs one call per batch and is retried later.
+// An outage or a usage limit ends the run and costs no attempt.
 outage = true;
 calls = 0;
-await chat("h2", { hingeProfileId: "H" }, ["hi"]);
+await chat("h2", { hingeProfileId: "H" }, ["hi sample_user"]);
 await chat("h3", { hingeProfileId: "H" }, ["hey"]);
 await queue("hinge", "H");
 await settleDown();
 await run();
 assert.equal(calls, 1);
 assert.equal((await job("H")).status, "PENDING");
+assert.equal((await job("H")).attempts, 0);
 outage = false;
 
 // An upload that lands mid-run takes over: the older run saves nothing more.
@@ -211,26 +240,23 @@ await run();
 assert.deepEqual(await ready("HINGE", "H"), ["h1", "h2", "h3"]);
 assert.equal((await text("h2-0")).contentSanitized, "now [SOCIAL_HANDLE]");
 
-// A long profile needs several passes. A declined chat fails in each of them,
-// and must not use up the attempts before the other chats are done.
-const long = { tinderProfileId: "L" };
-const healthy = Array.from({ length: 10 }, (_, i) => `l${10 + i}`);
-await chat("l00", long, ["declined ".repeat(4_000)]);
-for (const id of healthy) await chat(id, long, ["hello ".repeat(6_000)]);
+// A pass that ran out of time only counts as an attempt if it saved nothing.
 await queue("tinder", "L");
-const clock = Date.now;
-duringCall = async () => {
-  // The first four batches start together and use up the pass.
-  await Promise.resolve();
-  Date.now = () => clock() + 600_000;
-};
-for (let pass = 0; pass < 6; pass++) {
-  await settleDown();
-  await run();
-  Date.now = clock;
-}
-assert.deepEqual(await ready("TINDER", "L"), healthy);
+await settleDown();
+const pass = (progressed: boolean) =>
+  runUploadJobs({
+    kind: "MESSAGES",
+    budgetMs: 60_000,
+    stepMs: 0,
+    // Retries at once, even within the same millisecond.
+    quietMs: -1_000,
+    work: async () => ({ finished: false, progressed, errors: ["one chat"] }),
+  });
+for (let i = 0; i < 4; i++) assert.equal((await pass(true)).deferred, 1);
+assert.equal((await job("L")).attempts, 0);
+assert.equal((await pass(false)).failed, 1);
 assert.equal((await job("L")).status, "FAILED");
 
+await rm(directory, { recursive: true });
 await pg.close();
 console.log("message redaction ok");

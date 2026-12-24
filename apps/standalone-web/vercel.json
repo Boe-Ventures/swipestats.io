@@ -25,10 +25,6 @@
     {
       "path": "/api/cron/photo-review",
       "schedule": "*/5 * * * *"
-    },
-    {
-      "path": "/api/cron/message-redaction",
-      "schedule": "*/10 * * * *"
     }
   ]
 }

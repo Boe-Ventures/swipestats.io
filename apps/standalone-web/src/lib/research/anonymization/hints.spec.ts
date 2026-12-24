@@ -4,8 +4,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import type { Conversation } from "./conversation";
 import { profileHints } from "./hints";
-import { createMessageRedactor } from "./codex-redactor";
-import { messageWindows } from "./messages";
+import { createMessageRedactor, messageWindows } from "./messages";
 import {
   makeReceipt,
   prepareProfile,

@@ -1,24 +1,22 @@
 /**
  * Redacts contact details from chats after an upload, for research use.
  *
- * Uploads queue the profile and /api/cron/message-redaction runs this. The
- * redacted text is stored next to the original, which only the owner sees.
- * A chat that fails or that Claude declines gets no receipt, and the research
- * export refuses every chat without one.
+ * Uploads queue the profile, and `privacy:redact-uploads` works the queue off
+ * on an operator's Mac: Jev screens every chat and Codex redacts the flagged
+ * ones. The redacted text is stored next to the original, which only the owner
+ * sees. The research export refuses every chat without a receipt.
  */
-import { env } from "@/env";
-import { UnusableAnswerError } from "@/lib/research/anonymization/messages";
-import { UPLOAD_PIPELINE_DIGEST } from "@/lib/research/anonymization/policy";
+import type { JevBudget } from "@/lib/research/anonymization/budget";
 import {
-  makeReceipt,
-  prepareProfile,
-} from "@/lib/research/anonymization/receipts";
+  createMessageRedactor,
+  UnusableAnswerError,
+} from "@/lib/research/anonymization/messages";
 import {
-  batchesOf,
-  redactRows,
-  withUsernameHints,
-  type Row,
-} from "@/lib/research/anonymization/upload";
+  JevContextLimitError,
+  screenWithBudget,
+} from "@/lib/research/anonymization/models/jev";
+import { reviewPage } from "@/lib/research/anonymization/pipeline";
+import { prepareProfile } from "@/lib/research/anonymization/receipts";
 import { createTextStore } from "@/server/services/research/store";
 import {
   errorText,
@@ -27,97 +25,103 @@ import {
   type UploadJob,
 } from "@/server/services/upload-jobs/run";
 
-const PARALLEL_BATCHES = 4;
+/** Small enough to save often, large enough to fill a Codex call. */
+const PAGE_CHATS = 128;
 
 type Store = Pick<ReturnType<typeof createTextStore>, "profile" | "saveBatch">;
+type Row = ReturnType<typeof prepareProfile>["rows"][number];
+type Options = {
+  connectionString: string;
+  jevApiKey: string;
+  budget: JevBudget;
+  /** Private directory for Codex attempts. */
+  directory: string;
+  runCodex?: Parameters<typeof createMessageRedactor>[1];
+};
 
-async function redactProfile(store: Store, job: UploadJob, lastStart: number) {
+async function redactProfile(
+  store: Store,
+  options: Options,
+  job: UploadJob,
+  lastStart: number,
+) {
   const member = job.tinderProfileId
     ? { provider: "TINDER" as const, sourceId: job.tinderProfileId }
     : { provider: "HINGE" as const, sourceId: job.hingeProfileId! };
-  const { hints: shared, rows } = prepareProfile(await store.profile(member));
-  const hints = withUsernameHints(
-    rows.map((row) => row.input),
-    shared,
+  const { hints, rows } = prepareProfile(await store.profile(member));
+  const { redactBatch } = createMessageRedactor(
+    options.directory,
+    options.runCodex,
+    hints,
   );
   const errors: string[] = [];
   let finished = true;
   let progressed = false;
-  const save = async (batch: Row[]) => {
-    const { redacted, kept, windowCount } = batch[0]!.input.messages.length
-      ? await redactRows(batch, hints)
-      : {
-          redacted: batch.map((r) => r.input),
-          kept: undefined,
-          windowCount: 1,
-        };
-    // A newer upload has its own run, which this older text must not undo.
-    // That run waits out the quiet period, so it cannot start before this save.
-    if (!(await stillClaimed(job))) {
-      finished = false;
-      return;
-    }
-    await store.saveBatch(
-      member,
-      batch.map((row, i) => ({
-        sanitized: redacted[i]!,
-        receipt: makeReceipt(
-          row.source,
-          redacted[i]!,
-          null,
-          windowCount,
-          kept,
-          UPLOAD_PIPELINE_DIGEST,
-        ),
-      })),
-    );
-    progressed = true;
-  };
-  // Halving a batch finds the chat at fault, so it cannot hold back others.
-  // An outage or a database error would only repeat, so the job retries those.
-  const process = async (batch: Row[]): Promise<void> => {
-    if (Date.now() > lastStart || !finished) {
+  let paused = false;
+  const process = async (page: Row[]): Promise<void> => {
+    if (paused || !finished) return;
+    if (Date.now() > lastStart) {
       finished = false;
       return;
     }
     try {
-      await save(batch);
-    } catch (error) {
-      if (batch.length === 1 || !(error instanceof UnusableAnswerError)) {
-        errors.push(errorText(error));
+      const { writes } = await reviewPage(page, hints, {
+        screen: async (chat, reviewHints) => {
+          try {
+            return await screenWithBudget(
+              chat,
+              options.budget,
+              options.jevApiKey,
+              { hints: reviewHints },
+            );
+          } catch (error) {
+            if (error instanceof JevContextLimitError) return null;
+            throw error;
+          }
+        },
+        redactBatch,
+      });
+      // A newer upload has its own run, which this older text must not undo.
+      // That run waits out the quiet period, so it cannot start before this
+      // save.
+      if (!(await stillClaimed(job))) {
+        finished = false;
         return;
       }
-      const middle = Math.ceil(batch.length / 2);
-      await process(batch.slice(0, middle));
-      await process(batch.slice(middle));
+      await store.saveBatch(member, writes);
+      progressed = true;
+    } catch (error) {
+      if (!(error instanceof UnusableAnswerError)) {
+        paused = true;
+        errors.push(errorText(error));
+      } else if (page.length === 1) {
+        errors.push(error.message);
+      } else {
+        // Halving finds the chat at fault, so it cannot hold back the others.
+        const middle = Math.ceil(page.length / 2);
+        await process(page.slice(0, middle));
+        await process(page.slice(middle));
+      }
     }
   };
   const pending = rows.filter((row) => !row.ready);
-  const empty = pending.filter((row) => row.input.messages.length === 0);
-  if (empty.length > 0) await process(empty);
-  const batches = batchesOf(
-    pending.filter((row) => row.input.messages.length > 0),
-    hints,
-  );
-  for (let i = 0; i < batches.length; i += PARALLEL_BATCHES) {
-    await Promise.all(batches.slice(i, i + PARALLEL_BATCHES).map(process));
-  }
-  return { finished, progressed, errors };
+  for (let i = 0; i < pending.length; i += PAGE_CHATS)
+    await process(pending.slice(i, i + PAGE_CHATS));
+  return { finished, progressed, paused, errors };
 }
 
-/** Cron entry point. */
-export async function processMessageRedactions(input: { budgetMs: number }) {
-  if (!env.ANTHROPIC_API_KEY)
-    return { done: 0, deferred: 0, retrying: 0, failed: 0 };
-  const store = createTextStore(env.DATABASE_URL);
+/** Works through the queue once. A long profile is deferred to the next call. */
+export async function processMessageRedactions(options: Options) {
+  const store = createTextStore(options.connectionString);
   try {
     return await runUploadJobs({
       kind: "MESSAGES",
-      budgetMs: input.budgetMs,
-      stepMs: 200_000,
+      // Ends well before the claim goes stale and another run could take over.
+      budgetMs: 10 * 60_000,
+      stepMs: 4 * 60_000,
       // One pass covers uploads that follow each other closely.
       quietMs: 5 * 60_000,
-      work: (job, lastStart) => redactProfile(store, job, lastStart),
+      work: (job, lastStart) => redactProfile(store, options, job, lastStart),
     });
   } finally {
     await store.close();
