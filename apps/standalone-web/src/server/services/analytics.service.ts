@@ -31,6 +31,7 @@ import { isAdConversionEvent } from "@/lib/analytics/adConversions";
 import { parseAdvertisingAttributionCookie } from "@/lib/analytics/advertisingAttribution";
 import { attributionToMetadata } from "@/lib/analytics/checkoutAttribution";
 import {
+  ALL_OFF,
   CONSENT_VERSION,
   parseConsentCookie,
   type ConsentRecord,
@@ -43,8 +44,7 @@ import { headers } from "next/headers";
 
 /**
  * Read the user's durable analytics consent (mirror of their localStorage
- * decision). Returns null if undecided, unknown, or the column isn't migrated
- * yet - all treated as "no analytics consent on record".
+ * decision). Returns null if undecided; a failed read counts as declined.
  */
 async function loadConsent(userId: string): Promise<ConsentRecord | null> {
   try {
@@ -54,7 +54,12 @@ async function loadConsent(userId: string): Promise<ConsentRecord | null> {
     });
     return user?.analyticsConsent ?? null;
   } catch {
-    return null;
+    // Unknown is not undecided: a withdrawal we cannot read must still count.
+    return {
+      preferences: ALL_OFF,
+      version: CONSENT_VERSION,
+      decidedAt: new Date().toISOString(),
+    };
   }
 }
 
@@ -67,6 +72,11 @@ async function loadHeaders(): Promise<Headers | undefined> {
   }
 }
 
+/** Global Privacy Control: the browser asks not to be tracked for ads. */
+function hasGpc(requestHeaders: Headers | undefined): boolean {
+  return requestHeaders?.get("sec-gpc") === "1";
+}
+
 /**
  * Advertising needs a decision made under the current consent text. The account
  * decision wins over this browser's cookie, and Global Privacy Control wins
@@ -76,7 +86,7 @@ function advertisingDecision(
   durable: ConsentRecord | null,
   requestHeaders: Headers | undefined,
 ): boolean | undefined {
-  if (requestHeaders?.get("sec-gpc") === "1") return false;
+  if (hasGpc(requestHeaders)) return false;
   const consent =
     durable?.version === CONSENT_VERSION
       ? durable
@@ -97,7 +107,10 @@ export async function checkoutAttributionMetadata(
     advertising: advertisingDecision(durable, requestHeaders)
       ? parseAdvertisingAttributionCookie(cookie)
       : null,
-    acquisition: analytics ? readAcquisitionCookie(cookie) : null,
+    acquisition:
+      analytics && !hasGpc(requestHeaders)
+        ? readAcquisitionCookie(cookie)
+        : null,
   });
 }
 
@@ -255,9 +268,10 @@ export function trackServerEvent<T extends ServerAnalyticsEventName>(
               ? ipAddress({ headers: requestHeaders })
               : undefined))
           : undefined;
-      const acquisition = analyticsAllowed
-        ? (meta?.acquisition ?? readAcquisitionCookie(cookie))
-        : null;
+      const acquisition =
+        analyticsAllowed && !hasGpc(requestHeaders)
+          ? (meta?.acquisition ?? readAcquisitionCookie(cookie))
+          : null;
       const analyticsMeta: AnalyticsMetadata = {
         ...meta,
         ip,
