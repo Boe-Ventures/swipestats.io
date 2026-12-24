@@ -64,6 +64,7 @@ import {
   lockTinderProfileUploadInTx,
   lockTinderProviderMutationsInTx,
 } from "./upload-lock";
+import { queuePhotoReview } from "@/server/services/photo-review/queue";
 import { queueTextRedactionInTx } from "../research/queue";
 import {
   lockTransientUploadForMutationInTx,
@@ -866,6 +867,8 @@ export async function absorbProfileIntoNew(data: {
       );
     }
 
+    await queuePhotoReview(tx, "tinder", data.newTinderId);
+
     // 10. Recompute profile meta with all combined data
     const metaStart = Date.now();
     await recomputeProfileMetaInTx(tx, data.newTinderId);
@@ -1091,6 +1094,7 @@ export async function additiveUpdateProfile(data: {
     if (newPhotosInput.length > 0) {
       await tx.insert(mediaTable).values(newPhotosInput);
     }
+    await queuePhotoReview(tx, "tinder", data.tinderId);
 
     // 2. Upsert usage records (newer export always has most complete data)
     const usageStart = Date.now();

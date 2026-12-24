@@ -1,11 +1,15 @@
-import { eq, sql } from "drizzle-orm";
+import { and, eq, inArray, isNull, or, sql } from "drizzle-orm";
 import { z } from "zod";
 
 import { generateStructured } from "@/lib/ai/generate-structured";
 import { AI_MODELS } from "@/lib/ai/models";
 import { db, withTransaction } from "@/server/db";
 import { mediaTable } from "@/server/db/schema";
-import { deleteBlob, uploadBlob } from "@/server/services/blob.service";
+import {
+  deleteBlob,
+  isTrustedVercelBlobUrl,
+  uploadBlob,
+} from "@/server/services/blob.service";
 import { anonymizeImageBuffer } from "@/server/services/image-anonymization.service";
 
 import { SWIPE_RANK_METRIC_VERSION } from "./constants";
@@ -63,7 +67,7 @@ export function isCompletedSwipeRankPrivacyHold(input: {
   return input.needsReviewImageCount > 0 && input.pendingImageCount === 0;
 }
 
-interface SourceMediaRow extends Record<string, unknown> {
+export interface SourceMediaRow extends Record<string, unknown> {
   id: string;
   url: string;
 }
@@ -95,6 +99,8 @@ export interface PreparedSwipeRankImage {
   mediaId: string;
   buffer: Buffer;
   faceCount: number;
+  /** The file this copy was made from. A newer one makes the review stale. */
+  sourceUrl?: string;
 }
 
 export interface SwipeRankImageAnonymizationResult {
@@ -258,12 +264,35 @@ export async function listUnfinishedSwipeRankSourceMedia(
   return result.rows;
 }
 
+const PHOTO_HOSTS = ["cdn.hinge.co", "hinge-res.cloudinary.com"];
+const PHOTO_HOST_SUFFIXES = [
+  ".gotinder.com",
+  ".hingecdn.com",
+  ".hingenexus.com",
+];
+
+/**
+ * Photo links come from the uploaded file, so anyone can write one. The server
+ * fetches only the dating apps' photo hosts and our own Blob storage.
+ */
+export function isFetchablePhotoUrl(value: string) {
+  if (isTrustedVercelBlobUrl(value)) return true;
+  if (!URL.canParse(value)) return false;
+  const url = new URL(value);
+  return (
+    url.protocol === "https:" &&
+    url.port === "" &&
+    url.username === "" &&
+    url.password === "" &&
+    (PHOTO_HOSTS.includes(url.hostname) ||
+      PHOTO_HOST_SUFFIXES.some((suffix) => url.hostname.endsWith(suffix)))
+  );
+}
+
 async function downloadImage(url: string) {
-  const parsed = new URL(url);
-  if (parsed.protocol !== "https:" && parsed.protocol !== "http:") {
-    throw new Error(`Unsupported media URL protocol: ${parsed.protocol}`);
-  }
-  const response = await fetch(parsed, {
+  // A redirect could leave the allowed hosts, so it counts as a failure.
+  const response = await fetch(url, {
+    redirect: "manual",
     signal: AbortSignal.timeout(DOWNLOAD_TIMEOUT_MS),
   });
   if (!response.ok) {
@@ -280,24 +309,41 @@ async function downloadImage(url: string) {
   return buffer;
 }
 
+/** Blurs one photo, or records that its source is gone and returns null. */
+export async function prepareSourceImage(
+  row: SourceMediaRow,
+): Promise<PreparedSwipeRankImage | null> {
+  if (!isFetchablePhotoUrl(row.url)) {
+    await saveSourceUnavailable(row, "The photo link has an unknown host.");
+    return null;
+  }
+  let source: Buffer;
+  try {
+    source = await downloadImage(row.url);
+  } catch (error) {
+    const reason = error instanceof Error ? error.message : "";
+    if (!isUnavailableSourceReason(reason)) throw error;
+    await saveSourceUnavailable(row, reason);
+    return null;
+  }
+  const anonymized = await anonymizeImageBuffer(source);
+  return {
+    mediaId: row.id,
+    buffer: anonymized.buffer,
+    faceCount: anonymized.faces.length,
+    sourceUrl: row.url,
+  };
+}
+
 async function prepareImages(rows: SourceMediaRow[]) {
   const prepared: PreparedSwipeRankImage[] = [];
   for (const [index, row] of rows.entries()) {
     try {
-      const source = await downloadImage(row.url);
-      const anonymized = await anonymizeImageBuffer(source);
-      prepared.push({
-        mediaId: row.id,
-        buffer: anonymized.buffer,
-        faceCount: anonymized.faces.length,
-      });
+      const image = await prepareSourceImage(row);
+      if (image) prepared.push(image);
     } catch (error) {
       const reason =
         error instanceof Error ? error.message : "Unknown preparation error.";
-      if (isUnavailableSourceReason(reason)) {
-        await saveSourceUnavailable(row.id, reason);
-        continue;
-      }
       throw new SourceImagePreparationError(
         `Could not prepare source image ${index + 1} (${row.id}).`,
         row.id,
@@ -309,7 +355,7 @@ async function prepareImages(rows: SourceMediaRow[]) {
   return prepared;
 }
 
-async function saveSourceUnavailable(mediaId: string, reason: string) {
+async function saveSourceUnavailable(row: SourceMediaRow, reason: string) {
   await db
     .update(mediaTable)
     .set({
@@ -317,7 +363,20 @@ async function saveSourceUnavailable(mediaId: string, reason: string) {
       swipeRankImageReviewNote: reason.slice(0, 1_000),
       swipeRankAnonymizedAt: new Date(),
     })
-    .where(eq(mediaTable.id, mediaId));
+    .where(
+      and(
+        eq(mediaTable.id, row.id),
+        isNull(mediaTable.swipeRankImageReviewStatus),
+        // A blurred copy saved since the photo was picked is a new source.
+        or(
+          eq(mediaTable.swipeRankAnonymizedUrl, row.url),
+          and(
+            isNull(mediaTable.swipeRankAnonymizedUrl),
+            eq(mediaTable.url, row.url),
+          ),
+        ),
+      ),
+    );
 }
 
 export function imageAuditChunks<T>(items: T[], size = AUDIT_CHUNK_SIZE) {
@@ -447,21 +506,23 @@ export function approvedImageIndexes(audit: ImagePrivacyAudit) {
 }
 
 async function saveReviewedImages(
-  profileId: string,
+  directory: string,
   images: PreparedSwipeRankImage[],
   audit: ImagePrivacyAudit,
 ) {
   const uploadedUrls = new Map<number, string>();
+  const unusedUrls: string[] = [];
+  let savedCount = 0;
   const approvedIndexes = approvedImageIndexes(audit);
   try {
     for (const [index, image] of images.entries()) {
       if (!approvedIndexes.has(index)) continue;
       const result = await uploadBlob(
-        `swipe-rank/anonymized/${profileId}/${image.mediaId}.jpg`,
+        `${directory}/${image.mediaId}.jpg`,
         image.buffer,
         {
           access: "public",
-          addRandomSuffix: false,
+          addRandomSuffix: true,
           contentType: "image/jpeg",
         },
       );
@@ -469,8 +530,38 @@ async function saveReviewedImages(
     }
     const completedAt = new Date();
     await withTransaction(async (tx) => {
+      const rows = await tx
+        .select({
+          id: mediaTable.id,
+          url: mediaTable.url,
+          copyUrl: mediaTable.swipeRankAnonymizedUrl,
+          status: mediaTable.swipeRankImageReviewStatus,
+        })
+        .from(mediaTable)
+        .where(
+          inArray(
+            mediaTable.id,
+            images.map((image) => image.mediaId),
+          ),
+        )
+        .orderBy(mediaTable.id)
+        .for("update");
+      const current = new Map(rows.map((row) => [row.id, row]));
       for (const [index, image] of images.entries()) {
         const anonymizedUrl = uploadedUrls.get(index);
+        const row = current.get(image.mediaId);
+        // The photo was removed, reviewed elsewhere or got a newer copy.
+        if (
+          !row ||
+          row.status !== null ||
+          (image.sourceUrl && image.sourceUrl !== (row.copyUrl ?? row.url))
+        ) {
+          if (anonymizedUrl) unusedUrls.push(anonymizedUrl);
+          continue;
+        }
+        if (row.copyUrl && row.copyUrl !== row.url) {
+          unusedUrls.push(row.copyUrl);
+        }
         const approved = anonymizedUrl !== undefined;
         const imageAudit = audit.images[index];
         if (!imageAudit) {
@@ -499,6 +590,7 @@ async function saveReviewedImages(
             swipeRankImageReviewNote: note,
           })
           .where(eq(mediaTable.id, image.mediaId));
+        if (approved) savedCount += 1;
       }
     });
   } catch (error) {
@@ -507,7 +599,9 @@ async function saveReviewedImages(
     );
     throw error;
   }
-  return uploadedUrls.size;
+  // No row points at these any more, so nothing else would delete them.
+  await Promise.allSettled(unusedUrls.map((url) => deleteBlob(url)));
+  return savedCount;
 }
 
 export async function anonymizeSwipeRankProfileImages(input: {
@@ -536,19 +630,9 @@ export async function reviewAndSavePreparedSwipeRankImages(input: {
     throw new Error(`Profile ${input.profileId} has no prepared images.`);
   }
   const { images } = input;
-  const audit = await auditImages(images);
-  if (
-    audit.images.length !== images.length ||
-    audit.images.some((image, index) => image.imageNumber !== index + 1)
-  ) {
-    throw new Error(
-      `Sonnet returned image numbers [${audit.images.map((image) => image.imageNumber).join(", ")}]; expected 1 through ${images.length}.`,
-    );
-  }
-  const savedImageCount = await saveReviewedImages(
-    input.profileId,
+  const { audit, savedImageCount } = await reviewAndSaveImages(
     images,
-    audit,
+    `swipe-rank/anonymized/${input.profileId}`,
   );
   const approved = savedImageCount === images.length;
   return {
@@ -558,6 +642,26 @@ export async function reviewAndSavePreparedSwipeRankImages(input: {
     sourceImageCount: images.length,
     savedImageCount,
     summary: audit.summary,
+  };
+}
+
+/** Reviews blurred photos and stores the approved ones under `directory`. */
+export async function reviewAndSaveImages(
+  images: PreparedSwipeRankImage[],
+  directory: string,
+) {
+  const audit = await auditImages(images);
+  if (
+    audit.images.length !== images.length ||
+    audit.images.some((image, index) => image.imageNumber !== index + 1)
+  ) {
+    throw new Error(
+      `Sonnet returned image numbers [${audit.images.map((image) => image.imageNumber).join(", ")}]; expected 1 through ${images.length}.`,
+    );
+  }
+  return {
+    audit,
+    savedImageCount: await saveReviewedImages(directory, images, audit),
   };
 }
 

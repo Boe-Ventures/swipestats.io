@@ -21,6 +21,10 @@
     {
       "path": "/api/cron/real-conversations",
       "schedule": "45 * * * *"
+    },
+    {
+      "path": "/api/cron/photo-review",
+      "schedule": "*/5 * * * *"
     }
   ]
 }

@@ -1,3 +1,4 @@
+import { queuePhotoReview } from "@/server/services/photo-review/queue";
 import { syncHingeSubscriptionEvents } from "./hinge-subscription-events";
 import {
   fillUserIdentity,
@@ -244,6 +245,7 @@ export async function createHingeProfile(data: {
       console.log(
         `   ✓ ${mediaInput.length} photos inserted (${Date.now() - mediaInsertStart}ms)`,
       );
+      await queuePhotoReview(tx, "hinge", data.hingeId);
     } else {
       console.log(`   ✓ No photos to insert (user may not have consented)`);
     }
@@ -607,6 +609,7 @@ export async function updateHingeProfile(data: {
       console.log(
         `   ✓ ${mediaInput.length} photos inserted (${Date.now() - mediaInsertStart}ms)`,
       );
+      await queuePhotoReview(tx, "hinge", data.hingeId);
     } else {
       console.log(`   ✓ No photos to insert (user may not have consented)`);
     }

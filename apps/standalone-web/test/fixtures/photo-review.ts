@@ -1,0 +1,230 @@
+// Run in its own process. Real queue SQL against PostgreSQL; only the
+// network, Blob storage, face model and Claude are replaced.
+import "../setup";
+import assert from "node:assert/strict";
+import { readdir } from "node:fs/promises";
+import { mock } from "bun:test";
+import { PGlite } from "@electric-sql/pglite";
+import { eq, isNotNull, sql } from "drizzle-orm";
+import { drizzle } from "drizzle-orm/pglite";
+import sharp from "sharp";
+import * as schema from "@/server/db/schema";
+
+process.env.ANTHROPIC_API_KEY = "test";
+const pg = await PGlite.create();
+const db = drizzle(pg, { schema, casing: "snake_case" });
+await mock.module("@/server/db", () => ({
+  db,
+  withTransaction: db.transaction.bind(db),
+}));
+const deleted: string[] = [];
+let uploads = 0;
+const blob = await import("@/server/services/blob.service");
+await mock.module("@/server/services/blob.service", () => ({
+  ...blob,
+  uploadBlob: (path: string) =>
+    Promise.resolve({
+      url: `https://x.public.blob.vercel-storage.com/${path}?${++uploads}`,
+    }),
+  deleteBlob: (url: string) => {
+    deleted.push(url);
+    return Promise.resolve();
+  },
+}));
+await mock.module("@/server/services/image-anonymization.service", () => ({
+  anonymizeImageBuffer: (buffer: Buffer) =>
+    Promise.resolve({ buffer, faces: [] }),
+}));
+let unsafe = false;
+let modelDown = false;
+let duringReview: () => Promise<unknown> = () => Promise.resolve();
+await mock.module("@/lib/ai/generate-structured", () => ({
+  generateStructured: async (input: {
+    messages: { content: { type: string; text?: string }[] }[];
+  }) => {
+    if (modelDown) throw new Error("model down");
+    await duringReview();
+    const numbers = input.messages[0]!.content.flatMap((part) => {
+      const number = /^Image (\d+):$/.exec(part.text ?? "")?.[1];
+      return number ? [Number(number)] : [];
+    });
+    return {
+      verdict: unsafe ? "NEEDS_REVIEW" : "PASS",
+      summary: "ok",
+      images: numbers.map((imageNumber) => ({
+        imageNumber,
+        safe: !unsafe,
+        issues: [],
+        note: "",
+      })),
+    };
+  },
+}));
+const jpeg = await sharp({
+  create: { width: 8, height: 8, channels: 3, background: "red" },
+})
+  .jpeg()
+  .toBuffer();
+const fetched: string[] = [];
+let status = 200;
+globalThis.fetch = Object.assign(
+  (url: string | URL | Request) => {
+    fetched.push(url instanceof Request ? url.url : url.toString());
+    return Promise.resolve(new Response(new Uint8Array(jpeg), { status }));
+  },
+  { preconnect: () => undefined },
+);
+
+for (const file of (await readdir("drizzle"))
+  .filter((name) => name.endsWith(".sql"))
+  .sort((a, b) => a.localeCompare(b)))
+  await pg.exec(await Bun.file(`drizzle/${file}`).text());
+// Only this feature's columns matter, so skip the parents' required fields.
+await pg.exec("SET session_replication_role = replica");
+
+const { queuePhotoReview } =
+  await import("@/server/services/photo-review/queue");
+const { processPhotoReviews } =
+  await import("@/server/services/photo-review/photo-review.service");
+const { isFetchablePhotoUrl } =
+  await import("@/server/services/swipe-rank/image-anonymization.service");
+
+const media = schema.mediaTable;
+const jobs = schema.photoReviewTable;
+const run = () => processPhotoReviews({ budgetMs: 600_000 });
+const add = (
+  id: string,
+  owner: { tinderProfileId: string } | { hingeProfileId: string },
+  values: Partial<typeof media.$inferInsert> = {},
+) =>
+  db.insert(media).values({
+    id,
+    type: "photo",
+    url: `https://images-ssl.gotinder.com/${id}.jpg`,
+    ...owner,
+    ...values,
+  });
+const photo = async (id: string) =>
+  (await db.select().from(media).where(eq(media.id, id)))[0]!;
+const queue = (provider: "tinder" | "hinge", id: string) =>
+  queuePhotoReview(
+    // PGlite runs the same queries as Neon; only the driver type differs.
+    db as unknown as Parameters<typeof queuePhotoReview>[0],
+    provider,
+    id,
+  );
+const settleDown = () =>
+  db
+    .update(jobs)
+    .set({ queuedAt: sql`now() - interval '1 hour'` })
+    .where(isNotNull(jobs.id));
+const job = async (id: string) =>
+  (await db.select().from(jobs)).find(
+    (row) => row.tinderProfileId === id || row.hingeProfileId === id,
+  )!;
+
+// The server must not fetch an address that an uploaded file made up.
+for (const url of [
+  "http://images-ssl.gotinder.com/a.jpg",
+  "https://169.254.169.254/latest",
+  "https://gotinder.com.evil.test/a.jpg",
+  "https://images-ssl.gotinder.com@evil.test/a.jpg",
+  "https://images-ssl.gotinder.com:8443/a.jpg",
+])
+  assert.equal(isFetchablePhotoUrl(url), false, url);
+assert.equal(isFetchablePhotoUrl("https://media.hingenexus.com/a.jpg"), true);
+
+// Both providers, more photos than one step, and a stale browser copy.
+for (let i = 0; i < 10; i++) await add(`t${i}`, { tinderProfileId: "T" });
+await db
+  .update(media)
+  .set({ swipeRankAnonymizedUrl: "https://x.blob.vercel-storage.com/b.jpg" })
+  .where(eq(media.id, "t0"));
+await add("evil", { tinderProfileId: "T" }, { url: "https://evil.test/x" });
+await add("h0", { hingeProfileId: "H" });
+await queue("tinder", "T");
+await queue("hinge", "H");
+assert.equal((await run()).done, 0, "waits for the browser's copies");
+await settleDown();
+assert.equal((await run()).done, 2);
+assert.equal((await photo("t9")).swipeRankImageReviewStatus, "APPROVED");
+assert.equal((await photo("h0")).swipeRankImageReviewStatus, "APPROVED");
+assert.equal(
+  (await photo("evil")).swipeRankImageReviewStatus,
+  "SOURCE_UNAVAILABLE",
+);
+assert.ok(!fetched.some((url) => url.includes("evil")));
+assert.ok(fetched.includes("https://x.blob.vercel-storage.com/b.jpg"));
+assert.deepEqual(deleted, ["https://x.blob.vercel-storage.com/b.jpg"]);
+// Public file names must not carry the provider's profile ID.
+assert.match(
+  (await photo("h0")).swipeRankAnonymizedUrl!,
+  /\/photos\/reviewed\/h0\.jpg/,
+);
+
+// A photo that fails the check has no public copy.
+unsafe = true;
+await add("bad", { tinderProfileId: "T" });
+await queue("tinder", "T");
+await settleDown();
+await run();
+assert.equal((await photo("bad")).swipeRankImageReviewStatus, "NEEDS_REVIEW");
+assert.equal((await photo("bad")).swipeRankAnonymizedUrl, null);
+unsafe = false;
+
+// A newer copy that lands mid-review wins, and its profile is queued again.
+await add("race", { tinderProfileId: "T" });
+await queue("tinder", "T");
+await settleDown();
+duringReview = async () => {
+  await db
+    .update(media)
+    .set({ swipeRankAnonymizedUrl: "https://x.blob.vercel-storage.com/n.jpg" })
+    .where(eq(media.id, "race"));
+  await queue("tinder", "T");
+};
+await run();
+duringReview = () => Promise.resolve();
+assert.equal((await photo("race")).swipeRankImageReviewStatus, null);
+assert.equal((await job("T")).status, "PENDING");
+await settleDown();
+await run();
+assert.equal((await photo("race")).swipeRankImageReviewStatus, "APPROVED");
+
+// Three failed attempts stop the retries; the photo stays private.
+modelDown = true;
+await add("stuck", { hingeProfileId: "H" });
+await queue("hinge", "H");
+for (let attempt = 0; attempt < 3; attempt++) {
+  await settleDown();
+  await run();
+}
+assert.equal((await job("H")).status, "FAILED");
+assert.equal((await photo("stuck")).swipeRankImageReviewStatus, null);
+
+// A job whose function died is taken over once its claim is old.
+modelDown = false;
+await db
+  .update(jobs)
+  .set({
+    status: "RUNNING",
+    attempts: 1,
+    claimedAt: sql`now() - interval '1 hour'`,
+  })
+  .where(isNotNull(jobs.id));
+await run();
+assert.equal((await job("H")).status, "DONE");
+
+// An expired provider link is final, not an error.
+status = 403;
+await add("gone", { hingeProfileId: "H" });
+await queue("hinge", "H");
+await settleDown();
+await run();
+assert.equal(
+  (await photo("gone")).swipeRankImageReviewStatus,
+  "SOURCE_UNAVAILABLE",
+);
+
+await pg.close();
+console.log("photo review ok");

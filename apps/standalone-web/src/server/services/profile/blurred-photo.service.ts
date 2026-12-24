@@ -6,19 +6,20 @@
  * `swipeRankImageReviewStatus` stays null, so `profile.getMedia` and the
  * SwipeRank board show it only after review approves it. For Tinder the
  * review uses this copy as its source instead of the provider URL, which
- * expires. Hinge has no review yet, so its copies stay private for now.
+ * expires. Each save queues that review (`photo-review.service`).
  */
 
 import { and, eq, inArray, type SQL } from "drizzle-orm";
 import sharp from "sharp";
 
-import { db, type TransactionClient } from "@/server/db";
+import { db, withTransaction, type TransactionClient } from "@/server/db";
 import {
   hingeProfileTable,
   mediaTable,
   tinderProfileTable,
 } from "@/server/db/schema";
 import { DomainError } from "@/server/domains/error";
+import { queuePhotoReview } from "@/server/services/photo-review/queue";
 import {
   deleteBlob,
   isTrustedVercelBlobUrl,
@@ -139,22 +140,25 @@ export async function saveBrowserBlurredPhoto(input: {
     buffer,
     { access: "public", addRandomSuffix: true, contentType: "image/jpeg" },
   );
-  await db
-    .update(mediaTable)
-    .set({
-      swipeRankAnonymizedUrl: blob.url,
-      swipeRankAnonymizedAt: new Date(),
-      swipeRankAnonymizationModel: BROWSER_BLUR_MODEL,
-      swipeRankAnonymizedFaceCount: Math.max(0, Math.round(input.faceCount)),
-      swipeRankImageReviewStatus: null,
-      swipeRankImageReviewNote: null,
-    })
-    .where(
-      inArray(
-        mediaTable.id,
-        pending.map((row) => row.id),
-      ),
-    );
+  await withTransaction(async (tx) => {
+    await tx
+      .update(mediaTable)
+      .set({
+        swipeRankAnonymizedUrl: blob.url,
+        swipeRankAnonymizedAt: new Date(),
+        swipeRankAnonymizationModel: BROWSER_BLUR_MODEL,
+        swipeRankAnonymizedFaceCount: Math.max(0, Math.round(input.faceCount)),
+        swipeRankImageReviewStatus: null,
+        swipeRankImageReviewNote: null,
+      })
+      .where(
+        inArray(
+          mediaTable.id,
+          pending.map((row) => row.id),
+        ),
+      );
+    await queuePhotoReview(tx, input.provider, input.profileId);
+  });
   await deleteBlurredCopies(
     pending.flatMap((row) =>
       row.swipeRankAnonymizedUrl ? [row.swipeRankAnonymizedUrl] : [],
@@ -173,12 +177,16 @@ export async function deleteMediaRowsInTx(
   where: SQL,
   orphans: string[],
 ): Promise<number> {
-  const removed = await tx
-    .delete(mediaTable)
-    .where(where)
-    .returning({ blurredUrl: mediaTable.swipeRankAnonymizedUrl });
+  const removed = await tx.delete(mediaTable).where(where).returning({
+    url: mediaTable.url,
+    blurredUrl: mediaTable.swipeRankAnonymizedUrl,
+  });
   for (const row of removed) {
     if (row.blurredUrl) orphans.push(row.blurredUrl);
+    // Review stores its own copy, so the uploaded file is a second one.
+    if (isBlurredOnlyUrl(row.url) && row.url !== row.blurredUrl) {
+      orphans.push(row.url);
+    }
   }
   return removed.length;
 }

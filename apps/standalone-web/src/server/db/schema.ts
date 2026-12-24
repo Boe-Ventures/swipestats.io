@@ -262,6 +262,13 @@ export const swipeRankImageReviewStatusEnum = pgEnum(
   ["APPROVED", "NEEDS_REVIEW", "SOURCE_UNAVAILABLE"],
 );
 
+export const photoReviewStatusEnum = pgEnum("photo_review_status", [
+  "PENDING",
+  "RUNNING",
+  "DONE",
+  "FAILED",
+]);
+
 export const catalogVerificationStatusEnum = pgEnum(
   "catalog_verification_status",
   ["UNVERIFIED", "VERIFIED"],
@@ -1080,6 +1087,38 @@ export const mediaTable = pgTable(
 
 export type Media = typeof mediaTable.$inferSelect;
 export type MediaInsert = typeof mediaTable.$inferInsert;
+
+/**
+ * One row per uploaded profile whose photos need blurred copies and a privacy
+ * review. Uploads queue it, and /api/cron/photo-review works it off.
+ */
+export const photoReviewTable = pgTable(
+  "photo_review",
+  (t) => ({
+    id: t.text().primaryKey(),
+    tinderProfileId: t
+      .text()
+      .unique()
+      .references(() => tinderProfileTable.tinderId, { onDelete: "cascade" }),
+    hingeProfileId: t
+      .text()
+      .unique()
+      .references(() => hingeProfileTable.hingeId, { onDelete: "cascade" }),
+    status: photoReviewStatusEnum().notNull().default("PENDING"),
+    attempts: t.integer().notNull().default(0),
+    /** Last upload activity. Review waits until this has been quiet a while. */
+    queuedAt: t.timestamp().notNull(),
+    claimedAt: t.timestamp(),
+    lastError: t.text(),
+  }),
+  (table) => [
+    index("photo_review_status_idx").on(table.status, table.queuedAt),
+    check(
+      "photo_review_one_profile",
+      sql`num_nonnulls(${table.tinderProfileId}, ${table.hingeProfileId}) = 1`,
+    ),
+  ],
+);
 
 // ProfileMeta - one current, all-time aggregate row per provider profile.
 // Tinder rows are computed by computeProfileMeta() in meta.service.ts; Hinge

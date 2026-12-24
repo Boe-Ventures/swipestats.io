@@ -253,6 +253,13 @@
       "when": 1797773229006,
       "tag": "0035_message_sender",
       "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "7",
+      "when": 1798126058367,
+      "tag": "0036_photo_review",
+      "breakpoints": true
     }
   ]
 }
