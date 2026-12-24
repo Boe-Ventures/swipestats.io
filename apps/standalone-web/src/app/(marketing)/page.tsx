@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { AppName } from "@/components/AppLogo";
+import { AppLogo, AppName } from "@/components/AppLogo";
 import { withInternalUtm } from "@/lib/cta-links";
-import { Check, Database, Upload } from "lucide-react";
+import { ArrowRight, Check, Database, Upload } from "lucide-react";
 import { marketingButton } from "./_components/marketing-ui";
 import { FaqList } from "./_components/FaqList";
 import { HeroDashboard } from "./_components/HeroDashboard";
@@ -187,6 +187,69 @@ const steps = [
   },
 ];
 
+const requestGuides = [
+  { app: "tinder", name: "Tinder", time: "24 to 48 hours" },
+  { app: "hinge", name: "Hinge", time: "24 to 48 hours" },
+  { app: "raya", name: "Raya", time: "By email, timing varies" },
+  { app: "bumble", name: "Bumble", time: "Up to 30 days" },
+] as const;
+
+/** Step one is the hard part, so each app links straight to its guide. */
+function RequestYourData() {
+  return (
+    <div className="flex flex-col gap-8">
+      <div className="flex flex-wrap items-end justify-between gap-x-14 gap-y-6">
+        <div className="flex max-w-[620px] flex-col gap-3">
+          <h3 className="ss-heading text-[30px] leading-9">
+            Start by requesting your data
+          </h3>
+          <p className="ss-body">
+            The app emails you a file. Pick yours to see where to tap.
+          </p>
+        </div>
+        <Link
+          href={withInternalUtm(HOW_TO, {
+            medium: "homepage_how_it_works",
+            campaign: "upload_data",
+            content: "request_instructions",
+          })}
+          className={marketingButton({ variant: "primary", size: "lg" })}
+        >
+          How to request your data
+        </Link>
+      </div>
+      <ul className="m-0 grid list-none gap-3 p-0 sm:grid-cols-2 lg:grid-cols-4">
+        {requestGuides.map(({ app, name, time }) => (
+          <li key={app}>
+            <Link
+              href={`${withInternalUtm(HOW_TO, {
+                medium: "homepage_how_it_works",
+                campaign: "upload_data",
+                content: `request_${app}`,
+              })}#${app}`}
+              className="group border-ink-border bg-ink-foreground/5 hover:bg-ink-foreground/10 flex items-center gap-4 rounded-2xl border p-5 transition"
+            >
+              <AppLogo app={app} className="size-11 rounded-xl" />
+              <span className="min-w-0 flex-1">
+                <span className="text-foreground block text-[17px] font-semibold tracking-[-0.01em]">
+                  {name}
+                </span>
+                <span className="text-muted-foreground block text-sm">
+                  {time}
+                </span>
+              </span>
+              <ArrowRight
+                aria-hidden
+                className="text-primary size-4 shrink-0 transition group-hover:translate-x-0.5"
+              />
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
 function HowItWorks() {
   return (
     <section id="how-it-works" className="ss-ink dark py-28 max-[720px]:py-16">
@@ -210,6 +273,7 @@ function HowItWorks() {
             </div>
           ))}
         </div>
+        <RequestYourData />
       </div>
     </section>
   );

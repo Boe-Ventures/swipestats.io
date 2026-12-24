@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { ExternalLink, Mail } from "lucide-react";
 import { AppLogo } from "@/components/AppLogo";
@@ -392,18 +393,34 @@ function ProviderPanel({ provider }: { provider: Provider }) {
 
 export function ProviderGuides() {
   const { trackEvent } = useAnalytics();
+  const [selected, setSelected] = useState<DataRequestProvider>("tinder");
+
+  // The page is static, so a link such as #hinge can only be read here.
+  useEffect(() => {
+    const linked = providers.find((p) => `#${p.id}` === window.location.hash);
+    if (linked) setSelected(linked.id);
+  }, []);
 
   return (
     <Tabs<DataRequestProvider>
-      defaultValue="tinder"
-      onValueChange={(provider) =>
+      value={selected}
+      onValueChange={(provider) => {
+        setSelected(provider);
         trackEvent("upload_provider_selected", {
           provider,
           source: "instructions_page",
-        })
-      }
-      className="w-full gap-0"
+        });
+      }}
+      className="relative w-full gap-0"
     >
+      {providers.map((p) => (
+        <span
+          key={p.id}
+          id={p.id}
+          aria-hidden
+          className="absolute top-0 scroll-mt-64"
+        />
+      ))}
       <TabsList className="h-11 w-full sm:w-fit">
         {providers.map((p) => (
           <TabsTrigger
