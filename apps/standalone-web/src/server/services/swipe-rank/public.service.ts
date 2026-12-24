@@ -532,7 +532,12 @@ export async function listPublicSwipeRankPeriods(
   };
 }
 
-export const SWIPE_RANK_DISTRIBUTION_BIN_WIDTH_PERCENT = 2;
+/**
+ * Where each band of the distribution starts, in percent. Match rates bunch up
+ * near zero with a long thin tail, so the bands widen as they go: even bands
+ * put most of the field in two bars and leave the rest nearly empty.
+ */
+const SWIPE_RANK_DISTRIBUTION_BANDS = [0, 1, 2, 5, 10, 20, 40] as const;
 
 export interface PublicSwipeRankDistributionBin {
   fromPercent: number;
@@ -542,13 +547,10 @@ export interface PublicSwipeRankDistributionBin {
 }
 
 export interface PublicSwipeRankDistributionShape {
-  binWidthPercent: number;
   bins: PublicSwipeRankDistributionBin[];
   medianPercent: number;
   /** The lowest match rate inside the top 10% of the field. */
   top10FromPercent: number;
-  /** The lowest match rate inside the top 1% of the field. */
-  top1FromPercent: number;
 }
 
 /** Medians of one group of ranked profiles in a season. */
@@ -592,13 +594,9 @@ function roundPercent(value: number) {
   return Math.round(value * 10) / 10;
 }
 
-/**
- * Bins observed match rates (fractions) into fixed-width percentage bands,
- * with the long tail of rare, high rates sharing the last band.
- */
+/** Counts observed match rates (fractions) into the fixed bands. */
 export function buildSwipeRankDistribution(
   matchYields: readonly number[],
-  binWidthPercent = SWIPE_RANK_DISTRIBUTION_BIN_WIDTH_PERCENT,
 ): PublicSwipeRankDistributionShape {
   if (matchYields.length === 0) {
     throw new Error("A SwipeRank distribution needs at least one rate.");
@@ -607,39 +605,24 @@ export function buildSwipeRankDistribution(
     .map((value) => value * 100)
     .sort((a, b) => a - b);
   const n = ascending.length;
-  const fromTop = (share: number) =>
-    ascending[n - Math.max(1, Math.ceil(n * share))]!;
-  const median = ascending[Math.ceil(n * 0.5) - 1]!;
-  const top10 = fromTop(0.1);
-  const top1 = fromTop(0.01);
-
-  // Match rates are heavily skewed, so the range stops at twice the top-10%
-  // line (or at the top-1% line, if lower) and the long tail shares the last band.
-  const reach = Math.min(top1, top10 * 2);
-  const upper = Math.min(
-    100,
-    Math.max(
-      20,
-      Math.ceil(reach / binWidthPercent) * binWidthPercent + binWidthPercent,
-    ),
-  );
-  const bandCount = Math.round(upper / binWidthPercent);
-  const counts = Array.from({ length: bandCount + 1 }, () => 0);
-  for (const percent of ascending) {
-    const band = Math.min(bandCount, Math.floor(percent / binWidthPercent));
-    counts[Math.max(0, band)]! += 1;
-  }
 
   return {
-    binWidthPercent,
-    bins: counts.map((count, index) => ({
-      fromPercent: index * binWidthPercent,
-      toPercent: index === bandCount ? null : (index + 1) * binWidthPercent,
-      count,
-    })),
-    medianPercent: roundPercent(median),
-    top10FromPercent: roundPercent(top10),
-    top1FromPercent: roundPercent(top1),
+    bins: SWIPE_RANK_DISTRIBUTION_BANDS.map((fromPercent, index) => {
+      const toPercent = SWIPE_RANK_DISTRIBUTION_BANDS[index + 1] ?? null;
+      return {
+        fromPercent,
+        toPercent,
+        count: ascending.filter(
+          (percent) =>
+            percent >= fromPercent &&
+            (toPercent === null || percent < toPercent),
+        ).length,
+      };
+    }),
+    medianPercent: roundPercent(ascending[Math.ceil(n * 0.5) - 1]!),
+    top10FromPercent: roundPercent(
+      ascending[n - Math.max(1, Math.ceil(n * 0.1))]!,
+    ),
   };
 }
 

@@ -22,7 +22,7 @@ export const cachedPublicSwipeRankLeaderboard = unstable_cache(
 
 export const cachedPublicSwipeRankDistribution = unstable_cache(
   getPublicSwipeRankDistribution,
-  ["swipe-rank-public-distribution-v3", SWIPE_RANK_PUBLIC_CACHE_NAMESPACE],
+  ["swipe-rank-public-distribution-v4", SWIPE_RANK_PUBLIC_CACHE_NAMESPACE],
   { revalidate: 300, tags: [SWIPE_RANK_PUBLIC_CACHE_TAG] },
 );
 

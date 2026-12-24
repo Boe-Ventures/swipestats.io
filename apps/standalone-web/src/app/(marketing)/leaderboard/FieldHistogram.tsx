@@ -7,34 +7,37 @@ import { cn } from "@/components/ui/lib/utils";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useDomain } from "@/domain/react";
 import type { PublicLeaderboardFilters } from "@/lib/swipe-rank/public-filters";
-import type { SwipeRankPeriodKind } from "@/lib/swipe-rank/format";
-import type { PublicSwipeRankDistribution } from "@/server/services/swipe-rank/public.service";
+import {
+  formatSwipeRankPeriodLabel,
+  type SwipeRankPeriodKind,
+} from "@/lib/swipe-rank/format";
+import type { PublicSwipeRankDistributionBin } from "@/server/services/swipe-rank/public.service";
 
 const STALE_TIME = 5 * 60 * 1_000;
 
-function percent(value: number) {
-  return `${value.toLocaleString(undefined, {
-    minimumFractionDigits: 1,
-    maximumFractionDigits: 1,
-  })}%`;
+/** A match rate in percent, read as matches per 100 likes. */
+function rate(value: number) {
+  return value.toLocaleString("en-US", { maximumFractionDigits: 1 });
+}
+
+function bandLabel({ fromPercent, toPercent }: PublicSwipeRankDistributionBin) {
+  return toPercent === null ? `${fromPercent}+` : `${fromPercent}–${toPercent}`;
 }
 
 /**
- * The published field of one season as binned match rates, with the median,
- * the top 10% and top 1% lines, and optionally the viewer's own rate.
+ * One published season as a handful of match rate groups, with the share of
+ * players in each, the median player's group and optionally the viewer's own.
  */
 export function FieldHistogram({
   period,
   filters,
-  youPercent,
-  className,
+  youPercent = null,
   wrap = (node) => node,
 }: {
   period: { kind: SwipeRankPeriodKind; start: string; end: string };
   filters?: PublicLeaderboardFilters;
   /** The viewer's own match rate in percent, when they have one. */
   youPercent?: number | null;
-  className?: string;
   /** Frames the chart; skipped along with it when the field is hidden. */
   wrap?: (node: ReactNode) => ReactNode;
 }) {
@@ -47,173 +50,115 @@ export function FieldHistogram({
   );
 
   if (distribution.isLoading) {
-    return wrap(<Skeleton className={cn("h-48 w-full", className)} />);
+    return wrap(<Skeleton className="h-64 w-full" />);
   }
   const data = distribution.data;
-  if (!data || !isShowable(data)) return null;
-  return wrap(
-    <FieldHistogramChart
-      data={data}
-      youPercent={youPercent}
-      className={className}
-    />,
-  );
-}
-
-function isShowable(data: PublicSwipeRankDistribution) {
-  return !(
+  if (
     !data?.ready ||
     data.suppressed ||
     !data.bins ||
+    !data.matchingCount ||
     data.medianPercent === undefined ||
-    data.top10FromPercent === undefined ||
-    data.top1FromPercent === undefined
-  );
-}
-
-/**
- * Draws a distribution already in hand, for server-rendered pages. Renders
- * nothing when the field is hidden or too small.
- */
-export function FieldHistogramChart({
-  data,
-  youPercent,
-  title,
-  className,
-  compact = false,
-}: {
-  data: PublicSwipeRankDistribution;
-  youPercent?: number | null;
-  /** Overrides the default caption title. */
-  title?: string;
-  className?: string;
-  /** A shorter chart with no stats row, for cards. */
-  compact?: boolean;
-}) {
-  if (
-    !isShowable(data) ||
-    !data.bins ||
-    data.medianPercent === undefined ||
-    data.top10FromPercent === undefined ||
-    data.top1FromPercent === undefined
+    data.top10FromPercent === undefined
   ) {
     return null;
   }
 
-  const { bins, binWidthPercent = 2 } = data;
+  const { bins, matchingCount } = data;
   const tallest = Math.max(1, ...bins.map((bin) => bin.count));
-  const last = bins[bins.length - 1]!;
-  /** Horizontal position of a rate, as a share of the chart's width. */
-  const x = (value: number) => {
-    const band =
-      value >= last.fromPercent ? bins.length - 0.5 : value / binWidthPercent;
-    return `${(band / bins.length) * 100}%`;
-  };
-  const you =
-    youPercent === null || youPercent === undefined ? null : youPercent;
-  const youBin =
-    you === null
-      ? -1
-      : bins.findIndex(
-          (bin) =>
-            you >= bin.fromPercent &&
-            (bin.toPercent === null || you < bin.toPercent),
-        );
+  const bandOf = (value: number) =>
+    bins.filter((bin) => value >= bin.fromPercent).length - 1;
+  const youBand = youPercent === null ? -1 : bandOf(youPercent);
+  const middleBand = bandOf(data.medianPercent);
 
-  const lines = [
-    { key: "median", label: "Median", value: data.medianPercent },
-    { key: "top10", label: "Top 10% from", value: data.top10FromPercent },
-    { key: "top1", label: "Top 1% from", value: data.top1FromPercent },
+  const stats = [
+    ...(youPercent === null
+      ? []
+      : [{ label: "You", value: rate(youPercent), you: true }]),
+    { label: "Middle player", value: rate(data.medianPercent), you: false },
+    { label: "Top 10%", value: `${rate(data.top10FromPercent)}+`, you: false },
   ];
-  const summary = [
-    `Match rates of ${data.matchingCount?.toLocaleString()} ranked profiles.`,
-    ...lines.map((line) => `${line.label} ${percent(line.value)}.`),
-    you === null ? "" : `Yours is ${percent(you)}.`,
-  ].join(" ");
 
-  return (
-    <figure className={cn("space-y-3", className)}>
-      <figcaption
-        data-compact={compact}
-        className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 data-[compact=true]:hidden"
-      >
+  return wrap(
+    <figure className="m-0 flex flex-col gap-6">
+      <figcaption className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
         <span className="text-[17px] font-bold tracking-[-0.01em]">
-          {title ?? (you === null ? "The field" : "Where you sit in the field")}
+          Matches per 100 likes
         </span>
         <span className="text-muted-foreground font-mono text-[11px]">
-          {data.matchingCount?.toLocaleString()} profiles · {binWidthPercent}
-          -point bands
+          {formatSwipeRankPeriodLabel(period)} ·{" "}
+          {matchingCount.toLocaleString("en-US")} players
         </span>
       </figcaption>
 
-      <div
-        className={cn("relative", compact ? "h-24" : "h-36")}
-        role="img"
-        aria-label={summary}
-      >
-        <div className="absolute inset-0 flex items-end gap-[2px]">
-          {bins.map((bin, index) => (
-            <span
-              key={bin.fromPercent}
-              title={`${bin.fromPercent}${bin.toPercent === null ? "%+" : ` to ${bin.toPercent}%`}: ${bin.count.toLocaleString()} profiles`}
-              className={cn(
-                "flex-1 rounded-t-[3px]",
-                index === youBin
-                  ? "bg-primary"
-                  : bin.fromPercent >= data.top10FromPercent!
-                    ? "bg-foreground/45"
-                    : "bg-foreground/15",
-              )}
-              style={{
-                height: `${bin.count === 0 ? 0 : Math.max(4, (bin.count / tallest) * 100)}%`,
-              }}
-            />
+      <div className="flex flex-col gap-x-12 gap-y-8 lg:flex-row">
+        <dl className="flex gap-x-8 gap-y-5 lg:w-36 lg:flex-none lg:flex-col">
+          {stats.map((stat) => (
+            <div key={stat.label}>
+              <dt className="text-muted-foreground text-xs">{stat.label}</dt>
+              <dd
+                className={cn(
+                  "m-0 text-[26px] leading-tight font-bold tracking-[-0.02em] tabular-nums",
+                  stat.you && "text-primary",
+                )}
+              >
+                {stat.value}
+              </dd>
+            </div>
           ))}
+        </dl>
+
+        <div className="min-w-0 flex-1">
+          <ol
+            aria-label="Share of players by matches per 100 likes"
+            className="m-0 flex list-none gap-1.5 p-0 sm:gap-2.5"
+          >
+            {bins.map((bin, index) => {
+              const you = index === youBand;
+              const tag = you ? "You" : index === middleBand ? "Middle" : null;
+              return (
+                <li
+                  key={bin.fromPercent}
+                  className="flex min-w-0 flex-1 flex-col text-center"
+                >
+                  <div className="flex h-48 flex-col justify-end">
+                    {tag && (
+                      <span
+                        className={cn(
+                          "text-muted-foreground text-xs font-semibold",
+                          you && "text-primary",
+                        )}
+                      >
+                        {tag}
+                      </span>
+                    )}
+                    <span className="mb-1.5 text-sm font-semibold tabular-nums">
+                      {Math.round((bin.count / matchingCount) * 100)}%
+                    </span>
+                    <span
+                      aria-hidden
+                      className={cn(
+                        "rounded-t-md",
+                        you ? "bg-primary" : "bg-foreground/15",
+                      )}
+                      // 75% leaves room for the labels above the tallest bar.
+                      style={{
+                        height: `${Math.max(1, (bin.count / tallest) * 75)}%`,
+                      }}
+                    />
+                  </div>
+                  <span className="text-muted-foreground border-t pt-2 font-mono text-[11px] whitespace-nowrap">
+                    {bandLabel(bin)}
+                  </span>
+                </li>
+              );
+            })}
+          </ol>
+          <p className="text-muted-foreground m-0 mt-2 text-center text-xs">
+            Share of players in each group
+          </p>
         </div>
-        {lines.map((line) => (
-          <span
-            key={line.key}
-            aria-hidden
-            className="border-foreground/40 absolute top-0 bottom-0 border-l border-dashed"
-            style={{ left: x(line.value) }}
-          />
-        ))}
-        {you !== null && (
-          <span
-            aria-hidden
-            className="bg-primary absolute top-0 bottom-0 w-0.5"
-            style={{ left: x(you) }}
-          />
-        )}
       </div>
-
-      <div className="text-muted-foreground flex justify-between font-mono text-[11px]">
-        <span>0%</span>
-        <span>Match rate</span>
-        <span>{last.fromPercent}%+</span>
-      </div>
-
-      <dl
-        data-compact={compact}
-        className="grid grid-cols-2 gap-x-6 gap-y-2 text-sm data-[compact=true]:hidden sm:grid-cols-4"
-      >
-        {lines.map((line) => (
-          <div key={line.key}>
-            <dt className="text-muted-foreground text-xs">{line.label}</dt>
-            <dd className="font-semibold tabular-nums">
-              {percent(line.value)}
-            </dd>
-          </div>
-        ))}
-        {you !== null && (
-          <div>
-            <dt className="text-muted-foreground text-xs">You</dt>
-            <dd className="text-primary font-semibold tabular-nums">
-              {percent(you)}
-            </dd>
-          </div>
-        )}
-      </dl>
-    </figure>
+    </figure>,
   );
 }
