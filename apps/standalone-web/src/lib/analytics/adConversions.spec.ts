@@ -18,6 +18,8 @@ const acquisition = { source: "meta", campaignId: "campaign_1", capturedAt };
 describe("ad conversions", () => {
   test("ad details survive the checkout", () => {
     const metadata = attributionToMetadata({ advertising, acquisition });
+    // Lemon Squeezy's SDK snake_cases checkout keys, so ours must already be.
+    expect(Object.keys(metadata).join()).not.toMatch(/[A-Z]/);
     expect(attributionFromMetadata({ user_id: "user", ...metadata })).toEqual({
       advertisingAttribution: advertising,
       acquisition,
