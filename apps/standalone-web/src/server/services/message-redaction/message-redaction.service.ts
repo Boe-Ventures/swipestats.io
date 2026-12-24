@@ -23,6 +23,7 @@ import { createTextStore } from "@/server/services/research/store";
 import {
   errorText,
   runUploadJobs,
+  stillClaimed,
   type UploadJob,
 } from "@/server/services/upload-jobs/run";
 
@@ -40,6 +41,8 @@ async function redactProfile(store: Store, job: UploadJob, lastStart: number) {
     shared,
   );
   const errors: string[] = [];
+  let finished = true;
+  let progressed = false;
   const save = async (batch: Row[]) => {
     const { redacted, kept, windowCount } = batch[0]!.input.messages.length
       ? await redactRows(batch, hints)
@@ -48,6 +51,12 @@ async function redactProfile(store: Store, job: UploadJob, lastStart: number) {
           kept: undefined,
           windowCount: 1,
         };
+    // A newer upload has its own run, which this older text must not undo.
+    // That run waits out the quiet period, so it cannot start before this save.
+    if (!(await stillClaimed(job))) {
+      finished = false;
+      return;
+    }
     await store.saveBatch(
       member,
       batch.map((row, i) => ({
@@ -62,12 +71,12 @@ async function redactProfile(store: Store, job: UploadJob, lastStart: number) {
         ),
       })),
     );
+    progressed = true;
   };
-  let finished = true;
   // Halving a batch finds the chat at fault, so it cannot hold back others.
   // An outage or a database error would only repeat, so the job retries those.
   const process = async (batch: Row[]): Promise<void> => {
-    if (Date.now() > lastStart) {
+    if (Date.now() > lastStart || !finished) {
       finished = false;
       return;
     }
@@ -93,7 +102,7 @@ async function redactProfile(store: Store, job: UploadJob, lastStart: number) {
   for (let i = 0; i < batches.length; i += PARALLEL_BATCHES) {
     await Promise.all(batches.slice(i, i + PARALLEL_BATCHES).map(process));
   }
-  return { finished, errors };
+  return { finished, progressed, errors };
 }
 
 /** Cron entry point. */

@@ -57,6 +57,23 @@ async function claimNext(kind: UploadJobKind, quietMs: number) {
   });
 }
 
+/** False once a new upload or a takeover has given the profile to a later run. */
+export async function stillClaimed(job: UploadJob) {
+  const [row] = await db
+    .select({ id: uploadJobTable.id })
+    .from(uploadJobTable)
+    .where(heldClaim(job));
+  return row !== undefined;
+}
+
+function heldClaim(job: UploadJob) {
+  return and(
+    eq(uploadJobTable.id, job.id),
+    eq(uploadJobTable.status, "RUNNING"),
+    eq(uploadJobTable.claimedAt, job.claimedAt!),
+  );
+}
+
 /** Only the holder of this exact claim may settle the job. */
 async function settle(
   job: UploadJob,
@@ -64,16 +81,7 @@ async function settle(
     Pick<UploadJob, "status" | "attempts" | "queuedAt" | "lastError">
   >,
 ) {
-  await db
-    .update(uploadJobTable)
-    .set(values)
-    .where(
-      and(
-        eq(uploadJobTable.id, job.id),
-        eq(uploadJobTable.status, "RUNNING"),
-        eq(uploadJobTable.claimedAt, job.claimedAt!),
-      ),
-    );
+  await db.update(uploadJobTable).set(values).where(heldClaim(job));
 }
 
 /** Works through queued profiles of one kind within a time budget. */

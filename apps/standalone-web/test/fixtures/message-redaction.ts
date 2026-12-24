@@ -193,7 +193,7 @@ assert.equal(calls, 1);
 assert.equal((await job("H")).status, "PENDING");
 outage = false;
 
-// An upload that lands mid-run is redacted again, never exported stale.
+// An upload that lands mid-run takes over: the older run saves nothing more.
 await settleDown();
 duringCall = async () => {
   await db
@@ -204,12 +204,33 @@ duringCall = async () => {
 };
 await run();
 duringCall = () => Promise.resolve();
-assert.deepEqual(await ready("HINGE", "H"), ["h1", "h3"]);
+assert.deepEqual(await ready("HINGE", "H"), ["h1"]);
 assert.equal((await job("H")).status, "PENDING");
 await settleDown();
 await run();
 assert.deepEqual(await ready("HINGE", "H"), ["h1", "h2", "h3"]);
 assert.equal((await text("h2-0")).contentSanitized, "now [SOCIAL_HANDLE]");
+
+// A long profile needs several passes. A declined chat fails in each of them,
+// and must not use up the attempts before the other chats are done.
+const long = { tinderProfileId: "L" };
+const healthy = Array.from({ length: 10 }, (_, i) => `l${10 + i}`);
+await chat("l00", long, ["declined ".repeat(4_000)]);
+for (const id of healthy) await chat(id, long, ["hello ".repeat(6_000)]);
+await queue("tinder", "L");
+const clock = Date.now;
+duringCall = async () => {
+  // The first four batches start together and use up the pass.
+  await Promise.resolve();
+  Date.now = () => clock() + 600_000;
+};
+for (let pass = 0; pass < 6; pass++) {
+  await settleDown();
+  await run();
+  Date.now = clock;
+}
+assert.deepEqual(await ready("TINDER", "L"), healthy);
+assert.equal((await job("L")).status, "FAILED");
 
 await pg.close();
 console.log("message redaction ok");
