@@ -1,8 +1,3 @@
-import {
-  billingCheckoutTable,
-  billingPaymentTable,
-  campaignConversionTable,
-} from "@/server/db/schema";
 import { transferLoveStoriesInTx } from "./love-stories/service";
 import { eq } from "drizzle-orm";
 import { withTransaction } from "@/server/db";
@@ -99,20 +94,6 @@ export async function transferAnonymousUserData(
         "Guest conversion requires an existing registered destination.",
       );
     }
-    const revocations = { ...destination.attributionRevocations };
-    for (const category of ["analytics", "advertising"] as const) {
-      const sourceTime = source.attributionRevocations?.[category];
-      if (
-        sourceTime &&
-        (!revocations[category] || sourceTime > revocations[category])
-      )
-        revocations[category] = sourceTime;
-    }
-    if (Object.keys(revocations).length)
-      await tx
-        .update(userTable)
-        .set({ attributionRevocations: revocations })
-        .where(eq(userTable.id, toUserId));
     const hasBilling = (user: User) =>
       user.swipestatsTier !== "FREE" ||
       user.isLifetime ||
@@ -305,17 +286,6 @@ export async function transferAnonymousUserData(
     console.log(
       `[Anonymous] Transferred ${purchasesUpdated.rowCount ?? 0} purchases`,
     );
-
-    for (const table of [
-      billingCheckoutTable,
-      billingPaymentTable,
-      campaignConversionTable,
-    ]) {
-      await tx
-        .update(table)
-        .set({ userId: toUserId })
-        .where(eq(table.userId, fromUserId));
-    }
 
     // Transfer posts (createdById)
     const postsUpdated = await tx

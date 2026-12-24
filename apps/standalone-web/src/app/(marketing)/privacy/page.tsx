@@ -516,6 +516,15 @@ export default function PrivacyPage() {
               <td>EU data residency, DPA</td>
             </tr>
             <tr>
+              <td>Meta, through Zernio</td>
+              <td>
+                Ad click identifiers, browser type, and sign-up, upload,
+                checkout and purchase events. Never dating data
+              </td>
+              <td>Measuring our ads</td>
+              <td>Only with your advertising consent</td>
+            </tr>
+            <tr>
               <td>Research partners</td>
               <td>Anonymized data only</td>
               <td>Research datasets</td>
@@ -568,7 +577,8 @@ export default function PrivacyPage() {
             <strong>European Union:</strong> Cloud infrastructure
           </li>
           <li>
-            <strong>United States:</strong> Vercel, Neon, PostHog, LemonSqueezy
+            <strong>United States:</strong> Vercel, Neon, PostHog, LemonSqueezy,
+            Meta
           </li>
         </ul>
 
@@ -756,8 +766,9 @@ export default function PrivacyPage() {
           </li>
           <li>
             <strong>Opt out of sale/sharing:</strong> We don&apos;t sell
-            personal information. You can disable advertising conversion sharing
-            in Cookie Settings, and we honor Global Privacy Control.
+            personal info. With your advertising consent we share ad conversions
+            with Meta. Turn that off anytime in{" "}
+            <SmartLink href="/cookies">Cookie preferences</SmartLink>
           </li>
           <li>
             <strong>Limit sensitive info use:</strong> You can restrict how we
@@ -815,10 +826,8 @@ export default function PrivacyPage() {
             <tr>
               <td>Advertising</td>
               <td>
-                With your advertising consent, ad click identifiers and basic
-                upload, checkout and purchase events may be sent to Meta through
-                Zernio. Dating data, messages, photos and profile statistics are
-                excluded.
+                Remembering which ad you came from, and telling Meta when you
+                sign up, upload, start a checkout or buy
               </td>
               <td>Yes</td>
             </tr>
@@ -837,6 +846,22 @@ export default function PrivacyPage() {
           Operational records for account creation, payment processing, and
           service security run under legitimate interest (GDPR Art. 6(1)(f)) and
           don&apos;t rely on cookies.
+        </p>
+
+        <h3>Ads and campaigns</h3>
+        <p>
+          With your advertising consent, we keep the ad click identifier from
+          the ad you came from in a cookie, and tell Meta (through our provider
+          Zernio) when you create an account, upload a profile, start a checkout
+          or make a purchase. Purchases include the amount. We never share your
+          dating data, messages, photos or statistics this way. With analytics
+          consent, we also record which campaign brought you here.
+        </p>
+        <p>
+          If you start a checkout, these ad and campaign details are saved with
+          your order at LemonSqueezy and stay on that order. Withdrawing consent
+          clears the cookies and stops further sharing, but does not recall
+          events already sent or change past orders.
         </p>
 
         <h3>Session replays</h3>

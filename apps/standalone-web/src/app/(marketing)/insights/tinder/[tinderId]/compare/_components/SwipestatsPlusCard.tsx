@@ -21,7 +21,6 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import Link from "next/link";
-import { getAttribution } from "@/lib/analytics/attribution.client";
 import { useAnalytics } from "@/contexts/AnalyticsProvider";
 
 export function SwipestatsPlusCard({
@@ -77,7 +76,6 @@ export function SwipestatsPlusCard({
       tier: "PLUS",
       billingPeriod: selectedPeriod,
       surface: "insights_compare",
-      attribution: getAttribution(),
     });
   };
 

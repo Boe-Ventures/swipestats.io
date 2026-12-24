@@ -1,8 +1,3 @@
-import { resolveAttribution } from "@/server/services/attribution-context.service";
-import {
-  clearAttributionForUser,
-  paymentAnalyticsContext,
-} from "@/server/services/campaign-conversion.service";
 import { eq } from "drizzle-orm";
 
 import { z } from "zod";
@@ -21,20 +16,14 @@ import {
   paidTierSchema,
   subscriptionCheckoutSurfaceSchema,
 } from "@/lib/validators";
-import { trackServerEvent } from "@/server/services/analytics.service";
+import {
+  checkoutAttributionMetadata,
+  trackServerEvent,
+} from "@/server/services/analytics.service";
 
 import { protectedProcedure } from "../procedure";
 
 export const billingRouter = {
-  // Also available to guest sessions, whose consent is deliberately local-only.
-  clearAcquisition: protectedProcedure
-    .input(
-      z.object({ analytics: z.boolean(), advertising: z.boolean() }).optional(),
-    )
-    .handler(async ({ context: ctx, input }) => {
-      await clearAttributionForUser(ctx.session.user.id, input);
-      return { cleared: true };
-    }),
   // Get current subscription status
   getStatus: protectedProcedure.handler(async ({ context: ctx }) => {
     const user = await ctx.db.query.userTable.findFirst({
@@ -60,7 +49,6 @@ export const billingRouter = {
         tier: paidTierSchema,
         billingPeriod: billingPeriodSchema,
         surface: subscriptionCheckoutSurfaceSchema.optional(),
-        attribution: z.unknown().optional(),
       }),
     )
     .handler(async ({ context: ctx, input }) => {
@@ -73,24 +61,15 @@ export const billingRouter = {
           ? undefined
           : (ctx.session.user.email ?? undefined);
 
-      const attribution = resolveAttribution(
-        input.attribution,
-        ctx.headers,
-        ctx.analyticsConsent,
-      );
       const checkout = await createUpgradeCheckout(
         ctx.session.user.id,
         email,
         input.tier,
         input.billingPeriod,
         input.surface,
-        attribution,
+        await checkoutAttributionMetadata(ctx.session.user.id),
       );
 
-      const analytics = await paymentAnalyticsContext(
-        checkout.checkoutAttemptId,
-        ctx.session.user.id,
-      );
       trackServerEvent(
         ctx.session.user.id,
         "billing_checkout_created",
@@ -106,10 +85,7 @@ export const billingRouter = {
           providerVariantId: checkout.providerVariantId,
           testMode: checkout.testMode,
         },
-        {
-          ...analytics,
-          eventId: checkout.checkoutAttemptId,
-        },
+        { consent: ctx.analyticsConsent },
       );
 
       return { checkoutUrl: checkout.checkoutUrl };

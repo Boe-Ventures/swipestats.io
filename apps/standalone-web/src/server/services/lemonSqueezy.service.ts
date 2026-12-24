@@ -1,14 +1,4 @@
 import {
-  recordCampaignConversion,
-  scheduleCampaignDelivery,
-} from "./campaign-conversion.service";
-import type { resolveAttribution } from "./attribution-context.service";
-import { withTransaction } from "@/server/db";
-import { userTable } from "@/server/db/schema";
-import { eq } from "drizzle-orm";
-import { applyAttributionRevocations } from "./attribution-context.service";
-import { billingCheckoutTable } from "@/server/db/schema";
-import {
   lemonSqueezySetup,
   createCheckout,
   getCustomer,
@@ -188,11 +178,7 @@ export async function createUpgradeCheckout(
   tier: SwipestatsTier,
   billingPeriod: BillingPeriod,
   surface: BillingSurface = "unknown",
-  attribution: ReturnType<typeof resolveAttribution> = {
-    acquisition: null,
-    advertising: null,
-    analyticsConsent: null,
-  },
+  attribution: Record<string, string> = {},
 ): Promise<CheckoutResult> {
   const variantId = LEMON_SQUEEZY_CONFIG.variants[tier][billingPeriod];
   const checkoutAttemptId = createId("chk");
@@ -205,22 +191,6 @@ export async function createUpgradeCheckout(
     );
   }
 
-  await withTransaction(async (tx) => {
-    const [owner] = await tx
-      .select({ revoked: userTable.attributionRevocations })
-      .from(userTable)
-      .where(eq(userTable.id, userId))
-      .for("update");
-    if (!owner) throw new Error("Billing account no longer exists");
-    await tx.insert(billingCheckoutTable).values({
-      id: checkoutAttemptId,
-      userId,
-      providerVariantId: variantId,
-      testMode: !env.NEXT_PUBLIC_IS_PRODUCTION,
-      ...applyAttributionRevocations(attribution, owner.revoked),
-    });
-  });
-
   const { data, error } = await createCheckout(
     LEMON_SQUEEZY_CONFIG.storeId,
     variantId,
@@ -228,6 +198,7 @@ export async function createUpgradeCheckout(
       checkoutData: {
         email,
         custom: {
+          ...attribution,
           user_id: userId,
           product_line: "subscription",
           checkout_attempt_id: checkoutAttemptId,
@@ -249,17 +220,6 @@ export async function createUpgradeCheckout(
   if (!data?.data?.attributes?.url) {
     throw new Error("Checkout URL not returned from LemonSqueezy");
   }
-
-  await recordCampaignConversion({
-    id: checkoutAttemptId,
-    userId,
-    eventName: "InitiateCheckout",
-    occurredAt: new Date(),
-    nextAttemptAt: new Date(),
-    testMode: !env.NEXT_PUBLIC_IS_PRODUCTION,
-    ...attribution,
-  });
-  scheduleCampaignDelivery(checkoutAttemptId);
 
   return {
     checkoutUrl: data.data.attributes.url,

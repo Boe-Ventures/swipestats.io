@@ -11,7 +11,7 @@
 //   - essential   : always on, cannot be disabled
 //   - functional  : remembered preferences (non-tracking)
 //   - analytics   : product analytics + session replay (PostHog, Amplitude, Vercel)
-//   - advertising : consented conversion delivery to Meta through Zernio
+//   - advertising : ad conversions sent to Meta through Zernio
 // =====================================================
 
 import { z } from "zod";
@@ -32,6 +32,7 @@ export type ConsentPreferences = Record<ConsentCategory, boolean>;
  * older version is treated as stale and the banner is shown again.
  */
 export const CONSENT_VERSION = 2;
+export const CONSENT_COOKIE_NAME = "swipestats_consent";
 
 export interface ConsentRecord {
   preferences: ConsentPreferences;
@@ -84,6 +85,25 @@ export const consentRecordSchema = z.object({
 export function readConsent(value: unknown): ConsentRecord | null {
   const parsed = consentRecordSchema.safeParse(value);
   return parsed.success ? parsed.data : null;
+}
+
+/** The browser's current decision, as sent with each request. */
+export function parseConsentCookie(
+  cookieHeader: string | null | undefined,
+): ConsentRecord | null {
+  const raw = cookieHeader
+    ?.split(";")
+    .map((part) => part.trim())
+    .find((part) => part.startsWith(`${CONSENT_COOKIE_NAME}=`));
+  if (!raw) return null;
+  try {
+    const record = readConsent(
+      JSON.parse(decodeURIComponent(raw.slice(CONSENT_COOKIE_NAME.length + 1))),
+    );
+    return record?.version === CONSENT_VERSION ? record : null;
+  } catch {
+    return null;
+  }
 }
 
 /** Force `essential` true and default any missing category to false. */
@@ -147,11 +167,6 @@ export const CONSENT_CATEGORY_META: ConsentCategoryMeta[] = [
     key: "advertising",
     label: "Advertising",
     description:
-      "Shares ad click identifiers and basic upload, checkout and purchase events with Meta through Zernio to measure and improve our ads. Your dating data, messages, photos and profile statistics are never included.",
+      "Tells Meta, through Zernio, when someone who came from an ad signs up, uploads a profile, starts a checkout or buys, so we can measure and improve our ads. Your dating data, messages, photos and statistics are never included.",
   },
 ];
-
-/** Server-recorded withdrawals, including guest sessions with local-only grants. */
-export type AttributionRevocations = Partial<
-  Record<"analytics" | "advertising", string>
->;

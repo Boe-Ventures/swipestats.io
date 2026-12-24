@@ -67,3 +67,38 @@ export function acquisitionFromUrl(
     return null;
   }
 }
+
+export const ACQUISITION_COOKIE = "swipestats_acquisition";
+export function readAcquisitionCookie(header: string | null | undefined) {
+  try {
+    const raw = header
+      ?.split(";")
+      .map((part) => part.trim())
+      .find((part) => part.startsWith(`${ACQUISITION_COOKIE}=`));
+    return raw
+      ? readAcquisition(
+          JSON.parse(
+            decodeURIComponent(raw.slice(ACQUISITION_COOKIE.length + 1)),
+          ),
+        )
+      : null;
+  } catch {
+    return null;
+  }
+}
+export function acquisitionCookie(value: Acquisition | null, secure = true) {
+  return `${ACQUISITION_COOKIE}=${value ? encodeURIComponent(JSON.stringify(value)) : ""}; Path=/; SameSite=Lax; Max-Age=${value ? 30 * 86400 : 0}${secure ? "; Secure" : ""}`;
+}
+
+/** Flat, namespaced chart properties avoid overwriting product event fields. */
+export function acquisitionProperties(
+  value: Acquisition | null | undefined,
+): Record<string, string> {
+  return Object.fromEntries(
+    Object.entries(value ?? {})
+      .filter(
+        (entry): entry is [string, string] => typeof entry[1] === "string",
+      )
+      .map(([key, value]) => [`acquisition_${key}`, value]),
+  );
+}

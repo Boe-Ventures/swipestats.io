@@ -1,8 +1,3 @@
-import {
-  paymentAnalyticsContext,
-  scheduleCampaignDelivery,
-} from "@/server/services/campaign-conversion.service";
-import { recordSubscriptionOrder } from "@/server/services/billing-payment.service";
 import { and, eq } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { waitUntil } from "@vercel/functions";
@@ -17,12 +12,14 @@ import {
   getDatasetTierFromVariant,
   DATASET_PRODUCTS,
   validateDatasetLicenseKey,
+  SWIPESTATS_PRODUCTS,
 } from "@/server/services/lemonSqueezy.service";
 import {
   ensureDatasetExportForLicense,
   generateDatasetForExport,
 } from "@/server/services/datasetExport.service";
 import { trackServerEvent } from "@/server/services/analytics.service";
+import { attributionFromMetadata } from "@/lib/analytics/checkoutAttribution";
 
 // Enhanced logging helper
 function formatDate(dateString: string | null | undefined): string {
@@ -100,8 +97,9 @@ const webhookPayloadSchema = z.object({
   meta: z.object({
     event_name: z.string(),
     test_mode: z.boolean().optional(),
+    // Loose: consented ad details travel here too (attributionFromMetadata).
     custom_data: z
-      .object({
+      .looseObject({
         user_id: z.string().optional(),
         checkout_attempt_id: z.string().optional(),
       })
@@ -111,14 +109,10 @@ const webhookPayloadSchema = z.object({
     id: z.string(),
     attributes: z.object({
       // Order attributes (order_created, order_refunded).
-      status: z.string().optional(),
-      total: z.number().optional(),
-      currency: z.string().optional(),
-      refunded_amount: z.number().optional(),
-      created_at: z.string().optional(),
-      test_mode: z.boolean().optional(),
       // See: https://docs.lemonsqueezy.com/api/orders#the-order-object
       first_order_item: z.object({ variant_id: z.number() }).optional(),
+      status: z.string().optional(),
+      total_usd: z.number().optional(), // Amount charged, in USD cents
       // License key attributes (license_key_created).
       order_id: z.number().optional(),
       product_id: z.number().optional(),
@@ -317,80 +311,114 @@ export async function POST(request: Request) {
 
     // 5. Handle user subscription events
     switch (eventName) {
-      case "order_created":
-      case "order_refunded": {
-        const variantInfo = getTierFromVariantId(
-          payload.data.attributes.first_order_item?.variant_id,
-        );
-        if (!variantInfo) {
-          action = "skipped";
-          details = { reason: "unknown_subscription_variant" };
-          break;
-        }
-        if (
-          eventName === "order_created" &&
-          payload.data.attributes.status !== "paid"
-        ) {
-          action = "skipped";
-          details = { reason: "order_not_paid" };
-          break;
-        }
-        const { payment, created } = await recordSubscriptionOrder({
-          order: payload.data,
-          refund: eventName === "order_refunded",
-          userId,
-          checkoutAttemptId,
-          testMode,
-          ...variantInfo,
-        });
-        action =
-          eventName === "order_refunded"
-            ? "refund_recorded"
-            : created
-              ? "payment_recorded"
-              : "payment_exists";
-        details = { order_id: payment.orderId };
-        if (eventName === "order_created") scheduleCampaignDelivery(payment.id);
-        if (created && payment.userId) {
-          const attribution = await paymentAnalyticsContext(
-            payment.checkoutAttemptId,
-            payment.userId,
-          );
-          if (variantInfo.billingPeriod === "lifetime") {
-            trackServerEvent(
-              payment.userId,
-              "subscription_activated",
-              {
-                tier: variantInfo.tier,
-                source: "direct_purchase",
-                billingPeriod: variantInfo.billingPeriod,
-                checkoutAttemptId: payment.checkoutAttemptId ?? undefined,
-              },
-              { eventId: `${payment.id}:activated` },
+      case "order_created": {
+        // Lifetime subscription purchase
+        const variantId = payload.data.attributes.first_order_item?.variant_id;
+        const variantInfo = getTierFromVariantId(variantId);
+
+        if (variantInfo?.billingPeriod === "lifetime") {
+          const [upgraded] = await db
+            .update(userTable)
+            .set({
+              swipestatsTier: variantInfo.tier,
+              isLifetime: true,
+              subscriptionCurrentPeriodEnd: null,
+            })
+            .where(eq(userTable.id, userId))
+            .returning({ id: userTable.id });
+
+          if (!upgraded) {
+            return NextResponse.json(
+              { error: "Billing account no longer exists. Contact support." },
+              { status: 409 },
             );
           }
+
+          logWebhookEvent(eventName, userId, {
+            action: "upgraded",
+            tierChange: { to: variantInfo.tier },
+            billing: "lifetime",
+            testMode,
+          });
+
+          action = "upgraded";
+          details = { tier: variantInfo.tier, lifetime: true };
+
+          trackServerEvent(userId, "subscription_activated", {
+            tier: variantInfo.tier,
+            source: "direct_purchase",
+            billingPeriod: variantInfo.billingPeriod,
+            checkoutAttemptId,
+          });
+        } else {
+          logWebhookEvent(eventName, userId, {
+            action: "skipped",
+            reason: "non_lifetime_order",
+            testMode,
+          });
+          action = "skipped";
+          details = { reason: "non_lifetime_order" };
+        }
+
+        // Every first purchase, lifetime or subscription, starts with one paid
+        // order. It carries the amount actually charged.
+        const { status, total_usd } = payload.data.attributes;
+        if (variantInfo && (status === undefined || status === "paid")) {
           trackServerEvent(
-            payment.userId,
+            userId,
             "billing_payment_successful",
             {
               productLine: "subscription",
               billingProvider: "lemon_squeezy",
-              orderId: payment.orderId,
+              orderId: payload.data.id,
               subscriptionId: null,
-              amount: payment.amount,
-              currency: payment.currency,
-              tier: payment.tier,
-              billingPeriod: payment.billingPeriod,
-              checkoutAttemptId: payment.checkoutAttemptId ?? undefined,
-              testMode: payment.testMode,
+              amount:
+                total_usd ??
+                SWIPESTATS_PRODUCTS[variantInfo.tier][variantInfo.billingPeriod]
+                  .price,
+              currency: "usd",
+              tier: variantInfo.tier,
+              billingPeriod: variantInfo.billingPeriod,
+              checkoutAttemptId,
+              testMode,
             },
-            {
-              eventId: payment.id,
-              timestamp: payment.paidAt,
-              captureRequestIp: false,
-              ...attribution,
-            },
+            attributionFromMetadata(payload.meta.custom_data ?? {}),
           );
+        }
+        break;
+      }
+
+      case "order_refunded": {
+        // Refunded lifetime purchase - downgrade to FREE
+        const variantId = payload.data.attributes.first_order_item?.variant_id;
+        const variantInfo = getTierFromVariantId(variantId);
+
+        if (variantInfo?.billingPeriod === "lifetime") {
+          await db
+            .update(userTable)
+            .set({
+              swipestatsTier: "FREE",
+              isLifetime: false,
+              subscriptionCurrentPeriodEnd: null,
+            })
+            .where(eq(userTable.id, userId));
+
+          logWebhookEvent(eventName, userId, {
+            action: "downgraded",
+            tierChange: { from: variantInfo.tier, to: "FREE" },
+            billing: "lifetime",
+            testMode,
+          });
+          action = "downgraded";
+          details = { tier: "FREE", lifetime: false };
+        } else {
+          logWebhookEvent(eventName, userId, {
+            action: "skipped",
+            reason: "non_lifetime_refund",
+            testMode,
+          });
+          action = "skipped";
+          details = { reason: "non_lifetime_refund" };
         }
         break;
       }
@@ -442,9 +470,6 @@ export async function POST(request: Request) {
               billingPeriod: variantInfo.billingPeriod,
               checkoutAttemptId,
             });
-
-            // Activation is not proof of payment. Initial purchase revenue
-            // comes only from the signed, paid order_created above.
           } else {
             trackServerEvent(userId, "billing_subscription_updated", {
               subscriptionId: payload.data.id,
