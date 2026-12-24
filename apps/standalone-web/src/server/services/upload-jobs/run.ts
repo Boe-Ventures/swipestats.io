@@ -2,7 +2,8 @@
  * Works off the background jobs that uploads queue (`queue.ts`).
  *
  * Claims are atomic, a claim its job never finished is taken over, and three
- * failed attempts end in FAILED.
+ * failed attempts end in FAILED. A pass that ran out of time after saving
+ * something is not an attempt, even when one of its items failed.
  */
 import { and, asc, eq, lt, or, sql } from "drizzle-orm";
 
@@ -83,11 +84,14 @@ export async function runUploadJobs(input: {
   stepMs: number;
   /** How long a profile must have been quiet before its job starts. */
   quietMs: number;
-  /** Does one profile. Not finished means it ran out of time. */
+  /**
+   * Does one profile. Not finished means it ran out of time, and progressed
+   * means it saved something that the next pass will not repeat.
+   */
   work: (
     job: UploadJob,
     lastStart: number,
-  ) => Promise<{ finished: boolean; errors: string[] }>;
+  ) => Promise<{ finished: boolean; progressed: boolean; errors: string[] }>;
 }) {
   const counts = { done: 0, deferred: 0, retrying: 0, failed: 0 };
   const lastStart = Date.now() + input.budgetMs - input.stepMs;
@@ -99,14 +103,24 @@ export async function runUploadJobs(input: {
       continue;
     }
     let finished = true;
+    let progressed = false;
     let errors: string[];
     try {
-      ({ finished, errors } = await input.work(job, lastStart));
+      ({ finished, progressed, errors } = await input.work(job, lastStart));
     } catch (error) {
       errors = [errorText(error)];
     }
-    if (errors.length > 0) {
-      const lastError = errors.join(" ").slice(0, 1_000);
+    const lastError = errors.join(" ").slice(0, 1_000) || null;
+    if (!finished && (progressed || errors.length === 0)) {
+      // Out of time, not a failure: the finished steps are already saved.
+      await settle(job, {
+        status: "PENDING",
+        attempts: job.attempts - 1,
+        lastError,
+      });
+      counts.deferred += 1;
+      break;
+    } else if (errors.length > 0) {
       const exhausted = job.attempts >= MAX_ATTEMPTS;
       // Queuing it again puts the next attempt behind another quiet period.
       await settle(job, {
@@ -121,14 +135,9 @@ export async function runUploadJobs(input: {
         attempts: job.attempts,
         error: lastError,
       });
-    } else if (finished) {
+    } else {
       await settle(job, { status: "DONE", lastError: null });
       counts.done += 1;
-    } else {
-      // Out of time, not a failure: the finished steps are already saved.
-      await settle(job, { status: "PENDING", attempts: job.attempts - 1 });
-      counts.deferred += 1;
-      break;
     }
   }
   return counts;
