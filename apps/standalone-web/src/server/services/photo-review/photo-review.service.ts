@@ -51,8 +51,9 @@ async function pendingPhotos(job: UploadJob): Promise<SourceMediaRow[]> {
 async function reviewProfile(job: UploadJob, lastStart: number) {
   const photos = await pendingPhotos(job);
   const errors: string[] = [];
+  let progressed = false;
   for (let start = 0; start < photos.length; start += PHOTOS_PER_STEP) {
-    if (Date.now() > lastStart) return { finished: false, errors };
+    if (Date.now() > lastStart) return { finished: false, progressed, errors };
     const images: PreparedSwipeRankImage[] = [];
     for (const photo of photos.slice(start, start + PHOTOS_PER_STEP)) {
       try {
@@ -65,11 +66,12 @@ async function reviewProfile(job: UploadJob, lastStart: number) {
     if (images.length === 0) continue;
     try {
       await reviewAndSaveImages(images, "photos/reviewed");
+      progressed = true;
     } catch (error) {
       errors.push(errorText(error));
     }
   }
-  return { finished: true, errors };
+  return { finished: true, progressed, errors };
 }
 
 /** Cron entry point. */
