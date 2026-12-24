@@ -257,9 +257,10 @@ export function Select<T extends string = string>({
     >
       <SelectTrigger className={className} size={size} {...triggerProps}>
         <SelectValue placeholder={placeholder}>
-          {value === ""
-            ? options.find((option) => option.value === "")?.label
-            : undefined}
+          {(selected) =>
+            options.find((option) => option.value === selected)?.label ??
+            placeholder
+          }
         </SelectValue>
       </SelectTrigger>
       <SelectContent container={portalContainer} className={contentClassName}>
