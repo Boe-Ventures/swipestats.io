@@ -156,7 +156,7 @@ const steps = [
 const requestGuides = [
   { app: "tinder", name: "Tinder", time: "24 to 48 hours" },
   { app: "hinge", name: "Hinge", time: "24 to 48 hours" },
-  { app: "raya", name: "Raya", time: "By email, timing varies" },
+  { app: "raya", name: "Raya", time: "By email" },
   { app: "bumble", name: "Bumble", time: "Up to 30 days" },
 ] as const;
 
@@ -193,7 +193,7 @@ function RequestYourData() {
                 campaign: "upload_data",
                 content: `request_${app}`,
               })}#${app}`}
-              className="group border-ink-border bg-ink-foreground/5 hover:bg-ink-foreground/10 flex items-center gap-4 rounded-2xl border p-5 transition"
+              className="group border-ink-border bg-ink-foreground/5 hover:bg-ink-foreground/10 flex h-full items-center gap-4 rounded-2xl border p-5 transition lg:max-xl:gap-3 lg:max-xl:p-4"
             >
               <AppLogo app={app} className="size-11 rounded-xl" />
               <span className="min-w-0 flex-1">
