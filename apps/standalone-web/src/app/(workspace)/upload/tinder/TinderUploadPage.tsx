@@ -36,6 +36,8 @@ import {
   type GenderAnswer,
 } from "./tinder-upload-summary";
 
+const NO_PHOTOS: ReadonlySet<string> = new Set();
+
 export function TinderUploadPage({ isDebug }: { isDebug: boolean }) {
   const { trackEvent } = useAnalytics();
   const domain = useDomain();
@@ -106,13 +108,16 @@ export function TinderUploadPage({ isDebug }: { isDebug: boolean }) {
   const askGender = payload ? needsGenderAnswer(payload) : false;
   const answered = !askGender || (!!answer.gender && !!answer.seeking);
 
+  // Dead links only matter when the originals go up: the blurred copies come
+  // from the export's own files.
+  const deadPhotos = consent.originals ? brokenPhotos : NO_PHOTOS;
   // The payload that is sent: answered gender, no broken photos.
   const finalPayload = useMemo(
     () =>
       payload
-        ? withoutBrokenPhotos(applyGenderAnswer(payload, answer), brokenPhotos)
+        ? withoutBrokenPhotos(applyGenderAnswer(payload, answer), deadPhotos)
         : null,
-    [payload, answer, brokenPhotos],
+    [payload, answer, deadPhotos],
   );
 
   const scenario = uploadContext?.scenario;
@@ -171,6 +176,11 @@ export function TinderUploadPage({ isDebug }: { isDebug: boolean }) {
     blurredPhotos: blur.uploads,
   });
 
+  const noneBlurred =
+    consent.blurred &&
+    !consent.originals &&
+    !!summary?.photos &&
+    blur.done === 0;
   const blockedReason = contextLoading
     ? "Checking your saved profile."
     : identityMismatch
@@ -185,7 +195,9 @@ export function TinderUploadPage({ isDebug }: { isDebug: boolean }) {
               ? "Tick the terms to upload."
               : blur.blurring > 0
                 ? `Blurring faces, ${blur.done} of ${blur.total}.`
-                : null;
+                : noneBlurred
+                  ? "None of your photos could be blurred. Turn on originals, or turn both off."
+                  : null;
 
   const submitLabel =
     scenario === "same_tinderId"

@@ -39,6 +39,8 @@ import {
   withoutBrokenPhotos,
 } from "./hinge-upload-summary";
 
+const NO_PHOTOS: ReadonlySet<string> = new Set();
+
 export function HingeUploadPage({ isDebug }: { isDebug: boolean }) {
   const { trackEvent } = useAnalytics();
   const domain = useDomain();
@@ -130,9 +132,12 @@ export function HingeUploadPage({ isDebug }: { isDebug: boolean }) {
     () => (payload ? summarizeHingePayload(payload) : null),
     [payload],
   );
+  // Dead links only matter when the originals go up: the blurred copies come
+  // from the export's own files.
+  const deadPhotos = consent.originals ? brokenPhotos : NO_PHOTOS;
   const finalPayload = useMemo(
-    () => (payload ? withoutBrokenPhotos(payload, brokenPhotos) : null),
-    [payload, brokenPhotos],
+    () => (payload ? withoutBrokenPhotos(payload, deadPhotos) : null),
+    [payload, deadPhotos],
   );
 
   const fileRange = summary
@@ -216,6 +221,11 @@ export function HingeUploadPage({ isDebug }: { isDebug: boolean }) {
     blurredPhotos: blur.uploads,
   });
 
+  const noneBlurred =
+    consent.blurred &&
+    !consent.originals &&
+    !!summary?.photos &&
+    blur.done === 0;
   const blockedReason = contextLoading
     ? "Checking your saved profile."
     : identityMismatch
@@ -230,7 +240,9 @@ export function HingeUploadPage({ isDebug }: { isDebug: boolean }) {
               ? "Tick the terms to upload."
               : blur.blurring > 0
                 ? `Blurring faces, ${blur.done} of ${blur.total}.`
-                : null;
+                : noneBlurred
+                  ? "None of your photos could be blurred. Turn on originals, or turn both off."
+                  : null;
 
   const submitLabel = guestProfileId
     ? "Replace"
