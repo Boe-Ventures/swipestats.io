@@ -5,7 +5,7 @@ import { Check } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import {
-  Dialog,
+  DialogRoot,
   DialogBody,
   DialogContent,
   DialogDescription,
@@ -43,7 +43,7 @@ export function PhotoGalleryDialog({
   };
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <DialogRoot open={open} onOpenChange={onOpenChange}>
       <DialogContent size="xl">
         <DialogHeader>
           <DialogTitle>Choose photos</DialogTitle>
@@ -109,6 +109,6 @@ export function PhotoGalleryDialog({
           <Button onClick={() => onOpenChange(false)}>Done</Button>
         </DialogFooter>
       </DialogContent>
-    </Dialog>
+    </DialogRoot>
   );
 }

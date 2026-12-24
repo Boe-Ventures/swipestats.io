@@ -33,7 +33,7 @@ import {
 } from "@/components/ui/card";
 import { ChartContainer, ChartTooltip } from "@/components/ui/chart";
 import {
-  Select,
+  SelectRoot,
   SelectContent,
   SelectItem,
   SelectTrigger,
@@ -582,7 +582,7 @@ export function MasterHingeActivityChart() {
                     name="timeRange"
                     render={({ field, fieldState }) => (
                       <Field data-invalid={fieldState.invalid}>
-                        <Select
+                        <SelectRoot
                           value={field.value}
                           onValueChange={field.onChange}
                         >
@@ -612,7 +612,7 @@ export function MasterHingeActivityChart() {
                             <SelectItem value="all">All time</SelectItem>
                             <SelectItem value="custom">Custom range</SelectItem>
                           </SelectContent>
-                        </Select>
+                        </SelectRoot>
                       </Field>
                     )}
                   />

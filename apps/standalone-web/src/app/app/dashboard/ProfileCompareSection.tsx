@@ -6,7 +6,7 @@ import { Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Panel } from "@/components/golden";
 import {
-  Dialog,
+  DialogRoot,
   DialogContent,
   DialogDescription,
   DialogFooter,
@@ -141,7 +141,7 @@ export function ProfileCompareSection() {
       />
 
       {/* Delete Confirmation Dialog */}
-      <Dialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
+      <DialogRoot open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
         <DialogContent>
           <DialogHeader>
             <DialogTitle>Delete Comparison?</DialogTitle>
@@ -166,7 +166,7 @@ export function ProfileCompareSection() {
             </Button>
           </DialogFooter>
         </DialogContent>
-      </Dialog>
+      </DialogRoot>
     </>
   );
 }

@@ -9,7 +9,7 @@ import ReactMarkdown from "react-markdown";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import {
-  Dialog,
+  DialogRoot,
   DialogBody,
   DialogContent,
   DialogFooter,
@@ -181,7 +181,7 @@ export function FeedbackDialog({
   };
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <DialogRoot open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-2xl" size="lg">
         <DialogHeader>
           {context ? (
@@ -362,6 +362,6 @@ export function FeedbackDialog({
           </form>
         </DialogFooter>
       </DialogContent>
-    </Dialog>
+    </DialogRoot>
   );
 }

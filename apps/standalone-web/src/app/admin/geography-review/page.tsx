@@ -16,13 +16,7 @@ import { useDomain } from "@/domain/react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+import { Select } from "@/components/ui/select";
 import {
   Table,
   TableBody,
@@ -115,19 +109,13 @@ export default function GeographyReviewPage() {
               </label>
               <Select
                 value={platform}
-                onValueChange={(value) =>
-                  value !== null && handlePlatformChange(value)
-                }
-              >
-                <SelectTrigger>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">All Platforms</SelectItem>
-                  <SelectItem value="tinder">Tinder</SelectItem>
-                  <SelectItem value="hinge">Hinge</SelectItem>
-                </SelectContent>
-              </Select>
+                onValueChange={handlePlatformChange}
+                options={[
+                  { value: "all", label: "All Platforms" },
+                  { value: "tinder", label: "Tinder" },
+                  { value: "hinge", label: "Hinge" },
+                ]}
+              />
             </div>
             <div>
               <label className="dark:text-muted-foreground mb-2 block text-sm font-medium text-gray-700">
@@ -135,19 +123,13 @@ export default function GeographyReviewPage() {
               </label>
               <Select
                 value={groupBy}
-                onValueChange={(value) =>
-                  value !== null && handleGroupByChange(value)
-                }
-              >
-                <SelectTrigger>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="country">Country</SelectItem>
-                  <SelectItem value="region">Region/State</SelectItem>
-                  <SelectItem value="continent">Continent</SelectItem>
-                </SelectContent>
-              </Select>
+                onValueChange={handleGroupByChange}
+                options={[
+                  { value: "country", label: "Country" },
+                  { value: "region", label: "Region/State" },
+                  { value: "continent", label: "Continent" },
+                ]}
+              />
             </div>
             <div>
               <label className="dark:text-muted-foreground mb-2 block text-sm font-medium text-gray-700">
@@ -155,18 +137,12 @@ export default function GeographyReviewPage() {
               </label>
               <Select
                 value={sortBy}
-                onValueChange={(value) =>
-                  value !== null && handleSortByChange(value)
-                }
-              >
-                <SelectTrigger>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="count">Profile Count</SelectItem>
-                  <SelectItem value="name">Name (A-Z)</SelectItem>
-                </SelectContent>
-              </Select>
+                onValueChange={handleSortByChange}
+                options={[
+                  { value: "count", label: "Profile Count" },
+                  { value: "name", label: "Name (A-Z)" },
+                ]}
+              />
             </div>
           </div>
         </CardContent>

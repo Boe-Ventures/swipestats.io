@@ -16,13 +16,7 @@ import {
   ChartTooltip,
   ChartTooltipContent,
 } from "@/components/ui/chart";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+import { Select } from "@/components/ui/select";
 import { Button } from "@/components/ui/button";
 import { useTinderProfile } from "../../TinderProfileProvider";
 import { useComparison } from "../../ComparisonProvider";
@@ -335,40 +329,28 @@ export function CompareMetricChart({ metric, title }: CompareMetricChartProps) {
               onValueChange={(nextGranularity) => {
                 if (nextGranularity !== null) setGranularity(nextGranularity);
               }}
-            >
-              <SelectTrigger
-                className="w-[120px]"
-                aria-label="Select granularity"
-              >
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="daily">Daily</SelectItem>
-                <SelectItem value="weekly">Weekly</SelectItem>
-                <SelectItem value="monthly">Monthly</SelectItem>
-                <SelectItem value="quarterly">Quarterly</SelectItem>
-                <SelectItem value="yearly">Yearly</SelectItem>
-              </SelectContent>
-            </Select>
+              className="w-[120px]"
+              aria-label="Select granularity"
+              options={[
+                { value: "daily", label: "Daily" },
+                { value: "weekly", label: "Weekly" },
+                { value: "monthly", label: "Monthly" },
+                { value: "quarterly", label: "Quarterly" },
+                { value: "yearly", label: "Yearly" },
+              ]}
+            />
             <Select
               value={timeRange}
-              onValueChange={(nextValue) =>
-                nextValue !== null && setTimeRange(nextValue)
-              }
-            >
-              <SelectTrigger
-                className="w-[140px]"
-                aria-label="Select time range"
-              >
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="7d">Last 7 days</SelectItem>
-                <SelectItem value="30d">Last 30 days</SelectItem>
-                <SelectItem value="90d">Last 3 months</SelectItem>
-                <SelectItem value="all">All time</SelectItem>
-              </SelectContent>
-            </Select>
+              onValueChange={setTimeRange}
+              className="w-[140px]"
+              aria-label="Select time range"
+              options={[
+                { value: "7d", label: "Last 7 days" },
+                { value: "30d", label: "Last 30 days" },
+                { value: "90d", label: "Last 3 months" },
+                { value: "all", label: "All time" },
+              ]}
+            />
           </div>
         </div>
 

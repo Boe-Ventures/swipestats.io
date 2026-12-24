@@ -26,7 +26,7 @@ import { format } from "date-fns";
 import type { EventType, Event } from "@/server/db/schema";
 import { eventTypeEnum } from "@/server/db/schema";
 import { Button } from "@/components/ui/button";
-import { SimpleDialog } from "@/components/ui/dialog";
+import { Dialog } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Separator } from "@/components/ui/separator";
@@ -415,7 +415,7 @@ export function AddEventDialog({
 
   return (
     <>
-      <SimpleDialog
+      <Dialog
         open={open}
         onOpenChange={handleDialogClose}
         title={editingEvent ? "Edit Life Event" : "Life Events"}
@@ -696,7 +696,7 @@ export function AddEventDialog({
             </>
           )}
         </div>
-      </SimpleDialog>
+      </Dialog>
 
       {/* Delete Confirmation Dialog */}
       <AlertDialog open={deleteConfirmOpen} onOpenChange={setDeleteConfirmOpen}>

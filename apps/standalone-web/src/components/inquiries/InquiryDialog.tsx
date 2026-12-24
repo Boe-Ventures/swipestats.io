@@ -1,18 +1,13 @@
 "use client";
 
-import {
-  isValidElement,
-  useState,
-  type FormEvent,
-  type ReactNode,
-} from "react";
+import { isValidElement, useState, useId, type ReactNode } from "react";
 import { CheckCircle2, Loader2, Mail } from "lucide-react";
 import { usePathname } from "next/navigation";
 import { useMutation } from "@tanstack/react-query";
 
 import { Button } from "@/components/ui/button";
 import {
-  Dialog,
+  DialogRoot,
   DialogContent,
   DialogDescription,
   DialogFooter,
@@ -23,7 +18,9 @@ import {
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { toast } from "@/components/ui/toast";
-import type { InquiryKind } from "@/lib/inquiries";
+import { useForm, zodResolver } from "@/components/ui/form-new";
+import { z } from "zod";
+import { inquiryFields, type InquiryKind } from "@/lib/inquiries";
 import type { SponsorPlacement } from "@/lib/sponsorship";
 import { useDomain } from "@/domain/react";
 
@@ -54,11 +51,6 @@ function Field({
   );
 }
 
-function formValue(data: FormData, name: string) {
-  const value = data.get(name);
-  return typeof value === "string" ? value.trim() : "";
-}
-
 export function InquiryDialog({
   kind,
   placement,
@@ -77,6 +69,40 @@ export function InquiryDialog({
   const [internalOpen, setInternalOpen] = useState(false);
   const [submitted, setSubmitted] = useState(false);
   const isSponsorship = kind === "SPONSORSHIP";
+  const id = useId();
+  const form = useForm({
+    resolver: zodResolver(
+      inquiryFields.extend({
+        website: z.union([z.literal(""), inquiryFields.shape.website]),
+        company: isSponsorship
+          ? z.string().trim().min(1, "Enter the brand or company.").max(180)
+          : inquiryFields.shape.company,
+      }),
+    ),
+    shouldUnregister: true,
+  });
+  function inputProps(name: keyof z.input<typeof inquiryFields>) {
+    const error = form.formState.errors[name];
+    return {
+      ...form.register(name),
+      "aria-invalid": !!error,
+      "aria-describedby": error ? `${id}-${name}` : undefined,
+    };
+  }
+  function messageFor(name: keyof z.input<typeof inquiryFields>) {
+    const error = form.formState.errors[name];
+    return (
+      error && (
+        <span
+          role="alert"
+          className="text-destructive text-sm"
+          id={`${id}-${name}`}
+        >
+          {error.message}
+        </span>
+      )
+    );
+  }
   const dialogOpen = open ?? internalOpen;
   const setDialogOpen = onOpenChange ?? setInternalOpen;
   const emailSubject = isSponsorship
@@ -98,31 +124,28 @@ export function InquiryDialog({
     if (!next) {
       setSubmitted(false);
       mutation.reset();
+      form.reset();
     }
   };
 
-  const submit = (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    const data = new FormData(event.currentTarget);
-    const company = formValue(data, "company");
-    const website = formValue(data, "website");
-    const budget = formValue(data, "budget");
-
-    mutation.mutate({
-      kind,
-      name: formValue(data, "name"),
-      email: formValue(data, "email"),
-      company: company || undefined,
-      website: website || undefined,
-      message: formValue(data, "message"),
-      budget: budget || undefined,
-      sourcePath: pathname,
-      placement,
-    });
-  };
+  const submit = form.handleSubmit(
+    ({ name, email, message, company, website, budget }) => {
+      mutation.mutate({
+        kind,
+        name,
+        email,
+        message,
+        company: company || undefined,
+        website: website || undefined,
+        budget: budget || undefined,
+        sourcePath: pathname,
+        placement,
+      });
+    },
+  );
 
   return (
-    <Dialog open={dialogOpen} onOpenChange={handleOpenChange}>
+    <DialogRoot open={dialogOpen} onOpenChange={handleOpenChange}>
       {isValidElement(trigger) ? (
         <DialogTrigger render={trigger} />
       ) : (
@@ -148,7 +171,7 @@ export function InquiryDialog({
             </Button>
           </div>
         ) : (
-          <form onSubmit={submit}>
+          <form noValidate onSubmit={submit}>
             <DialogHeader>
               <div className="font-mono text-[11px] font-medium tracking-[0.07em] text-rose-600 uppercase dark:text-rose-400">
                 {isSponsorship
@@ -169,36 +192,49 @@ export function InquiryDialog({
 
             <div className="grid gap-4 py-6 sm:grid-cols-2">
               <Field label="Your name">
-                <Input name="name" required minLength={2} autoComplete="name" />
+                <Input
+                  {...inputProps("name")}
+                  required
+                  minLength={2}
+                  autoComplete="name"
+                />
+                {messageFor("name")}
               </Field>
               <Field label={isSponsorship ? "Work email" : "Email"}>
                 <Input
-                  name="email"
+                  {...inputProps("email")}
                   type="email"
                   required
                   autoComplete="email"
                 />
+                {messageFor("email")}
               </Field>
               <Field
                 label={isSponsorship ? "Brand or company" : "Company"}
                 optional={!isSponsorship}
               >
                 <Input
-                  name="company"
+                  {...inputProps("company")}
                   required={isSponsorship}
                   autoComplete="organization"
                 />
+                {messageFor("company")}
               </Field>
               {isSponsorship && (
                 <Field label="Website" optional>
-                  <Input name="website" type="url" placeholder="https://" />
+                  <Input
+                    {...inputProps("website")}
+                    type="url"
+                    placeholder="https://"
+                  />
+                  {messageFor("website")}
                 </Field>
               )}
               {isSponsorship && (
                 <div className="sm:col-span-2">
                   <Field label="Approximate campaign budget" optional>
                     <select
-                      name="budget"
+                      {...inputProps("budget")}
                       className="dark:border-border dark:bg-card h-9 rounded-md border border-gray-200 bg-white px-3 text-sm outline-none focus:border-rose-400 focus:ring-2 focus:ring-rose-100 dark:focus:ring-rose-800"
                     >
                       <option value="">Not sure yet</option>
@@ -207,6 +243,7 @@ export function InquiryDialog({
                       <option value="2500-5000">$2,500–$5,000</option>
                       <option value="5000-plus">$5,000+</option>
                     </select>
+                    {messageFor("budget")}
                   </Field>
                 </div>
               )}
@@ -219,7 +256,7 @@ export function InquiryDialog({
                   }
                 >
                   <Textarea
-                    name="message"
+                    {...inputProps("message")}
                     required
                     minLength={10}
                     rows={5}
@@ -229,6 +266,7 @@ export function InquiryDialog({
                         : "A little context helps us respond properly."
                     }
                   />
+                  {messageFor("message")}
                 </Field>
               </div>
             </div>
@@ -259,6 +297,6 @@ export function InquiryDialog({
           </form>
         )}
       </DialogContent>
-    </Dialog>
+    </DialogRoot>
   );
 }

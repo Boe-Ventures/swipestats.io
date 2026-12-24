@@ -15,7 +15,7 @@ import {
 import { useDomain } from "@/domain/react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import {
-  Dialog,
+  DialogRoot,
   DialogContent,
   DialogHeader,
   DialogTitle,
@@ -173,7 +173,7 @@ export function RoastDialog({ open, onOpenChange }: RoastDialogProps) {
   };
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <DialogRoot open={open} onOpenChange={onOpenChange}>
       <DialogContent
         size="lg"
         className="border-white/10 bg-[#0f0a1e] p-0 text-white [&_[data-slot=dialog-close]]:bg-white/10 [&_[data-slot=dialog-close]]:text-white/80 [&_[data-slot=dialog-close]]:hover:bg-white/20 [&_[data-slot=dialog-close]]:hover:text-white"
@@ -425,6 +425,6 @@ export function RoastDialog({ open, onOpenChange }: RoastDialogProps) {
           )}
         </div>
       </DialogContent>
-    </Dialog>
+    </DialogRoot>
   );
 }

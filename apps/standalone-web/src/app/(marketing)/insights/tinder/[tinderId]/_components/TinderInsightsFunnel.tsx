@@ -10,7 +10,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { SimpleDialog } from "@/components/ui/dialog";
+import { Dialog } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { toast } from "@/components/ui/toast";
@@ -159,7 +159,7 @@ export function TinderInsightsFunnel({
       </Card>
 
       {/* Outcomes Dialog */}
-      <SimpleDialog
+      <Dialog
         open={dialogOpen}
         onOpenChange={setDialogOpen}
         title="Real-World Outcomes"
@@ -243,7 +243,7 @@ export function TinderInsightsFunnel({
             </Button>
           </div>
         </form>
-      </SimpleDialog>
+      </Dialog>
     </>
   );
 }

@@ -27,7 +27,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
-  Select,
+  SelectRoot,
   SelectContent,
   SelectItem,
   SelectTrigger,
@@ -395,7 +395,7 @@ export function SwipeRankLeaderboard() {
 
             <div className="flex flex-col gap-5 p-5 lg:flex-row lg:items-center lg:justify-between lg:px-7">
               <div className="flex flex-col gap-3 sm:flex-row">
-                <Select
+                <SelectRoot
                   value={kind}
                   onValueChange={(value) => {
                     if (value) chooseKind(value);
@@ -414,8 +414,8 @@ export function SwipeRankLeaderboard() {
                       </SelectItem>
                     ))}
                   </SelectContent>
-                </Select>
-                <Select
+                </SelectRoot>
+                <SelectRoot
                   value={
                     options.length > 0 ? swipeRankPeriodKey(selected) : null
                   }
@@ -446,7 +446,7 @@ export function SwipeRankLeaderboard() {
                       </SelectItem>
                     ))}
                   </SelectContent>
-                </Select>
+                </SelectRoot>
               </div>
 
               {data && (
@@ -518,7 +518,7 @@ export function SwipeRankLeaderboard() {
                   )}
                 </div>
                 <div className="flex w-full flex-wrap gap-2 sm:w-auto">
-                  <Select
+                  <SelectRoot
                     value={gender}
                     onValueChange={(value) => {
                       if (value) {
@@ -544,8 +544,8 @@ export function SwipeRankLeaderboard() {
                       <SelectItem value="MALE">Men</SelectItem>
                       <SelectItem value="FEMALE">Women</SelectItem>
                     </SelectContent>
-                  </Select>
-                  <Select
+                  </SelectRoot>
+                  <SelectRoot
                     value={ageBand}
                     onValueChange={(value) => {
                       if (value) {
@@ -572,7 +572,7 @@ export function SwipeRankLeaderboard() {
                         </SelectItem>
                       ))}
                     </SelectContent>
-                  </Select>
+                  </SelectRoot>
                 </div>
               </div>
             </CardHeader>

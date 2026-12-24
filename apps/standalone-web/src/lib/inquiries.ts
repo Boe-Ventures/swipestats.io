@@ -1,3 +1,5 @@
+import { z } from "zod";
+import { SPONSOR_PLACEMENTS } from "./sponsorship";
 import type { SponsorPlacement } from "./sponsorship";
 
 export const INQUIRY_KINDS = ["GENERAL", "SPONSORSHIP"] as const;
@@ -12,3 +14,18 @@ export interface InquiryData {
   sourcePath: string;
   placement?: SponsorPlacement;
 }
+
+export const inquiryFields = z.object({
+  name: z.string().trim().min(2, "Enter at least 2 characters.").max(120),
+  email: z.email("Enter a valid email address."),
+  company: z.string().trim().max(180).optional(),
+  website: z.url("Enter a full website URL.").optional(),
+  message: z.string().trim().min(10, "Enter at least 10 characters.").max(3000),
+  budget: z.string().trim().max(80).optional(),
+});
+
+export const inquiryInput = inquiryFields.extend({
+  kind: z.enum(INQUIRY_KINDS),
+  sourcePath: z.string().trim().min(1).max(500),
+  placement: z.enum(SPONSOR_PLACEMENTS).optional(),
+});

@@ -27,7 +27,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { useDomain, type RouterOutputs } from "@/domain/react";
 import {
-  Dialog,
+  DialogRoot,
   DialogContent,
   DialogHeader,
   DialogTitle,
@@ -243,7 +243,7 @@ export function RoastProfileDialog({
   };
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <DialogRoot open={open} onOpenChange={onOpenChange}>
       <DialogContent size="lg">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
@@ -388,7 +388,7 @@ export function RoastProfileDialog({
           </div>
         )}
       </DialogContent>
-    </Dialog>
+    </DialogRoot>
   );
 }
 
