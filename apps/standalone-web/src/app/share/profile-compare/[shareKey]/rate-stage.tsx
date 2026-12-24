@@ -98,6 +98,9 @@ export function suggestionLabel(verdict?: Verdict | null) {
   return SUGGESTIONS.find((s) => s.value === verdict.suggestion)?.label ?? null;
 }
 
+const stageArrow =
+  "absolute top-1/2 hidden size-10 -translate-y-1/2 place-items-center rounded-full bg-black/40 text-white backdrop-blur-sm transition-colors hover:bg-black/60 lg:grid";
+
 interface RateStageProps {
   versions: ShareVersion[];
   versionIndex: number;
@@ -215,138 +218,142 @@ export function RateStage({
         </span>
       </header>
 
-      <div className="flex min-h-0 flex-1 lg:gap-10 lg:px-8 lg:py-7">
-        <aside className="hidden w-[240px] shrink-0 lg:block">
-          <p className="font-mono text-[11px] tracking-wider text-white/50 uppercase">
-            {version.name} photos
-          </p>
-          <div className="mt-3 grid grid-cols-3 gap-2">
-            {version.photos.map((p, i) => {
-              const v = feedback.byPhoto.get(p.attachmentId);
-              return (
-                <button
-                  key={p.contentId}
-                  type="button"
-                  onClick={() => onGo(versionIndex, i)}
-                  className={cn(
-                    "relative aspect-[2/3] overflow-hidden rounded-lg",
-                    i === photoIndex && "ring-2 ring-white",
-                  )}
-                >
-                  <PhotoImage photo={p} />
-                  {v?.rating ? (
-                    <MarkBadge
-                      rating={v.rating}
-                      className="absolute bottom-1.5 left-1.5"
-                    />
-                  ) : null}
-                </button>
-              );
-            })}
-          </div>
-          <p className="mt-5 text-[13px] leading-5 text-white/55">
-            Use the arrow keys to move and 1, 2, 3 to rate.
-          </p>
-        </aside>
+      {/* On large screens the three columns sit together in the middle, and
+          the photo grows with the window until either side runs out. */}
+      <div className="flex min-h-0 flex-1 lg:overflow-y-auto lg:px-8 lg:py-7">
+        <div className="flex min-h-0 w-full lg:m-auto lg:items-start lg:justify-center lg:gap-8 xl:gap-10">
+          <aside className="hidden w-[180px] shrink-0 lg:block xl:w-[240px] 2xl:w-[300px]">
+            <p className="font-mono text-[11px] tracking-wider text-white/50 uppercase">
+              {version.name} photos
+            </p>
+            <div className="mt-3 grid grid-cols-3 gap-2">
+              {version.photos.map((p, i) => {
+                const v = feedback.byPhoto.get(p.attachmentId);
+                return (
+                  <button
+                    key={p.contentId}
+                    type="button"
+                    onClick={() => onGo(versionIndex, i)}
+                    className={cn(
+                      "relative aspect-[2/3] overflow-hidden rounded-lg",
+                      i === photoIndex && "ring-2 ring-white",
+                    )}
+                  >
+                    <PhotoImage photo={p} />
+                    {v?.rating ? (
+                      <MarkBadge
+                        rating={v.rating}
+                        className="absolute bottom-1.5 left-1.5"
+                      />
+                    ) : null}
+                  </button>
+                );
+              })}
+            </div>
+            <p className="mt-5 text-[13px] leading-5 text-white/55">
+              Use the arrow keys to move and 1, 2, 3 to rate.
+            </p>
+          </aside>
 
-        <div className="flex min-w-0 flex-1 flex-col items-center">
-          <div className="relative flex min-h-0 w-full flex-1 items-center justify-center gap-6 px-3 lg:px-0">
-            <button
-              type="button"
-              onClick={onPrev}
-              aria-label="Previous photo"
-              className="hidden size-9 shrink-0 place-items-center rounded-full bg-white/10 lg:grid"
-            >
-              <ChevronLeft className="size-4" />
-            </button>
-            <div className="relative aspect-[2/3] h-full max-h-full max-w-full overflow-hidden rounded-[22px] bg-white/5">
-              <PhotoImage photo={photo} />
-              <StoryBars count={version.photos.length} current={photoIndex} />
-              <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/70 to-transparent px-4 pt-16 pb-4 text-xl font-bold text-white">
-                {who}
+          <div className="flex min-w-0 flex-1 flex-col items-center lg:max-w-[720px] lg:min-w-[280px] lg:flex-[0_1_calc((100dvh-15rem)*2/3)]">
+            <div className="flex min-h-0 w-full flex-1 items-center justify-center px-3 max-lg:[container-type:size] lg:flex-none lg:px-0">
+              <div className="relative aspect-[2/3] w-[min(100cqw,calc(100cqh*2/3))] overflow-hidden rounded-[22px] bg-white/5 lg:w-full">
+                <PhotoImage photo={photo} />
+                <StoryBars count={version.photos.length} current={photoIndex} />
+                <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/70 to-transparent px-4 pt-16 pb-4 text-xl font-bold text-white">
+                  {who}
+                </div>
+                <button
+                  type="button"
+                  aria-label="Previous photo"
+                  onClick={onPrev}
+                  className="absolute inset-y-0 left-0 w-1/3 lg:hidden"
+                />
+                <button
+                  type="button"
+                  aria-label="Next photo"
+                  onClick={onNext}
+                  className="absolute inset-y-0 right-0 w-1/3 lg:hidden"
+                />
+                <button
+                  type="button"
+                  onClick={onPrev}
+                  aria-label="Previous photo"
+                  className={cn(stageArrow, "left-3")}
+                >
+                  <ChevronLeft className="size-5" />
+                </button>
+                <button
+                  type="button"
+                  onClick={onNext}
+                  aria-label="Next photo"
+                  className={cn(stageArrow, "right-3")}
+                >
+                  <ChevronRight className="size-5" />
+                </button>
               </div>
-              <button
-                type="button"
-                aria-label="Previous photo"
-                onClick={onPrev}
-                className="absolute inset-y-0 left-0 w-1/3 lg:hidden"
+            </div>
+
+            <RatingRow
+              value={verdict?.rating ?? null}
+              onRate={rate}
+              className="pt-5"
+            />
+
+            <div className="flex w-full gap-2.5 px-[18px] pt-4 lg:hidden">
+              <GhostButton onClick={() => setSheet("comment")}>
+                <MessageCircle className="size-4" />
+                Comment
+              </GhostButton>
+              <GhostButton onClick={() => setSheet("change")}>
+                <Pencil className="size-4" />
+                {suggestionLabel(verdict) ?? "Suggest a change"}
+              </GhostButton>
+            </div>
+            <p className="py-4 text-center font-mono text-[11px] text-white/45 lg:hidden">
+              Tap a rating to go to the next photo
+            </p>
+          </div>
+
+          <aside className="hidden w-[300px] shrink-0 lg:block xl:w-[340px] 2xl:w-[400px]">
+            <div className="bg-card rounded-[18px] border p-5">
+              <p className="font-semibold">Photo {photoIndex + 1}</p>
+              <p className="text-muted-foreground font-mono text-xs">
+                {verdict?.rating
+                  ? `You rated it ${RATINGS.find((r) => r.value === verdict.rating)?.label}`
+                  : "Not rated yet"}
+              </p>
+              <SuggestChange
+                photo={photo}
+                verdict={verdict}
+                appName={version.config.name}
+                onSave={(patch) =>
+                  feedback.setVerdict.mutate({
+                    attachmentId: photo.attachmentId,
+                    ...patch,
+                  })
+                }
+                className="mt-4"
               />
-              <button
-                type="button"
-                aria-label="Next photo"
-                onClick={onNext}
-                className="absolute inset-y-0 right-0 w-1/3 lg:hidden"
+              <PhotoComment
+                key={photo.contentId}
+                onSend={(body) =>
+                  feedback.comment.mutateAsync({
+                    contentId: photo.contentId,
+                    body,
+                  })
+                }
+                className="mt-4"
+                footer={
+                  <Button size="sm" variant="outline" onClick={onNext}>
+                    Next photo
+                    <ArrowRight className="size-4" />
+                  </Button>
+                }
               />
             </div>
-            <button
-              type="button"
-              onClick={onNext}
-              aria-label="Next photo"
-              className="hidden size-9 shrink-0 place-items-center rounded-full bg-white/10 lg:grid"
-            >
-              <ChevronRight className="size-4" />
-            </button>
-          </div>
-
-          <RatingRow
-            value={verdict?.rating ?? null}
-            onRate={rate}
-            className="pt-5"
-          />
-
-          <div className="flex w-full gap-2.5 px-[18px] pt-4 lg:hidden">
-            <GhostButton onClick={() => setSheet("comment")}>
-              <MessageCircle className="size-4" />
-              Comment
-            </GhostButton>
-            <GhostButton onClick={() => setSheet("change")}>
-              <Pencil className="size-4" />
-              {suggestionLabel(verdict) ?? "Suggest a change"}
-            </GhostButton>
-          </div>
-          <p className="py-4 text-center font-mono text-[11px] text-white/45 lg:hidden">
-            Tap a rating to go to the next photo
-          </p>
+          </aside>
         </div>
-
-        <aside className="hidden w-[340px] shrink-0 lg:block">
-          <div className="bg-card rounded-[18px] border p-5">
-            <p className="font-semibold">Photo {photoIndex + 1}</p>
-            <p className="text-muted-foreground font-mono text-xs">
-              {verdict?.rating
-                ? `You rated it ${RATINGS.find((r) => r.value === verdict.rating)?.label}`
-                : "Not rated yet"}
-            </p>
-            <SuggestChange
-              photo={photo}
-              verdict={verdict}
-              appName={version.config.name}
-              onSave={(patch) =>
-                feedback.setVerdict.mutate({
-                  attachmentId: photo.attachmentId,
-                  ...patch,
-                })
-              }
-              className="mt-4"
-            />
-            <PhotoComment
-              key={photo.contentId}
-              onSend={(body) =>
-                feedback.comment.mutateAsync({
-                  contentId: photo.contentId,
-                  body,
-                })
-              }
-              className="mt-4"
-              footer={
-                <Button size="sm" variant="outline" onClick={onNext}>
-                  Next photo
-                  <ArrowRight className="size-4" />
-                </Button>
-              }
-            />
-          </div>
-        </aside>
       </div>
 
       <Dialog
