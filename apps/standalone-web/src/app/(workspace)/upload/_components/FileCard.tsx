@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronRight, ExternalLink } from "lucide-react";
+import { ChevronRight, ExternalLink, ShieldCheck } from "lucide-react";
 import type { ReactNode } from "react";
 
 import { ButtonLink } from "@/components/ui/button";
@@ -15,63 +15,85 @@ interface HowTo {
 }
 
 /**
- * What the extractors in lib/upload take out in the browser, and what they
- * send. Keep these in step with that code.
+ * What the extractors in lib/upload take out in the browser. Keep these in
+ * step with that code. The preview step shows what is left to send.
  */
-const PRIVACY: Partial<Record<UploadApp, { removed: string; sent: string }>> = {
-  tinder: {
-    removed: "Name, email, phone number and exact location",
-    sent: "Activity, profile, messages, and photos if you share them",
-  },
-  hinge: {
-    removed: "Name, email, phone number, IP addresses and exact location",
-    sent: "Activity, profile, messages, and photos if you share them",
-  },
-  raya: {
-    removed: "Name, email, contacts, exact location and message text",
-    sent: "Daily activity counts, profile, and photos if you share them",
-  },
+const REMOVED: Partial<Record<UploadApp, string>> = {
+  tinder: "Name, email, phone number and exact location",
+  hinge: "Name, email, phone number, IP addresses and exact location",
+  raya: "Name, email, contacts, exact location and message text",
 };
 
-function PrivacyFacts({ app }: { app: UploadApp }) {
-  const facts = PRIVACY[app];
-  if (!facts) return null;
+const EXTRACTOR_CODE =
+  "https://github.com/Boe-Ventures/swipestats.io/tree/main/apps/standalone-web/src/lib/upload";
+
+function RemovedFirst({ app }: { app: UploadApp }) {
+  const removed = REMOVED[app];
+  if (!removed) return null;
   return (
-    <dl className="flex flex-col gap-2 text-[13px] leading-[18px]">
-      {[
-        ["Removed in your browser", facts.removed],
-        ["Uploaded", facts.sent],
-      ].map(([label, value]) => (
-        <div key={label}>
-          <dt className="text-foreground font-semibold">{label}</dt>
-          <dd className="text-muted-foreground">{value}</dd>
-        </div>
-      ))}
-    </dl>
+    <div className="flex items-start gap-3 text-sm">
+      <ShieldCheck
+        aria-hidden
+        className="text-primary mt-px size-4.5 shrink-0"
+      />
+      <div>
+        <p className="text-foreground font-semibold">
+          Removed in your browser, before upload
+        </p>
+        <p className="text-muted-foreground">
+          {removed}. <HelpLink href={EXTRACTOR_CODE}>See the code</HelpLink>
+        </p>
+      </div>
+    </div>
   );
 }
 
-const EMAIL_STEPS = [
-  { title: "Wait for the email", detail: "24 to 48 hours" },
-  { title: "Download the zip", detail: "From the link in the email" },
-];
+function HelpLink({ href, children }: { href: string; children: ReactNode }) {
+  return (
+    <a
+      href={href}
+      target="_blank"
+      rel="noopener noreferrer"
+      className="hover:text-foreground whitespace-nowrap underline underline-offset-2"
+    >
+      {children}
+    </a>
+  );
+}
+
+const EMAIL_STEP = {
+  title: "Wait for the email",
+  detail: "24 to 48 hours, with a link to your zip",
+};
+
+const ADD_STEP = {
+  title: "Add the zip here",
+  detail: "You get a preview before anything is uploaded",
+};
 
 const HOW_TO: Record<UploadApp, HowTo> = {
   tinder: {
     steps: [
       { title: "Request your data", detail: "On Tinder's website, signed in" },
-      ...EMAIL_STEPS,
+      EMAIL_STEP,
+      ADD_STEP,
+      {
+        title: "See your insights",
+        detail: "Swipe patterns, match rate and how you compare",
+      },
     ],
     link: { href: "https://account.gotinder.com/data", label: "Open Tinder" },
     note: (
-      <a
-        href="https://www.help.tinder.com/hc/en-us/requests/new"
-        target="_blank"
-        rel="noopener noreferrer"
-        className="hover:text-foreground underline underline-offset-2"
-      >
-        Deleted your account?
-      </a>
+      <>
+        <strong className="text-foreground font-semibold">
+          Deleted your account?
+        </strong>{" "}
+        Request your data through{" "}
+        <HelpLink href="https://www.help.tinder.com/hc/en-us/requests/new">
+          Tinder&apos;s contact form
+        </HelpLink>
+        .
+      </>
     ),
   },
   hinge: {
@@ -80,24 +102,33 @@ const HOW_TO: Record<UploadApp, HowTo> = {
         title: "Request your data",
         path: ["Your photo", "Account Settings", "Download My Data"],
       },
-      ...EMAIL_STEPS,
+      EMAIL_STEP,
+      ADD_STEP,
+      {
+        title: "See your insights",
+        detail: "Likes, matches and how your chats go",
+      },
     ],
     note: (
-      <a
-        href="https://help.hinge.co/hc/en-us"
-        target="_blank"
-        rel="noopener noreferrer"
-        className="hover:text-foreground underline underline-offset-2"
-      >
-        Deleted your account?
-      </a>
+      <>
+        <strong className="text-foreground font-semibold">
+          Deleted your account?
+        </strong>{" "}
+        Ask for your data through{" "}
+        <HelpLink href="https://help.hinge.co/hc/en-us">Hinge support</HelpLink>
+        .
+      </>
     ),
   },
   raya: {
     steps: [
       { title: "Request your data", detail: "By email to Raya support" },
       { title: "Wait for the reply", detail: "Raya support sends a zip" },
-      { title: "Download the zip", detail: "From the reply" },
+      ADD_STEP,
+      {
+        title: "See your insights",
+        detail: "Likes, matches and activity over time",
+      },
     ],
     link: {
       href: "mailto:members@rayatheapp.com?subject=Personal%20data%20request",
@@ -130,7 +161,11 @@ function HowToGetIt({ app }: { app: UploadApp }) {
   return (
     <section className="p-4.5 @2xl/main:p-6 @4xl/main:p-8">
       <h2 className={heading}>
-        {added ? "Get a newer file" : "How to get it"}
+        {added
+          ? "Get a newer file"
+          : app === "bumble"
+            ? "How to get it"
+            : "How it works"}
       </h2>
       <ol className="mt-1 divide-y @4xl/main:mt-2.5">
         {steps.map(({ title, detail, path }, i) => (
@@ -224,7 +259,7 @@ export function FileCard({
           {aside}
         </div>
         {children}
-        <PrivacyFacts app={app} />
+        <RemovedFirst app={app} />
       </section>
     </div>
   );
