@@ -27,7 +27,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { useDomain, type RouterOutputs } from "@/domain/react";
 import {
-  Dialog,
+  DialogRoot,
   DialogContent,
   DialogHeader,
   DialogTitle,
@@ -243,14 +243,8 @@ export function RoastProfileDialog({
   };
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      {/* [&>*]:min-w-0 - DialogContent is a CSS grid; without it, grid children
-          keep their min-content width and text overflows instead of wrapping. */}
-      <DialogContent
-        size="lg"
-        scrollable
-        className="overflow-x-hidden [&>*]:min-w-0"
-      >
+    <DialogRoot open={open} onOpenChange={onOpenChange}>
+      <DialogContent size="lg">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <Flame className="h-5 w-5 text-rose-500" />
@@ -394,7 +388,7 @@ export function RoastProfileDialog({
           </div>
         )}
       </DialogContent>
-    </Dialog>
+    </DialogRoot>
   );
 }
 

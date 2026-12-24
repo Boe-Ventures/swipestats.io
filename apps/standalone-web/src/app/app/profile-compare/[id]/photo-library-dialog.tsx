@@ -10,7 +10,7 @@ import {
 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
-import { SimpleDialog } from "@/components/ui/dialog";
+import { Dialog } from "@/components/ui/dialog";
 import { DeleteAlert } from "@/components/ui/alert-dialog";
 import {
   DropdownMenu,
@@ -214,13 +214,12 @@ export function PhotoLibraryDialog({
 
   return (
     <>
-      <SimpleDialog
+      <Dialog
         title="Photo library"
         description="Upload, analyze, and build an AI draft from your photos. This library is shared across all your comparisons."
         open={open}
         onOpenChange={onOpenChange}
         size="xl"
-        scrollable
       >
         {/* Toolbar */}
         <div className="flex flex-wrap items-center justify-between gap-2 py-2">
@@ -348,7 +347,7 @@ export function PhotoLibraryDialog({
             ))}
           </div>
         )}
-      </SimpleDialog>
+      </Dialog>
 
       <DeleteAlert
         open={deleteId !== null}

@@ -9,7 +9,8 @@ import ReactMarkdown from "react-markdown";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import {
-  Dialog,
+  DialogRoot,
+  DialogBody,
   DialogContent,
   DialogFooter,
   DialogHeader,
@@ -180,7 +181,7 @@ export function FeedbackDialog({
   };
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <DialogRoot open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-2xl" size="lg">
         <DialogHeader>
           {context ? (
@@ -215,7 +216,7 @@ export function FeedbackDialog({
         </DialogHeader>
 
         {/* Feedback List */}
-        <div className="max-h-[60vh] space-y-4 overflow-y-auto px-1 py-4">
+        <DialogBody className="space-y-4 py-4">
           {feedback.length === 0 ? (
             <div className="text-muted-foreground py-12 text-center">
               <MessageCircle className="mx-auto mb-4 h-12 w-12 opacity-50" />
@@ -301,7 +302,7 @@ export function FeedbackDialog({
               </div>
             ))
           )}
-        </div>
+        </DialogBody>
 
         {/* Feedback Form */}
         <DialogFooter className="border-t pt-4">
@@ -361,6 +362,6 @@ export function FeedbackDialog({
           </form>
         </DialogFooter>
       </DialogContent>
-    </Dialog>
+    </DialogRoot>
   );
 }

@@ -8,7 +8,7 @@ import {
 } from "nuqs";
 import { X, SlidersHorizontal } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { SimpleSelect } from "@/components/ui/select";
+import { Select } from "@/components/ui/select";
 import { Input } from "@/components/ui/input";
 import {
   Sheet,
@@ -190,7 +190,7 @@ export function DirectoryFilters({
         <label className="text-muted-foreground text-sm font-medium">
           Gender
         </label>
-        <SimpleSelect
+        <Select
           value={gender ?? "all"}
           onValueChange={(value) =>
             setFilters({
@@ -245,7 +245,7 @@ export function DirectoryFilters({
         <label className="text-muted-foreground text-sm font-medium">
           Match Rate
         </label>
-        <SimpleSelect
+        <Select
           value={
             matchRateMin === "0.2"
               ? "0.2"
@@ -270,7 +270,7 @@ export function DirectoryFilters({
           <label className="text-muted-foreground text-sm font-medium">
             Country
           </label>
-          <SimpleSelect
+          <Select
             value={country ?? "all"}
             onValueChange={(value) =>
               setFilters({ country: value === "all" ? null : value })
@@ -289,7 +289,7 @@ export function DirectoryFilters({
         <label className="text-muted-foreground text-sm font-medium">
           Sort By
         </label>
-        <SimpleSelect
+        <Select
           value={sortBy ?? "newest"}
           onValueChange={(value) =>
             setFilters({
@@ -411,7 +411,7 @@ export function DirectoryFilters({
               <label className="text-muted-foreground text-xs font-medium">
                 Gender
               </label>
-              <SimpleSelect
+              <Select
                 value={gender ?? "all"}
                 onValueChange={(value) =>
                   setFilters({
@@ -471,7 +471,7 @@ export function DirectoryFilters({
               <label className="text-muted-foreground text-xs font-medium">
                 Match Rate
               </label>
-              <SimpleSelect
+              <Select
                 value={
                   matchRateMin === "0.2"
                     ? "0.2"
@@ -494,7 +494,7 @@ export function DirectoryFilters({
                 <label className="text-muted-foreground text-xs font-medium">
                   Country
                 </label>
-                <SimpleSelect
+                <Select
                   value={country ?? "all"}
                   onValueChange={(value) =>
                     setFilters({ country: value === "all" ? null : value })
@@ -511,7 +511,7 @@ export function DirectoryFilters({
               <label className="text-muted-foreground text-xs font-medium">
                 Sort
               </label>
-              <SimpleSelect
+              <Select
                 value={sortBy ?? "newest"}
                 onValueChange={(value) =>
                   setFilters({
@@ -581,7 +581,7 @@ export function DirectoryFilters({
             <label className="text-muted-foreground text-xs font-medium">
               Gender
             </label>
-            <SimpleSelect
+            <Select
               value={gender ?? "all"}
               onValueChange={(value) =>
                 setFilters({
@@ -641,7 +641,7 @@ export function DirectoryFilters({
             <label className="text-muted-foreground text-xs font-medium">
               Match Rate
             </label>
-            <SimpleSelect
+            <Select
               value={
                 matchRateMin === "0.2"
                   ? "0.2"
@@ -664,7 +664,7 @@ export function DirectoryFilters({
               <label className="text-muted-foreground text-xs font-medium">
                 Country
               </label>
-              <SimpleSelect
+              <Select
                 value={country ?? "all"}
                 onValueChange={(value) =>
                   setFilters({ country: value === "all" ? null : value })
@@ -681,7 +681,7 @@ export function DirectoryFilters({
             <label className="text-muted-foreground text-xs font-medium">
               Sort
             </label>
-            <SimpleSelect
+            <Select
               value={sortBy ?? "newest"}
               onValueChange={(value) =>
                 setFilters({

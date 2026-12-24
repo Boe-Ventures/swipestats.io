@@ -55,7 +55,7 @@ import {
   lockTinderProfileUploadInTx,
   lockTinderProviderMutationsInTx,
 } from "./upload-lock";
-import { queueTextRedactionInTx } from "../text-redaction-queue";
+import { queueTextRedactionInTx } from "../research/queue";
 import {
   lockTransientUploadForMutationInTx,
   markTransientUploadCommittedInTx,

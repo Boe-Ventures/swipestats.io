@@ -1,9 +1,9 @@
-import { Button, SimpleDialog } from "swipestats";
+import { Button, Dialog } from "swipestats";
 
-// Rendered statically open (cardMode single). SimpleDialog is the canonical
+// Rendered statically open (cardMode single). Dialog is the canonical
 // helper: {title, description, trigger, footer, children}.
 export const DeleteProfile = () => (
-  <SimpleDialog
+  <Dialog
     open
     title="Delete profile?"
     description="This permanently removes your uploaded data."
@@ -19,5 +19,5 @@ export const DeleteProfile = () => (
       Your Tinder and Hinge uploads, comparisons, and insights will be gone for
       good. This cannot be undone.
     </p>
-  </SimpleDialog>
+  </Dialog>
 );

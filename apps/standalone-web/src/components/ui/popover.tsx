@@ -28,6 +28,7 @@ function PopoverContent({
   return (
     <PopoverPrimitive.Portal>
       <PopoverPrimitive.Positioner
+        data-base-ui-swipe-ignore=""
         align={align}
         alignOffset={alignOffset}
         side={side}

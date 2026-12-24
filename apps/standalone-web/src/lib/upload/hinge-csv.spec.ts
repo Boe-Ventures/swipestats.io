@@ -69,19 +69,23 @@ function files(messages = ["hello,\nthere", "hello,\nthere"]): HingeCsvFiles {
 }
 
 describe("Hinge CSV import integrity", () => {
-  it("folds sparse updates, strips identifiers/content before transport, and exposes only measured activity", async () => {
+  it("folds sparse updates, strips identifiers before transport, and keeps conversation text", async () => {
     const payload = await extractHingeCsvData(files());
     const json = parseAnonymizedHingeBlob(payload.anonymizedHingeJson);
     expect(json.User.profile).toMatchObject({ age: 30, gender: "male" });
     expect(json.User.account.signup_time).toBe(signup);
     expect(json.Matches).toEqual([]);
+    expect(json.CsvConversations).toHaveLength(1);
+    expect(json.CsvConversations![0]!.chats).toEqual([
+      { body: "hello,\nthere", timestamp: later, sender: "user" },
+      { body: "hello,\nthere", timestamp: later, sender: "user" },
+    ]);
     const serialized = JSON.stringify(json);
     for (const secret of [
       "private@example.com",
       "+15555550123",
       "1995-01-01",
       "raw-private-conversation-id",
-      "hello,",
       "private like comment",
     ])
       expect(serialized).not.toContain(secret);

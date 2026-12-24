@@ -88,8 +88,9 @@ const tinderMaximumAgePreferenceSchema = z.union([
 
 // REVIEW(provider assumption): Tinder's exported `to` field is a zero-based,
 // provider-local match reference, not a message-direction flag. Historical
-// rows reach well beyond 1 and are constant within a thread. The surrounding
-// Messages collection contains uploader-authored messages (`from: "You"`).
+// rows reach well beyond 1 and are constant within a thread. Older exports
+// hold only the uploader's messages (`from: "You"`); since July 2026 they also
+// hold the match's messages, marked by a `from` such as "Match 3".
 const tinderMatchReferenceSchema = z
   .number()
   .int()
@@ -111,9 +112,15 @@ export const messageSchema = z
   })
   .passthrough();
 
+// Who wrote a message, derived from the raw `from`. The provider's "Match N"
+// label is not kept. Optional: earlier blobs lack it, and single-sided exports
+// (every `from` is "You") omit it on purpose.
+export const tinderMessageSenderSchema = z.enum(["user", "match"]);
+
 const anonymizedMessageSchema = z
   .object({
     to: tinderMatchReferenceSchema,
+    sender: tinderMessageSenderSchema.optional(),
     message: z.string().optional(),
     sent_date: parseableDateStringSchema,
     type: z.union([z.string(), z.number()]).optional(),

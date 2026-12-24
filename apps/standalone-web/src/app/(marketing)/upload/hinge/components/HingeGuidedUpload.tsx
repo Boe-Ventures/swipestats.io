@@ -225,7 +225,8 @@ export function HingeGuidedUpload({
       <p className="text-muted-foreground text-sm">
         Files are read locally in your browser. Direct identifiers, raw
         conversation IDs, IP logs, and selfie verification files are excluded
-        before upload. CSV message text is reduced to character counts.
+        before upload. We keep the text of your chats, including your
+        matches&apos; replies when the export has them.
       </p>
     </div>
   );

@@ -5,7 +5,7 @@ import { Loader2 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import {
-  Dialog,
+  DialogRoot,
   DialogContent,
   DialogDescription,
   DialogFooter,
@@ -91,7 +91,7 @@ export function AnonymousNamePrompt({
     // session, so feedback surfaces never have to handle "unauthenticated".
     // Close attempts (X, escape, outside click) are ignored - the only way
     // through is submitting a name, which closes via the success path above.
-    <Dialog
+    <DialogRoot
       open={open}
       onOpenChange={(next) => {
         if (next) onOpenChange(next);
@@ -138,6 +138,6 @@ export function AnonymousNamePrompt({
           </DialogFooter>
         </form>
       </DialogContent>
-    </Dialog>
+    </DialogRoot>
   );
 }

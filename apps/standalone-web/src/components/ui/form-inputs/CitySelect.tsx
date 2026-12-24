@@ -66,6 +66,7 @@ export function CitySelect<
   required = false,
   onCitySelect,
 }: CitySelectProps<TFieldValues, TName>) {
+  const baseId = React.useId();
   const { field, fieldState } = useController({
     name,
     control,
@@ -101,8 +102,8 @@ export function CitySelect<
   const selectedCity = React.useMemo(() => {
     return cities.find((city) => city.id === field.value);
   }, [cities, field.value]);
-  const ids = getFormFieldIds(field.name);
-  const controlA11y = getFieldControlA11yProps(field.name, {
+  const ids = getFormFieldIds(baseId);
+  const controlA11y = getFieldControlA11yProps(baseId, {
     hasError: fieldState.invalid,
     "aria-invalid": fieldState.invalid,
   });
@@ -122,9 +123,9 @@ export function CitySelect<
         placeholder={placeholder}
         searchPlaceholder="Search cities..."
         emptyText="No city found."
-        disabled={disabled}
+        disabled={disabled || field.disabled}
         className="w-full"
-        triggerProps={controlA11y}
+        triggerProps={{ ...controlA11y, ref: field.ref, onBlur: field.onBlur }}
       />
       {selectedCity && (
         <div className="text-muted-foreground mt-1 text-xs">

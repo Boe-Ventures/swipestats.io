@@ -1,6 +1,6 @@
 "use client";
 
-import { SimpleDialog } from "@/components/ui/dialog";
+import { Dialog } from "@/components/ui/dialog";
 import { SwipestatsPlusCard } from "@/app/(marketing)/insights/tinder/[tinderId]/compare/_components/SwipestatsPlusCard";
 
 interface SwipestatsPlanUpgradeModalProps {
@@ -17,7 +17,7 @@ export function SwipestatsPlanUpgradeModal({
   onOpenChange,
 }: SwipestatsPlanUpgradeModalProps) {
   return (
-    <SimpleDialog
+    <Dialog
       open={open}
       onOpenChange={onOpenChange}
       title="Upgrade to SwipeStats+"
@@ -25,6 +25,6 @@ export function SwipestatsPlanUpgradeModal({
       size="2xl"
     >
       <SwipestatsPlusCard />
-    </SimpleDialog>
+    </Dialog>
   );
 }

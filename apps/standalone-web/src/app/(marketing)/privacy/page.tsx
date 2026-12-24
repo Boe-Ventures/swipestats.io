@@ -21,7 +21,7 @@ export default function PrivacyPage() {
             Privacy Policy
           </h1>
           <p className="dark:text-muted-foreground mt-4 text-base leading-7 text-slate-600">
-            Last updated July 2026
+            Last updated December 2026
           </p>
         </div>
       </div>
@@ -138,7 +138,10 @@ export default function PrivacyPage() {
             Daily usage stats (app opens, swipes, matches, messages
             sent/received)
           </li>
-          <li>Match and conversation metadata</li>
+          <li>
+            Your conversations: the text, time and sender of each message,
+            including your matches&apos; replies when the export has them
+          </li>
           <li>Photos</li>
         </ul>
         <p>
@@ -166,7 +169,11 @@ export default function PrivacyPage() {
           <li>Age, preferences, and dating intent</li>
           <li>Account signup date</li>
           <li>Country-level location (not city or address)</li>
-          <li>Match and conversation data</li>
+          <li>
+            Matches and conversations: the text, time and sender of each
+            message, including your matches&apos; replies when the export has
+            them
+          </li>
           <li>Prompts and media</li>
           <li>Device type (not device ID)</li>
         </ul>
@@ -972,7 +979,7 @@ export default function PrivacyPage() {
         <p>We aim to respond to all inquiries within 5 business days.</p>
 
         <p className="dark:text-muted-foreground mt-8 text-sm text-gray-600">
-          This Privacy Policy was last updated in July 2026.
+          This Privacy Policy was last updated in December 2026.
         </p>
       </div>
     </div>

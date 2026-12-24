@@ -4,13 +4,7 @@ import { useState, useMemo, useRef, useEffect } from "react";
 import { useMessages } from "../MessagesProvider";
 import { MatchCard } from "./MatchCard";
 import type { Match } from "@/server/db/schema";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+import { Select } from "@/components/ui/select";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 // import { Button } from "@/components/ui/button";
 import { ChevronDown, ChevronRight } from "lucide-react";
@@ -202,16 +196,13 @@ export function MatchesList() {
             onValueChange={(nextSort) => {
               if (nextSort !== null) setSortBy(nextSort);
             }}
-          >
-            <SelectTrigger className="w-[180px]">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="messages">Most Messages</SelectItem>
-              <SelectItem value="date">Match Date (Newest)</SelectItem>
-              <SelectItem value="recent-activity">Recent Activity</SelectItem>
-            </SelectContent>
-          </Select>
+            className="w-[180px]"
+            options={[
+              { value: "messages", label: "Most Messages" },
+              { value: "date", label: "Match Date (Newest)" },
+              { value: "recent-activity", label: "Recent Activity" },
+            ]}
+          />
         </div>
       </div>
 

@@ -12,7 +12,7 @@ import { useMutation } from "@tanstack/react-query";
 
 import { Button } from "@/components/ui/button";
 import {
-  Dialog,
+  DialogRoot,
   DialogContent,
   DialogDescription,
   DialogFooter,
@@ -146,7 +146,7 @@ export function CatalogRequestDialog({
   };
 
   return (
-    <Dialog
+    <DialogRoot
       open={open}
       onOpenChange={(next) => {
         setOpen(next);
@@ -281,7 +281,7 @@ export function CatalogRequestDialog({
           </form>
         )}
       </DialogContent>
-    </Dialog>
+    </DialogRoot>
   );
 }
 
@@ -327,7 +327,7 @@ export function CatalogSubmissionDialog({ trigger }: { trigger?: ReactNode }) {
   };
 
   return (
-    <Dialog
+    <DialogRoot
       open={open}
       onOpenChange={(next) => {
         setOpen(next);
@@ -349,10 +349,7 @@ export function CatalogSubmissionDialog({ trigger }: { trigger?: ReactNode }) {
       >
         {trigger != null && !isValidElement(trigger) ? trigger : undefined}
       </DialogTrigger>
-      <DialogContent
-        className="dark:border-border dark:bg-card rounded-2xl border-gray-200 bg-white sm:max-w-xl"
-        scrollable
-      >
+      <DialogContent className="dark:border-border dark:bg-card rounded-2xl border-gray-200 bg-white sm:max-w-xl">
         {submitted ? (
           <div className="grid justify-items-center gap-4 py-8 text-center">
             <span className="grid h-12 w-12 place-items-center rounded-full bg-emerald-50 text-emerald-600 dark:bg-emerald-950/40 dark:text-emerald-400">
@@ -490,7 +487,7 @@ export function CatalogSubmissionDialog({ trigger }: { trigger?: ReactNode }) {
           </form>
         )}
       </DialogContent>
-    </Dialog>
+    </DialogRoot>
   );
 }
 
@@ -527,7 +524,7 @@ export function CatalogClaimDialog({
   };
 
   return (
-    <Dialog
+    <DialogRoot
       open={open}
       onOpenChange={(next) => {
         setOpen(next);
@@ -606,6 +603,6 @@ export function CatalogClaimDialog({
           </form>
         )}
       </DialogContent>
-    </Dialog>
+    </DialogRoot>
   );
 }

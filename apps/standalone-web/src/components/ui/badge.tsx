@@ -46,4 +46,34 @@ function Badge({
   });
 }
 
-export { Badge, badgeVariants };
+const countBadgeVariants = cva(
+  "text-2xs inline-flex min-w-5 items-center justify-center rounded-chip px-2 py-0.5 font-semibold tabular-nums",
+  {
+    variants: {
+      tone: {
+        primary: "bg-primary text-primary-foreground",
+        muted: "bg-muted text-muted-foreground",
+        brand: "bg-brand-50 text-brand-700",
+      },
+    },
+    defaultVariants: {
+      tone: "primary",
+    },
+  },
+);
+
+function CountBadge({
+  className,
+  tone,
+  ...props
+}: React.ComponentProps<"span"> & VariantProps<typeof countBadgeVariants>) {
+  return (
+    <span
+      data-slot="count-badge"
+      className={cn(countBadgeVariants({ tone }), className)}
+      {...props}
+    />
+  );
+}
+
+export { Badge, badgeVariants, CountBadge, countBadgeVariants };

@@ -1,7 +1,4 @@
-import { z } from "zod";
-
-import { INQUIRY_KINDS } from "@/lib/inquiries";
-import { SPONSOR_PLACEMENTS } from "@/lib/sponsorship";
+import { inquiryInput } from "@/lib/inquiries";
 import { insertedRow } from "@/server/db/returning";
 import { inquiryTable } from "@/server/db/schema";
 
@@ -9,19 +6,7 @@ import { publicProcedure } from "../procedure";
 
 export const inquiryRouter = {
   submit: publicProcedure
-    .input(
-      z.object({
-        kind: z.enum(INQUIRY_KINDS),
-        name: z.string().trim().min(2).max(120),
-        email: z.email(),
-        company: z.string().trim().max(180).optional(),
-        website: z.url().optional(),
-        message: z.string().trim().min(10).max(3000),
-        budget: z.string().trim().max(80).optional(),
-        sourcePath: z.string().trim().min(1).max(500),
-        placement: z.enum(SPONSOR_PLACEMENTS).optional(),
-      }),
-    )
+    .input(inquiryInput)
     .handler(async ({ context: ctx, input }) => {
       const inquiry = insertedRow(
         await ctx.db

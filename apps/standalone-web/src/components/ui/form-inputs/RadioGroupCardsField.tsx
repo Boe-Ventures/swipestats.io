@@ -1,6 +1,6 @@
 "use client";
 
-import type * as React from "react";
+import * as React from "react";
 import type { ControllerProps, FieldPath, FieldValues } from "react-hook-form";
 
 import {
@@ -49,7 +49,9 @@ export function RadioGroupCardsField<
   gridCols = 2,
   ...props
 }: RadioGroupCardsFieldProps<TFieldValues, TName>) {
-  // TODO simplify this, just use cn
+  const baseId = React.useId();
+  const ids = getFormFieldIds(baseId);
+
   const getGridClassName = () => {
     if (layout === "single") {
       return "grid gap-3";
@@ -57,7 +59,17 @@ export function RadioGroupCardsField<
 
     // Create responsive grid classes based on gridCols
     const cols = Math.min(Math.max(gridCols, 1), 6); // Limit between 1-6 columns
-    return `grid grid-cols-1 gap-3 sm:grid-cols-${cols}`;
+    return cn(
+      "grid grid-cols-1 gap-3",
+      [
+        "sm:grid-cols-1",
+        "sm:grid-cols-2",
+        "sm:grid-cols-3",
+        "sm:grid-cols-4",
+        "sm:grid-cols-5",
+        "sm:grid-cols-6",
+      ][cols - 1],
+    );
   };
 
   return (
@@ -70,37 +82,30 @@ export function RadioGroupCardsField<
           aria-invalid={fieldState.invalid}
           aria-describedby={
             [
-              description
-                ? getFormFieldIds(field.name).descriptionId
-                : undefined,
-              fieldState.invalid
-                ? getFormFieldIds(field.name).errorId
-                : undefined,
+              description ? ids.descriptionId : undefined,
+              fieldState.invalid ? ids.errorId : undefined,
             ]
               .filter(Boolean)
               .join(" ") || undefined
           }
         >
-          {label && (
-            <FieldLegend id={getFormFieldIds(field.name).labelId}>
-              {label}
-            </FieldLegend>
-          )}
+          {label && <FieldLegend id={ids.labelId}>{label}</FieldLegend>}
           {description && (
-            <FieldDescription id={getFormFieldIds(field.name).descriptionId}>
+            <FieldDescription id={ids.descriptionId}>
               {description}
             </FieldDescription>
           )}
           <RadioGroup
             onValueChange={field.onChange}
-            value={field.value}
+            name={field.name}
+            value={field.value ?? null}
             className={getGridClassName()}
             aria-invalid={fieldState.invalid}
           >
-            {options.map((option) => (
+            {options.map((option, index) => (
               <div key={option.value} className="space-y-0">
                 <label
-                  htmlFor={`${field.name}-radio-${option.value}`}
+                  htmlFor={`${baseId}-radio-${index}`}
                   className={cn(
                     layout === "grid"
                       ? "border-input hover:border-ring focus-within:border-ring focus-within:ring-ring/50 has-[:checked]:border-primary has-[:checked]:bg-primary/5 has-[:checked]:ring-primary/20 has-data-checked:border-primary has-data-checked:bg-primary/5 has-data-checked:ring-primary/20 relative flex min-h-[80px] cursor-pointer items-start gap-3 rounded-lg border p-4 shadow-sm transition-all focus-within:ring-[3px] has-data-checked:ring-[3px] has-[:checked]:ring-[3px]"
@@ -109,7 +114,10 @@ export function RadioGroupCardsField<
                   )}
                 >
                   <RadioGroupItem
-                    id={`${field.name}-radio-${option.value}`}
+                    ref={index === 0 ? field.ref : undefined}
+                    onBlur={field.onBlur}
+                    disabled={field.disabled}
+                    id={`${baseId}-radio-${index}`}
                     value={option.value}
                     className={cn("shrink-0", layout === "grid" && "mt-1")}
                   />
@@ -145,10 +153,7 @@ export function RadioGroupCardsField<
             ))}
           </RadioGroup>
           {fieldState.invalid && (
-            <FieldError
-              id={getFormFieldIds(field.name).errorId}
-              errors={[fieldState.error]}
-            />
+            <FieldError id={ids.errorId} errors={[fieldState.error]} />
           )}
         </FieldSet>
       )}

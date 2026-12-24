@@ -1,4 +1,6 @@
 "use client";
+import { useWatch } from "react-hook-form";
+import * as React from "react";
 
 import type { DateRange } from "react-day-picker";
 import type { Control, FieldPathByValue, FieldValues } from "react-hook-form";
@@ -57,6 +59,8 @@ export function DateRangePickerField<
   fromYear,
   toYear,
 }: DateRangePickerFieldProps<TFieldValues, TName>) {
+  const baseId = React.useId();
+  const currentValue = useWatch({ control, name, exact: true });
   const formatDateRange = (dateRange: DateRange | undefined) => {
     if (!dateRange?.from) {
       return placeholder;
@@ -74,9 +78,9 @@ export function DateRangePickerField<
       control={control}
       name={name}
       render={({ field, fieldState }) => {
-        const range: DateRange | undefined = field.value;
-        const ids = getFormFieldIds(field.name);
-        const controlA11y = getFieldControlA11yProps(field.name, {
+        const range: DateRange | undefined = currentValue;
+        const ids = getFormFieldIds(baseId);
+        const controlA11y = getFieldControlA11yProps(baseId, {
           hasDescription: Boolean(description),
           hasError: fieldState.invalid,
           "aria-invalid": fieldState.invalid,
@@ -97,12 +101,15 @@ export function DateRangePickerField<
                 render={
                   <Button
                     {...controlA11y}
+                    type="button"
+                    ref={field.ref}
+                    onBlur={field.onBlur}
                     variant="outline"
                     className={cn(
                       "w-full justify-between pl-3 text-left font-normal",
                       !range?.from && "text-muted-foreground",
                     )}
-                    disabled={disabled}
+                    disabled={disabled || field.disabled}
                   >
                     {formatDateRange(range)}
                     <CalendarIcon className="h-4 w-4 opacity-50" />

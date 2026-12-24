@@ -22,13 +22,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { ChartContainer, ChartTooltip } from "@/components/ui/chart";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+import { Select } from "@/components/ui/select";
 import { Label } from "@/components/ui/label";
 import { useTinderProfile } from "../../TinderProfileProvider";
 import { useComparison } from "../../ComparisonProvider";
@@ -302,24 +296,18 @@ export function SwipeComparisonChart() {
             />
             <Select
               value={timeRange}
-              onValueChange={(nextValue) =>
-                nextValue !== null && setTimeRange(nextValue)
-              }
-            >
-              <SelectTrigger
-                className="w-[140px]"
-                aria-label="Select time range"
-              >
-                <SelectValue placeholder="Select range" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="7d">Last 7 days</SelectItem>
-                <SelectItem value="30d">Last 30 days</SelectItem>
-                <SelectItem value="90d">Last 3 months</SelectItem>
-                <SelectItem value="1y">Last year</SelectItem>
-                <SelectItem value="all">All time</SelectItem>
-              </SelectContent>
-            </Select>
+              onValueChange={setTimeRange}
+              className="w-[140px]"
+              aria-label="Select time range"
+              placeholder="Select range"
+              options={[
+                { value: "7d", label: "Last 7 days" },
+                { value: "30d", label: "Last 30 days" },
+                { value: "90d", label: "Last 3 months" },
+                { value: "1y", label: "Last year" },
+                { value: "all", label: "All time" },
+              ]}
+            />
           </div>
         </div>
 

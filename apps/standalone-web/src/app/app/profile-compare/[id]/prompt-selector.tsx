@@ -3,7 +3,7 @@
 import { useState, useMemo } from "react";
 import { Search, Check } from "lucide-react";
 
-import { SimpleDialog } from "@/components/ui/dialog";
+import { Dialog } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { ScrollArea } from "@/components/ui/scroll-area";
@@ -75,7 +75,7 @@ export function PromptSelector({
   };
 
   return (
-    <SimpleDialog
+    <Dialog
       title="Choose a Prompt"
       description="Select a prompt to add to your profile"
       open={open}
@@ -163,6 +163,6 @@ export function PromptSelector({
           </p>
         </div>
       </div>
-    </SimpleDialog>
+    </Dialog>
   );
 }

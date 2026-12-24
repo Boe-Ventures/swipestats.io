@@ -13,7 +13,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import {
-  Select,
+  SelectRoot,
   SelectContent,
   SelectItem,
   SelectTrigger,
@@ -188,7 +188,7 @@ export function SwipeRankCard() {
             </CardDescription>
           </div>
           <div className="flex flex-wrap gap-2">
-            <Select
+            <SelectRoot
               value={swipeRankPeriodKey(selectedPeriod.period)}
               onValueChange={(next) =>
                 next !== null && setSelectedPeriodKey(next)
@@ -212,7 +212,7 @@ export function SwipeRankCard() {
                   </SelectItem>
                 ))}
               </SelectContent>
-            </Select>
+            </SelectRoot>
           </div>
         </div>
       </CardHeader>

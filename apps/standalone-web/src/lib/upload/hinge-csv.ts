@@ -10,7 +10,10 @@ import {
   mergeHingeSubscriptions,
   hingeSubscriptionPeriodSchema,
 } from "@/lib/hinge/csv-activity";
-import type { SwipestatsHingeProfilePayload } from "@/lib/interfaces/HingeDataJSON";
+import type {
+  ConversationThread,
+  SwipestatsHingeProfilePayload,
+} from "@/lib/interfaces/HingeDataJSON";
 import { createSHA256Hash } from "@/lib/utils/hash";
 import {
   compareHingeTimestamps,
@@ -293,6 +296,42 @@ export async function extractHingeCsvData(
       }
     }
   }
+  // Conversations with text and sender, one per CSV match_id. The CSV has no
+  // match event, so the hashed match_id is the thread's identity; the raw ID
+  // never leaves this function.
+  const threads = new Map<
+    string,
+    Required<Pick<ConversationThread, "conversation_id" | "chats">>
+  >();
+  for (const row of tables.get("chat_message") ?? []) {
+    const kind = activityKind("chat_message", row);
+    const conversationId = await hash(
+      `${hingeId}:conversation:${row.match_id}`,
+    );
+    const thread = threads.get(conversationId) ?? {
+      conversation_id: conversationId,
+      chats: [],
+    };
+    thread.chats.push({
+      body: row.message ?? "",
+      timestamp: timestamp(row.timestamp, "chat_message"),
+      sender: kind === "MESSAGE_SENT" ? "user" : "match",
+    });
+    threads.set(conversationId, thread);
+  }
+  const conversations = [...threads.values()]
+    .map((thread) => ({
+      ...thread,
+      chats: thread.chats.sort((a, b) =>
+        compareHingeTimestamps(a.timestamp, b.timestamp),
+      ),
+    }))
+    .sort(
+      (a, b) =>
+        compareHingeTimestamps(a.chats[0]!.timestamp, b.chats[0]!.timestamp) ||
+        a.conversation_id.localeCompare(b.conversation_id),
+    );
+
   const purchases = tables.get("store_subscription_purchases");
   if (purchases) {
     const periods = await Promise.all(
@@ -446,6 +485,7 @@ export async function extractHingeCsvData(
     },
     Matches: [],
     CsvActivity: activity,
+    CsvConversations: conversations,
     ...(prompts.every((table) => tables.has(table))
       ? { Prompts: activePrompts }
       : {}),
