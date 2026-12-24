@@ -9,6 +9,7 @@ import { useDomain } from "@/domain/react";
 import { env } from "@/env";
 import { deriveApproximateHingeBirthDate } from "@/lib/hinge/age";
 import { tryParseHingeTimestampToDate } from "@/lib/hinge/timestamp";
+import { includesPhotos } from "@/lib/interfaces/PhotoChoice";
 import type { HingeConsentState } from "@/lib/interfaces/HingeConsent";
 import { DEFAULT_HINGE_CONSENT } from "@/lib/interfaces/HingeConsent";
 import type { SwipestatsHingeProfilePayload } from "@/lib/interfaces/HingeDataJSON";
@@ -195,9 +196,15 @@ export function HingeUploadPage({ isDebug }: { isDebug: boolean }) {
         return file ? [{ key: photo.url, file }] : [];
       })
     : [];
-  const blur = useBlurredPhotos(consent.sharePhotos ? photoSources : []);
+  const blur = useBlurredPhotos(consent.blurred ? photoSources : []);
   const photos =
-    finalPayload && consent.sharePhotos ? photoList(finalPayload) : [];
+    finalPayload && includesPhotos(consent)
+      ? photoList(finalPayload).filter(
+          (photo) =>
+            consent.originals ||
+            !["failed", undefined].includes(blur.photos.get(photo.url)?.status),
+        )
+      : [];
 
   const submitter = useHingeSubmit({
     payload: finalPayload,
@@ -271,7 +278,8 @@ export function HingeUploadPage({ isDebug }: { isDebug: boolean }) {
             onSubmit={() => void submitter.submit()}
             phase={submitter.phase}
             error={submitter.error}
-            blurredCount={blur.uploads.length}
+            blurredCount={consent.originals ? blur.uploads.length : 0}
+            originalsOnly={!consent.blurred}
           >
             {scenario && fileRange ? (
               <HingeScenarioNotice
@@ -304,10 +312,10 @@ export function HingeUploadPage({ isDebug }: { isDebug: boolean }) {
               summary={summary}
               consent={consent}
               onConsent={(next) => {
-                if (next.sharePhotos !== consent.sharePhotos) {
+                if (includesPhotos(next) !== includesPhotos(consent)) {
                   trackEvent("upload_consent_photos_toggled", {
                     provider: "hinge",
-                    consentGiven: next.sharePhotos,
+                    consentGiven: includesPhotos(next),
                   });
                 }
                 if (next.shareWorkInfo !== consent.shareWorkInfo) {

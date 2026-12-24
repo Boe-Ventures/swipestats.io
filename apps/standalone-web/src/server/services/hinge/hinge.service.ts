@@ -12,6 +12,7 @@ import type {
 } from "@/lib/interfaces/HingeDataJSON";
 import { withTransaction, db } from "@/server/db";
 import {
+  applyPhotoChoiceInTx,
   deleteBlurredCopies,
   deleteMediaRowsInTx,
 } from "@/server/services/profile/blurred-photo.service";
@@ -111,6 +112,7 @@ export async function createHingeProfile(data: {
   timezone?: string;
   country?: string;
   consentPhotos?: boolean;
+  consentBlurred?: boolean;
   consentWork?: boolean;
   consumeBlob?: boolean;
   verifiedJson?: AnonymizedHingeDataJSON;
@@ -238,6 +240,7 @@ export async function createHingeProfile(data: {
     const mediaInput = transformHingeMediaToDb(
       anonymizedHingeJson.Media ?? [],
       data.hingeId,
+      data.userId,
     );
     if (mediaInput.length > 0) {
       const mediaInsertStart = Date.now();
@@ -245,7 +248,13 @@ export async function createHingeProfile(data: {
       console.log(
         `   ✓ ${mediaInput.length} photos inserted (${Date.now() - mediaInsertStart}ms)`,
       );
-      await queueUploadJob(tx, "PHOTOS", "hinge", data.hingeId);
+      await applyPhotoChoiceInTx(
+        tx,
+        "hinge",
+        data.hingeId,
+        data.consentBlurred,
+        [],
+      );
     } else {
       console.log(`   ✓ No photos to insert (user may not have consented)`);
     }
@@ -380,6 +389,7 @@ export async function createHingeProfile(data: {
   const mediaInput = transformHingeMediaToDb(
     anonymizedHingeJson.Media ?? [],
     data.hingeId,
+    data.userId,
   );
 
   console.log(`\n🎉 Hinge profile creation complete for ${data.hingeId}`);
@@ -417,6 +427,7 @@ export async function updateHingeProfile(data: {
   consumeBlob?: boolean;
   verifiedJson?: AnonymizedHingeDataJSON;
   consentPhotos?: boolean;
+  consentBlurred?: boolean;
   consentWork?: boolean;
   requireAnonymousOwner?: boolean;
   transientUpload?: TransientUploadBinding;
@@ -603,6 +614,7 @@ export async function updateHingeProfile(data: {
     const mediaInput = transformHingeMediaToDb(
       anonymizedHingeJson.Media ?? [],
       data.hingeId,
+      data.userId,
     );
     if (mediaInput.length > 0) {
       const mediaInsertStart = Date.now();
@@ -610,7 +622,13 @@ export async function updateHingeProfile(data: {
       console.log(
         `   ✓ ${mediaInput.length} photos inserted (${Date.now() - mediaInsertStart}ms)`,
       );
-      await queueUploadJob(tx, "PHOTOS", "hinge", data.hingeId);
+      await applyPhotoChoiceInTx(
+        tx,
+        "hinge",
+        data.hingeId,
+        data.consentBlurred,
+        orphanedCopies,
+      );
     } else {
       console.log(`   ✓ No photos to insert (user may not have consented)`);
     }
@@ -743,6 +761,7 @@ export async function updateHingeProfile(data: {
   const mediaInput = transformHingeMediaToDb(
     anonymizedHingeJson.Media ?? [],
     data.hingeId,
+    data.userId,
   );
 
   console.log(`\n🎉 Hinge profile update complete for ${data.hingeId}`);

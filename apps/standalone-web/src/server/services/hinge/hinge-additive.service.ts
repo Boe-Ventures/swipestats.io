@@ -12,8 +12,10 @@ import {
 import type { AnonymizedHingeDataJSON } from "@/lib/interfaces/HingeDataJSON";
 import { withTransaction, type TransactionClient } from "@/server/db";
 import {
+  applyPhotoChoiceInTx,
   deleteBlurredCopies,
   deleteMediaRowsInTx,
+  planMediaReconciliation,
 } from "@/server/services/profile/blurred-photo.service";
 import { queueUploadJob } from "@/server/services/upload-jobs/queue";
 import { queueTextRedactionInTx } from "../research/queue";
@@ -210,6 +212,7 @@ export async function additiveUpdateHingeProfile(data: {
   timezone?: string;
   country?: string;
   consentPhotos?: boolean;
+  consentBlurred?: boolean;
   consentWork?: boolean;
   consumeBlob?: boolean;
   verifiedJson?: AnonymizedHingeDataJSON;
@@ -503,34 +506,40 @@ export async function additiveUpdateHingeProfile(data: {
     const mediaStart = Date.now();
     let removedPhotoCount = 0;
     let existingPhotoCount = 0;
-    let newMediaInput: ReturnType<typeof transformHingeMediaToDb> = [];
 
-    if (!archive.policy.sharePhotos) {
+    const existingMedia = await tx.query.mediaTable.findMany({
+      where: eq(mediaTable.hingeProfileId, data.hingeId),
+      columns: { url: true },
+    });
+    const mediaPlan = planMediaReconciliation(
+      existingMedia.map((media) => media.url),
+      transformHingeMediaToDb(
+        anonymizedHingeJson.Media ?? [],
+        data.hingeId,
+        data.userId,
+      ),
+      archive.policy.sharePhotos,
+    );
+    if (mediaPlan.removeExisting) {
       removedPhotoCount = await deleteMediaRowsInTx(
         tx,
         eq(mediaTable.hingeProfileId, data.hingeId),
         orphanedCopies,
       );
     } else {
-      const existingMedia = await tx.query.mediaTable.findMany({
-        where: eq(mediaTable.hingeProfileId, data.hingeId),
-        columns: { url: true },
-      });
       existingPhotoCount = existingMedia.length;
-      const existingMediaUrls = new Set(
-        existingMedia.map((media) => media.url),
-      );
-
-      newMediaInput = transformHingeMediaToDb(
-        anonymizedHingeJson.Media ?? [],
-        data.hingeId,
-      ).filter((media) => !existingMediaUrls.has(media.url));
-
-      if (newMediaInput.length > 0) {
-        await tx.insert(mediaTable).values(newMediaInput);
-      }
     }
-    await queueUploadJob(tx, "PHOTOS", "hinge", data.hingeId);
+    const newMediaInput = mediaPlan.rowsToInsert;
+    if (newMediaInput.length > 0) {
+      await tx.insert(mediaTable).values(newMediaInput);
+    }
+    await applyPhotoChoiceInTx(
+      tx,
+      "hinge",
+      data.hingeId,
+      data.consentBlurred,
+      orphanedCopies,
+    );
     await queueUploadJob(tx, "MESSAGES", "hinge", data.hingeId);
     console.log(
       `   ✓ Media reconciled: ${newMediaInput.length} new, ${removedPhotoCount} removed (${Date.now() - mediaStart}ms)`,
@@ -645,6 +654,7 @@ export async function absorbHingeProfileIntoNew(data: {
   timezone?: string;
   country?: string;
   consentPhotos?: boolean;
+  consentBlurred?: boolean;
   consentWork?: boolean;
   consumeBlob?: boolean;
   verifiedJson?: AnonymizedHingeDataJSON;
@@ -910,11 +920,24 @@ export async function absorbHingeProfileIntoNew(data: {
       where: eq(mediaTable.hingeProfileId, data.newHingeId),
       columns: { url: true },
     });
-    const retainedMediaUrls = new Set(retainedMedia.map((media) => media.url));
-    const photosInput = transformHingeMediaToDb(
-      anonymizedHingeJson.Media ?? [],
-      data.newHingeId,
-    ).filter((media) => !retainedMediaUrls.has(media.url));
+    const mediaPlan = planMediaReconciliation(
+      retainedMedia.map((media) => media.url),
+      transformHingeMediaToDb(
+        anonymizedHingeJson.Media ?? [],
+        data.newHingeId,
+        data.userId,
+      ),
+      archive.policy.sharePhotos,
+    );
+    if (mediaPlan.removeExisting) {
+      await deleteMediaRowsInTx(
+        tx,
+        eq(mediaTable.hingeProfileId, data.newHingeId),
+        orphanedCopies,
+      );
+      transferredPhotoCount = 0;
+    }
+    const photosInput = mediaPlan.rowsToInsert;
     if (photosInput.length > 0) {
       await tx.insert(mediaTable).values(photosInput);
       console.log(
@@ -922,7 +945,13 @@ export async function absorbHingeProfileIntoNew(data: {
       );
     }
 
-    await queueUploadJob(tx, "PHOTOS", "hinge", data.newHingeId);
+    await applyPhotoChoiceInTx(
+      tx,
+      "hinge",
+      data.newHingeId,
+      data.consentBlurred,
+      orphanedCopies,
+    );
     await queueUploadJob(tx, "MESSAGES", "hinge", data.newHingeId);
 
     // 11. Recompute profile meta with all combined data

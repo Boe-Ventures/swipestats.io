@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { upload } from "@vercel/blob/client";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
@@ -8,6 +8,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useAnalytics } from "@/contexts/AnalyticsProvider";
 import { useDomain } from "@/domain/react";
 import { transientDataBlobPath } from "@/lib/blob-paths";
+import { includesPhotos } from "@/lib/interfaces/PhotoChoice";
 import type { HingeConsentState } from "@/lib/interfaces/HingeConsent";
 import type { SwipestatsHingeProfilePayload } from "@/lib/interfaces/HingeDataJSON";
 import {
@@ -19,6 +20,7 @@ import { authClient } from "@/server/better-auth/client";
 
 import {
   saveBlurredPhotos,
+  storeBlurredPhotos,
   type BlurredUpload,
 } from "../../_components/saveBlurredPhotos";
 
@@ -77,9 +79,12 @@ export function useHingeSubmit({
     payloadKey: string;
   } | null>(null);
 
+  // Blurred files already stored, so a retry doesn't store them twice.
+  const storedCopies = useRef(new Map<File, string>());
+
   const mutationOptions = {
     onSuccess: async (data: { hingeId: string }) => {
-      if (consent.sharePhotos && blurredPhotos.length > 0) {
+      if (consent.originals && blurredPhotos.length > 0) {
         setPhase("photos");
         await saveBlurredPhotos("hinge", data.hingeId, blurredPhotos);
       }
@@ -140,9 +145,9 @@ export function useHingeSubmit({
     trackEvent("upload_submit_clicked", {
       provider: "hinge",
       hingeId: payload.hingeId,
-      photoCount: consent.sharePhotos ? photoCount : 0,
+      photoCount: includesPhotos(consent) ? photoCount : 0,
       hasPhotos: photoCount > 0,
-      hasPhotosConsent: consent.sharePhotos,
+      hasPhotosConsent: includesPhotos(consent),
       matchCount: json.CsvActivity ? null : json.Matches.length,
       scenario,
     });
@@ -162,7 +167,26 @@ export function useHingeSubmit({
 
       // Reuse a transport blob only for the exact consent-filtered payload:
       // switches can change after a failure.
-      const prepared = prepareHingeTransientUpload(payload, consent);
+      let sent = payload;
+      if (consent.blurred && !consent.originals) {
+        setPhase("uploading");
+        try {
+          // Videos and photos without a file here can't be blurred, so they
+          // are left out.
+          const Media = await storeBlurredPhotos(
+            json.Media ?? [],
+            blurredPhotos,
+            storedCopies.current,
+          );
+          sent = { ...payload, anonymizedHingeJson: { ...json, Media } };
+        } catch (storeError) {
+          console.error("Storing a blurred photo failed:", storeError);
+          setPhase("idle");
+          setError("Uploading your photos failed. Try again.");
+          return;
+        }
+      }
+      const prepared = prepareHingeTransientUpload(sent, consent);
       const reusable =
         uploadedBlob &&
         canReuseHingeTransientUpload(
@@ -211,7 +235,9 @@ export function useHingeSubmit({
         blobUrl,
         timezone,
         country,
-        consentPhotos: consent.sharePhotos,
+        consentPhotos: includesPhotos(consent),
+        // A file without photos asked nothing about them.
+        consentBlurred: photoCount > 0 ? consent.blurred : undefined,
         consentWork: consent.shareWorkInfo,
         guestReplacementProfileId,
       };

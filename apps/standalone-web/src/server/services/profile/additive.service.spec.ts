@@ -8,8 +8,8 @@ import type {
 } from "@/server/db/schema";
 process.env.SKIP_ENV_VALIDATION = "1";
 process.env.DATABASE_URL = "postgresql://test:test@localhost:5432/test";
-const { planTinderMediaReconciliation, reconcileTinderMatches } =
-  await import("./additive.service");
+const { planMediaReconciliation } = await import("./blurred-photo.service");
+const { reconcileTinderMatches } = await import("./additive.service");
 function media(id: string, url: string): MediaInsert {
   return {
     id,
@@ -234,14 +234,14 @@ describe("reconcileTinderMatches", () => {
     expect(result.matchesToUpdate.map((m) => m.id)).toEqual(["saved-2025"]);
   });
 });
-describe("planTinderMediaReconciliation", () => {
+describe("planMediaReconciliation", () => {
   test("removes saved originals when the upload leaves them out", () => {
     const blurred = media(
       "blurred",
       "https://store.public.blob.vercel-storage.com/tinder-photos/blurred-only/user/photo-1.jpg",
     );
     expect(
-      planTinderMediaReconciliation(
+      planMediaReconciliation(
         ["https://example.com/original.jpg"],
         [blurred],
         true,
@@ -254,7 +254,7 @@ describe("planTinderMediaReconciliation", () => {
   });
   test("removes existing media when photo consent is withdrawn", () => {
     expect(
-      planTinderMediaReconciliation(
+      planMediaReconciliation(
         ["https://example.com/old.jpg"],
         [media("new", "https://example.com/new.jpg")],
         false,

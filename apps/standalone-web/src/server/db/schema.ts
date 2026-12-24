@@ -259,7 +259,7 @@ export const swipeRankAiReviewVerdictEnum = pgEnum("SwipeRankAiReviewVerdict", [
 
 export const swipeRankImageReviewStatusEnum = pgEnum(
   "SwipeRankImageReviewStatus",
-  ["APPROVED", "NEEDS_REVIEW", "SOURCE_UNAVAILABLE"],
+  ["APPROVED", "NEEDS_REVIEW", "SOURCE_UNAVAILABLE", "OWNER_ONLY"],
 );
 
 export const uploadJobKindEnum = pgEnum("upload_job_kind", [
@@ -1066,6 +1066,9 @@ export const mediaTable = pgTable(
     caption: t.text(),
     url: t.text().notNull(),
     originalUrl: t.text(),
+    /** Our copy of the original in the private Blob store, for its owner. */
+    privateOriginalUrl: t.text(),
+    // OWNER_ONLY below means the uploader wants no blurred copy shared.
     // Face-blurred derivative made for SwipeRank review. The original media
     // row remains the source of truth. Public leaderboard payloads expose
     // neither URL; profile.getMedia shares this one once review approved it,

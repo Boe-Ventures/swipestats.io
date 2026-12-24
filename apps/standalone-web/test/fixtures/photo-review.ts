@@ -12,6 +12,7 @@ import * as schema from "@/server/db/schema";
 
 process.env.ANTHROPIC_API_KEY = "test";
 process.env.TYPESAFE_API_KEY = "test";
+process.env.BLOB_PRIVATE_READ_WRITE_TOKEN = "test";
 const pg = await PGlite.create();
 const db = drizzle(pg, { schema, casing: "snake_case" });
 await mock.module("@/server/db", () => ({
@@ -26,6 +27,15 @@ await mock.module("@/server/services/blob.service", () => ({
   uploadBlob: (path: string) =>
     Promise.resolve({
       url: `https://x.public.blob.vercel-storage.com/${path}?${++uploads}`,
+    }),
+  uploadPrivateBlob: (path: string) =>
+    Promise.resolve({
+      url: `https://x.private.blob.vercel-storage.com/${path}?${++uploads}`,
+    }),
+  readPrivateBlob: (url: string) =>
+    Promise.resolve({
+      stream: new Response(url).body,
+      contentType: "image/jpeg",
     }),
   deleteBlob: (url: string) => {
     deleted.push(url);
@@ -293,6 +303,76 @@ assert.deepEqual(await reviewSeen("unscreened"), {
   claude: 0,
   jev: 1,
 });
+
+jevDown = false;
+unsafe = false;
+jevScore = 0;
+
+// Originals are copied from the link into the private store, for the owner only.
+const { applyPhotoChoiceInTx, deleteMediaRowsInTx } =
+  await import("@/server/services/profile/blurred-photo.service");
+type Tx = Parameters<typeof applyPhotoChoiceInTx>[0];
+const tx = db as unknown as Tx;
+await add("o1", { tinderProfileId: "O" });
+await add(
+  "o2",
+  { tinderProfileId: "O" },
+  { url: "https://x.public.blob.vercel-storage.com/tinder-photos/b.jpg" },
+);
+await applyPhotoChoiceInTx(tx, "tinder", "O", true, []);
+await settleDown();
+await run();
+const original = (await photo("o1")).privateOriginalUrl;
+assert.match(original!, /\.private\..*\/originals\/o1\.jpeg/);
+assert.equal((await photo("o1")).swipeRankImageReviewStatus, "APPROVED");
+assert.equal((await photo("o2")).privateOriginalUrl, null, "no original sent");
+
+// Switching to originals only withdraws every shared copy and makes no new one.
+const shareable = (await photo("o1")).swipeRankAnonymizedUrl;
+const orphans: string[] = [];
+await applyPhotoChoiceInTx(tx, "tinder", "O", false, orphans);
+await settleDown();
+const claudeBefore = claudeCalls;
+await run();
+assert.ok(orphans.includes(shareable!));
+assert.equal((await photo("o1")).swipeRankImageReviewStatus, "OWNER_ONLY");
+assert.equal((await photo("o1")).swipeRankAnonymizedUrl, null);
+assert.equal((await photo("o1")).privateOriginalUrl, original);
+assert.equal(claudeCalls, claudeBefore);
+await applyPhotoChoiceInTx(tx, "tinder", "O", undefined, []);
+assert.equal(
+  (await photo("o1")).swipeRankImageReviewStatus,
+  "OWNER_ONLY",
+  "a later file without photos changes nothing",
+);
+
+// Only the profile's owner can open the original.
+await pg.exec(`
+  UPDATE pg_attribute SET attnotnull = false
+    WHERE attrelid = 'tinder_profile'::regclass AND attnum > 0;
+  INSERT INTO tinder_profile (tinder_id, user_id) VALUES ('O', 'owner');
+`);
+let viewer: string | null = null;
+await mock.module("@/server/better-auth/server", () => ({
+  getSession: () => Promise.resolve(viewer ? { user: { id: viewer } } : null),
+}));
+const { GET } = await import("@/app/api/media/[id]/original/route");
+const open = (id: string) =>
+  GET(new Request("https://swipestats.test"), {
+    params: Promise.resolve({ id }),
+  });
+for (const other of [null, "visitor"]) {
+  viewer = other;
+  assert.equal((await open("o1")).status, 404);
+}
+viewer = "owner";
+assert.equal((await open("o1")).status, 200);
+assert.equal((await open("o2")).status, 404, "no original stored");
+
+// Removing the photo removes the stored original too.
+const removed: string[] = [];
+await deleteMediaRowsInTx(tx, eq(media.id, "o1"), removed);
+assert.ok(removed.includes(original!));
 
 await pg.close();
 console.log("photo review ok");

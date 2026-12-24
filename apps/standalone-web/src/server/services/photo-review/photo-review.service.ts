@@ -1,9 +1,9 @@
 /**
- * Makes and reviews blurred photo copies after an upload.
+ * Stores originals, and makes and reviews blurred copies, after an upload.
  *
  * Uploads queue the profile and /api/cron/photo-review runs this. Every photo
  * ends as APPROVED, NEEDS_REVIEW or SOURCE_UNAVAILABLE. Until then, and unless
- * approved, only its owner can see it.
+ * approved, only its owner can see it. OWNER_ONLY photos get no blurred copy.
  *
  * A photo the uploader saw blurred before sending it is approved, unless Jev
  * is set up and flags it. Claude checks the flagged ones, and every photo the
@@ -28,6 +28,7 @@ import {
   type SourceMediaRow,
 } from "@/server/services/swipe-rank/image-anonymization.service";
 import { photoNeedsReview } from "./screen-photo";
+import { storeOriginals } from "./store-originals";
 
 const PHOTOS_PER_STEP = 3;
 /** Bounds what one crafted export can cost. Later photos stay private. */
@@ -106,6 +107,18 @@ async function reviewProfile(job: UploadJob, lastStart: number) {
   return { finished: true, progressed, errors };
 }
 
+/** Originals first, because their links expire. */
+async function workOnPhotos(job: UploadJob, lastStart: number) {
+  const originals = await storeOriginals(job, lastStart);
+  if (!originals.finished) return originals;
+  const review = await reviewProfile(job, lastStart);
+  return {
+    finished: review.finished,
+    progressed: originals.progressed || review.progressed,
+    errors: [...originals.errors, ...review.errors],
+  };
+}
+
 /** Cron entry point. */
 export async function processPhotoReviews(input: { budgetMs: number }) {
   if (!env.ANTHROPIC_API_KEY)
@@ -116,6 +129,6 @@ export async function processPhotoReviews(input: { budgetMs: number }) {
     stepMs: 120_000,
     // The browser sends its blurred copies after the profile is saved.
     quietMs: 5 * 60_000,
-    work: reviewProfile,
+    work: workOnPhotos,
   });
 }

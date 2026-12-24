@@ -41,9 +41,11 @@ export default function PrivacyPage() {
           <li>
             <strong>We do store your photos</strong>, without your name or
             contact info. We blur faces and show other people only blurred
-            copies, unless you share an original yourself. Our AI providers
-            process photos when you use an AI photo feature, and may check
-            blurred copies for details that should not be visible
+            copies, unless you share an original yourself. You choose whether to
+            upload blurred photos, originals, both or neither, and we keep
+            originals in private storage. Our AI providers process photos when
+            you use an AI photo feature, and may check blurred copies for
+            details that should not be visible
           </li>
           <li>
             We never sell your personal data. We license anonymized datasets,

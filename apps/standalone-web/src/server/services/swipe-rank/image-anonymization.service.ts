@@ -92,7 +92,7 @@ class NoAccessibleSourceImagesError extends Error {
   }
 }
 
-function isUnavailableSourceReason(reason: string) {
+export function isUnavailableSourceReason(reason: string) {
   return /HTTP (400|401|403|404|410)\b/.test(reason);
 }
 
@@ -205,7 +205,10 @@ export async function listSwipeRankPeriodImageTargets(
       JOIN swipe_rank_profile profile ON profile.id = entry.profile_id
       LEFT JOIN LATERAL (
         SELECT
-          count(*)::integer AS source_image_count,
+          count(*) FILTER (
+            WHERE media.swipe_rank_image_review_status
+              IS DISTINCT FROM 'OWNER_ONLY'
+          )::integer AS source_image_count,
           count(*) FILTER (
             WHERE media.swipe_rank_image_review_status IS NULL
           )::integer AS pending_image_count,
@@ -290,7 +293,7 @@ export function isFetchablePhotoUrl(value: string) {
   );
 }
 
-async function downloadImage(url: string) {
+export async function downloadImage(url: string) {
   // A redirect could leave the allowed hosts, so it counts as a failure.
   const response = await fetch(url, {
     redirect: "manual",

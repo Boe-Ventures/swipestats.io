@@ -26,6 +26,9 @@ export const env = createEnv({
     LEMON_SQUEEZY_WEBHOOK_SECRET: z.string(),
     ADMIN_TOKEN: z.string().min(32), // Require strong token (32+ chars)
     BLOB_READ_WRITE_TOKEN: z.string().optional(), // Optional for dev without Vercel Blob
+    // Token of a second, private Blob store. Original photos are kept only when
+    // this is set; until then their provider links are all there is.
+    BLOB_PRIVATE_READ_WRITE_TOKEN: z.string().optional(),
     // Required in production: the AI Roast / prompt-suggest features call
     // Anthropic and will 500 at runtime if this is unset.
     ANTHROPIC_API_KEY:
@@ -87,6 +90,7 @@ export const env = createEnv({
     LEMON_SQUEEZY_WEBHOOK_SECRET: process.env.LEMON_SQUEEZY_WEBHOOK_SECRET,
     ADMIN_TOKEN: process.env.ADMIN_TOKEN,
     BLOB_READ_WRITE_TOKEN: process.env.BLOB_READ_WRITE_TOKEN,
+    BLOB_PRIVATE_READ_WRITE_TOKEN: process.env.BLOB_PRIVATE_READ_WRITE_TOKEN,
     ANTHROPIC_API_KEY: process.env.ANTHROPIC_API_KEY,
     TYPESAFE_API_KEY: process.env.TYPESAFE_API_KEY,
     // Slack webhooks

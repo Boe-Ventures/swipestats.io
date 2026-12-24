@@ -8,6 +8,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useAnalytics } from "@/contexts/AnalyticsProvider";
 import { useDomain } from "@/domain/react";
 import { transientDataBlobPath } from "@/lib/blob-paths";
+import { includesPhotos } from "@/lib/interfaces/PhotoChoice";
 import type { TinderConsentState } from "@/lib/interfaces/TinderConsent";
 import type { SwipestatsProfilePayload } from "@/lib/interfaces/TinderDataJSON";
 import { shouldReuseTransientUpload } from "@/lib/upload/transient-upload";
@@ -76,7 +77,7 @@ export function useTinderSubmit({
 
   const mutationOptions = {
     onSuccess: async (data: { tinderId: string }) => {
-      if (consent.photos && consent.originals && blurredPhotos.length > 0) {
+      if (consent.originals && blurredPhotos.length > 0) {
         setPhase("photos");
         await saveBlurredPhotos("tinder", data.tinderId, blurredPhotos);
       }
@@ -120,9 +121,9 @@ export function useTinderSubmit({
     trackEvent("upload_submit_clicked", {
       provider: "tinder",
       tinderId: payload.tinderId,
-      photoCount: consent.photos ? photoCount : 0,
+      photoCount: includesPhotos(consent) ? photoCount : 0,
       hasPhotos: photoCount > 0,
-      hasPhotosConsent: consent.photos,
+      hasPhotosConsent: includesPhotos(consent),
       hasWork: !!json.User.jobs?.[0],
       hasWorkConsent: consent.work,
       matchCount: json.Messages.length,
@@ -144,11 +145,13 @@ export function useTinderSubmit({
       // Reuse a transport blob only when it holds the exact allowlisted
       // payload shown now: consent and answers can change after a failure.
       const filtered = filterPayloadByConsent(payload, consent);
-      if (consent.photos && !consent.originals) {
+      if (consent.blurred && !consent.originals) {
         setPhase("uploading");
         try {
           filtered.anonymizedTinderJson.Photos = await storeBlurredPhotos(
-            filtered.anonymizedTinderJson.Photos,
+            filtered.anonymizedTinderJson.Photos.map((photo) =>
+              typeof photo === "string" ? { url: photo } : photo,
+            ),
             blurredPhotos,
             storedCopies.current,
           );
@@ -200,7 +203,9 @@ export function useTinderSubmit({
         blobUrl,
         timezone,
         country,
-        consentPhotos: consent.photos,
+        consentPhotos: includesPhotos(consent),
+        // A file without photos asked nothing about them.
+        consentBlurred: photoCount > 0 ? consent.blurred : undefined,
         consentWork: consent.work,
       };
       if (scenario === "new_profile" || scenario === "new_user") {

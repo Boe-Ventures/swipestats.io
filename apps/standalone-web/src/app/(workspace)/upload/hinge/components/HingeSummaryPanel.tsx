@@ -128,7 +128,7 @@ export function HingePreview({
             title: "Profile",
             detail: profileBits(payload, summary).join(", "),
           },
-          hasPhotos && { title: "Photos", detail: photosDetail(blur) },
+          hasPhotos && { title: "Photos", detail: photosDetail(blur, consent) },
           summary.subscriptions > 0 && {
             title: "Subscription dates",
             detail: plural(summary.subscriptions, "period"),

@@ -38,6 +38,7 @@ async function redactBlob(
   const result = await put(metadata.pathname, JSON.stringify(after), {
     access: "public",
     addRandomSuffix: false,
+    allowOverwrite: true,
     contentType: "application/json",
     cacheControlMaxAge: 60,
   });

@@ -195,12 +195,13 @@ export const userRouter = {
         where: eq(attachmentTable.uploadedBy, userId),
         columns: { url: true },
       }),
-      // Face-blurred photo copies we stored for the user's Tinder and Hinge
+      // Blurred copies and originals we stored for the user's Tinder and Hinge
       // profiles.
       ctx.db
         .select({
           url: mediaTable.url,
           copyUrl: mediaTable.swipeRankAnonymizedUrl,
+          originalUrl: mediaTable.privateOriginalUrl,
         })
         .from(mediaTable)
         .leftJoin(
@@ -228,6 +229,7 @@ export const userRouter = {
         ...blurredPhotos
           .flatMap((photo) => [
             photo.copyUrl,
+            photo.originalUrl,
             // Saved without its original: the photo itself is our file.
             isBlurredOnlyUrl(photo.url) ? photo.url : null,
           ])
