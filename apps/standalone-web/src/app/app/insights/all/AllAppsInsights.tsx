@@ -305,7 +305,7 @@ export function AllAppsInsights() {
         actions={<InsightsChatTrigger />}
       />
 
-      <Card className="grid gap-0 py-0 sm:grid-cols-2 lg:grid-cols-5 lg:divide-x">
+      <Card className="grid gap-0 py-0 sm:grid-cols-2 @[720px]/main:grid-cols-5 @[720px]/main:divide-x">
         {tiles.map((t) => (
           <div key={t.label} className="flex flex-col gap-1.5 p-5">
             <p className="ss-label text-[11px]">{t.label}</p>

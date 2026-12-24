@@ -24,7 +24,7 @@ import {
 export function DashboardClient() {
   const { data: session } = authClient.useSession();
   const [upgraded, setUpgraded] = useQueryState("upgraded");
-  const { refetch, effectiveTier } = useSubscription();
+  const { refetch, effectiveTier, isLoading: planLoading } = useSubscription();
   const domain = useDomain();
   const { data: profiles, isLoading } = useQuery(
     domain.user.getUploadedProfiles.queryOptions({
@@ -55,7 +55,7 @@ export function DashboardClient() {
     );
   }
 
-  const free = effectiveTier === "FREE";
+  const free = !planLoading && effectiveTier === "FREE";
   const summary = uploadedSummary(profiles);
 
   return (

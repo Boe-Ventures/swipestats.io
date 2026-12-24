@@ -37,6 +37,8 @@ const InsightsChatContext = createContext<{
   page: AssistantPageContext | null;
   register: (page: AssistantPageContext | null) => void;
   open: boolean;
+  /** The panel is open on this page. On wider screens it pushes the page aside. */
+  beside: boolean;
   setOpen: (open: boolean) => void;
   /**
    * Opens the panel, optionally with a drafted message for this page. In
@@ -52,7 +54,8 @@ export function useAskSwipeStats() {
 }
 
 /**
- * Keeps the entire page usable beside the assistant on wider screens.
+ * From 1024px the assistant is a column that pushes the page aside, and the
+ * page stays usable. Below that it covers the page.
  * `everywhere` offers the chat on every page (the app); otherwise only where a
  * page registers a scope (marketing insights for the profile's owner).
  */
@@ -88,10 +91,11 @@ export function InsightsChatShell({
   const [open, setOpen] = useState(false);
   const [visited, setVisited] = useState(false);
   const [seed, setSeed] = useState<ChatSeed>();
-  const desktop = useMediaQuery("(min-width: 1280px)");
+  const desktop = useMediaQuery("(min-width: 1024px)");
   // The full chat page is its own chat; never stack the panel on top of it.
   const onChatPage = usePathname() === "/app/chat";
   const available = !onChatPage && (everywhere || Boolean(page));
+  const beside = open && available;
   const key = assistantPageKey(page);
   const lastKey = useRef(key);
   const register = useCallback((next: AssistantPageContext | null) => {
@@ -122,21 +126,21 @@ export function InsightsChatShell({
   );
   return (
     <InsightsChatContext.Provider
-      value={{ page, register, open, setOpen: changeOpen, ask }}
+      value={{ page, register, open, beside, setOpen: changeOpen, ask }}
     >
       {/* The page sits outside the panel's dialog root. Inside it, every app
           dialog would count as nested, and Base UI drops a nested dialog's
           backdrop. */}
       <div
         className={cn(
-          "min-w-0",
-          open && available && "xl:pr-[420px] 2xl:pr-[460px]",
+          "min-w-0 transition-[padding] duration-200 ease-linear motion-reduce:transition-none",
+          beside && "lg:pr-[380px] xl:pr-[420px] 2xl:pr-[460px]",
         )}
       >
         {children}
       </div>
       <Dialog.Root
-        open={open && available && !upgradeOpen}
+        open={beside && !upgradeOpen}
         onOpenChange={(next) => {
           if (
             upgradeOpen ||
@@ -159,14 +163,14 @@ export function InsightsChatShell({
           <Dialog.Portal keepMounted>
             <Dialog.Backdrop
               className={cn(
-                "fixed inset-0 z-50 bg-black/30 xl:hidden",
+                "fixed inset-0 z-50 bg-black/30 lg:hidden",
                 (!open || upgradeOpen) && "hidden",
               )}
             />
             <Dialog.Popup
               className={cn(
-                "bg-background fixed inset-y-0 right-0 z-50 flex h-dvh w-full flex-col overflow-hidden border-l shadow-xl outline-none sm:w-[420px] 2xl:w-[460px]",
-                (!open || upgradeOpen) && "hidden",
+                "bg-background fixed inset-y-0 right-0 z-50 flex h-dvh w-full flex-col overflow-hidden border-l shadow-xl transition-[translate,visibility] duration-200 ease-linear outline-none motion-reduce:transition-none sm:w-[420px] lg:w-[380px] lg:shadow-none xl:w-[420px] 2xl:w-[460px]",
+                (!open || upgradeOpen) && "invisible translate-x-full",
               )}
             >
               <InsightsChatPanel

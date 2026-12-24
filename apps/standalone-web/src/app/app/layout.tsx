@@ -3,11 +3,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import type { ReactNode } from "react";
 
-import {
-  SidebarInset,
-  SidebarProvider,
-  SidebarTrigger,
-} from "@/components/ui/sidebar";
+import { SidebarInset, SidebarTrigger } from "@/components/ui/sidebar";
 import { SwipeStatsMark } from "@/components/ui/SwipeStatsMark";
 import { domain, HydrateClient, prefetch } from "@/domain/server";
 import { AUTH_RETURN_TO_HEADER, getSafeInternalPath } from "@/lib/auth-utils";
@@ -18,6 +14,7 @@ import {
 } from "@/components/assistant/InsightsChatShell";
 import { AppMain } from "./AppMain";
 import { AppSidebar } from "./AppSidebar";
+import { AppSidebarProvider } from "./AppSidebarProvider";
 import { AnonymousUpgradeBanner } from "./dashboard/AnonymousUpgradeBanner";
 
 export default async function AppLayout({ children }: { children: ReactNode }) {
@@ -49,7 +46,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
     // page taller than its content would scroll on past the sidebar.
     <HydrateClient>
       <InsightsChatShell everywhere>
-        <SidebarProvider
+        <AppSidebarProvider
           defaultOpen={sidebarState !== "false"}
           className="h-dvh overflow-hidden"
         >
@@ -68,7 +65,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
             {isAnonymous && <AnonymousUpgradeBanner />}
             <AppMain>{children}</AppMain>
           </SidebarInset>
-        </SidebarProvider>
+        </AppSidebarProvider>
       </InsightsChatShell>
     </HydrateClient>
   );

@@ -3,17 +3,14 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 
 import { InsightsChatShell } from "@/components/assistant/InsightsChatShell";
-import {
-  SidebarInset,
-  SidebarProvider,
-  SidebarTrigger,
-} from "@/components/ui/sidebar";
+import { SidebarInset, SidebarTrigger } from "@/components/ui/sidebar";
 import { SwipeStatsMark } from "@/components/ui/SwipeStatsMark";
 import { domain, HydrateClient, prefetch } from "@/domain/server";
 import { getSession } from "@/server/better-auth/server";
 
 import { AppMain } from "../app/AppMain";
 import { AppSidebar } from "../app/AppSidebar";
+import { AppSidebarProvider } from "../app/AppSidebarProvider";
 import { StartGuestAccount } from "./upload/_components/StartGuestAccount";
 
 /**
@@ -37,7 +34,7 @@ export default async function WorkspaceLayout({
   return (
     <HydrateClient>
       <InsightsChatShell everywhere={!!session?.user}>
-        <SidebarProvider
+        <AppSidebarProvider
           defaultOpen={sidebarState !== "false"}
           className="h-dvh overflow-hidden"
         >
@@ -58,7 +55,7 @@ export default async function WorkspaceLayout({
             <AppMain>{children}</AppMain>
             {!session?.user && <StartGuestAccount />}
           </SidebarInset>
-        </SidebarProvider>
+        </AppSidebarProvider>
       </InsightsChatShell>
     </HydrateClient>
   );
