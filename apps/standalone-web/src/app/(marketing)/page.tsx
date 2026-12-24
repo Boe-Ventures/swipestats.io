@@ -4,6 +4,7 @@ import { AppLogo, AppName } from "@/components/AppLogo";
 import { withInternalUtm } from "@/lib/cta-links";
 import { ArrowRight, Check, Database, Upload } from "lucide-react";
 import { marketingButton } from "./_components/marketing-ui";
+import { AboutBand } from "./_components/AboutBand";
 import { FaqList } from "./_components/FaqList";
 import { HeroDashboard } from "./_components/HeroDashboard";
 import { UploadCtaBand } from "./_components/UploadCtaBand";
@@ -435,6 +436,7 @@ export default function HomePage() {
       <ProfileCompareBand />
       <InTheNews />
       <Pricing />
+      <AboutBand />
       <Faq />
       <UploadCtaBand
         label="Free · No account needed"
