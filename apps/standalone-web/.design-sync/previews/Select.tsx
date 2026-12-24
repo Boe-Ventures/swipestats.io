@@ -1,14 +1,7 @@
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-  SimpleSelect,
-} from "swipestats";
+import { Select } from "swipestats";
 
 export const Placeholder = () => (
-  <SimpleSelect
+  <Select
     placeholder="Pick a provider"
     options={[
       { value: "tinder", label: "Tinder" },
@@ -19,20 +12,20 @@ export const Placeholder = () => (
 );
 
 export const WithValue = () => (
-  <Select defaultValue="tinder">
-    <SelectTrigger className="w-56">
-      <SelectValue placeholder="Pick a provider" />
-    </SelectTrigger>
-    <SelectContent>
-      <SelectItem value="tinder">Tinder</SelectItem>
-      <SelectItem value="hinge">Hinge</SelectItem>
-      <SelectItem value="bumble">Bumble</SelectItem>
-    </SelectContent>
-  </Select>
+  <Select
+    aria-label="Provider"
+    defaultValue="tinder"
+    className="w-56"
+    options={[
+      { value: "tinder", label: "Tinder" },
+      { value: "hinge", label: "Hinge" },
+      { value: "bumble", label: "Bumble" },
+    ]}
+  />
 );
 
 export const Small = () => (
-  <SimpleSelect
+  <Select
     size="sm"
     value="week"
     options={[
@@ -45,7 +38,7 @@ export const Small = () => (
 );
 
 export const Disabled = () => (
-  <SimpleSelect
+  <Select
     disabled
     placeholder="Pick a provider"
     options={[

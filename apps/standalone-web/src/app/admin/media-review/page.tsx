@@ -24,18 +24,12 @@ import {
 } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import {
-  Dialog,
+  DialogRoot,
   DialogContent,
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+import { Select } from "@/components/ui/select";
 import type { Media } from "@/server/db/schema";
 
 function isValidImageUrl(url: string): boolean {
@@ -103,15 +97,13 @@ export default function AdminMediaReviewPage() {
               setPlatform(nextPlatform);
               setPage(1);
             }}
-          >
-            <SelectTrigger className="w-[140px]">
-              <SelectValue placeholder="Platform" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="tinder">Tinder</SelectItem>
-              <SelectItem value="hinge">Hinge</SelectItem>
-            </SelectContent>
-          </Select>
+            className="w-[140px]"
+            placeholder="Platform"
+            options={[
+              { value: "tinder", label: "Tinder" },
+              { value: "hinge", label: "Hinge" },
+            ]}
+          />
         </div>
       </div>
 
@@ -292,7 +284,7 @@ export default function AdminMediaReviewPage() {
       )}
 
       {/* Lightbox Dialog */}
-      <Dialog open={!!lightbox} onOpenChange={closeLightbox}>
+      <DialogRoot open={!!lightbox} onOpenChange={closeLightbox}>
         <DialogContent className="max-w-4xl">
           <DialogHeader>
             <DialogTitle className="flex items-center justify-between">
@@ -378,7 +370,7 @@ export default function AdminMediaReviewPage() {
             </div>
           )}
         </DialogContent>
-      </Dialog>
+      </DialogRoot>
     </div>
   );
 }

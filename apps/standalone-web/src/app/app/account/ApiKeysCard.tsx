@@ -7,7 +7,7 @@ import { authClient } from "@/server/better-auth/client";
 import { API_KEY_LIFETIMES, type LoveStoriesAccess } from "@/lib/api-keys";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { SimpleSelect } from "@/components/ui/select";
+import { Select } from "@/components/ui/select";
 import {
   Card,
   CardContent,
@@ -109,7 +109,7 @@ export function ApiKeysCard() {
                 </div>
                 <div className="space-y-2">
                   <span className="text-sm font-medium">Expires after</span>
-                  <SimpleSelect
+                  <Select
                     aria-label="API key expiration"
                     className="w-full"
                     value={lifetimeKey(days)}
@@ -129,7 +129,7 @@ export function ApiKeysCard() {
               </div>
               <div className="space-y-2">
                 <span className="text-sm font-medium">Access</span>
-                <SimpleSelect
+                <Select
                   aria-label="API key access"
                   className="w-full"
                   value={access}

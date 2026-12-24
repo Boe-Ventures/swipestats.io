@@ -11,7 +11,7 @@ import { DayPicker, getDefaultClassNames } from "react-day-picker";
 
 import { Button, buttonVariants } from "./button";
 import { cn } from "./lib/utils";
-import { SimpleSelect } from "./select";
+import { Select } from "./select";
 
 function Calendar({
   className,
@@ -189,7 +189,7 @@ function CalendarDropdown({
   "aria-label": ariaLabel,
 }: DropdownProps) {
   return (
-    <SimpleSelect
+    <Select
       options={options.map((option) => ({
         ...option,
         value: String(option.value),

@@ -5,7 +5,7 @@ import { Loader2 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import {
-  Dialog,
+  DialogRoot,
   DialogContent,
   DialogDescription,
   DialogFooter,
@@ -126,7 +126,7 @@ export function PublishDialog({
     createColumnMutation.isPending;
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <DialogRoot open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
           <DialogTitle>Publish Your Version</DialogTitle>
@@ -176,6 +176,6 @@ export function PublishDialog({
           </DialogFooter>
         </form>
       </DialogContent>
-    </Dialog>
+    </DialogRoot>
   );
 }

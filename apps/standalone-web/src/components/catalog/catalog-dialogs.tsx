@@ -12,7 +12,7 @@ import { useMutation } from "@tanstack/react-query";
 
 import { Button } from "@/components/ui/button";
 import {
-  Dialog,
+  DialogRoot,
   DialogContent,
   DialogDescription,
   DialogFooter,
@@ -146,7 +146,7 @@ export function CatalogRequestDialog({
   };
 
   return (
-    <Dialog
+    <DialogRoot
       open={open}
       onOpenChange={(next) => {
         setOpen(next);
@@ -281,7 +281,7 @@ export function CatalogRequestDialog({
           </form>
         )}
       </DialogContent>
-    </Dialog>
+    </DialogRoot>
   );
 }
 
@@ -327,7 +327,7 @@ export function CatalogSubmissionDialog({ trigger }: { trigger?: ReactNode }) {
   };
 
   return (
-    <Dialog
+    <DialogRoot
       open={open}
       onOpenChange={(next) => {
         setOpen(next);
@@ -487,7 +487,7 @@ export function CatalogSubmissionDialog({ trigger }: { trigger?: ReactNode }) {
           </form>
         )}
       </DialogContent>
-    </Dialog>
+    </DialogRoot>
   );
 }
 
@@ -524,7 +524,7 @@ export function CatalogClaimDialog({
   };
 
   return (
-    <Dialog
+    <DialogRoot
       open={open}
       onOpenChange={(next) => {
         setOpen(next);
@@ -603,6 +603,6 @@ export function CatalogClaimDialog({
           </form>
         )}
       </DialogContent>
-    </Dialog>
+    </DialogRoot>
   );
 }

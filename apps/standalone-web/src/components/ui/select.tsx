@@ -5,7 +5,7 @@ import { CheckIcon, ChevronDownIcon, ChevronUpIcon } from "lucide-react";
 
 import { cn } from "./lib/utils";
 
-const Select = SelectPrimitive.Root;
+const SelectRoot = SelectPrimitive.Root;
 
 function SelectGroup({ ...props }: SelectPrimitive.Group.Props) {
   return <SelectPrimitive.Group data-slot="select-group" {...props} />;
@@ -182,7 +182,7 @@ function SelectScrollDownButton({
 }
 
 export {
-  Select,
+  SelectRoot,
   SelectContent,
   SelectGroup,
   SelectItem,
@@ -201,7 +201,7 @@ type SelectOption<T extends string = string> = {
   disabled?: boolean;
 };
 
-type SimpleSelectProps<T extends string = string> = {
+type SelectProps<T extends string = string> = {
   options: readonly SelectOption<T>[];
   value?: T;
   defaultValue?: T;
@@ -227,7 +227,7 @@ type SimpleSelectProps<T extends string = string> = {
   "aria-invalid"?: SelectPrimitive.Trigger.Props["aria-invalid"];
 };
 
-export function SimpleSelect<T extends string = string>({
+export function Select<T extends string = string>({
   options,
   value,
   defaultValue,
@@ -242,7 +242,7 @@ export function SimpleSelect<T extends string = string>({
   contentClassName,
   portalContainer,
   ...triggerProps
-}: SimpleSelectProps<T>) {
+}: SelectProps<T>) {
   return (
     <SelectPrimitive.Root<T>
       value={value}

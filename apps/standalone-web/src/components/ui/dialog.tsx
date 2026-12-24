@@ -35,14 +35,14 @@ function useDialogIsDesktop() {
   const isDesktop = React.useContext(DialogResponsiveContext);
 
   if (isDesktop === null) {
-    throw new Error("Responsive dialog parts must be used within Dialog");
+    throw new Error("Responsive dialog parts must be used within DialogRoot");
   }
 
   return isDesktop;
 }
 
 // Original Dialog Components (Desktop)
-function DialogRoot({
+function DesktopDialogRoot({
   ...props
 }: Omit<DialogPrimitive.Root.Props, "children"> & {
   children?: React.ReactNode;
@@ -209,7 +209,7 @@ function DialogDescriptionPrimitive({
 }
 
 // Responsive Dialog Components (Public API)
-type DialogProps = {
+type DialogRootProps = {
   open?: boolean;
   defaultOpen?: boolean;
   onOpenChange?: (open: boolean) => void;
@@ -217,7 +217,7 @@ type DialogProps = {
   children?: React.ReactNode;
 };
 
-function Dialog(props: DialogProps) {
+function DialogRoot(props: DialogRootProps) {
   const isDesktop = useMediaQuery("(min-width: 768px)");
 
   // The server can't know the width, so it renders the desktop dialog, and
@@ -239,7 +239,7 @@ function Dialog(props: DialogProps) {
           <DrawerKeyboardAware>{props.children}</DrawerKeyboardAware>
         </Drawer>
       ) : (
-        <DialogRoot {...props} />
+        <DesktopDialogRoot {...props} />
       )}
     </DialogResponsiveContext.Provider>
   );
@@ -431,7 +431,7 @@ function DialogPortal({
 }
 
 export {
-  Dialog,
+  DialogRoot,
   DialogBody,
   DialogClose,
   DialogContent,
@@ -444,14 +444,13 @@ export {
   DialogTrigger,
 };
 
-// SimpleDialog - A less verbose way to create dialogs
-type SimpleDialogProps = {
+type DialogProps = {
   title: React.ReactNode;
   /** Fixed toolbar or tabs between the header and scrolling body. */
   subHeader?: React.ReactNode;
   description?: string;
   children: React.ReactNode;
-  trigger?: React.ReactNode;
+  trigger?: React.ReactElement;
   footer?: React.ReactNode;
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
@@ -460,7 +459,7 @@ type SimpleDialogProps = {
   size?: "default" | "sm" | "lg" | "xl" | "sheet" | "2xl" | "full";
 };
 
-export function SimpleDialog({
+export function Dialog({
   title,
   subHeader,
   description,
@@ -472,12 +471,10 @@ export function SimpleDialog({
   className,
   showCloseButton = true,
   size = "default",
-}: SimpleDialogProps) {
+}: DialogProps) {
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      {trigger && React.isValidElement(trigger) && (
-        <DialogTrigger render={trigger} />
-      )}
+    <DialogRoot open={open} onOpenChange={onOpenChange}>
+      {trigger && <DialogTrigger render={trigger} />}
       <DialogContent
         className={className}
         showCloseButton={showCloseButton}
@@ -499,6 +496,6 @@ export function SimpleDialog({
           </DialogFooter>
         )}
       </DialogContent>
-    </Dialog>
+    </DialogRoot>
   );
 }

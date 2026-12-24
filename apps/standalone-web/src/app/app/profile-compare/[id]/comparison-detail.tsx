@@ -22,7 +22,7 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import {
-  Dialog,
+  DialogRoot,
   DialogContent,
   DialogDescription,
   DialogFooter,
@@ -41,7 +41,7 @@ import {
 } from "@/components/ui/form-new";
 import { Label } from "@/components/ui/label";
 import {
-  Select,
+  SelectRoot,
   SelectContent,
   SelectItem,
   SelectTrigger,
@@ -757,7 +757,7 @@ export function ComparisonDetail({ comparison }: ComparisonDetailProps) {
       />
 
       {/* Settings Dialog */}
-      <Dialog open={settingsOpen} onOpenChange={setSettingsOpen}>
+      <DialogRoot open={settingsOpen} onOpenChange={setSettingsOpen}>
         <DialogContent>
           <DialogHeader>
             <DialogTitle>Comparison Settings</DialogTitle>
@@ -882,7 +882,7 @@ export function ComparisonDetail({ comparison }: ComparisonDetailProps) {
                       <FieldLabel htmlFor={field.name}>
                         Education Level
                       </FieldLabel>
-                      <Select
+                      <SelectRoot
                         onValueChange={field.onChange}
                         value={field.value}
                       >
@@ -900,7 +900,7 @@ export function ComparisonDetail({ comparison }: ComparisonDetailProps) {
                             </SelectItem>
                           ))}
                         </SelectContent>
-                      </Select>
+                      </SelectRoot>
                       {fieldState.invalid && (
                         <FieldError errors={[fieldState.error]} />
                       )}
@@ -1052,10 +1052,10 @@ export function ComparisonDetail({ comparison }: ComparisonDetailProps) {
             </form>
           </FormProvider>
         </DialogContent>
-      </Dialog>
+      </DialogRoot>
 
       {/* Share Dialog */}
-      <Dialog open={shareOpen} onOpenChange={setShareOpen}>
+      <DialogRoot open={shareOpen} onOpenChange={setShareOpen}>
         <DialogContent>
           <DialogHeader>
             <DialogTitle>Share Comparison</DialogTitle>
@@ -1140,10 +1140,10 @@ export function ComparisonDetail({ comparison }: ComparisonDetailProps) {
             </Button>
           </DialogFooter>
         </DialogContent>
-      </Dialog>
+      </DialogRoot>
 
       {/* Add Profile Dialog */}
-      <Dialog open={addColumnOpen} onOpenChange={setAddColumnOpen}>
+      <DialogRoot open={addColumnOpen} onOpenChange={setAddColumnOpen}>
         <DialogContent>
           <DialogHeader>
             <DialogTitle>Add profile</DialogTitle>
@@ -1158,7 +1158,7 @@ export function ComparisonDetail({ comparison }: ComparisonDetailProps) {
               <Label htmlFor="provider" className="mb-2 block">
                 Dating App
               </Label>
-              <Select
+              <SelectRoot
                 value={newColumnProvider}
                 onValueChange={(nextValue) =>
                   nextValue !== null && setNewColumnProvider(nextValue)
@@ -1174,7 +1174,7 @@ export function ComparisonDetail({ comparison }: ComparisonDetailProps) {
                     </SelectItem>
                   ))}
                 </SelectContent>
-              </Select>
+              </SelectRoot>
               {canCompose && (
                 <p className="text-muted-foreground mt-2 text-xs">
                   Or let AI build it from your analyzed photos - it picks the
@@ -1225,7 +1225,7 @@ export function ComparisonDetail({ comparison }: ComparisonDetailProps) {
             </Button>
           </DialogFooter>
         </DialogContent>
-      </Dialog>
+      </DialogRoot>
     </div>
   );
 }

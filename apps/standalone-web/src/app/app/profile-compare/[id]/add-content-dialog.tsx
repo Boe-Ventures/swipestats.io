@@ -18,7 +18,7 @@ import { formatDistanceToNow } from "date-fns";
 
 import { cn } from "@/components/ui/lib/utils";
 import { Button } from "@/components/ui/button";
-import { SimpleDialog } from "@/components/ui/dialog";
+import { Dialog } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import {
@@ -475,7 +475,7 @@ export function AddContentDialog({
   );
 
   // Fixed region between the dialog header and the scrollable grid: tabs +
-  // (image) library toolbar. Lives in SimpleDialog's subHeader slot so it
+  // (image) library toolbar. Lives in Dialog's subHeader slot so it
   // stays put while the grid scrolls - no sticky/z-index tricks needed.
   const subHeader = (
     <>
@@ -584,7 +584,7 @@ export function AddContentDialog({
 
   return (
     <>
-      <SimpleDialog
+      <Dialog
         title={
           <>
             Add content to <span className="text-primary">{displayApp}</span>
@@ -802,7 +802,7 @@ export function AddContentDialog({
             </div>
           </div>
         )}
-      </SimpleDialog>
+      </Dialog>
 
       {/* Prompt Selector Dialog */}
       <PromptSelector

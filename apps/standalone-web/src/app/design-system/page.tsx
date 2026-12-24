@@ -24,7 +24,7 @@ import { Label } from "@/components/ui/label";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Switch } from "@/components/ui/switch";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
-import { SimpleSelect } from "@/components/ui/select";
+import { Select } from "@/components/ui/select";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -50,7 +50,7 @@ import {
 } from "@/components/ui/empty";
 import { Progress } from "@/components/ui/progress";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
-import { SimpleDialog } from "@/components/ui/dialog";
+import { Dialog } from "@/components/ui/dialog";
 import {
   Popover,
   PopoverTrigger,
@@ -870,9 +870,9 @@ export default function DesignSystemPage() {
                 label="Select"
                 surface="shared"
                 status="shadcn"
-                note="select.tsx (SimpleSelect)"
+                note="select.tsx (Select)"
               >
-                <SimpleSelect
+                <Select
                   placeholder="Pick a provider"
                   options={[
                     { value: "tinder", label: "Tinder" },
@@ -992,9 +992,9 @@ export default function DesignSystemPage() {
                 label="Dialog / Sheet / Drawer"
                 surface="app"
                 status="shadcn"
-                note="dialog.tsx (SimpleDialog) · sheet.tsx · drawer.tsx"
+                note="dialog.tsx (Dialog) · sheet.tsx · drawer.tsx"
               >
-                <SimpleDialog
+                <Dialog
                   title="Delete profile?"
                   description="This permanently removes your uploaded data."
                   trigger={<Button variant="outline">Open dialog</Button>}
@@ -1002,7 +1002,7 @@ export default function DesignSystemPage() {
                   <p className="dark:text-muted-foreground text-sm text-gray-600">
                     Dialog body content.
                   </p>
-                </SimpleDialog>
+                </Dialog>
                 <Sheet>
                   <SheetTrigger
                     render={<Button variant="outline">Open sheet</Button>}

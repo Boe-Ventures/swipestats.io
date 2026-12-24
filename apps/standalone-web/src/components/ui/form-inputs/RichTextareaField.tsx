@@ -1,8 +1,7 @@
 "use client";
 
-import type * as React from "react";
+import * as React from "react";
 import type { Control, FieldPath, FieldValues, Path } from "react-hook-form";
-import { useController } from "react-hook-form";
 
 import type { JSONContent } from "@tiptap/core";
 import {
@@ -100,97 +99,109 @@ export function RichTextareaField<
   markdownFieldName,
   editorProps,
 }: RichTextareaFieldProps<TFieldValues, TName>) {
-  // Always call useController to maintain hook order
-  // Use useController for the text field if provided
-  const textFieldController = useController({
-    control,
-    name: textFieldName ?? name,
-    disabled: !textFieldName,
-  });
-
-  // Use useController for the markdown field if provided
-  const markdownFieldController = useController({
-    control,
-    name: markdownFieldName ?? name,
-    disabled: !markdownFieldName,
-  });
-
+  const baseId = React.useId();
+  const ids = getFormFieldIds(baseId);
   return (
+    <OptionalOutput control={control} name={textFieldName}>
+      {(textField) => (
+        <OptionalOutput control={control} name={markdownFieldName}>
+          {(markdownField) => (
+            <Controller
+              control={control}
+              name={name}
+              render={({ field, fieldState }) => {
+                const output = markdownField ?? textField;
+                const characterCount =
+                  typeof output?.value === "string" ? output.value.length : 0;
+
+                return (
+                  <Field
+                    className={className}
+                    data-invalid={fieldState.invalid}
+                    role="group"
+                    tabIndex={-1}
+                    ref={field.ref}
+                    onBlur={(e) => {
+                      if (!e.currentTarget.contains(e.relatedTarget))
+                        field.onBlur();
+                    }}
+                    aria-invalid={fieldState.invalid}
+                    aria-labelledby={label ? ids.labelId : undefined}
+                    aria-describedby={mergeAriaDescribedBy(
+                      description ? ids.descriptionId : undefined,
+                      fieldState.invalid ? ids.errorId : undefined,
+                    )}
+                  >
+                    {label && (
+                      <FieldLabel id={ids.labelId}>
+                        {label}
+                        {required && (
+                          <span className="text-destructive ml-1">*</span>
+                        )}
+                      </FieldLabel>
+                    )}
+                    <EditorComponent
+                      content={field.value}
+                      onChange={(json, text, markdown) => {
+                        field.onChange(json);
+                        textField?.onChange(text);
+                        markdownField?.onChange(markdown);
+                      }}
+                      placeholder={placeholder}
+                      editable={!disabled && !field.disabled}
+                      className="min-h-[100px]"
+                      {...editorProps}
+                    />
+                    {description && (
+                      <FieldDescription id={ids.descriptionId}>
+                        {description}
+                      </FieldDescription>
+                    )}
+                    <div className="flex items-center justify-between">
+                      {fieldState.invalid && (
+                        <FieldError
+                          id={ids.errorId}
+                          errors={[fieldState.error]}
+                        />
+                      )}
+                      {maxLength && (
+                        <span className="text-muted-foreground text-xs">
+                          {characterCount}/{maxLength} characters
+                        </span>
+                      )}
+                    </div>
+                  </Field>
+                );
+              }}
+            />
+          )}
+        </OptionalOutput>
+      )}
+    </OptionalOutput>
+  );
+}
+
+// Register derived values only when requested. Falling back to the primary
+// name can disable the editor or overwrite its JSON during submission.
+function OptionalOutput<T extends FieldValues>({
+  control,
+  name,
+  children,
+}: {
+  control: Control<T>;
+  name?: Path<T>;
+  children: (field?: {
+    value: unknown;
+    onChange: (value: string) => void;
+  }) => React.ReactElement;
+}) {
+  return name ? (
     <Controller
       control={control}
       name={name}
-      render={({ field, fieldState }) => {
-        // Use markdown field for character count if available, otherwise text field
-        const characterCount = markdownFieldName
-          ? markdownFieldController.field.value
-            ? String(markdownFieldController.field.value).length
-            : 0
-          : textFieldName && textFieldController.field.value
-            ? String(textFieldController.field.value).length
-            : 0;
-
-        return (
-          <Field
-            className={className}
-            data-invalid={fieldState.invalid}
-            role="group"
-            aria-labelledby={
-              label ? getFormFieldIds(field.name).labelId : undefined
-            }
-            aria-describedby={mergeAriaDescribedBy(
-              description
-                ? getFormFieldIds(field.name).descriptionId
-                : undefined,
-              fieldState.invalid
-                ? getFormFieldIds(field.name).errorId
-                : undefined,
-            )}
-          >
-            {label && (
-              <FieldLabel id={getFormFieldIds(field.name).labelId}>
-                {label}
-                {required && <span className="text-destructive ml-1">*</span>}
-              </FieldLabel>
-            )}
-            <EditorComponent
-              content={field.value}
-              onChange={(json, text, markdown) => {
-                field.onChange(json);
-                // Update text field if provided
-                if (textFieldName) {
-                  textFieldController.field.onChange(text);
-                }
-                // Update markdown field if provided
-                if (markdownFieldName) {
-                  markdownFieldController.field.onChange(markdown);
-                }
-              }}
-              placeholder={placeholder}
-              editable={!disabled}
-              className="min-h-[100px]"
-              {...editorProps}
-            />
-            {description && (
-              <FieldDescription id={getFormFieldIds(field.name).descriptionId}>
-                {description}
-              </FieldDescription>
-            )}
-            <div className="flex items-center justify-between">
-              {fieldState.invalid && (
-                <FieldError
-                  id={getFormFieldIds(field.name).errorId}
-                  errors={[fieldState.error]}
-                />
-              )}
-              {maxLength && (
-                <span className="text-muted-foreground text-xs">
-                  {characterCount}/{maxLength} characters
-                </span>
-              )}
-            </div>
-          </Field>
-        );
-      }}
+      render={({ field }) => children(field)}
     />
+  ) : (
+    children()
   );
 }

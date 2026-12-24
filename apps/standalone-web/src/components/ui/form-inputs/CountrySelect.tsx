@@ -155,6 +155,7 @@ export function CountrySelect<
   whitelist = [],
   blacklist = [],
 }: CountrySelectProps<TFieldValues, TName>) {
+  const baseId = React.useId();
   const { field, fieldState } = useController({
     name,
     control,
@@ -176,8 +177,8 @@ export function CountrySelect<
       }))
       .sort((a, b) => a.label.localeCompare(b.label));
   }, [filteredCountries]);
-  const ids = getFormFieldIds(field.name);
-  const controlA11y = getFieldControlA11yProps(field.name, {
+  const ids = getFormFieldIds(baseId);
+  const controlA11y = getFieldControlA11yProps(baseId, {
     hasError: fieldState.invalid,
     "aria-invalid": fieldState.invalid,
   });
@@ -197,9 +198,9 @@ export function CountrySelect<
         placeholder={placeholder}
         searchPlaceholder="Search countries..."
         emptyText="No country found."
-        disabled={disabled}
+        disabled={disabled || field.disabled}
         className="w-full"
-        triggerProps={controlA11y}
+        triggerProps={{ ...controlA11y, ref: field.ref, onBlur: field.onBlur }}
       />
       {fieldState.invalid && (
         <FieldError id={ids.errorId} errors={[fieldState.error]} />
@@ -241,6 +242,7 @@ export function RegionSelect<
   whitelist = [],
   blacklist = [],
 }: RegionSelectProps<TFieldValues, TName>) {
+  const baseId = React.useId();
   const { field, fieldState } = useController({
     name,
     control,
@@ -270,8 +272,8 @@ export function RegionSelect<
       keywords: [name, shortCode],
     }));
   }, [regions]);
-  const ids = getFormFieldIds(field.name);
-  const controlA11y = getFieldControlA11yProps(field.name, {
+  const ids = getFormFieldIds(baseId);
+  const controlA11y = getFieldControlA11yProps(baseId, {
     hasError: fieldState.invalid,
     "aria-invalid": fieldState.invalid,
   });
@@ -291,9 +293,9 @@ export function RegionSelect<
         placeholder={placeholder}
         searchPlaceholder="Search regions..."
         emptyText="No region found."
-        disabled={disabled}
+        disabled={disabled || field.disabled}
         className="w-full"
-        triggerProps={controlA11y}
+        triggerProps={{ ...controlA11y, ref: field.ref, onBlur: field.onBlur }}
       />
       {fieldState.invalid && (
         <FieldError id={ids.errorId} errors={[fieldState.error]} />

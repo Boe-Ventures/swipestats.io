@@ -188,14 +188,16 @@ See `form-new.example.tsx` for complete working examples:
   render={({ field, fieldState }) => (
     <Field data-invalid={fieldState.invalid}>
       <FieldLabel htmlFor={field.name}>Country</FieldLabel>
-      <Select value={field.value} onValueChange={field.onChange}>
-        <SelectTrigger id={field.name} aria-invalid={fieldState.invalid}>
-          <SelectValue placeholder="Select" />
-        </SelectTrigger>
-        <SelectContent>
-          <SelectItem value="us">United States</SelectItem>
-        </SelectContent>
-      </Select>
+      <Select
+        id={field.name}
+        ref={field.ref}
+        value={field.value}
+        onValueChange={field.onChange}
+        onBlur={field.onBlur}
+        aria-invalid={fieldState.invalid}
+        placeholder="Select a country"
+        options={[{ value: "us", label: "United States" }]}
+      />
       {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
     </Field>
   )}

@@ -5,7 +5,7 @@ import Image from "next/image";
 import { Loader2, Pencil, List, Trash2 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
-import { SimpleDialog } from "@/components/ui/dialog";
+import { Dialog } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Field, FieldLabel } from "@/components/ui/form-new";
 import { toast } from "@/components/ui/toast";
@@ -112,7 +112,7 @@ export function EditContentDialog({
 
   return (
     <>
-      <SimpleDialog
+      <Dialog
         title={content.type === "photo" ? "Edit Photo Caption" : "Edit Prompt"}
         description={
           content.type === "photo"
@@ -221,7 +221,7 @@ export function EditContentDialog({
             </>
           )}
         </div>
-      </SimpleDialog>
+      </Dialog>
 
       {/* Prompt Selector Dialog */}
       <PromptSelector

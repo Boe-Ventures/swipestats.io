@@ -43,9 +43,9 @@ in `_ds_bundle.css`) - read it before inventing a color.
   `FieldError`, `FieldSet`, `FieldLegend`, `FieldGroup`) - all exported from
   the kit; ready-made bound inputs exist (`TextField`, `NumberField`,
   `DatePickerField`, `CountrySelect`, `CitySelect`, …).
-- **Select**: `SimpleSelect` takes `{placeholder, options: [{value, label}]}`
-  - prefer it for plain dropdowns; the composable `Select` family exists too.
-- **Dialog**: `SimpleDialog` takes `{title, description, trigger, children}`.
+- **Select**: `Select` takes `{placeholder, options: [{value, label}]}`
+  - prefer it for plain dropdowns; the composable `SelectRoot` family exists too.
+- **Dialog**: `Dialog` takes `{title, description, trigger, children}`.
 - **TypographyList** takes `items: [{text}]` - children are ignored.
 - **Banner** has demo defaults - always pass `title`/`message`/`ctaText`.
 - **Empty** is compound: `Empty > EmptyHeader > EmptyTitle/EmptyDescription`.

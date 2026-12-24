@@ -55,7 +55,7 @@ src/components/ui/.ds-font-tokens.css >> .ds-dist/globals.css`
 - APIs deviate from stock shadcn - read the source first. Known:
   `TypographyList` takes `items: [{text}]` (children ignored, joke default
   content); `Banner` has GeneriCon demo defaults; Alert ships semantic
-  helpers (`InfoAlert` …); `SimpleSelect`/`SimpleDialog` convenience
+  helpers (`InfoAlert` …); `Select`/`Dialog` convenience
   wrappers; Button has `loading` + `ButtonLink` sibling.
 - Radix (not Base UI): `asChild`, static-open via `open`/`defaultOpen`,
   `TooltipProvider` required for Tooltip.

@@ -15,7 +15,7 @@ import {
   EmptyTitle,
 } from "@/components/ui/empty";
 import {
-  Select,
+  SelectRoot,
   SelectContent,
   SelectItem,
   SelectTrigger,
@@ -191,7 +191,7 @@ export default function FriendCreationPage() {
                   <span className="text-muted-foreground text-xs font-medium">
                     Styled as
                   </span>
-                  <Select
+                  <SelectRoot
                     value={activeProvider}
                     onValueChange={setProviderOverride}
                   >
@@ -208,7 +208,7 @@ export default function FriendCreationPage() {
                         </SelectItem>
                       ))}
                     </SelectContent>
-                  </Select>
+                  </SelectRoot>
                   {comparison.name && (
                     <span className="text-muted-foreground text-xs">
                       · {comparison.name}

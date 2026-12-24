@@ -1,4 +1,5 @@
 "use client";
+import * as React from "react";
 
 import type { Control, FieldPath, FieldValues } from "react-hook-form";
 import { useController } from "react-hook-form";
@@ -141,13 +142,14 @@ export function TimeZoneSelect<
   className,
   required = false,
 }: TimeZoneSelectProps<TFieldValues, TName>) {
+  const baseId = React.useId();
   const { field, fieldState } = useController({
     name,
     control,
     rules: required ? { required: `${label} is required` } : undefined,
   });
-  const ids = getFormFieldIds(field.name);
-  const controlA11y = getFieldControlA11yProps(field.name, {
+  const ids = getFormFieldIds(baseId);
+  const controlA11y = getFieldControlA11yProps(baseId, {
     hasError: fieldState.invalid,
     "aria-invalid": fieldState.invalid,
   });
@@ -167,9 +169,9 @@ export function TimeZoneSelect<
         placeholder={placeholder}
         searchPlaceholder="Search time zones..."
         emptyText="No time zone found."
-        disabled={disabled}
+        disabled={disabled || field.disabled}
         className="w-full"
-        triggerProps={controlA11y}
+        triggerProps={{ ...controlA11y, ref: field.ref, onBlur: field.onBlur }}
       />
       {fieldState.invalid && (
         <FieldError id={ids.errorId} errors={[fieldState.error]} />
