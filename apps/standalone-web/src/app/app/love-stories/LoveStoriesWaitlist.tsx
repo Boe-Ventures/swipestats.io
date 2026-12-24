@@ -30,7 +30,7 @@ export function LoveStoriesWaitlist() {
           what they meant to you.
         </p>
         <NewsletterSignup
-          topic="newsletter-product-updates"
+          topic="waitlist-love-stories"
           source="love_stories_waitlist"
           buttonLabel="Tell me when it opens"
           loadingLabel="Saving..."
@@ -43,8 +43,7 @@ export function LoveStoriesWaitlist() {
           errorClassName="text-destructive mt-2 text-sm"
           footer={
             <p className="text-muted-foreground mt-2.5 text-xs">
-              You&apos;ll get SwipeStats product updates too. Unsubscribe any
-              time.
+              Only emails about Love Stories. Unsubscribe any time.
             </p>
           }
           renderSuccess={() => (

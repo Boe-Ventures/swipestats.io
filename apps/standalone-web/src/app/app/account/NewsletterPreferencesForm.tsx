@@ -23,6 +23,7 @@ const NEWSLETTER_TOPIC = "newsletter-general" satisfies TopicKey;
 const LAUNCH_TOPICS = [
   "waitlist-bumble",
   "waitlist-message-analysis",
+  "waitlist-love-stories",
 ] as const satisfies readonly TopicKey[];
 const VISIBLE_TOPICS = [NEWSLETTER_TOPIC, ...LAUNCH_TOPICS] as const;
 type VisibleTopic = (typeof VISIBLE_TOPICS)[number];
@@ -42,6 +43,10 @@ const TOPIC_ROW: Record<VisibleTopic, { name: string; description: string }> = {
   "waitlist-message-analysis": {
     name: "Message analysis",
     description: "When conversations get their own insights",
+  },
+  "waitlist-love-stories": {
+    name: "Love Stories",
+    description: "When the private journal opens",
   },
 };
 
