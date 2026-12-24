@@ -1,9 +1,7 @@
 "use client";
-import { ArrowRight, ArrowUp, Sparkles, Square } from "lucide-react";
-import Link from "next/link";
+import { ArrowUp, Square } from "lucide-react";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { type ReactNode, useEffect, useRef, useState } from "react";
-import { cn } from "@/components/ui/lib/utils";
 
 /** Guests need data to ask about, then a real account, before they can chat. */
 export function GuestNotice({
@@ -17,9 +15,9 @@ export function GuestNotice({
 }) {
   if (!hasData)
     return (
-      <div className="bg-muted/30 rounded-2xl border p-4 text-sm">
-        <p className="font-medium">Add your data first.</p>
-        <p className="text-muted-foreground mt-1 text-xs leading-5">
+      <div className="bg-card rounded-[18px] border p-4 text-sm">
+        <p className="font-semibold">Add your data first.</p>
+        <p className="text-muted-foreground mt-1 leading-5">
           Upload Tinder or Hinge, then ask your first question for free.
         </p>
         <div className="mt-3 flex flex-wrap gap-2">
@@ -33,9 +31,9 @@ export function GuestNotice({
       </div>
     );
   return (
-    <div className="bg-muted/30 rounded-2xl border p-4 text-sm">
-      <p className="font-medium">Your first question is free.</p>
-      <p className="text-muted-foreground mt-1 text-xs leading-5">
+    <div className="bg-card rounded-[18px] border p-4 text-sm">
+      <p className="font-semibold">Your first question is free.</p>
+      <p className="text-muted-foreground mt-1 leading-5">
         Create a free account to ask it. Your results move with you.
       </p>
       <div className="mt-3 flex flex-wrap gap-2">
@@ -52,32 +50,25 @@ export function GuestNotice({
 
 export function UpgradeNotice() {
   return (
-    <div className="bg-muted/30 rounded-2xl border p-4 text-sm">
-      <p className="font-medium">Your next insight starts here.</p>
-      <p className="text-muted-foreground mt-1 text-xs leading-5">
-        Ask SwipeStats is included with Plus and Elite.
-      </p>
-      <Link
-        href="/app/account"
-        className="text-primary mt-3 inline-flex items-center gap-2 text-xs font-semibold"
-      >
-        Explore your plan <ArrowRight className="size-3.5" />
-      </Link>
+    <div className="bg-card rounded-[18px] border p-4 text-sm">
+      <p className="font-semibold">Ask SwipeStats comes with Plus and Elite.</p>
+      <ButtonLink size="sm" className="mt-3" href="/app/account">
+        See plans
+      </ButtonLink>
     </div>
   );
 }
-export function FooterNote({ quota }: { quota?: string }) {
-  if (quota !== undefined)
-    return (
-      <p className="text-muted-foreground mt-2.5 flex flex-wrap justify-between gap-x-4 gap-y-1 text-[11.5px] leading-4">
-        <span>AI can make mistakes. Every number links to its source.</span>
-        <span>{quota}</span>
-      </p>
-    );
+
+export function FooterNote({ freeReply = false }: { freeReply?: boolean }) {
   return (
-    <p className="text-muted-foreground mt-3 text-center text-[10px] leading-4">
-      AI can make mistakes. Check the linked data. Your chats are saved to your
-      account.
+    <p className="text-muted-foreground mt-2.5 text-center text-xs leading-4">
+      {freeReply && (
+        <span className="text-primary font-medium">
+          Your first reply is free.{" "}
+        </span>
+      )}
+      AI can make mistakes.
+      {!freeReply && " Chats are private to your account."}
     </p>
   );
 }
@@ -87,18 +78,16 @@ export function Composer({
   busy,
   disabled = false,
   onStop,
-  compact = false,
   draft,
   scope,
-  placeholder = "Ask anything about your dating data...",
+  placeholder = "Ask about your dating data...",
 }: {
   onSend: (text: string) => void;
   busy: boolean;
   disabled?: boolean;
   onStop?: () => void;
-  compact?: boolean;
   draft?: { id: string; text: string };
-  /** Data scope chips; replaces the plain assistant badge. */
+  /** Data scope chips, on their own row under the text. */
   scope?: ReactNode;
   placeholder?: string;
 }) {
@@ -119,16 +108,33 @@ export function Composer({
     onSend(value.trim());
     setValue("");
   }
+  const action =
+    busy && onStop ? (
+      <button
+        type="button"
+        aria-label="Stop generating"
+        onClick={onStop}
+        className="bg-foreground text-background grid size-[34px] shrink-0 place-items-center rounded-full"
+      >
+        <Square className="size-3.5 fill-current" />
+      </button>
+    ) : (
+      <button
+        type="submit"
+        aria-label="Send message"
+        disabled={!value.trim() || disabled || busy}
+        className="disabled:bg-muted disabled:text-muted-foreground bg-primary text-primary-foreground hover:bg-primary/90 grid size-[34px] shrink-0 place-items-center rounded-full transition-colors"
+      >
+        <ArrowUp className="size-4" />
+      </button>
+    );
   return (
     <form
       onSubmit={(event) => {
         event.preventDefault();
         submit();
       }}
-      className={cn(
-        "bg-card focus-within:border-ring/50 focus-within:ring-ring/15 border shadow-[0_6px_24px_-12px_rgba(0,0,0,0.16)] transition-shadow focus-within:ring-[3px]",
-        scope ? "rounded-[18px] px-4 pt-3.5 pb-3" : "rounded-[22px] p-3",
-      )}
+      className="bg-card focus-within:border-ring/50 focus-within:ring-ring/15 rounded-[18px] border p-2.5 pl-4 transition-shadow focus-within:ring-[3px]"
       onClick={(event) => {
         if (
           !(event.target instanceof Element) ||
@@ -137,76 +143,36 @@ export function Composer({
           input.current?.focus();
       }}
     >
-      <textarea
-        ref={input}
-        value={value}
-        onChange={(event) => setValue(event.target.value)}
-        maxLength={8000}
-        rows={scope ? 1 : 2}
-        aria-label="Message SwipeStats"
-        placeholder={placeholder}
-        disabled={disabled}
-        onKeyDown={(event) => {
-          if (
-            event.key === "Enter" &&
-            !event.shiftKey &&
-            !event.nativeEvent.isComposing
-          ) {
-            event.preventDefault();
-            if (!event.repeat) submit();
-          }
-        }}
-        className={cn(
-          "placeholder:text-muted-foreground block max-h-40 w-full resize-none bg-transparent outline-none disabled:opacity-50",
-          scope
-            ? "min-h-10 text-[15px] leading-6"
-            : "placeholder:text-muted-foreground/70 min-h-14 px-2 pt-1.5 text-[13px] leading-6",
-        )}
-      />
-      <div
-        className={cn(
-          "mt-2 flex items-center justify-between gap-3",
-          !scope && "px-1",
-        )}
-      >
-        {scope ?? (
-          <span className="bg-muted/70 text-muted-foreground flex items-center gap-1.5 rounded-full px-2.5 py-1.5 text-[10px]">
-            <Sparkles className="text-primary size-3" /> SwipeStats AI
-          </span>
-        )}
-        <div className="flex shrink-0 items-center gap-3">
-          {!compact && !scope && (
-            <span className="text-muted-foreground/70 hidden text-[10px] sm:block">
-              {busy ? "You can draft your next question" : "Enter to send"}
-            </span>
-          )}
-          {busy && onStop ? (
-            <button
-              type="button"
-              aria-label="Stop generating"
-              onClick={onStop}
-              className={cn(
-                "bg-foreground text-background grid place-items-center rounded-full",
-                scope ? "size-[34px]" : "size-9",
-              )}
-            >
-              <Square className="size-3.5 fill-current" />
-            </button>
-          ) : (
-            <button
-              type="submit"
-              aria-label="Send message"
-              disabled={!value.trim() || disabled || busy}
-              className={cn(
-                "disabled:bg-muted disabled:text-muted-foreground bg-primary text-primary-foreground hover:bg-primary/90 grid place-items-center rounded-full transition-colors",
-                scope ? "size-[34px]" : "size-9",
-              )}
-            >
-              <ArrowUp className="size-4" />
-            </button>
-          )}
-        </div>
+      <div className="flex items-end gap-3">
+        <textarea
+          ref={input}
+          value={value}
+          onChange={(event) => setValue(event.target.value)}
+          maxLength={8000}
+          rows={1}
+          aria-label="Message SwipeStats"
+          placeholder={placeholder}
+          disabled={disabled}
+          onKeyDown={(event) => {
+            if (
+              event.key === "Enter" &&
+              !event.shiftKey &&
+              !event.nativeEvent.isComposing
+            ) {
+              event.preventDefault();
+              if (!event.repeat) submit();
+            }
+          }}
+          className="placeholder:text-muted-foreground block max-h-40 min-w-0 flex-1 resize-none bg-transparent py-[5px] text-base leading-6 outline-none disabled:opacity-50 md:text-[15px]"
+        />
+        {!scope && action}
       </div>
+      {scope && (
+        <div className="mt-2 flex items-center justify-between gap-3">
+          {scope}
+          {action}
+        </div>
+      )}
     </form>
   );
 }

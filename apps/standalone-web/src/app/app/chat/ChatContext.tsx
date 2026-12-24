@@ -44,16 +44,11 @@ export function DataScope({
           {PROVIDER_CONFIGS[profile.provider].name}
         </Link>
       ))}
-      <Link href="/upload" className={cn(chip, "text-muted-foreground")}>
-        <Plus className="size-3" /> Add data
-      </Link>
+      {!profiles.length && (
+        <Link href="/upload" className={cn(chip, "text-muted-foreground")}>
+          <Plus className="size-3" /> Add data
+        </Link>
+      )}
     </span>
   );
-}
-
-/** The plan's chat allowance, shown under the composer. */
-export function planQuota(tier?: string) {
-  if (!tier) return undefined;
-  if (tier === "FREE") return "Free · one AI reply on us";
-  return `${tier === "ELITE" ? "Elite" : "Plus"} · up to 60 replies a day`;
 }

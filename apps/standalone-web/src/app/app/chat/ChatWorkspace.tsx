@@ -6,7 +6,6 @@ import {
   MoreHorizontal,
   Plus,
   Search,
-  ShieldCheck,
   Trash2,
   X,
 } from "lucide-react";
@@ -30,7 +29,7 @@ import { domain, domainClient, type RouterOutputs } from "@/domain/react";
 import { cn } from "@/components/ui/lib/utils";
 import { Welcome } from "./ChatWelcome";
 import { ChatSession } from "./ChatSession";
-import { DataScope, planQuota } from "./ChatContext";
+import { DataScope } from "./ChatContext";
 import {
   assistantProfileContextSchema,
   type AssistantProfileContext,
@@ -90,7 +89,6 @@ export function ChatWorkspace() {
   const [deleteId, setDeleteId] = useState<string | null>(null);
   const [search, setSearch] = useState("");
   const threads = useQuery(domain.assistant.threads.queryOptions());
-  const billing = useQuery(domain.billing.getStatus.queryOptions());
   const access = useQuery(domain.assistant.access.queryOptions({ input: {} }));
   const allowed = access.data?.allowed ?? false;
   const profiles = useQuery({
@@ -212,13 +210,12 @@ export function ChatWorkspace() {
       activeProfileId={profileContext?.profileId}
     />
   );
-  const quota = planQuota(billing.data?.tier) ?? "";
 
   const history = (
     <div className="flex min-h-0 flex-1 flex-col px-3 py-5">
       <div className="flex items-center gap-2">
         <Button variant="outline" className="flex-1" onClick={newChat}>
-          <Plus /> New conversation
+          <Plus /> New chat
         </Button>
         <button
           aria-label="Close history"
@@ -234,8 +231,8 @@ export function ChatWorkspace() {
           type="search"
           value={search}
           onChange={(event) => setSearch(event.target.value)}
-          placeholder="Search conversations"
-          aria-label="Search conversations"
+          placeholder="Search chats"
+          aria-label="Search chats"
           className="bg-card h-8 pl-8 md:text-[13px]"
         />
       </div>
@@ -310,10 +307,6 @@ export function ChatWorkspace() {
           </div>
         ))}
       </div>
-      <p className="text-muted-foreground mx-2.5 flex gap-2 text-xs leading-[18px]">
-        <ShieldCheck className="mt-0.5 size-3.5 shrink-0" />
-        Chats are private to your account. Delete any of them from its menu.
-      </p>
     </div>
   );
   return (
@@ -332,49 +325,48 @@ export function ChatWorkspace() {
         </SheetContent>
       </Sheet>
       <section className="relative flex min-w-0 flex-1 flex-col">
-        <header className="bg-background flex h-[60px] shrink-0 items-center justify-between gap-3 border-b px-4 sm:px-7">
-          <div className="flex min-w-0 items-center gap-2.5">
-            <button
-              onClick={() => setHistoryOpen(true)}
-              aria-label="Open conversation history"
-              className={cn(iconButton, "-ml-2 lg:hidden")}
-            >
-              <History className="size-4" />
-            </button>
-            <h1 className="truncate text-[15px] font-semibold">
-              {active
-                ? (activeSummary?.title ?? active.title)
-                : "Ask SwipeStats"}
-            </h1>
-            <span className="ss-mono text-muted-foreground shrink-0 text-xs">
-              {active
-                ? relativeDay(activeSummary?.updatedAt ?? active.updatedAt)
-                : profileContext
-                  ? `Your ${profileContext.provider === "TINDER" ? "Tinder" : "Hinge"} insights`
-                  : null}
-            </span>
-          </div>
-          <DropdownMenu>
-            <DropdownMenuTrigger
-              aria-label="Conversation options"
-              className={cn(iconButton, "-mr-2")}
-            >
-              <MoreHorizontal className="size-4" />
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-48">
-              <DropdownMenuItem onClick={newChat}>
-                <Plus /> New conversation
-              </DropdownMenuItem>
-              {active && (
-                <DropdownMenuItem
-                  variant="destructive"
-                  onClick={() => setDeleteId(active.id)}
+        <header
+          className={cn(
+            "bg-background flex h-[60px] shrink-0 items-center gap-2.5 border-b px-4 sm:px-7",
+            // The history column already names the page and starts a new chat.
+            !active && "lg:hidden",
+          )}
+        >
+          <button
+            onClick={() => setHistoryOpen(true)}
+            aria-label="Open conversation history"
+            className={cn(iconButton, "-ml-2 lg:hidden")}
+          >
+            <History className="size-4" />
+          </button>
+          {active ? (
+            <>
+              <h1 className="truncate text-[15px] font-semibold">
+                {activeSummary?.title ?? active.title}
+              </h1>
+              <span className="ss-mono text-muted-foreground shrink-0 text-xs">
+                {relativeDay(activeSummary?.updatedAt ?? active.updatedAt)}
+              </span>
+              <div className="-mr-2 ml-auto flex">
+                <button
+                  onClick={newChat}
+                  aria-label="New chat"
+                  className={cn(iconButton, "lg:hidden")}
                 >
-                  <Trash2 /> Delete conversation
-                </DropdownMenuItem>
-              )}
-            </DropdownMenuContent>
-          </DropdownMenu>
+                  <Plus className="size-4" />
+                </button>
+                <button
+                  onClick={() => setDeleteId(active.id)}
+                  aria-label="Delete chat"
+                  className={iconButton}
+                >
+                  <Trash2 className="size-4" />
+                </button>
+              </div>
+            </>
+          ) : (
+            <span className="text-[15px] font-semibold">Ask SwipeStats</span>
+          )}
         </header>
         {error && (
           <div
@@ -405,7 +397,6 @@ export function ChatWorkspace() {
               allowed={allowed}
               page={page}
               scope={scope}
-              quota={quota}
             />
           ) : (
             <Welcome
@@ -416,7 +407,7 @@ export function ChatWorkspace() {
               }
               onSend={(text) => void start(text)}
               scope={scope}
-              quota={quota}
+              page={page}
             />
           )}
         </div>

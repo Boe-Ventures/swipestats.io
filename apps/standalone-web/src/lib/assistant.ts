@@ -54,36 +54,48 @@ export const ASSISTANT_DAILY_LIMIT = 60;
 export const ASSISTANT_LEASE_MS = 180_000;
 export const ASSISTANT_MAX_MESSAGES = 100;
 
-export const ASSISTANT_STARTERS = [
-  {
-    title: "Give me the big picture",
-    detail: "What stands out in my dating data?",
-    prompt:
-      "Give me the big picture of my dating data. What is going well, and what should I focus on next?",
-    icon: "overview",
-  },
-  {
-    title: "Find my momentum",
-    detail: "See how my results change over time",
-    prompt:
-      "Look at my monthly Tinder activity. When were my results strongest, and what changed? Explain any gaps in the data.",
-    icon: "trend",
-  },
-  {
-    title: "Make sense of my matches",
-    detail: "From likes to actual conversations",
-    prompt:
-      "Help me understand my likes, matches, and conversations. Where is the biggest opportunity, based on what my export actually contains?",
-    icon: "matches",
-  },
-  {
-    title: "Give me a next step",
-    detail: "One practical experiment to try",
-    prompt:
-      "Based on my dating stats, suggest one practical experiment for the next two weeks. Separate what the data tells us from your advice.",
-    icon: "spark",
-  },
-] as const;
+/** The questions a new chat offers, for the page it is opened on. */
+export function assistantStarters(page?: AssistantPageContext | null) {
+  if (page?.kind === "comparison")
+    return [
+      {
+        label: "What should I change first?",
+        prompt:
+          "Look at this profile and its feedback. What is the one change that would help most, and why?",
+      },
+      {
+        label: "Rewrite my prompts with me",
+        prompt:
+          "Help me rewrite my prompt answers. Suggest two options for each, in my voice, then ask which to save.",
+      },
+      {
+        label: "Pick my photo order",
+        prompt:
+          "Which photo should lead, and what order would you use for the rest? Use the roast if there is one.",
+      },
+    ];
+  const app = page ? (page.provider === "TINDER" ? "Tinder" : "Hinge") : null;
+  return [
+    {
+      label: "What stands out in my stats?",
+      prompt: `What stands out in my ${app ?? "dating"} stats? Give me the big picture and one useful next step.`,
+    },
+    {
+      label: "Which opening lines should I use again?",
+      prompt: `Which of my ${app ?? "Tinder and Hinge"} opening lines should I use again? Evaluate continued conversation, depth and consistency together.`,
+    },
+    page
+      ? {
+          label: "Where's my biggest opportunity?",
+          prompt: `Looking at my ${app} data, where is my biggest opportunity to improve? Suggest one practical experiment.`,
+        }
+      : {
+          label: "Help me improve my profile",
+          prompt:
+            "Look at my Profile Compare profiles and tell me the one change that would help most.",
+        },
+  ];
+}
 
 export type AssistantRun = {
   turnId: string;

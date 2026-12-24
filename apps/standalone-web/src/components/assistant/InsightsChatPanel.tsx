@@ -2,19 +2,10 @@
 
 import { Dialog } from "@base-ui/react/dialog";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import {
-  ArrowRight,
-  ArrowUpRight,
-  BarChart3,
-  Loader2,
-  MessageCircle,
-  Plus,
-  Sparkles,
-  X,
-} from "lucide-react";
+import { ArrowUpRight, Loader2, Plus, X } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { TimelineStarter } from "@/app/app/chat/TimelineStarter";
+import { ChatStart } from "@/app/app/chat/ChatStart";
 import { ChatSession } from "@/app/app/chat/ChatSession";
 import {
   Composer,
@@ -24,70 +15,19 @@ import {
 } from "@/app/app/chat/ChatComposer";
 import type { Thread } from "@/app/app/chat/types";
 import { ConversionModal } from "@/app/app/dashboard/ConversionModal";
-import { SwipeStatsMark } from "@/components/ui/SwipeStatsMark";
+import { cn } from "@/components/ui/lib/utils";
 import { domain, domainClient } from "@/domain/react";
 import { assistantPageKey, type AssistantPageContext } from "@/lib/assistant";
 import { authClient } from "@/server/better-auth/client";
 import type { ChatSeed } from "./InsightsChatShell";
 
 const iconButton =
-  "text-muted-foreground hover:bg-muted hover:text-foreground inline-flex size-9 shrink-0 items-center justify-center rounded-lg focus-visible:outline-2 focus-visible:outline-rose-500 disabled:opacity-40";
+  "text-muted-foreground hover:bg-muted hover:text-foreground inline-flex size-9 shrink-0 items-center justify-center rounded-lg focus-visible:outline-ring focus-visible:outline-2 disabled:opacity-40";
 
-function starters(page: AssistantPageContext | null) {
-  if (page?.kind === "comparison")
-    return [
-      {
-        label: "What should I change first?",
-        prompt:
-          "Look at this profile and its feedback. What is the one change that would help most, and why?",
-      },
-      {
-        label: "Rewrite my prompts with me",
-        prompt:
-          "Help me rewrite my prompt answers. Suggest two options for each, in my voice, then ask which to save.",
-      },
-      {
-        label: "Pick my photo order",
-        prompt:
-          "Which photo should lead, and what order would you use for the rest? Use the roast if there is one.",
-      },
-    ];
-  const app =
-    page?.kind === "profile"
-      ? page.provider === "TINDER"
-        ? "Tinder"
-        : "Hinge"
-      : null;
-  return [
-    {
-      label: "What stands out in my stats?",
-      prompt: `What stands out in my ${app ?? "dating"} stats? Give me the big picture and one useful next step.`,
-    },
-    {
-      label: "Which opening lines should I use again?",
-      prompt: `Which of my ${app ?? "Tinder and Hinge"} opening lines should I use again? Evaluate continued conversation, depth and consistency together.`,
-    },
-    page
-      ? {
-          label: "Where's my biggest opportunity?",
-          prompt: `Looking at my ${app} data, where is my biggest opportunity to improve? Suggest one practical experiment.`,
-        }
-      : {
-          label: "Help me improve my profile",
-          prompt:
-            "Look at my Profile Compare profiles and tell me the one change that would help most.",
-        },
-  ];
-}
-
-function pageLabel(page: AssistantPageContext | null) {
-  if (!page) return { title: "Everything in SwipeStats", note: "Your data" };
-  if (page.kind === "comparison")
-    return { title: "This comparison", note: "Page context" };
-  return {
-    title: `Your ${page.provider === "TINDER" ? "Tinder" : "Hinge"} insights`,
-    note: "Profile context",
-  };
+/** What the chat can already see, when it is opened on a specific page. */
+function pageLabel(page: AssistantPageContext) {
+  if (page.kind === "comparison") return "This comparison";
+  return `Your ${page.provider === "TINDER" ? "Tinder" : "Hinge"} insights`;
 }
 
 export function InsightsChatPanel({
@@ -128,7 +68,6 @@ export function InsightsChatPanel({
   const [error, setError] = useState<string | null>(null);
   const creating = useRef(false);
   const storageKey = `swipestats:chat:${assistantPageKey(page)}`;
-  const label = pageLabel(page);
   // A seed arriving with the panel means "start fresh with this draft".
   const usedSeed = useRef(seed?.id);
   const startFresh = useRef(Boolean(seed));
@@ -248,23 +187,22 @@ export function InsightsChatPanel({
   if (thread) fullChat.set("chat", thread.id);
   return (
     <>
-      <header className="flex shrink-0 items-center justify-between gap-2 border-b p-4">
-        <div className="flex min-w-0 items-center gap-2.5">
-          <SwipeStatsMark tile className="size-8 rounded-lg" />
-          <div>
-            <Dialog.Title className="text-sm font-semibold">
-              Ask SwipeStats
-            </Dialog.Title>
-            <Dialog.Description className="text-muted-foreground text-[11px]">
-              A little clarity, right here.
-            </Dialog.Description>
-          </div>
+      <header className="flex h-[60px] shrink-0 items-center justify-between gap-2 border-b pr-3 pl-5">
+        <div className="min-w-0">
+          <Dialog.Title className="text-[15px] leading-5 font-semibold">
+            Ask SwipeStats
+          </Dialog.Title>
+          <Dialog.Description
+            className={cn("ss-label truncate text-[11px]", !page && "sr-only")}
+          >
+            {page ? pageLabel(page) : "Questions about your dating data"}
+          </Dialog.Description>
         </div>
         <div className="flex items-center">
           <button
             className={iconButton}
-            aria-label="New sidebar conversation"
-            title="New conversation"
+            aria-label="New chat"
+            title="New chat"
             onClick={newChat}
             disabled={loading}
           >
@@ -274,8 +212,8 @@ export function InsightsChatPanel({
             <Link
               className={iconButton}
               href={`/app/chat?${fullChat}`}
-              aria-label="Expand to full chat"
-              title="Expand to full chat"
+              aria-label="Open full chat"
+              title="Open full chat"
             >
               <ArrowUpRight className="size-4" />
             </Link>
@@ -285,20 +223,10 @@ export function InsightsChatPanel({
           </Dialog.Close>
         </div>
       </header>
-      <div className="bg-muted/25 flex shrink-0 items-center justify-between gap-2 border-b px-5 py-3 text-[11px]">
-        <span className="flex items-center gap-2">
-          <BarChart3 className="size-3.5 text-rose-500" />
-          {label.title}
-        </span>
-        <span className="text-muted-foreground flex items-center gap-1.5">
-          <span className="size-1.5 rounded-full bg-emerald-500" />
-          {label.note}
-        </span>
-      </div>
       {error && (
         <p
           role="alert"
-          className="m-4 rounded-lg bg-rose-50 p-3 text-xs text-rose-800"
+          className="border-destructive/30 bg-destructive/5 text-destructive m-4 rounded-xl border p-3 text-sm"
         >
           {error}
         </p>
@@ -324,55 +252,18 @@ export function InsightsChatPanel({
           />
         ) : (
           <>
-            <div className="min-h-0 flex-1 overflow-y-auto px-5 pt-8 pb-5">
-              <span className="mb-4 inline-flex size-10 items-center justify-center rounded-2xl bg-rose-50 text-rose-500 dark:bg-rose-950/40">
-                <Sparkles className="size-5" />
-              </span>
-              <h2 className="text-2xl leading-tight font-medium tracking-tight">
-                Let’s make sense
-                <br />
-                of your swipes.
-              </h2>
-              <p className="text-muted-foreground mt-3 text-sm leading-6">
-                {page?.kind === "comparison"
-                  ? "Talk through your photos, bio and prompts, then save the changes you like."
-                  : "Explore your data and profiles, find what’s working, and choose your next step."}
-              </p>
-              <div className="mt-6 space-y-2">
-                <TimelineStarter
-                  enabled={allowed}
-                  onChoose={() =>
-                    setDraft({
-                      id: crypto.randomUUID(),
-                      text: "Add an event: ",
-                    })
-                  }
-                />
-                {starters(page).map(({ label, prompt }) => (
-                  <button
-                    key={label}
-                    disabled={!canAsk}
-                    onClick={() => {
-                      if (isGuest) setPendingSend(prompt);
-                      else void start(prompt);
-                    }}
-                    className="hover:bg-muted/40 flex w-full items-center justify-between gap-3 rounded-xl border px-4 py-3 text-left text-xs leading-5 transition-colors hover:border-rose-200 disabled:opacity-50"
-                  >
-                    {label}
-                    <ArrowRight className="size-3.5 shrink-0 text-rose-500" />
-                  </button>
-                ))}
-              </div>
-              {!isGuest && (
-                <Link
-                  href="/app/chat"
-                  className="text-muted-foreground mt-6 inline-flex items-center gap-2 text-[11px] hover:text-rose-600"
-                >
-                  <MessageCircle className="size-3.5" />
-                  View all conversations
-                  <ArrowUpRight className="size-3" />
-                </Link>
-              )}
+            <div className="min-h-0 flex-1 overflow-y-auto px-5 py-6">
+              <ChatStart
+                as="h2"
+                page={page}
+                allowed={allowed}
+                disabled={!canAsk}
+                onAsk={(prompt) => {
+                  if (isGuest) setPendingSend(prompt);
+                  else void start(prompt);
+                }}
+                onDraft={(text) => setDraft({ id: crypto.randomUUID(), text })}
+              />
             </div>
             <div className="shrink-0 px-4 pt-2 pb-[max(16px,env(safe-area-inset-bottom))]">
               {isGuest ? (
@@ -385,7 +276,7 @@ export function InsightsChatPanel({
                 )
               ) : access.isError ? (
                 <button
-                  className="text-sm text-rose-600"
+                  className="ss-link text-sm"
                   onClick={() => void access.refetch()}
                 >
                   Couldn’t check your plan. Try again.
@@ -397,16 +288,14 @@ export function InsightsChatPanel({
                   onSend={(text) => void start(text)}
                   busy={false}
                   disabled={access.isPending}
-                  compact
                   draft={draft}
                 />
               )}
-              {!access.data?.paid && access.data?.freeReplyAvailable && (
-                <p className="mt-3 text-center text-[11px] font-medium text-rose-600">
-                  Your first AI reply is free. No card needed.
-                </p>
-              )}
-              <FooterNote />
+              <FooterNote
+                freeReply={
+                  !access.data?.paid && access.data?.freeReplyAvailable
+                }
+              />
             </div>
           </>
         )}

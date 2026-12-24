@@ -1,7 +1,7 @@
 "use client";
 import { useChat } from "@ai-sdk/react";
 import { DefaultChatTransport } from "ai";
-import { ArrowDown, ArrowRight, Loader2, RotateCcw } from "lucide-react";
+import { ArrowDown, Loader2, RotateCcw } from "lucide-react";
 import {
   type ReactNode,
   useCallback,
@@ -21,6 +21,19 @@ import { Message } from "./ChatTranscript";
 import { cn } from "@/components/ui/lib/utils";
 import type { AssistantPageContext } from "@/lib/assistant";
 import type { Thread } from "./types";
+
+const FOLLOW_UPS = [
+  {
+    label: "What should I try next?",
+    prompt: "What is the single most useful thing I should try next?",
+  },
+  {
+    label: "What might the data be missing?",
+    prompt:
+      "What are the limitations of this data? What should I avoid concluding?",
+  },
+];
+
 export function ChatSession({
   thread,
   firstPrompt,
@@ -29,7 +42,6 @@ export function ChatSession({
   compact = false,
   page,
   scope,
-  quota,
 }: {
   thread: Thread;
   firstPrompt: string | null;
@@ -39,8 +51,6 @@ export function ChatSession({
   page?: AssistantPageContext;
   /** Data scope chips for the composer (full page only). */
   scope?: ReactNode;
-  /** The plan's allowance, shown under the composer (full page only). */
-  quota?: string;
 }) {
   const queryClient = useQueryClient();
   const access = useQuery(domain.assistant.access.queryOptions({ input: {} }));
@@ -239,11 +249,6 @@ export function ChatSession({
               : "max-w-[776px] space-y-[26px] pt-8 pb-6 sm:px-7",
           )}
         >
-          {compact && (
-            <div className="text-muted-foreground text-center text-[10px]">
-              A private conversation with SwipeStats
-            </div>
-          )}
           {messages.map((message, index) => (
             <Message
               key={message.id || `message-${index}`}
@@ -258,11 +263,9 @@ export function ChatSession({
           {(pending || working) && (
             <div
               role="status"
-              className="text-muted-foreground flex items-center gap-3 text-xs"
+              className="text-muted-foreground flex items-center gap-2 text-sm"
             >
-              <span className="bg-primary/10 flex size-7 items-center justify-center rounded-full">
-                <Loader2 className="text-primary size-3.5 animate-spin" />
-              </span>
+              <Loader2 className="text-primary size-4 animate-spin" />
               {pending
                 ? "Looking into your question..."
                 : "Connecting the dots..."}
@@ -304,61 +307,42 @@ export function ChatSession({
             !error &&
             !interrupted && (
               <div className="flex flex-wrap gap-2">
-                <button
-                  onClick={() =>
-                    send(
-                      "What is the single most useful thing I should try next?",
-                    )
-                  }
-                  className={cn(
-                    "text-muted-foreground bg-card hover:border-primary/40 hover:text-primary rounded-full border transition-colors",
-                    compact ? "px-3 py-2 text-[11px]" : "px-3.5 py-2 text-xs",
-                  )}
-                >
-                  What should I try next?{" "}
-                  <ArrowRight className="ml-1 inline size-3" />
-                </button>
-                <button
-                  onClick={() =>
-                    send(
-                      "What are the limitations of this data? What should I avoid concluding?",
-                    )
-                  }
-                  className={cn(
-                    "text-muted-foreground bg-card hover:border-primary/40 hover:text-primary rounded-full border transition-colors",
-                    compact ? "px-3 py-2 text-[11px]" : "px-3.5 py-2 text-xs",
-                  )}
-                >
-                  What might the data be missing?
-                </button>
+                {FOLLOW_UPS.map(({ label, prompt }) => (
+                  <button
+                    key={label}
+                    type="button"
+                    onClick={() => send(prompt)}
+                    className="bg-card hover:bg-muted rounded-full border px-3.5 py-2 text-[13px] leading-4 transition-colors"
+                  >
+                    {label}
+                  </button>
+                ))}
               </div>
             )}
           <div ref={bottom} />
         </div>
       </div>
-      {showJump && (
-        <button
-          aria-label="Jump to latest message"
-          onClick={() => {
-            following.current = true;
-            viewport.current?.scrollTo({
-              top: viewport.current.scrollHeight,
-              behavior: "smooth",
-            });
-          }}
-          className="bg-card absolute right-6 bottom-52 z-10 grid size-9 place-items-center rounded-full border shadow-md"
-        >
-          <ArrowDown className="size-4" />
-        </button>
-      )}
       <div
         className={cn(
-          "mx-auto w-full shrink-0 px-4 pb-[max(16px,env(safe-area-inset-bottom))]",
-          compact
-            ? "max-w-[800px] pt-3"
-            : "max-w-[776px] pt-4 sm:px-7 sm:pb-[18px]",
+          "relative mx-auto w-full shrink-0 px-4 pb-[max(16px,env(safe-area-inset-bottom))]",
+          compact ? "max-w-[800px] pt-3" : "max-w-[776px] pt-3 sm:px-7",
         )}
       >
+        {showJump && (
+          <button
+            aria-label="Jump to latest message"
+            onClick={() => {
+              following.current = true;
+              viewport.current?.scrollTo({
+                top: viewport.current.scrollHeight,
+                behavior: "smooth",
+              });
+            }}
+            className="bg-card absolute -top-11 right-5 z-10 grid size-9 place-items-center rounded-full border shadow-md"
+          >
+            <ArrowDown className="size-4" />
+          </button>
+        )}
         {upgradeShown ? (
           <p className="text-muted-foreground text-center text-xs">
             Your conversation is saved. Choose a plan above to continue.
@@ -367,9 +351,8 @@ export function ChatSession({
           <UpgradeNotice />
         ) : (
           <Composer
-            compact={compact}
             scope={scope}
-            placeholder={scope ? "Ask a follow-up..." : undefined}
+            placeholder="Ask a follow-up..."
             onSend={send}
             busy={busy}
             disabled={syncing || Boolean(syncError)}
@@ -379,7 +362,7 @@ export function ChatSession({
             }}
           />
         )}
-        <FooterNote quota={quota} />
+        <FooterNote />
       </div>
     </>
   );

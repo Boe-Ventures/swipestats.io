@@ -20,7 +20,6 @@ import {
 import Link from "next/link";
 import { useState } from "react";
 import ReactMarkdown from "react-markdown";
-import { SwipeStatsMark } from "@/components/ui/SwipeStatsMark";
 import { cn } from "@/components/ui/lib/utils";
 import { ChatUpgradeCard } from "./ChatUpgradeCard";
 import type { Profile } from "./types";
@@ -54,7 +53,7 @@ export function Message({
           className={cn(
             "bg-muted rounded-[18px] rounded-br-[4px] break-words whitespace-pre-wrap",
             compact
-              ? "max-w-[90%] px-4 py-3 text-[13px] leading-6"
+              ? "max-w-[90%] px-4 py-2.5 text-sm leading-6"
               : "max-w-[min(520px,90%)] px-4 py-[11px] text-[15px] leading-[23px]",
           )}
         >
@@ -62,10 +61,15 @@ export function Message({
         </div>
       </div>
     );
-  // Tool search only finds other tools; it read none of the user's data.
+  // Tool search only finds other tools; it read none of the user's data. A
+  // finished step this chat has no view for would open to nothing.
   const tools = message.parts
     .filter(isToolUIPart)
-    .filter((part) => !toolName(part).includes("tool_search"));
+    .filter(
+      (part) =>
+        !toolName(part).includes("tool_search") &&
+        (part.state !== "output-available" || toolName(part) in toolTitles),
+    );
   if (
     !tools.length &&
     !message.parts.some(
@@ -75,10 +79,6 @@ export function Message({
     return null;
   return (
     <article className="min-w-0">
-      <div className="mb-2.5 flex items-center gap-2">
-        <SwipeStatsMark tile className="size-[22px]" />
-        <span className="text-[13px] font-semibold">SwipeStats</span>
-      </div>
       {tools.length > 0 && <Sources parts={tools} />}
       <div className="space-y-3">
         {message.parts.map((part, i) => {
@@ -90,7 +90,7 @@ export function Message({
                 className={cn(
                   "prose prose-sm prose-headings:mt-5 prose-headings:font-semibold prose-a:font-medium prose-a:text-primary prose-a:no-underline hover:prose-a:underline dark:prose-invert prose-strong:text-foreground max-w-none break-words",
                   compact
-                    ? "prose-headings:text-sm prose-p:leading-7 prose-li:leading-6 text-[13px]"
+                    ? "prose-headings:text-sm prose-p:my-3 prose-p:leading-6 prose-li:leading-6 text-foreground/90 text-sm leading-6"
                     : "prose-headings:text-base prose-p:my-3 prose-p:leading-[25px] prose-li:leading-[25px] text-foreground/90 text-[15px] leading-[25px]",
                 )}
               >
@@ -310,7 +310,7 @@ function ToolResult({ name, output }: { name: string; output: unknown }) {
             {formatDate(event.startDate)}
             {event.endDate ? ` to ${formatDate(event.endDate)}` : ""}
           </p>
-          <p className="text-muted-foreground mt-2 text-[11px]">
+          <p className="text-muted-foreground mt-2 text-xs">
             Saved. Your chart updates automatically for this date range.
           </p>
         </div>
@@ -360,7 +360,7 @@ function ToolResult({ name, output }: { name: string; output: unknown }) {
           {result.provider === "TINDER" ? "Tinder" : "Hinge"} ·{" "}
           {result.eligibleTextOpeners.toLocaleString()} text openers analyzed
         </p>
-        <p className="text-muted-foreground text-[10px]">
+        <p className="text-muted-foreground text-xs">
           {recurring
             ? "Repeated lines, ranked by conversation momentum"
             : "Promising examples with limited repeat evidence"}
@@ -370,7 +370,7 @@ function ToolResult({ name, output }: { name: string; output: unknown }) {
             <blockquote className="text-xs leading-6 break-words whitespace-pre-wrap">
               {candidate.text}
             </blockquote>
-            <p className="text-muted-foreground mt-2 text-[10px] leading-5">
+            <p className="text-muted-foreground mt-2 text-xs leading-5">
               Used {candidate.uses} {candidate.uses === 1 ? "time" : "times"} ·{" "}
               {candidate.sustainedConversations} sustained{" "}
               {candidate.sustainedConversations === 1
@@ -388,7 +388,7 @@ function ToolResult({ name, output }: { name: string; output: unknown }) {
             No eligible opening text was found in this export.
           </p>
         )}
-        <p className="text-muted-foreground text-[10px] leading-5">
+        <p className="text-muted-foreground text-xs leading-5">
           Conversation momentum weighs depth, active days, duration and repeat
           evidence. Sustained means 5+ outgoing messages or activity on 2+ UTC
           dates. Continued outgoing activity is our proxy for a conversation
@@ -396,7 +396,7 @@ function ToolResult({ name, output }: { name: string; output: unknown }) {
         </p>
         <Link
           href={result.href}
-          className="text-primary inline-flex items-center gap-1 text-[11px] font-medium"
+          className="text-primary inline-flex items-center gap-1 text-xs font-medium"
         >
           Open source insights <ArrowRight className="size-3" />
         </Link>
@@ -441,7 +441,7 @@ function ToolResult({ name, output }: { name: string; output: unknown }) {
               ],
             ].map(([label, value]) => (
               <div key={label}>
-                <div className="text-muted-foreground text-[10px]">{label}</div>
+                <div className="text-muted-foreground text-xs">{label}</div>
                 <div className="mt-1 text-lg font-semibold tracking-tight">
                   {typeof value === "number"
                     ? value.toLocaleString()
@@ -455,12 +455,12 @@ function ToolResult({ name, output }: { name: string; output: unknown }) {
             No computed stats yet.
           </p>
         )}
-        <p className="text-muted-foreground mt-3 text-[10px] leading-5">
+        <p className="text-muted-foreground mt-3 text-xs leading-5">
           {result.coverage}
         </p>
         <Link
           href={result.href}
-          className="text-primary mt-3 inline-flex items-center gap-1 text-[11px] font-medium"
+          className="text-primary mt-3 inline-flex items-center gap-1 text-xs font-medium"
         >
           Open {result.provider === "TINDER" ? "Tinder" : "Hinge"} insights{" "}
           <ArrowRight className="size-3" />
@@ -473,15 +473,12 @@ function ToolResult({ name, output }: { name: string; output: unknown }) {
     const max = Math.max(1, ...result.months.map((m) => m.matches ?? 0));
     return (
       <div className="space-y-3">
-        <div className="text-muted-foreground text-[10px] font-medium">
+        <div className="text-muted-foreground text-xs font-medium">
           Matches by month
         </div>
         <div className="space-y-2">
           {result.months.map((month) => (
-            <div
-              key={month.month}
-              className="flex items-center gap-2 text-[10px]"
-            >
+            <div key={month.month} className="flex items-center gap-2 text-xs">
               <span className="text-muted-foreground w-12 shrink-0">
                 {month.month}
               </span>
@@ -501,11 +498,11 @@ function ToolResult({ name, output }: { name: string; output: unknown }) {
             </div>
           ))}
         </div>
-        <p className="text-muted-foreground text-[10px] leading-5">
+        <p className="text-muted-foreground text-xs leading-5">
           {result.coverage}
         </p>
       </div>
     );
   }
-  return <p className="text-muted-foreground text-xs">Data checked.</p>;
+  return null;
 }
