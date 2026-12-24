@@ -26,7 +26,7 @@ export function PhotoChoices({
       />
       <SwitchRow
         label="Originals"
-        value="Only you see these"
+        value="Not shown to others"
         checked={originals}
         onChange={(next) => onChoice({ blurred, originals: next })}
       />

@@ -12,7 +12,7 @@ export function photosDetail(blur: PhotoBlur, choice: PhotoChoice) {
   if (blur.blurring > 0) {
     return `Blurring faces, ${blur.done} of ${blur.total}`;
   }
-  if (!choice.blurred) return "Only you see them";
+  if (!choice.blurred) return "Not shown to others";
   return choice.originals
     ? "Only you see faces, others see them blurred"
     : "Faces blurred, for you too";

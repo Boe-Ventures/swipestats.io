@@ -545,6 +545,12 @@ export default function PrivacyPage() {
               <td>EU data residency, DPA</td>
             </tr>
             <tr>
+              <td>Slack</td>
+              <td>Upload notices for our team, which can include photos</td>
+              <td>Running the service</td>
+              <td>Only our team has access</td>
+            </tr>
+            <tr>
               <td>Dataset buyers</td>
               <td>Anonymized data only</td>
               <td>Research, commercial use and AI training</td>

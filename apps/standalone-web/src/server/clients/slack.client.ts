@@ -709,7 +709,7 @@ const SLACK_HANDLERS: { [E in SlackEventName]: SlackHandler<E> } = {
       }),
       db.query.mediaTable.findMany({
         where: eq(mediaTable.tinderProfileId, props.tinderId),
-        columns: { swipeRankAnonymizedUrl: true },
+        columns: { url: true },
         limit: 5,
       }),
     ]);
@@ -751,7 +751,7 @@ const SLACK_HANDLERS: { [E in SlackEventName]: SlackHandler<E> } = {
         processingTimeMs: props.processingTimeMs,
       },
       eventName: event,
-      imageUrls: media.flatMap((m) => m.swipeRankAnonymizedUrl ?? []),
+      imageUrls: media.map((m) => m.url).filter((url): url is string => !!url),
     });
   },
 
@@ -766,7 +766,7 @@ const SLACK_HANDLERS: { [E in SlackEventName]: SlackHandler<E> } = {
       }),
       db.query.mediaTable.findMany({
         where: eq(mediaTable.tinderProfileId, props.tinderId),
-        columns: { swipeRankAnonymizedUrl: true },
+        columns: { url: true },
         limit: 3,
       }),
     ]);
@@ -785,7 +785,7 @@ const SLACK_HANDLERS: { [E in SlackEventName]: SlackHandler<E> } = {
         profileUrl: `https://www.swipestats.io/insights/${props.tinderId}`,
       },
       eventName: event,
-      imageUrls: media.flatMap((m) => m.swipeRankAnonymizedUrl ?? []),
+      imageUrls: media.map((m) => m.url).filter((url): url is string => !!url),
     });
   },
 
@@ -835,7 +835,7 @@ const SLACK_HANDLERS: { [E in SlackEventName]: SlackHandler<E> } = {
       }),
       db.query.mediaTable.findMany({
         where: eq(mediaTable.hingeProfileId, props.hingeId),
-        columns: { swipeRankAnonymizedUrl: true },
+        columns: { url: true },
         limit: 5,
       }),
     ]);
@@ -859,7 +859,7 @@ const SLACK_HANDLERS: { [E in SlackEventName]: SlackHandler<E> } = {
         processingTimeMs: props.processingTimeMs,
       },
       eventName: event,
-      imageUrls: media.flatMap((m) => m.swipeRankAnonymizedUrl ?? []),
+      imageUrls: media.map((m) => m.url).filter((url): url is string => !!url),
     });
   },
 
@@ -874,7 +874,7 @@ const SLACK_HANDLERS: { [E in SlackEventName]: SlackHandler<E> } = {
       }),
       db.query.mediaTable.findMany({
         where: eq(mediaTable.hingeProfileId, props.hingeId),
-        columns: { swipeRankAnonymizedUrl: true },
+        columns: { url: true },
         limit: 3,
       }),
     ]);
@@ -894,7 +894,7 @@ const SLACK_HANDLERS: { [E in SlackEventName]: SlackHandler<E> } = {
         profileUrl: `https://www.swipestats.io/insights/hinge/${props.hingeId}`,
       },
       eventName: event,
-      imageUrls: media.flatMap((m) => m.swipeRankAnonymizedUrl ?? []),
+      imageUrls: media.map((m) => m.url).filter((url): url is string => !!url),
     });
   },
 
