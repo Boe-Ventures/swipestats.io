@@ -135,13 +135,18 @@ export function appNavGroups({
             p === "/app/profile-compare" ||
             p.startsWith("/app/profile-compare/prc_"),
         },
-        { label: "SwipeRank", icon: Trophy, href: "/app/swipe-rank" },
         {
           label: "Photos",
           icon: ImageIcon,
           href: "/app/profile-compare/photos",
         },
         { label: "Life events", icon: CalendarHeart, action: "events" },
+        {
+          label: "SwipeRank",
+          icon: Trophy,
+          href: "/app/swipe-rank",
+          tail: "Beta",
+        },
         {
           label: "Love Stories",
           icon: Heart,
