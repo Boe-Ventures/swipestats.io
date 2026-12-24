@@ -17,7 +17,7 @@ bun --env-file=.env.research-text.local run privacy:redact-uploads \
 
 It needs `TEXT_REDACTION_DATABASE_URL`, `TYPESAFE_API_KEY` and a Codex login
 with a ChatGPT subscription. It exits when the queue is empty, so it can run on
-a schedule. `--jev-cap` limits the Jev spend of one run and defaults to $1.
+a schedule. `--jev-cap` limits the Jev spend of one run and defaults to $30.
 
 A Codex usage limit, an outage or the Jev cap ends the run without counting as
 an attempt, and the next run continues. A profile with a chat that gets no valid

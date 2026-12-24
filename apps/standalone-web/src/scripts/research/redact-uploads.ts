@@ -8,14 +8,14 @@ import { JevBudget } from "@/lib/research/anonymization/budget";
 const { values } = parseArgs({
   options: {
     output: { type: "string" },
-    "jev-cap": { type: "string", default: "1" },
+    "jev-cap": { type: "string", default: "30" },
   },
 });
 const connectionString = process.env.TEXT_REDACTION_DATABASE_URL;
 const jevApiKey = process.env.TYPESAFE_API_KEY;
 if (!values.output || !connectionString || !jevApiKey)
   throw new Error(
-    "Usage: TEXT_REDACTION_DATABASE_URL=... TYPESAFE_API_KEY=... bun run privacy:redact-uploads --output private-directory [--jev-cap 1]",
+    "Usage: TEXT_REDACTION_DATABASE_URL=... TYPESAFE_API_KEY=... bun run privacy:redact-uploads --output private-directory [--jev-cap 30]",
   );
 // The queue uses the app's database client. Point it at the same database, and
 // skip checks for site settings that this script does not need.
