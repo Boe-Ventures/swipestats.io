@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
 import { compareRedaction, removedText } from "./compare";
+import { withUsernameHints } from "./upload";
 
 // A comparison that misses a leak would approve a worse redactor.
 test("comparison reports leaks, extra edits and rewritten text", () => {
@@ -20,4 +21,30 @@ test("comparison reports leaks, extra edits and rewritten text", () => {
   expect(
     compareRedaction(source, accepted, "insta [SOCIAL_HANDLE]").rewritten,
   ).toBe(true);
+});
+
+// The first comparison leaked exactly this: a username sent alone, once.
+test("a username sent on its own must be decided, ordinary words need not", () => {
+  const message = (id: string, content: string) => ({
+    id,
+    content,
+    order: 0,
+    sentDate: "2026-12-01",
+    messageType: "TEXT",
+  });
+  const hints = withUsernameHints(
+    [
+      {
+        id: "chat",
+        messages: [
+          message("handle", "sample_films"),
+          message("word", "hello"),
+          message("shared", "@sample_one"),
+        ],
+      },
+    ],
+    new Map([["shared", "Existing clue"]]),
+  );
+  expect([...hints.keys()].sort()).toEqual(["handle", "shared"]);
+  expect(hints.get("shared")).toBe("Existing clue");
 });

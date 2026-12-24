@@ -7,6 +7,7 @@ import { parseArgs } from "node:util";
 import { z } from "zod";
 
 import { compareRedaction } from "@/lib/research/anonymization/compare";
+import { UPLOAD_PIPELINE } from "@/lib/research/anonymization/policy";
 import {
   cohortSchema,
   isCurrent,
@@ -15,6 +16,7 @@ import {
 import {
   batchesOf,
   redactRows,
+  withUsernameHints,
   type Row,
 } from "@/lib/research/anonymization/upload";
 import { createTextStore } from "@/server/services/research/store";
@@ -24,12 +26,13 @@ const { values } = parseArgs({
     cohort: { type: "string" },
     output: { type: "string" },
     limit: { type: "string", default: "300" },
+    model: { type: "string", default: UPLOAD_PIPELINE.redactor },
   },
 });
 const connectionString = process.env.TEXT_REDACTION_DATABASE_URL;
 if (!values.cohort || !values.output || !connectionString)
   throw new Error(
-    "Usage: TEXT_REDACTION_DATABASE_URL=... bun run privacy:compare-research-text --cohort mapping.json --output private-directory [--limit 300]",
+    "Usage: TEXT_REDACTION_DATABASE_URL=... bun run privacy:compare-research-text --cohort mapping.json --output private-directory [--limit 300] [--model claude-sonnet-5-6]",
   );
 const limit = z.coerce.number().int().positive().parse(values.limit);
 const members = cohortSchema.parse(
@@ -58,8 +61,12 @@ try {
         .map((row) => [row.source.id, row.sanitized!]),
     );
     // Start from the original text with the whole profile's clues, as uploads do.
-    const { hints, rows } = prepareProfile(
+    const { hints: shared, rows } = prepareProfile(
       stored.map((row) => ({ ...row, sanitized: null, receipt: null })),
+    );
+    const hints = withUsernameHints(
+      rows.map((row) => row.input),
+      shared,
     );
     const sample: Row[] = [];
     const share = { edited: 10, clean: 10 };
@@ -81,7 +88,7 @@ try {
       totals.chats += batch.length;
       let redacted;
       try {
-        ({ redacted } = await redactRows(batch, hints));
+        ({ redacted } = await redactRows(batch, hints, values.model));
       } catch (error) {
         totals.failedChats += batch.length;
         console.warn(error instanceof Error ? error.message : "Batch failed");
@@ -115,4 +122,4 @@ await writeFile(
   JSON.stringify(disagreements, null, 2),
   { mode: 0o600 },
 );
-console.log(JSON.stringify(totals));
+console.log(JSON.stringify({ model: values.model, ...totals }));

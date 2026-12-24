@@ -16,6 +16,7 @@ import {
 import {
   batchesOf,
   redactRows,
+  withUsernameHints,
   type Row,
 } from "@/lib/research/anonymization/upload";
 import { createTextStore } from "@/server/services/research/store";
@@ -33,7 +34,11 @@ async function redactProfile(store: Store, job: UploadJob, lastStart: number) {
   const member = job.tinderProfileId
     ? { provider: "TINDER" as const, sourceId: job.tinderProfileId }
     : { provider: "HINGE" as const, sourceId: job.hingeProfileId! };
-  const { hints, rows } = prepareProfile(await store.profile(member));
+  const { hints: shared, rows } = prepareProfile(await store.profile(member));
+  const hints = withUsernameHints(
+    rows.map((row) => row.input),
+    shared,
+  );
   const errors: string[] = [];
   const save = async (batch: Row[]) => {
     const { redacted, kept, windowCount } = batch[0]!.input.messages.length

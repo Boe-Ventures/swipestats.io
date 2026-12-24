@@ -4,15 +4,33 @@ import {
   RESEARCH_CONVERSATION_CHAR_LIMIT,
   type Conversation,
 } from "./conversation";
-import type { ReviewHints } from "./hints";
+import { standalone, type ReviewHints } from "./hints";
 import { createRedactor, messageWindows } from "./messages";
-import { runClaudeJson } from "./models/claude";
+import { claudeRunner } from "./models/claude";
+import { UPLOAD_PIPELINE } from "./policy";
 import type { prepareProfile } from "./receipts";
 
 /** Small batches keep the model careful. A longer chat still goes in whole. */
 const BATCH_CHARS = 40_000;
 
 export type Row = ReturnType<typeof prepareProfile>["rows"][number];
+
+/**
+ * Flags every message that is only a username-like word, so Claude must redact
+ * it or explicitly keep it. The shared scanner flags one only when it repeats
+ * across chats. Changing that rule would block receipts already accepted.
+ */
+export function withUsernameHints(
+  chats: readonly Conversation[],
+  hints: ReviewHints,
+): ReviewHints {
+  const all = new Map(hints);
+  for (const chat of chats)
+    for (const message of chat.messages)
+      if (!all.has(message.id) && standalone(message.content))
+        all.set(message.id, "Possible username sent on its own");
+  return all;
+}
 
 export function batchesOf(rows: Row[], hints: ReviewHints) {
   const batches: Row[][] = [];
@@ -30,8 +48,12 @@ export function batchesOf(rows: Row[], hints: ReviewHints) {
 }
 
 /** Redacts chats that fit in one call, or one long chat window by window. */
-export async function redactRows(rows: Row[], hints: ReviewHints) {
-  const { redactBatch } = createRedactor(runClaudeJson, hints);
+export async function redactRows(
+  rows: Row[],
+  hints: ReviewHints,
+  model: string = UPLOAD_PIPELINE.redactor,
+) {
+  const { redactBatch } = createRedactor(claudeRunner(model), hints);
   const inputs = rows.map((row) => row.input);
   const fits =
     // Leaves room for the wrapper that the redactor adds.
