@@ -10,7 +10,10 @@ import {
   isTrustedVercelBlobUrl,
   uploadBlob,
 } from "@/server/services/blob.service";
-import { deleteBlurredCopies } from "@/server/services/profile/blurred-photo.service";
+import {
+  BROWSER_BLUR_MODEL,
+  deleteBlurredCopies,
+} from "@/server/services/profile/blurred-photo.service";
 import { anonymizeImageBuffer } from "@/server/services/image-anonymization.service";
 
 import { SWIPE_RANK_METRIC_VERSION } from "./constants";
@@ -71,6 +74,10 @@ export function isCompletedSwipeRankPrivacyHold(input: {
 export interface SourceMediaRow extends Record<string, unknown> {
   id: string;
   url: string;
+  /** The uploader's browser blurred this copy, and they saw it. */
+  seenBlurred: boolean;
+  /** Faces the browser found in it. */
+  faceCount: number | null;
 }
 
 class SourceImagePreparationError extends Error {
@@ -257,7 +264,10 @@ export async function listUnfinishedSwipeRankSourceMedia(
   const result = await db.execute<SourceMediaRow>(sql`
     -- A copy the uploader's browser already face-blurred is the better
     -- source: provider URLs expire.
-    SELECT id, COALESCE(swipe_rank_anonymized_url, url) AS url
+    SELECT id, COALESCE(swipe_rank_anonymized_url, url) AS url,
+      swipe_rank_anonymization_model IS NOT DISTINCT FROM ${BROWSER_BLUR_MODEL}
+        AS "seenBlurred",
+      swipe_rank_anonymized_face_count AS "faceCount"
     FROM media
     WHERE tinder_profile_id = ${providerProfileId}
       AND type IN ('image', 'photo')
@@ -313,7 +323,10 @@ export async function downloadImage(url: string) {
   return buffer;
 }
 
-/** Blurs one photo, or records that its source is gone and returns null. */
+/**
+ * Blurs one photo, or records that its source is gone and returns null. A copy
+ * the uploader saw stays as they saw it: a second blur would smear the photo.
+ */
 export async function prepareSourceImage(
   row: SourceMediaRow,
 ): Promise<PreparedSwipeRankImage | null> {
@@ -329,6 +342,14 @@ export async function prepareSourceImage(
     if (!isUnavailableSourceReason(reason)) throw error;
     await saveSourceUnavailable(row, reason);
     return null;
+  }
+  if (row.seenBlurred) {
+    return {
+      mediaId: row.id,
+      buffer: source,
+      faceCount: row.faceCount ?? 0,
+      sourceUrl: row.url,
+    };
   }
   const anonymized = await anonymizeImageBuffer(source);
   return {

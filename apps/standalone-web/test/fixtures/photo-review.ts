@@ -46,9 +46,12 @@ await mock.module("@/server/services/blob.service", () => ({
   },
 }));
 await mock.module("@/server/services/image-anonymization.service", () => ({
-  anonymizeImageBuffer: (buffer: Buffer) =>
-    Promise.resolve({ buffer, faces: [] }),
+  anonymizeImageBuffer: (buffer: Buffer) => {
+    serverBlurs += 1;
+    return Promise.resolve({ buffer, faces: [] });
+  },
 }));
+let serverBlurs = 0;
 let unsafe = false;
 let modelDown = false;
 let claudeCalls = 0;
@@ -274,6 +277,7 @@ status = 200;
 const seen = {
   swipeRankAnonymizedUrl: "https://x.blob.vercel-storage.com/seen.jpg",
   swipeRankAnonymizationModel: "browser-mediapipe",
+  swipeRankAnonymizedFaceCount: 2,
 };
 const reviewSeen = async (id: string) => {
   await add(id, { tinderProfileId: "S" }, seen);
@@ -287,11 +291,14 @@ const reviewSeen = async (id: string) => {
     jev: jevCalls - before.jevCalls,
   };
 };
+const blursBefore = serverBlurs;
 assert.deepEqual(await reviewSeen("clear"), {
   status: "APPROVED",
   claude: 0,
   jev: 1,
 });
+assert.equal(serverBlurs, blursBefore, "others see what the uploader saw");
+assert.equal((await photo("clear")).swipeRankAnonymizedFaceCount, 2);
 jevScore = 0.6;
 unsafe = true;
 assert.deepEqual(await reviewSeen("flagged"), {
