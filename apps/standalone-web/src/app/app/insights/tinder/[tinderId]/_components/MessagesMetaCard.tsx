@@ -1,13 +1,7 @@
 "use client";
 
 import { ArrowRight } from "lucide-react";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { useTinderProfile } from "../TinderProfileProvider";
 import {
@@ -15,7 +9,6 @@ import {
   MessageCircle,
   Send,
   Clock,
-  CalendarRange,
   Trophy,
 } from "lucide-react";
 import { useRouter } from "next/navigation";
@@ -47,7 +40,9 @@ function MetricRow({ icon: Icon, label, value, description }: MetricRowProps) {
           )}
         </div>
       </div>
-      <span className="text-lg font-semibold tabular-nums">{value}</span>
+      <span className="shrink-0 pl-3 text-lg font-semibold whitespace-nowrap tabular-nums">
+        {value}
+      </span>
     </div>
   );
 }
@@ -76,7 +71,6 @@ export function MessagesMetaCard() {
     globalMeta.averageResponseTimeSeconds, // Currently stores median
   );
   const meanSendingGap = formatSendingGap(globalMeta.meanResponseTimeSeconds);
-  const medianConvoDuration = globalMeta.medianConversationDurationDays;
   const longestConvo = globalMeta.longestConversationDays;
 
   return (
@@ -85,9 +79,6 @@ export function MessagesMetaCard() {
         <div className="flex items-start justify-between gap-4">
           <div className="space-y-1.5">
             <CardTitle>Your Chats</CardTitle>
-            <CardDescription>
-              Patterns from the outgoing messages in your export
-            </CardDescription>
           </div>
           {isOwner && (
             <Button
@@ -104,18 +95,6 @@ export function MessagesMetaCard() {
       </CardHeader>
       <CardContent>
         <div className="space-y-0">
-          <MetricRow
-            icon={MessagesSquare}
-            label="Conversation records"
-            value={globalMeta.conversationCount.toLocaleString("en-US")}
-            description="Conversation entries included in your export"
-          />
-          <MetricRow
-            icon={MessageCircle}
-            label="Records with messages"
-            value={globalMeta.conversationsWithMessages.toLocaleString("en-US")}
-            description="Entries with an exported message from you"
-          />
           {realConversations !== null && (
             <MetricRow
               icon={MessagesSquare}
@@ -126,41 +105,29 @@ export function MessagesMetaCard() {
           )}
           <MetricRow
             icon={Send}
-            label="Usage messages sent"
-            value={globalMeta.messagesSentTotal.toLocaleString()}
-            description="Aggregate from Tinder's daily Usage ledger"
+            label="Messages sent"
+            value={globalMeta.messagesSentTotal.toLocaleString("en-US")}
           />
           <MetricRow
             icon={MessageCircle}
-            label="Messages per messaged record"
+            label="Messages per chat"
             value={averageMessagesPerRecord}
             description={
               medianMessagesPerRecord === null
-                ? "Calculated only from retained message rows"
-                : `Average in retained message rows; median ${medianMessagesPerRecord}`
+                ? undefined
+                : `Average. Median ${medianMessagesPerRecord}`
             }
           />
           {medianSendingGap && (
             <MetricRow
               icon={Clock}
-              label="Sending cadence"
+              label="Time between messages"
               value={medianSendingGap}
               description={
-                meanSendingGap
-                  ? `Typical: ${medianSendingGap}, Avg: ${meanSendingGap} between your messages`
-                  : "Median time between your outgoing messages"
+                meanSendingGap ? `Median. Average ${meanSendingGap}` : "Median"
               }
             />
           )}
-          {medianConvoDuration !== null &&
-            medianConvoDuration !== undefined && (
-              <MetricRow
-                icon={CalendarRange}
-                label="Median chat length"
-                value={`${medianConvoDuration} days`}
-                description="Days from first to last message"
-              />
-            )}
           {longestConvo !== null && longestConvo !== undefined && (
             <MetricRow
               icon={Trophy}

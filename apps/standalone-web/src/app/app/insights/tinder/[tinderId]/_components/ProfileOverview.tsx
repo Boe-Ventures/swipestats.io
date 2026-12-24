@@ -52,9 +52,9 @@ export function ProfileOverview({
           </div>
         </div>
 
-        {/* Location and Joined Date */}
+        {/* Where they are; the join date only stands in when that is unknown. */}
         <div className="text-muted-foreground mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
-          {profile.city && (
+          {profile.city ? (
             <div className="flex items-center gap-1">
               <MapPin className="h-4 w-4" />
               <span>
@@ -62,16 +62,17 @@ export function ProfileOverview({
                 {profile.region && `, ${profile.region}`}
               </span>
             </div>
+          ) : (
+            <div className="flex items-center gap-1">
+              <CalendarIcon className="h-4 w-4" />
+              <span>
+                {profile.createDateSource === "INFERRED_FROM_USAGE"
+                  ? "Observed since"
+                  : "Joined"}{" "}
+                {format(profile.createDate, "MMM d, yyyy")}
+              </span>
+            </div>
           )}
-          <div className="flex items-center gap-1">
-            <CalendarIcon className="h-4 w-4" />
-            <span>
-              {profile.createDateSource === "INFERRED_FROM_USAGE"
-                ? "Observed since"
-                : "Joined"}{" "}
-              {format(profile.createDate, "MMM d, yyyy")}
-            </span>
-          </div>
         </div>
       </CardHeader>
 

@@ -17,6 +17,8 @@ const PROFILE_FIELDS = [
   "gender",
   "createDateSource",
   "daysInProfilePeriod",
+  "city",
+  "region",
 ] as const;
 
 // No userAgeThisDay: the day it goes up is the person's birthday.
@@ -140,9 +142,7 @@ export function fromDemoJson(json: DemoJson): DemoData {
       activeTime: null,
       genderStr: "",
       bio: null,
-      city: null,
       country: null,
-      region: null,
       userInterests: null,
       interests: null,
       descriptors: null,

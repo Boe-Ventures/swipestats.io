@@ -12,10 +12,9 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useDemoProfile } from "../InsightsShowcase";
 import { TinderProfileProvider } from "@/app/app/insights/tinder/[tinderId]/TinderProfileProvider";
 import { MasterActivityChart } from "@/app/app/insights/tinder/[tinderId]/_components/charts/MasterActivityChart";
-import {
-  InsightsSummary,
-  MatchStallCard,
-} from "@/app/app/insights/tinder/[tinderId]/_components/InsightsSummary";
+import { InsightsSummary } from "@/app/app/insights/tinder/[tinderId]/_components/InsightsSummary";
+import { MessagesMetaCard } from "@/app/app/insights/tinder/[tinderId]/_components/MessagesMetaCard";
+import { TinderInsightsFunnel } from "@/app/app/insights/tinder/[tinderId]/_components/TinderInsightsFunnel";
 import { ProfileOverview } from "@/app/app/insights/tinder/[tinderId]/_components/ProfileOverview";
 
 /** The app page this window shows. */
@@ -138,13 +137,16 @@ export function HeroDashboard() {
               >
                 <InsightsSummary compact />
                 <MasterActivityChart />
-                <div className="grid items-start gap-4 @[680px]/demo:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
-                  <MatchStallCard />
-                  <ProfileOverview
-                    className="w-full"
-                    showStats={false}
-                    photos={<DemoPhotos />}
-                  />
+                <div className="grid gap-4 @[680px]/demo:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
+                  <TinderInsightsFunnel />
+                  <div className="flex min-w-0 flex-col gap-4">
+                    <ProfileOverview
+                      className="w-full self-auto"
+                      showStats={false}
+                      photos={<DemoPhotos />}
+                    />
+                    <MessagesMetaCard />
+                  </div>
                 </div>
               </TinderProfileProvider>
             ) : (

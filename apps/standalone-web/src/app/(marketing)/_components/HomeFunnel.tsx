@@ -18,18 +18,24 @@ function DemoFunnel() {
     (meta.swipeLikesTotal ?? 0) + (meta.swipePassesTotal ?? 0);
   return (
     <>
-      <TinderInsightsFunnelSVG
-        globalMeta={{
-          ...meta,
-          combinedSwipesTotal,
-          // The demo below draws this stage, with its own numbers.
-          realConversations: null,
-        }}
-        customData={undefined}
-        hasCustomData={false}
-        variant="neutral"
-        theme={resolvedTheme}
-      />
+      {/* The window above shows the whole funnel, so this one starts at the
+          matches: 380 of the drawing's 1000 units are cut from its top. */}
+      <div className="overflow-hidden [mask-image:linear-gradient(transparent,black_16%)]">
+        <div className="-mt-[38%]">
+          <TinderInsightsFunnelSVG
+            globalMeta={{
+              ...meta,
+              combinedSwipesTotal,
+              // The demo below draws this stage, with its own numbers.
+              realConversations: null,
+            }}
+            customData={undefined}
+            hasCustomData={false}
+            variant="neutral"
+            theme={resolvedTheme}
+          />
+        </div>
+      </div>
       <FunnelAiDemo
         messages={meta.conversationsWithMessages ?? 0}
         swipes={combinedSwipesTotal}
@@ -39,7 +45,7 @@ function DemoFunnel() {
   );
 }
 
-/** The demo profile's swipe funnel, the same chart as on Insights. */
+/** The demo profile's funnel from matches down, continued by AI. */
 export function HomeFunnel() {
   const { demoData, containerRef } = useDemoProfile();
   return (
@@ -58,7 +64,7 @@ export function HomeFunnel() {
           <DemoFunnel />
         </TinderProfileProvider>
       ) : (
-        <Skeleton className="box-content aspect-[1000/904] w-full rounded-none pb-[clamp(148px,30cqw,192px)]" />
+        <Skeleton className="box-content aspect-[1000/604] w-full rounded-none pb-[clamp(148px,30cqw,192px)]" />
       )}
     </div>
   );

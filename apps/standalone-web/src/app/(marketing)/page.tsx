@@ -219,11 +219,11 @@ function Funnel() {
     <section id="funnel" className="scroll-mt-24 py-28 max-[720px]:py-16">
       <div className="ss-wrap grid items-center gap-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)] lg:gap-14">
         <div className="flex max-w-[440px] flex-col gap-6 lg:sticky lg:top-[30vh] lg:mt-[clamp(162px,19vw,255px)] lg:self-start">
-          <p className="ss-label ss-label-rose">The funnel</p>
-          <h2 className="ss-title">Find where your matches stall.</h2>
+          <p className="ss-label ss-label-rose">After the match</p>
+          <h2 className="ss-title">See what your matches turned into.</h2>
           <p className="ss-body">
-            Your export shows swipes, matches and messages. AI can use your
-            anonymized chats to estimate how many matches turned into dates.
+            Your export stops at messages. AI can use your anonymized chats to
+            estimate how many got a reply, and how many led to plans.
           </p>
           <Link
             href={withInternalUtm(UPLOAD, {
