@@ -3,6 +3,7 @@
 import type { TinderConsentState } from "@/lib/interfaces/TinderConsent";
 
 import { Group, Segmented, SwitchRow } from "../../_components/controls";
+import { PhotoChoices } from "../../_components/PhotoChoices";
 import {
   plural,
   type GenderAnswer,
@@ -52,32 +53,21 @@ export function TinderChoices({
         </Group>
       )}
 
-      {(summary.photos > 0 || summary.job) && (
+      {summary.photos > 0 && (
+        <PhotoChoices
+          title={plural(summary.photos, "photo")}
+          choice={consent}
+          onChoice={(choice) => onConsent({ ...consent, ...choice })}
+        />
+      )}
+      {summary.job && (
         <Group title="Include">
-          {summary.photos > 0 && (
-            <SwitchRow
-              label="Photos"
-              value={plural(summary.photos, "photo")}
-              checked={consent.photos}
-              onChange={(photos) => onConsent({ ...consent, photos })}
-            />
-          )}
-          {summary.photos > 0 && consent.photos && (
-            <SwitchRow
-              label="Originals"
-              value="Unblurred, for you"
-              checked={consent.originals}
-              onChange={(originals) => onConsent({ ...consent, originals })}
-            />
-          )}
-          {summary.job && (
-            <SwitchRow
-              label="Work"
-              value={summary.job}
-              checked={consent.work}
-              onChange={(work) => onConsent({ ...consent, work })}
-            />
-          )}
+          <SwitchRow
+            label="Work"
+            value={summary.job}
+            checked={consent.work}
+            onChange={(work) => onConsent({ ...consent, work })}
+          />
         </Group>
       )}
     </>

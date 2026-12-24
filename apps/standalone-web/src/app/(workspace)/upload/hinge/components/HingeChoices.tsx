@@ -3,6 +3,7 @@
 import type { HingeConsentState } from "@/lib/interfaces/HingeConsent";
 
 import { Group, SwitchRow } from "../../_components/controls";
+import { PhotoChoices } from "../../_components/PhotoChoices";
 import { plural, type HingeUploadSummary } from "../hinge-upload-summary";
 
 function mediaLabel(summary: HingeUploadSummary) {
@@ -27,26 +28,23 @@ export function HingeChoices({
   const work = summary.job;
   return (
     <>
-      {(media || work) && (
+      {media && (
+        <PhotoChoices
+          title={media}
+          choice={consent}
+          onChoice={(choice) => onConsent({ ...consent, ...choice })}
+        />
+      )}
+      {work && (
         <Group title="Include">
-          {media && (
-            <SwitchRow
-              label={summary.videos > 0 ? "Photos and videos" : "Photos"}
-              value={media}
-              checked={consent.sharePhotos}
-              onChange={(sharePhotos) => onConsent({ ...consent, sharePhotos })}
-            />
-          )}
-          {work && (
-            <SwitchRow
-              label="Work"
-              value={work}
-              checked={consent.shareWorkInfo}
-              onChange={(shareWorkInfo) =>
-                onConsent({ ...consent, shareWorkInfo })
-              }
-            />
-          )}
+          <SwitchRow
+            label="Work"
+            value={work}
+            checked={consent.shareWorkInfo}
+            onChange={(shareWorkInfo) =>
+              onConsent({ ...consent, shareWorkInfo })
+            }
+          />
         </Group>
       )}
     </>

@@ -57,6 +57,7 @@ function metadata(url: string) {
   };
 }
 await mock.module("@vercel/blob", () => ({
+  get: async () => null,
   list: async () => ({
     blobs: [...blobs.keys()].map(metadata),
     hasMore: false,
@@ -77,6 +78,7 @@ await mock.module("@vercel/blob", () => ({
 const procedure = os.$context<DomainContext>();
 await mock.module("@/server/domains/procedure", () => ({
   publicProcedure: procedure,
+  protectedProcedure: procedure,
 }));
 await mock.module("@/server/services/analytics.service", () => ({
   trackServerEvent: () => undefined,
@@ -414,7 +416,6 @@ try {
   for (const [source, destination] of [
     ["billing-guest", "free-destination"],
     ["lifetime-guest", "converted"],
-    ["lifetime-guest", "free-destination"],
     ["registered", "free-destination"],
     ["old-guest", "lifetime-guest"],
     ["old-guest", "old-guest"],

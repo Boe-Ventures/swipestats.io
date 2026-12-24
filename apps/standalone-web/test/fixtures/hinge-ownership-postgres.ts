@@ -58,6 +58,7 @@ function metadata(url: string) {
   };
 }
 await mock.module("@vercel/blob", () => ({
+  get: async () => null,
   list: async ({ prefix = "" }: { prefix?: string } = {}) => ({
     blobs: [...blobs.keys()]
       .map(metadata)

@@ -26,8 +26,11 @@ export function PhotoStrip({
 }: {
   photos: UploadPhoto[];
   onBroken: (url: string) => void;
-  /** Face blurring by photo URL. Photos not in it have no file to blur. */
-  blurred: ReadonlyMap<string, BlurredPhoto>;
+  /**
+   * Face blurring by photo URL. Photos not in it have no file to blur. Null
+   * shows the originals, for an upload that sends no blurred copies.
+   */
+  blurred: ReadonlyMap<string, BlurredPhoto> | null;
 }) {
   const [expanded, setExpanded] = useState(false);
   const total = photos.length;
@@ -52,7 +55,7 @@ export function PhotoStrip({
     <div className="@container">
       <div className="grid grid-cols-3 gap-2 @md:grid-cols-4">
         {shown.map((photo, i) => {
-          const copy = blurred.get(photo.url);
+          const copy = blurred?.get(photo.url);
           const blurring = copy?.status === "blurring";
           return (
             <div
@@ -68,11 +71,14 @@ export function PhotoStrip({
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
                 src={copy?.previewUrl ?? photo.url}
-                alt={photo.alt ?? `Photo ${i + 1}, face blurred`}
+                alt={
+                  photo.alt ||
+                  (blurred ? `Photo ${i + 1}, face blurred` : `Photo ${i + 1}`)
+                }
                 className={cn(
                   "size-full object-cover",
                   blurring && "hidden",
-                  !copy?.previewUrl && "scale-110 blur-md",
+                  blurred && !copy?.previewUrl && "scale-110 blur-md",
                 )}
                 onError={() => onBroken(photo.url)}
               />

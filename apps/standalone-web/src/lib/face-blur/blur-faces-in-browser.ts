@@ -22,7 +22,8 @@ const MAX_DIMENSION = 2048;
 const MAX_FACES = 20;
 const JPEG_QUALITY = 0.88;
 // The first photo also downloads the model and compiles WebGL shaders.
-const DEFAULT_TIMEOUT_MS = 30_000;
+/** Without a graphics card, the first photo alone takes about 25 seconds. */
+const DEFAULT_TIMEOUT_MS = 90_000;
 
 export interface BrowserFaceBlurResult {
   /** A metadata-free JPEG with every detected face blurred. */

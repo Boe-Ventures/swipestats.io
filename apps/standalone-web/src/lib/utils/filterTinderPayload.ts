@@ -1,4 +1,5 @@
 import type { SwipestatsProfilePayload } from "@/lib/interfaces/TinderDataJSON";
+import { includesPhotos } from "@/lib/interfaces/PhotoChoice";
 import type { TinderConsentState } from "@/lib/interfaces/TinderConsent";
 
 /**
@@ -21,7 +22,7 @@ export function filterPayloadByConsent(
   };
 
   // Remove photos if not consented
-  if (!consent.photos) {
+  if (!includesPhotos(consent)) {
     filtered.anonymizedTinderJson.Photos = [];
   }
 

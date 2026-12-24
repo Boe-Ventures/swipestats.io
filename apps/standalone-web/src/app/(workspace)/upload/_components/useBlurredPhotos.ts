@@ -36,11 +36,21 @@ async function loadPhoto(file: File | string): Promise<File> {
   return new File([blob], "photo", { type: blob.type || "image/jpeg" });
 }
 
+const OFF = {
+  photos: new Map<string, BlurredPhoto>(),
+  uploads: [],
+  blurring: 0,
+  done: 0,
+  failed: 0,
+  total: 0,
+};
+
 /**
  * Face-blurs the export's own photo files in this browser, one at a time.
  * The blurred copies are what leave the browser as the shareable version.
+ * Turned off, it reports nothing but keeps its copies for turning it on again.
  */
-export function useBlurredPhotos(sources: PhotoSource[]) {
+export function useBlurredPhotos(sources: PhotoSource[], enabled = true) {
   const [results, setPhotos] = useState<ReadonlyMap<string, BlurredPhoto>>(
     new Map(),
   );
@@ -96,6 +106,7 @@ export function useBlurredPhotos(sources: PhotoSource[]) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [signature]);
 
+  if (!enabled) return OFF;
   const values = [...photos.values()];
   return {
     photos,

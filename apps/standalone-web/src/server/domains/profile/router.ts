@@ -157,6 +157,7 @@ export const profileRouter = {
             caption: true,
             swipeRankAnonymizedUrl: true,
             swipeRankImageReviewStatus: true,
+            privateOriginalUrl: true,
           },
           limit: 6,
         }),
@@ -171,7 +172,10 @@ export const profileRouter = {
           m.swipeRankImageReviewStatus === "APPROVED"
             ? m.swipeRankAnonymizedUrl
             : null;
-        const url = isOwner ? m.url : null;
+        const original = m.privateOriginalUrl
+          ? `/api/media/${m.id}/original`
+          : m.url;
+        const url = isOwner ? original : null;
         if (!url && !blurredUrl) return [];
         return [
           {
@@ -294,6 +298,7 @@ export const profileRouter = {
         timezone: z.string().optional(),
         country: z.string().optional(),
         consentPhotos: z.boolean().optional(),
+        consentBlurred: z.boolean().optional(),
         consentWork: z.boolean().optional(),
       }),
     )
@@ -372,6 +377,7 @@ export const profileRouter = {
               timezone: detectedLocation.timeZone ?? undefined,
               country: detectedLocation.country ?? undefined,
               consentPhotos: input.consentPhotos,
+              consentBlurred: input.consentBlurred,
               consentWork: input.consentWork,
               transientUpload: preparedUpload.binding,
             })
@@ -384,6 +390,7 @@ export const profileRouter = {
               timezone: detectedLocation.timeZone ?? undefined,
               country: detectedLocation.country ?? undefined,
               consentPhotos: input.consentPhotos,
+              consentBlurred: input.consentBlurred,
               consentWork: input.consentWork,
               transientUpload: preparedUpload.binding,
             });
@@ -430,6 +437,7 @@ export const profileRouter = {
         timezone: z.string().optional(),
         country: z.string().optional(),
         consentPhotos: z.boolean().optional(),
+        consentBlurred: z.boolean().optional(),
         consentWork: z.boolean().optional(),
       }),
     )
@@ -507,6 +515,7 @@ export const profileRouter = {
           timezone: detectedLocation.timeZone ?? undefined,
           country: detectedLocation.country ?? undefined,
           consentPhotos: input.consentPhotos,
+          consentBlurred: input.consentBlurred,
           consentWork: input.consentWork,
           transientUpload: preparedUpload.binding,
         });
@@ -554,6 +563,7 @@ export const profileRouter = {
         timezone: z.string().optional(),
         country: z.string().optional(),
         consentPhotos: z.boolean().optional(),
+        consentBlurred: z.boolean().optional(),
         consentWork: z.boolean().optional(),
       }),
     )
@@ -645,6 +655,7 @@ export const profileRouter = {
             timezone: detectedLocation.timeZone ?? undefined,
             country: detectedLocation.country ?? undefined,
             consentPhotos: input.consentPhotos,
+            consentBlurred: input.consentBlurred,
             consentWork: input.consentWork,
             verifiedTinderJson: anonymizedTinderJson,
             transientUpload: preparedUpload.binding,
@@ -711,6 +722,7 @@ export const profileRouter = {
           timezone: detectedLocation.timeZone ?? undefined,
           country: detectedLocation.country ?? undefined,
           consentPhotos: input.consentPhotos,
+          consentBlurred: input.consentBlurred,
           consentWork: input.consentWork,
           verifiedTinderJson: anonymizedTinderJson,
           transientUpload: preparedUpload.binding,

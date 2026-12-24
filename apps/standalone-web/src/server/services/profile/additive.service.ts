@@ -10,9 +10,10 @@ import { normalizeTinderUsageDateKey } from "@/lib/profile.utils";
 import { assertTinderProfileIdMatchesExport } from "@/lib/upload/tinder-profile-id";
 import { withTransaction, type TransactionClient } from "@/server/db";
 import {
+  applyPhotoChoiceInTx,
   deleteBlurredCopies,
   deleteMediaRowsInTx,
-  isBlurredOnlyUrl,
+  planMediaReconciliation,
 } from "@/server/services/profile/blurred-photo.service";
 import {
   aiOutputTable,
@@ -64,6 +65,7 @@ import {
   lockTinderProfileUploadInTx,
   lockTinderProviderMutationsInTx,
 } from "./upload-lock";
+import { queueUploadJob } from "@/server/services/upload-jobs/queue";
 import { queueTextRedactionInTx } from "../research/queue";
 import {
   lockTransientUploadForMutationInTx,
@@ -166,40 +168,6 @@ export function mergeTinderUsageRow(
       incoming.appOpens > 0
         ? (swipeLikes + swipePasses + messagesSent) / incoming.appOpens
         : 0,
-  };
-}
-
-export function planTinderMediaReconciliation(
-  existingUrls: Iterable<string>,
-  incoming: MediaInsert[],
-  consentPhotos: boolean,
-): {
-  removeExisting: boolean;
-  rowsToInsert: MediaInsert[];
-  hasPhotosAfter: boolean;
-} {
-  if (!consentPhotos) {
-    return { removeExisting: true, rowsToInsert: [], hasPhotosAfter: false };
-  }
-
-  const knownUrls = new Set(existingUrls);
-  // Blurred-only photos and originals never mix: leaving the originals out
-  // removes the saved ones, and adding them back replaces the blurred files.
-  const blurredOnly = incoming.some((photo) => isBlurredOnlyUrl(photo.url));
-  const removeExisting =
-    blurredOnly ||
-    (incoming.length > 0 &&
-      [...knownUrls].some((url) => isBlurredOnlyUrl(url)));
-  if (removeExisting) knownUrls.clear();
-  const rowsToInsert = incoming.filter((photo) => {
-    if (knownUrls.has(photo.url)) return false;
-    knownUrls.add(photo.url);
-    return true;
-  });
-  return {
-    removeExisting,
-    rowsToInsert,
-    hasPhotosAfter: knownUrls.size > 0,
   };
 }
 
@@ -485,6 +453,7 @@ export async function absorbProfileIntoNew(data: {
   timezone?: string;
   country?: string;
   consentPhotos?: boolean;
+  consentBlurred?: boolean;
   consentWork?: boolean;
   consumeBlob?: boolean;
   verifiedTinderJson?: AnonymizedTinderDataJSON;
@@ -732,7 +701,7 @@ export async function absorbProfileIntoNew(data: {
       where: eq(mediaTable.tinderProfileId, data.oldTinderId),
       columns: { url: true },
     });
-    const mediaPlan = planTinderMediaReconciliation(
+    const mediaPlan = planMediaReconciliation(
       oldMedia.map((media) => media.url),
       transformTinderPhotosToMedia(
         anonymizedTinderJson.Photos,
@@ -866,6 +835,15 @@ export async function absorbProfileIntoNew(data: {
       );
     }
 
+    await applyPhotoChoiceInTx(
+      tx,
+      "tinder",
+      data.newTinderId,
+      data.consentBlurred,
+      orphanedCopies,
+    );
+    await queueUploadJob(tx, "MESSAGES", "tinder", data.newTinderId);
+
     // 10. Recompute profile meta with all combined data
     const metaStart = Date.now();
     await recomputeProfileMetaInTx(tx, data.newTinderId);
@@ -944,6 +922,7 @@ export async function additiveUpdateProfile(data: {
   timezone?: string;
   country?: string;
   consentPhotos?: boolean;
+  consentBlurred?: boolean;
   consentWork?: boolean;
   consumeBlob?: boolean;
   verifiedTinderJson?: AnonymizedTinderDataJSON;
@@ -1070,7 +1049,7 @@ export async function additiveUpdateProfile(data: {
       where: eq(mediaTable.tinderProfileId, data.tinderId),
       columns: { url: true },
     });
-    const mediaPlan = planTinderMediaReconciliation(
+    const mediaPlan = planMediaReconciliation(
       existingMedia.map((media) => media.url),
       transformTinderPhotosToMedia(
         anonymizedTinderJson.Photos,
@@ -1091,6 +1070,14 @@ export async function additiveUpdateProfile(data: {
     if (newPhotosInput.length > 0) {
       await tx.insert(mediaTable).values(newPhotosInput);
     }
+    await applyPhotoChoiceInTx(
+      tx,
+      "tinder",
+      data.tinderId,
+      data.consentBlurred,
+      orphanedCopies,
+    );
+    await queueUploadJob(tx, "MESSAGES", "tinder", data.tinderId);
 
     // 2. Upsert usage records (newer export always has most complete data)
     const usageStart = Date.now();

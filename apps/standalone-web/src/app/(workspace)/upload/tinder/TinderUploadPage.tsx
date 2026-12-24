@@ -6,6 +6,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAnalytics } from "@/contexts/AnalyticsProvider";
 import { useDomain } from "@/domain/react";
 import { env } from "@/env";
+import { includesPhotos } from "@/lib/interfaces/PhotoChoice";
 import type { TinderConsentState } from "@/lib/interfaces/TinderConsent";
 import { DEFAULT_TINDER_CONSENT } from "@/lib/interfaces/TinderConsent";
 import type { SwipestatsProfilePayload } from "@/lib/interfaces/TinderDataJSON";
@@ -34,6 +35,8 @@ import {
   withoutBrokenPhotos,
   type GenderAnswer,
 } from "./tinder-upload-summary";
+
+const NO_PHOTOS: ReadonlySet<string> = new Set();
 
 export function TinderUploadPage({ isDebug }: { isDebug: boolean }) {
   const { trackEvent } = useAnalytics();
@@ -105,13 +108,16 @@ export function TinderUploadPage({ isDebug }: { isDebug: boolean }) {
   const askGender = payload ? needsGenderAnswer(payload) : false;
   const answered = !askGender || (!!answer.gender && !!answer.seeking);
 
+  // Dead links only matter when the originals go up: the blurred copies come
+  // from the export's own files.
+  const deadPhotos = consent.originals ? brokenPhotos : NO_PHOTOS;
   // The payload that is sent: answered gender, no broken photos.
   const finalPayload = useMemo(
     () =>
       payload
-        ? withoutBrokenPhotos(applyGenderAnswer(payload, answer), brokenPhotos)
+        ? withoutBrokenPhotos(applyGenderAnswer(payload, answer), deadPhotos)
         : null,
-    [payload, answer, brokenPhotos],
+    [payload, answer, deadPhotos],
   );
 
   const scenario = uploadContext?.scenario;
@@ -150,10 +156,10 @@ export function TinderUploadPage({ isDebug }: { isDebug: boolean }) {
         return file ? [{ key: photo.url, file }] : [];
       })
     : [];
-  const blur = useBlurredPhotos(consent.photos ? photoSources : []);
+  const blur = useBlurredPhotos(photoSources, consent.blurred);
 
   const photos =
-    finalPayload && consent.photos
+    finalPayload && includesPhotos(consent)
       ? photoList(finalPayload.anonymizedTinderJson.Photos).filter(
           (photo) =>
             consent.originals ||
@@ -170,6 +176,11 @@ export function TinderUploadPage({ isDebug }: { isDebug: boolean }) {
     blurredPhotos: blur.uploads,
   });
 
+  const noneBlurred =
+    consent.blurred &&
+    !consent.originals &&
+    !!summary?.photos &&
+    blur.done === 0;
   const blockedReason = contextLoading
     ? "Checking your saved profile."
     : identityMismatch
@@ -184,7 +195,9 @@ export function TinderUploadPage({ isDebug }: { isDebug: boolean }) {
               ? "Tick the terms to upload."
               : blur.blurring > 0
                 ? `Blurring faces, ${blur.done} of ${blur.total}.`
-                : null;
+                : noneBlurred
+                  ? "None of your photos could be blurred. Turn on originals, or turn both off."
+                  : null;
 
   const submitLabel =
     scenario === "same_tinderId"
@@ -233,6 +246,7 @@ export function TinderUploadPage({ isDebug }: { isDebug: boolean }) {
             phase={submitter.phase}
             error={submitter.error}
             blurredCount={consent.originals ? blur.uploads.length : 0}
+            originalsOnly={!consent.blurred}
           >
             {scenario && fileRange ? (
               <ScenarioNotice
@@ -267,10 +281,10 @@ export function TinderUploadPage({ isDebug }: { isDebug: boolean }) {
               summary={summary}
               consent={consent}
               onConsent={(next) => {
-                if (next.photos !== consent.photos) {
+                if (includesPhotos(next) !== includesPhotos(consent)) {
                   trackEvent("upload_consent_photos_toggled", {
                     provider: "tinder",
-                    consentGiven: next.photos,
+                    consentGiven: includesPhotos(next),
                   });
                 }
                 if (next.work !== consent.work) {

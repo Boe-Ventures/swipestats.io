@@ -41,9 +41,11 @@ export default function PrivacyPage() {
           <li>
             <strong>We do store your photos</strong>, without your name or
             contact info. We blur faces and show other people only blurred
-            copies that passed a privacy check, unless you share an original
-            yourself. Our AI provider processes photos when you use an AI photo
-            feature and when we check them
+            copies, unless you share an original yourself. You choose whether to
+            upload blurred photos, originals, both or neither, and we keep
+            originals in private storage. Our AI providers process photos when
+            you use an AI photo feature, and may check blurred copies for
+            details that should not be visible
           </li>
           <li>
             We never sell your personal data. We license anonymized datasets,
@@ -517,9 +519,12 @@ export default function PrivacyPage() {
             </tr>
             <tr>
               <td>OpenAI, Typesafe AI</td>
-              <td>Message text without account details</td>
-              <td>Finding and redacting personal details in messages</td>
-              <td>Used only to anonymize research data</td>
+              <td>
+                Message text without account details. Typesafe AI also gets
+                blurred photos
+              </td>
+              <td>Finding personal details in messages and blurred photos</td>
+              <td>Used only for anonymization</td>
             </tr>
             <tr>
               <td>LemonSqueezy (Stripe)</td>
@@ -538,6 +543,12 @@ export default function PrivacyPage() {
               <td>Usage analytics, session replays</td>
               <td>Product analytics and debugging</td>
               <td>EU data residency, DPA</td>
+            </tr>
+            <tr>
+              <td>Slack</td>
+              <td>Upload notices for our team, which can include photos</td>
+              <td>Running the service</td>
+              <td>Only our team has access</td>
             </tr>
             <tr>
               <td>Dataset buyers</td>

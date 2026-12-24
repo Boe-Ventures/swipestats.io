@@ -1,3 +1,6 @@
+import { put } from "@vercel/blob";
+import { userPhotoPath } from "@/lib/blob-paths";
+import { readPrivateBlob } from "@/server/services/blob.service";
 import { and, desc, eq, isNull, inArray, or, sql } from "drizzle-orm";
 import {
   identityColumns,
@@ -39,6 +42,7 @@ import {
   aiOutputTable,
   type ComparisonColumn,
   type DataProvider,
+  type Media,
 } from "../db/schema";
 
 /** The shared profile field names, from the write schema. */
@@ -1858,6 +1862,27 @@ export async function createFriendColumn(data: {
 }
 
 /**
+ * Boards can be shared and are read by AI features, so a photo the owner picks
+ * for one needs a normal file. Returns null when we hold no original.
+ */
+async function publishOriginalForCompare(
+  userId: string,
+  photo: Pick<Media, "id" | "privateOriginalUrl">,
+) {
+  if (!photo.privateOriginalUrl) return null;
+  const file = await readPrivateBlob(photo.privateOriginalUrl);
+  if (!file) return null;
+  // A fixed path, so building a second board reuses the file.
+  const blob = await put(userPhotoPath(userId, photo.id), file.stream, {
+    access: "public",
+    addRandomSuffix: false,
+    allowOverwrite: true,
+    contentType: file.contentType,
+  });
+  return blob.url;
+}
+
+/**
  * Get photo summary with ranking for a comparison
  * Groups photos by attachmentId and ranks them by combined score
  */
@@ -2095,7 +2120,11 @@ async function importTinderPhotosAsAttachments(
     throw new Error("This profile has no photos to build a comparison from");
   }
 
-  const urls = photos.map((m) => m.url);
+  const urls = await Promise.all(
+    photos.map(
+      async (m) => (await publishOriginalForCompare(userId, m)) ?? m.url,
+    ),
+  );
 
   // 3. Mirror each photo into a user_photo attachment (idempotent on url)
   await db
@@ -2109,7 +2138,7 @@ async function importTinderPhotosAsAttachments(
         originalFilename: `tinder-photo-${index + 1}.jpg`,
         mimeType: "image/jpeg",
         size: 0,
-        url: m.url,
+        url: urls[index]!,
         metadata: { source: "tinder_media", tinderId },
       })),
     )

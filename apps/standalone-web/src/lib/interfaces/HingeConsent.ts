@@ -1,11 +1,13 @@
-export interface HingeConsentState {
+import type { PhotoChoice } from "./PhotoChoice";
+
+export interface HingeConsentState extends PhotoChoice {
   terms: boolean;
-  sharePhotos: boolean;
   shareWorkInfo: boolean;
 }
 
 export const DEFAULT_HINGE_CONSENT: HingeConsentState = {
   terms: false,
-  sharePhotos: true,
+  blurred: true,
+  originals: true,
   shareWorkInfo: true,
 };

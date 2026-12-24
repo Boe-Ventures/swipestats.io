@@ -253,6 +253,20 @@
       "when": 1797773229006,
       "tag": "0035_message_sender",
       "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "7",
+      "when": 1798126545443,
+      "tag": "0036_upload_job",
+      "breakpoints": true
+    },
+    {
+      "idx": 37,
+      "version": "7",
+      "when": 1798146521038,
+      "tag": "0037_photo_choices",
+      "breakpoints": true
     }
   ]
 }

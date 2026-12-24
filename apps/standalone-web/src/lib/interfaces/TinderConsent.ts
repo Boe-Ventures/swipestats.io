@@ -1,13 +1,12 @@
-export interface TinderConsentState {
-  photos: boolean;
-  /** Also keep the unblurred originals, which only the owner sees. */
-  originals: boolean;
+import type { PhotoChoice } from "./PhotoChoice";
+
+export interface TinderConsentState extends PhotoChoice {
   work: boolean;
   terms: boolean;
 }
 
 export const DEFAULT_TINDER_CONSENT: TinderConsentState = {
-  photos: true,
+  blurred: true,
   originals: true,
   work: true,
   terms: false, // Must be explicitly accepted

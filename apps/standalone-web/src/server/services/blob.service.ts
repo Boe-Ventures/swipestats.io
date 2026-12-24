@@ -1,6 +1,8 @@
-import { copy, del, head, list, put } from "@vercel/blob";
+import { copy, del, get, head, list, put } from "@vercel/blob";
 
 import type { ListBlobResult, PutBlobResult } from "@vercel/blob";
+
+import { env } from "@/env";
 
 // Types
 export interface BlobMetadata {
@@ -69,6 +71,42 @@ export function isTrustedVercelBlobUrl(value: string): boolean {
   } catch {
     return false;
   }
+}
+
+function isPrivateBlobUrl(value: string) {
+  return (
+    isTrustedVercelBlobUrl(value) &&
+    new URL(value).hostname.endsWith(".private.blob.vercel-storage.com")
+  );
+}
+
+function privateToken() {
+  const token = env.BLOB_PRIVATE_READ_WRITE_TOKEN;
+  if (!token) throw new Error("The private Blob store is not configured.");
+  return token;
+}
+
+/** Stores a file that only our server can read. */
+export async function uploadPrivateBlob(
+  pathname: string,
+  data: Buffer,
+  contentType: string,
+) {
+  return put(pathname, data, {
+    access: "private",
+    addRandomSuffix: true,
+    contentType,
+    token: privateToken(),
+  });
+}
+
+/** Callers check who may see the file first. Null when it is gone. */
+export async function readPrivateBlob(url: string) {
+  if (!isPrivateBlobUrl(url)) throw new Error("Not a private Blob URL.");
+  const file = await get(url, { access: "private", token: privateToken() });
+  return file?.statusCode === 200
+    ? { stream: file.stream, contentType: file.blob.contentType }
+    : null;
 }
 
 function assertTrustedVercelBlobUrl(url: string): void {
@@ -247,7 +285,10 @@ export async function deleteBlob(url: string): Promise<BlobDeleteResult> {
   try {
     console.log(`🗑️ Deleting blob: ${url}`);
 
-    await del(url);
+    await del(
+      url,
+      isPrivateBlobUrl(url) ? { token: privateToken() } : undefined,
+    );
 
     console.log(`✅ Blob deleted successfully`);
     return {

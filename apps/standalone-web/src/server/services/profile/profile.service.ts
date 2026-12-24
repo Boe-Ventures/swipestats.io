@@ -1,3 +1,4 @@
+import { queueUploadJob } from "@/server/services/upload-jobs/queue";
 import { and, eq } from "drizzle-orm";
 import {
   fillUserIdentity,
@@ -11,10 +12,10 @@ import type {
 import { assertTinderProfileIdMatchesExport } from "@/lib/upload/tinder-profile-id";
 import { withTransaction, db } from "@/server/db";
 import {
-  BROWSER_BLUR_MODEL,
+  applyPhotoChoiceInTx,
+  blurredOnlyFields,
   deleteBlurredCopies,
   deleteMediaRowsInTx,
-  isBlurredOnlyUrl,
 } from "@/server/services/profile/blurred-photo.service";
 import { insertedRow } from "@/server/db/returning";
 import {
@@ -230,12 +231,7 @@ export function transformTinderPhotosToMedia(
       fromSoMe: null,
       tinderProfileId,
       hingeProfileId: null,
-      // Saved without its original: this file is also the blurred copy.
-      ...(isBlurredOnlyUrl(url, userId) && {
-        swipeRankAnonymizedUrl: url,
-        swipeRankAnonymizedAt: new Date(),
-        swipeRankAnonymizationModel: BROWSER_BLUR_MODEL,
-      }),
+      ...blurredOnlyFields(url, userId),
     };
   });
 }
@@ -251,6 +247,7 @@ export async function createTinderProfile(data: {
   timezone?: string;
   country?: string;
   consentPhotos?: boolean;
+  consentBlurred?: boolean;
   consentWork?: boolean;
   consumeBlob?: boolean;
   verifiedTinderId?: string;
@@ -400,9 +397,17 @@ export async function createTinderProfile(data: {
       console.log(
         `   ✓ ${photosInput.length} photos inserted (${Date.now() - photosInsertStart}ms)`,
       );
+      await applyPhotoChoiceInTx(
+        tx,
+        "tinder",
+        data.tinderId,
+        data.consentBlurred,
+        [],
+      );
     } else {
       console.log(`   ✓ No photos to insert (user may not have consented)`);
     }
+    await queueUploadJob(tx, "MESSAGES", "tinder", data.tinderId);
 
     // Bulk insert usage in batches (prevents timeout on large datasets)
     if (usageData.length > 0) {
@@ -570,6 +575,7 @@ export async function replaceTinderProfileRevision(data: {
   timezone?: string;
   country?: string;
   consentPhotos?: boolean;
+  consentBlurred?: boolean;
   consentWork?: boolean;
   verifiedTinderJson?: AnonymizedTinderDataJSON;
   verifiedTinderId?: string;
@@ -774,6 +780,14 @@ export async function replaceTinderProfileRevision(data: {
         .values(messagesInput.slice(index, index + 1000));
     }
     if (media.length > 0) await tx.insert(mediaTable).values(media);
+    await applyPhotoChoiceInTx(
+      tx,
+      "tinder",
+      data.tinderId,
+      data.consentBlurred,
+      orphanedCopies,
+    );
+    await queueUploadJob(tx, "MESSAGES", "tinder", data.tinderId);
 
     const fullProfile = await tx.query.tinderProfileTable.findFirst({
       where: eq(tinderProfileTable.tinderId, data.tinderId),

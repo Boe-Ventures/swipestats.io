@@ -80,7 +80,7 @@ export function RayaPreview({
           { title: "Profile", detail: profileBits.join(", ") },
           hasPhotos && {
             title: "Photos",
-            detail: photosDetail(blur, "private"),
+            detail: photosDetail(blur, { blurred: false, originals: true }),
           },
           { title: "Removed", detail: REMOVED },
         ]}

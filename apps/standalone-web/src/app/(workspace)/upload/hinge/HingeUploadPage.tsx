@@ -9,6 +9,7 @@ import { useDomain } from "@/domain/react";
 import { env } from "@/env";
 import { deriveApproximateHingeBirthDate } from "@/lib/hinge/age";
 import { tryParseHingeTimestampToDate } from "@/lib/hinge/timestamp";
+import { includesPhotos } from "@/lib/interfaces/PhotoChoice";
 import type { HingeConsentState } from "@/lib/interfaces/HingeConsent";
 import { DEFAULT_HINGE_CONSENT } from "@/lib/interfaces/HingeConsent";
 import type { SwipestatsHingeProfilePayload } from "@/lib/interfaces/HingeDataJSON";
@@ -37,6 +38,8 @@ import {
   summarizeHingePayload,
   withoutBrokenPhotos,
 } from "./hinge-upload-summary";
+
+const NO_PHOTOS: ReadonlySet<string> = new Set();
 
 export function HingeUploadPage({ isDebug }: { isDebug: boolean }) {
   const { trackEvent } = useAnalytics();
@@ -129,9 +132,12 @@ export function HingeUploadPage({ isDebug }: { isDebug: boolean }) {
     () => (payload ? summarizeHingePayload(payload) : null),
     [payload],
   );
+  // Dead links only matter when the originals go up: the blurred copies come
+  // from the export's own files.
+  const deadPhotos = consent.originals ? brokenPhotos : NO_PHOTOS;
   const finalPayload = useMemo(
-    () => (payload ? withoutBrokenPhotos(payload, brokenPhotos) : null),
-    [payload, brokenPhotos],
+    () => (payload ? withoutBrokenPhotos(payload, deadPhotos) : null),
+    [payload, deadPhotos],
   );
 
   const fileRange = summary
@@ -195,9 +201,15 @@ export function HingeUploadPage({ isDebug }: { isDebug: boolean }) {
         return file ? [{ key: photo.url, file }] : [];
       })
     : [];
-  const blur = useBlurredPhotos(consent.sharePhotos ? photoSources : []);
+  const blur = useBlurredPhotos(photoSources, consent.blurred);
   const photos =
-    finalPayload && consent.sharePhotos ? photoList(finalPayload) : [];
+    finalPayload && includesPhotos(consent)
+      ? photoList(finalPayload).filter(
+          (photo) =>
+            consent.originals ||
+            !["failed", undefined].includes(blur.photos.get(photo.url)?.status),
+        )
+      : [];
 
   const submitter = useHingeSubmit({
     payload: finalPayload,
@@ -209,6 +221,11 @@ export function HingeUploadPage({ isDebug }: { isDebug: boolean }) {
     blurredPhotos: blur.uploads,
   });
 
+  const noneBlurred =
+    consent.blurred &&
+    !consent.originals &&
+    !!summary?.photos &&
+    blur.done === 0;
   const blockedReason = contextLoading
     ? "Checking your saved profile."
     : identityMismatch
@@ -223,7 +240,9 @@ export function HingeUploadPage({ isDebug }: { isDebug: boolean }) {
               ? "Tick the terms to upload."
               : blur.blurring > 0
                 ? `Blurring faces, ${blur.done} of ${blur.total}.`
-                : null;
+                : noneBlurred
+                  ? "None of your photos could be blurred. Turn on originals, or turn both off."
+                  : null;
 
   const submitLabel = guestProfileId
     ? "Replace"
@@ -271,7 +290,8 @@ export function HingeUploadPage({ isDebug }: { isDebug: boolean }) {
             onSubmit={() => void submitter.submit()}
             phase={submitter.phase}
             error={submitter.error}
-            blurredCount={blur.uploads.length}
+            blurredCount={consent.originals ? blur.uploads.length : 0}
+            originalsOnly={!consent.blurred}
           >
             {scenario && fileRange ? (
               <HingeScenarioNotice
@@ -304,10 +324,10 @@ export function HingeUploadPage({ isDebug }: { isDebug: boolean }) {
               summary={summary}
               consent={consent}
               onConsent={(next) => {
-                if (next.sharePhotos !== consent.sharePhotos) {
+                if (includesPhotos(next) !== includesPhotos(consent)) {
                   trackEvent("upload_consent_photos_toggled", {
                     provider: "hinge",
-                    consentGiven: next.sharePhotos,
+                    consentGiven: includesPhotos(next),
                   });
                 }
                 if (next.shareWorkInfo !== consent.shareWorkInfo) {

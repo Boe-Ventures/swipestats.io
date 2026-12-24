@@ -164,6 +164,7 @@ export async function generateDatasetForExport(
       access: "public",
       contentType: "application/gzip",
       addRandomSuffix: false,
+      allowOverwrite: true,
       multipart: true,
     }).catch((error) => {
       uploadBody.destroy(toError(error));

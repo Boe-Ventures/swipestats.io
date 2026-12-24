@@ -148,7 +148,7 @@ describe("extractTinderData", () => {
     ]);
 
     const withoutOptionalConsent = filterPayloadByConsent(payload, {
-      photos: false,
+      blurred: false,
       originals: false,
       work: false,
       terms: true,

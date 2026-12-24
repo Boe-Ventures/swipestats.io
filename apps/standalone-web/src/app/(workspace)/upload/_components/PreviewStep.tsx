@@ -101,6 +101,7 @@ export function PreviewStep({
   phase,
   error,
   blurredCount = 0,
+  originalsOnly = false,
 }: {
   fileName: string | undefined;
   days: number;
@@ -123,12 +124,14 @@ export function PreviewStep({
   error: string | null;
   /** Face-blurred photo copies that go up after the profile is saved. */
   blurredCount?: number;
+  /** No blurred copies go up, so the preview shows the photos as they are. */
+  originalsOnly?: boolean;
 }) {
   const strip = photos.length > 0 && (
     <PhotoStrip
       photos={photos}
       onBroken={onBrokenPhoto}
-      blurred={blur.photos}
+      blurred={originalsOnly ? null : blur.photos}
     />
   );
 

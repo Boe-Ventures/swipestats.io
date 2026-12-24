@@ -3,7 +3,7 @@ import { z } from "zod";
 import { geolocation } from "@vercel/functions";
 import { headers } from "next/headers";
 
-import { and, desc, eq, isNotNull, or, sql } from "drizzle-orm";
+import { desc, eq, or, sql } from "drizzle-orm";
 import {
   userTable,
   tinderProfileTable,
@@ -16,6 +16,7 @@ import {
 import { protectedProcedure } from "../procedure";
 
 import { rayaPhotoUrl } from "@/lib/profile-compare/raya-photos";
+import { isBlurredOnlyUrl } from "@/server/services/profile/blurred-photo.service";
 import { BlobService } from "@/server/services/blob.service";
 import { getContinentFromCountry } from "@/lib/utils/continent";
 import { withTransaction } from "@/server/db";
@@ -194,10 +195,14 @@ export const userRouter = {
         where: eq(attachmentTable.uploadedBy, userId),
         columns: { url: true },
       }),
-      // Face-blurred photo copies we stored for the user's Tinder and Hinge
+      // Blurred copies and originals we stored for the user's Tinder and Hinge
       // profiles.
       ctx.db
-        .select({ url: mediaTable.swipeRankAnonymizedUrl })
+        .select({
+          url: mediaTable.url,
+          copyUrl: mediaTable.swipeRankAnonymizedUrl,
+          originalUrl: mediaTable.privateOriginalUrl,
+        })
         .from(mediaTable)
         .leftJoin(
           tinderProfileTable,
@@ -208,12 +213,9 @@ export const userRouter = {
           eq(hingeProfileTable.hingeId, mediaTable.hingeProfileId),
         )
         .where(
-          and(
-            or(
-              eq(tinderProfileTable.userId, userId),
-              eq(hingeProfileTable.userId, userId),
-            ),
-            isNotNull(mediaTable.swipeRankAnonymizedUrl),
+          or(
+            eq(tinderProfileTable.userId, userId),
+            eq(hingeProfileTable.userId, userId),
           ),
         ),
     ]);
@@ -225,7 +227,12 @@ export const userRouter = {
           .map((file) => file.blobUrl)
           .filter((url): url is string => url !== null),
         ...blurredPhotos
-          .map((photo) => photo.url)
+          .flatMap((photo) => [
+            photo.copyUrl,
+            photo.originalUrl,
+            // Saved without its original: the photo itself is our file.
+            isBlurredOnlyUrl(photo.url) ? photo.url : null,
+          ])
           .filter((url): url is string => url !== null),
         // Only the reference is ours to remove for photos hosted by Raya.
         ...attachments

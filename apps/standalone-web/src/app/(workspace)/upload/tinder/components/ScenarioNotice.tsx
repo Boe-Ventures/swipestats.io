@@ -64,8 +64,8 @@ export function ScenarioNotice({
       >
         <p className="text-muted-foreground">
           {newDays === 0
-            ? "Every day of activity in it is already saved. Nothing saved is removed."
-            : "Nothing saved is removed and your profile link stays the same."}
+            ? "Every day of activity in it is already saved. No saved activity is removed."
+            : "No saved activity is removed and your profile link stays the same."}
         </p>
         {saved && <HistoryTimeline saved={saved} file={file} />}
         {savedTinderId && (
