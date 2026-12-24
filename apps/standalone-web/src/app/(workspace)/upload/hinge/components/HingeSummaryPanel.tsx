@@ -19,7 +19,7 @@ import { nf, plural, type HingeUploadSummary } from "../hinge-upload-summary";
 function removedItems(summary: HingeUploadSummary) {
   return summary.format === "csv"
     ? "Name, email, phone, login IDs, birthday, exact location, comments on your likes, voice note files, selfies, app logs and payment details"
-    : "Name, email, phone, IP addresses, device IDs, exact location, purchases and selfie checks";
+    : "Name, email, phone, IP addresses, device IDs, exact location and selfie checks";
 }
 
 function genderLabel(gender: string | null | undefined) {

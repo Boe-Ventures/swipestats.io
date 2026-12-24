@@ -15,7 +15,7 @@ import {
 import { photosDetail, type PhotoBlur } from "../../_components/photosDetail";
 
 const REMOVED =
-  "Name, username, email, phone ID, IP address, GPS location, purchases and verification data";
+  "Name, username, email, phone ID, IP address, GPS location and verification data";
 
 function genderLabel(gender: string) {
   if (gender === "M") return "Man";
