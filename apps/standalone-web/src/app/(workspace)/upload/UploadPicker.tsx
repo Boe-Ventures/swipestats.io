@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import { ArrowRight, Check, Plus } from "lucide-react";
 
 import { AppLogo } from "@/components/AppLogo";
+import { SWIPE_RANK_LIVE } from "@/lib/swipe-rank/launch";
 import { PlatformRequestDialog } from "@/components/inquiries/PlatformRequestDialog";
 import { Button, ButtonLink } from "@/components/ui/button";
 
@@ -20,7 +21,12 @@ const FUNNEL = [
 const MAIN_APPS = [
   {
     app: "tinder",
-    shows: ["Match rate", "Swipe funnel", "SwipeRank", "Conversations"],
+    shows: [
+      "Match rate",
+      "Swipe funnel",
+      ...(SWIPE_RANK_LIVE ? ["SwipeRank"] : []),
+      "Conversations",
+    ],
     sketch: (
       <div className="flex flex-col gap-[7px]">
         {FUNNEL.map(({ label, bar }) => (

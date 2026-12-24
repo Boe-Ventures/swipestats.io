@@ -13,6 +13,7 @@ import {
   formatSwipeRankPeriodLabel,
   formatSwipeRankTopShare,
 } from "@/lib/swipe-rank/format";
+import { SWIPE_RANK_LIVE } from "@/lib/swipe-rank/launch";
 import { getProviderConfig } from "@/app/app/profile-compare/[id]/provider-config";
 import { ProviderIconChip } from "@/app/app/profile-compare/[id]/provider-icon-chip";
 import { SeasonBars } from "@/app/app/swipe-rank/SeasonBars";
@@ -233,7 +234,7 @@ export function DashboardApps({ profiles }: { profiles: UploadedProfiles }) {
               },
             ]}
           >
-            <SwipeRankStrip tinderId={tinder.tinderId} />
+            {SWIPE_RANK_LIVE && <SwipeRankStrip tinderId={tinder.tinderId} />}
           </AppRow>
         ) : (
           <AddRow provider="TINDER" />

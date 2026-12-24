@@ -14,6 +14,7 @@ import { MainInsightsSkeleton } from "./LoadingSkeletons";
 import { CohortBenchmarksSection } from "./CohortBenchmarksSection";
 import { AiRoastCard } from "./AiRoastCard";
 import { SwipeRankCard } from "./SwipeRankCard";
+import { SWIPE_RANK_LIVE } from "@/lib/swipe-rank/launch";
 import { ShareButton } from "@/components/ShareButton";
 import { InsightsSummary } from "./InsightsSummary";
 import {
@@ -68,7 +69,7 @@ export function MainInsightsPageContent() {
         {isOwner && <AiRoastCard />}
       </div>
 
-      {isOwner && <SwipeRankCard />}
+      {SWIPE_RANK_LIVE && isOwner && <SwipeRankCard />}
 
       {/* Private, fact-backed cohort benchmarks */}
       {isOwner && <CohortBenchmarksSection />}

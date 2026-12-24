@@ -4,6 +4,7 @@ import { Check, UserRound } from "lucide-react";
 import { AppLogo } from "@/components/AppLogo";
 import { ButtonLink } from "@/components/ui/button";
 import { cn } from "@/components/ui/lib/utils";
+import { SWIPE_RANK_LIVE } from "@/lib/swipe-rank/launch";
 import { CtaSplit } from "../_components/CtaSplit";
 import { FaqList } from "../_components/FaqList";
 
@@ -290,7 +291,9 @@ function Hero() {
     <section className="ss-hero-top overflow-x-clip pb-24 max-[720px]:pb-16">
       <div className="ss-wrap flex flex-col gap-12 lg:flex-row lg:items-center">
         <div className="flex max-w-[500px] min-w-0 flex-col gap-7 lg:flex-[1_1_440px] lg:self-start">
-          <p className="ss-label ss-label-rose">SwipeRank</p>
+          <p className="ss-label ss-label-rose">
+            {SWIPE_RANK_LIVE ? "SwipeRank" : "SwipeRank · Coming soon"}
+          </p>
           <h1 className="ss-display text-[clamp(48px,5.4vw,80px)]">
             See how you stack up.
           </h1>
@@ -300,9 +303,11 @@ function Hero() {
             attached.
           </p>
           <div className="flex flex-wrap gap-3">
-            <ButtonLink href={UPLOAD_HREF} size="lg">
-              Find my SwipeRank
-            </ButtonLink>
+            {SWIPE_RANK_LIVE && (
+              <ButtonLink href={UPLOAD_HREF} size="lg">
+                Find my SwipeRank
+              </ButtonLink>
+            )}
             <ButtonLink href="#how-it-works" size="lg" variant="outline">
               How it works
             </ButtonLink>
@@ -738,12 +743,16 @@ function Faq() {
 function FinalCta() {
   return (
     <CtaSplit
-      label="SwipeRank"
+      label={SWIPE_RANK_LIVE ? "SwipeRank" : "SwipeRank · Coming soon"}
       title="Where do you land this season?"
-      lead="One Tinder export gives you a rank for every month, quarter and year you swiped, and a card to keep."
+      lead={
+        SWIPE_RANK_LIVE
+          ? "One Tinder export gives you a rank for every month, quarter and year you swiped, and a card to keep."
+          : "Upload your Tinder export now to see your insights. Your ranks join them when SwipeRank opens."
+      }
       actions={
         <ButtonLink href={UPLOAD_HREF} size="lg">
-          Find my SwipeRank
+          {SWIPE_RANK_LIVE ? "Find my SwipeRank" : "Upload Tinder data"}
         </ButtonLink>
       }
       visual={<RankCard />}
@@ -751,7 +760,7 @@ function FinalCta() {
   );
 }
 
-function RankCard() {
+export function RankCard() {
   return (
     <div
       className="w-full max-w-[460px]"

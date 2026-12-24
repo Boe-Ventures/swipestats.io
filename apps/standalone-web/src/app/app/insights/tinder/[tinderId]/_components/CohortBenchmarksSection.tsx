@@ -22,6 +22,7 @@ import {
   formatSwipeRankPeriodLabel,
   swipeRankPeriodKey,
 } from "@/lib/swipe-rank/format";
+import { SWIPE_RANK_LIVE } from "@/lib/swipe-rank/launch";
 import { useDomain } from "@/domain/react";
 import { useSubscription } from "@/hooks/useSubscription";
 import { useUpgrade } from "@/contexts/UpgradeContext";
@@ -412,13 +413,15 @@ function PaidCohortBenchmarks() {
               {minimumRateDenominator?.toLocaleString()} right swipes and{" "}
               {minimumActiveDays?.toLocaleString()} active days to be counted
             </span>
-            <Link
-              href="/app/swipe-rank"
-              className="text-primary inline-flex shrink-0 items-center gap-1 font-semibold hover:underline"
-            >
-              SwipeRank
-              <ArrowRight aria-hidden className="size-4" />
-            </Link>
+            {SWIPE_RANK_LIVE && (
+              <Link
+                href="/app/swipe-rank"
+                className="text-primary inline-flex shrink-0 items-center gap-1 font-semibold hover:underline"
+              >
+                SwipeRank
+                <ArrowRight aria-hidden className="size-4" />
+              </Link>
+            )}
           </div>
         </>
       )}

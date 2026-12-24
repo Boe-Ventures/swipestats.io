@@ -7,6 +7,7 @@ import {
   type SignIn,
   accountDefaults,
 } from "@/components/auth/account-forms";
+import { SWIPE_RANK_LIVE } from "@/lib/swipe-rank/launch";
 
 import { ClientAuthForm } from "../../../components/auth/ClientAuthForm";
 import { useState } from "react";
@@ -68,8 +69,10 @@ const MOVES = [
   },
   {
     icon: Trophy,
-    title: "Your SwipeRank spot",
-    detail: "And anything you bought",
+    title: SWIPE_RANK_LIVE ? "Your SwipeRank spot" : "Anything you bought",
+    detail: SWIPE_RANK_LIVE
+      ? "And anything you bought"
+      : "Your plan comes along",
   },
 ];
 

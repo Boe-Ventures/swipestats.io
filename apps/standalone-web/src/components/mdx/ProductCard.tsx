@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 
 import { AppLogo } from "@/components/AppLogo";
+import { SWIPE_RANK_LIVE } from "@/lib/swipe-rank/launch";
 import { marketingButton } from "@/app/(marketing)/_components/marketing-ui";
 import { cn } from "@/components/ui/lib/utils";
 import { useAnalytics } from "@/contexts/AnalyticsProvider";
@@ -342,10 +343,12 @@ const PRODUCT_CONFIG: Record<BlogProductKey, ProductCardConfig> = {
     eyebrow: "SwipeRank",
     title: "See where your match rate ranks",
     description:
-      "Upload your Tinder export and see your match rate next to everyone else's, for every month you swiped.",
-    buttonText: "Find my SwipeRank",
+      "Your Tinder match rate next to everyone else's, for every month you swiped.",
+    buttonText: SWIPE_RANK_LIVE ? "Find my SwipeRank" : "How it works",
     buttonHref: "/leaderboard",
-    badge: "New ranks on the 1st of every month",
+    badge: SWIPE_RANK_LIVE
+      ? "New ranks on the 1st of every month"
+      : "Coming soon",
     icon: Trophy,
     accent: "bg-muted",
     iconClassName: "bg-muted text-primary",

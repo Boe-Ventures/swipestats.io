@@ -1,14 +1,16 @@
 import type { Metadata } from "next";
 
 import { marketingOgImage } from "@/lib/og-images";
+import { SWIPE_RANK_LIVE } from "@/lib/swipe-rank/launch";
 import { SwipeRankLanding } from "./SwipeRankLanding";
 
 // A static page: every number on it belongs to one labelled demo profile.
 // Live ranks are in the app at /app/swipe-rank.
 export const dynamic = "force-static";
 
-const description =
-  "See how your Tinder match rate ranks against everyone else's, month by month. Upload your Tinder export to get your SwipeRank.";
+const description = SWIPE_RANK_LIVE
+  ? "See how your Tinder match rate ranks against everyone else's, month by month. Upload your Tinder export to get your SwipeRank."
+  : "Coming soon: see how your Tinder match rate ranks against everyone else's, month by month.";
 const ogImage = marketingOgImage({
   title: "Where does your Tinder match rate rank?",
   path: "/leaderboard",

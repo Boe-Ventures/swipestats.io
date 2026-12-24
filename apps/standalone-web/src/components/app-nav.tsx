@@ -27,6 +27,7 @@ import {
   SidebarMenuItem,
 } from "@/components/ui/sidebar";
 import { SwipeStatsMark } from "@/components/ui/SwipeStatsMark";
+import { SWIPE_RANK_LIVE } from "@/lib/swipe-rank/launch";
 
 /**
  * The app's navigation, shared by the /app sidebar and the marketing hero's
@@ -145,7 +146,7 @@ export function appNavGroups({
           label: "SwipeRank",
           icon: Trophy,
           href: "/app/swipe-rank",
-          tail: "Beta",
+          tail: SWIPE_RANK_LIVE ? "Beta" : "Soon",
         },
         {
           label: "Love Stories",
@@ -159,7 +160,15 @@ export function appNavGroups({
       label: "Dating services",
       items: [
         { label: "Services", icon: Briefcase, href: "/dating-services" },
-        { label: "SwipeRank board", icon: BarChart3, href: "/leaderboard" },
+        ...(SWIPE_RANK_LIVE
+          ? [
+              {
+                label: "SwipeRank board",
+                icon: BarChart3,
+                href: "/leaderboard",
+              },
+            ]
+          : []),
       ],
     },
   ];
