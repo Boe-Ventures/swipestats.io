@@ -1,5 +1,6 @@
 import type { AssistantRun } from "@/lib/assistant";
 import type { UIMessage } from "ai";
+import { ageRanges } from "@/lib/love-stories/model";
 import type {
   PersonFields as LovePersonFields,
   ProfileFields as LoveProfileFields,
@@ -3632,6 +3633,8 @@ export const loveSelfProfileTable = pgTable(
   (t) => [check("love_self_profile_version_positive", sql`${t.version} > 0`)],
 );
 
+export const loveAgeRangeEnum = pgEnum("love_age_range", ageRanges);
+
 export const lovePersonTable = pgTable(
   "love_person",
   (t) => ({
@@ -3689,7 +3692,9 @@ export const lovePersonTable = pgTable(
     sideOccupations: t.text().array(),
     interests: t.text().array(),
     ageAtFirstMeeting: t.integer(),
+    ageRangeAtFirstMeeting: loveAgeRangeEnum(),
     myAgeAtFirstMeeting: t.integer(),
+    myAgeRangeAtFirstMeeting: loveAgeRangeEnum(),
     firstMetYear: t.integer(),
     tattooCoverage: t.text().$type<LoveProfileFields["tattooCoverage"]>(),
     heightCategory: t.text().$type<LoveProfileFields["heightCategory"]>(),
