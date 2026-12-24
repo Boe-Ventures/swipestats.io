@@ -12,6 +12,8 @@ export const AI_MODELS = {
   sonnet: "claude-sonnet-4-6",
   /** Sonnet 5: higher-judgment internal review jobs. */
   sonnet5: "claude-sonnet-5",
+  /** Sonnet 5.6: message redaction, where a miss leaks a contact detail. */
+  sonnet5_6: "claude-sonnet-5-6",
   /** Haiku: cheap text-only work (prompt suggestions). */
   haiku: "claude-haiku-4-5-20251001",
   /** Haiku 5.5: cheapest current model, for bulk batched classification. */

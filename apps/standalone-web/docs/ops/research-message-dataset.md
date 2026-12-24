@@ -8,7 +8,7 @@ ignored `temp/`. Only fictional examples belong in Git.
 
 Every upload queues its profile in `upload_job`, and
 `/api/cron/message-redaction` works the queue off every ten minutes. Claude
-Haiku 5.5 reads every chat under the same rules as the operator worker below,
+Sonnet 5.6 reads every chat under the same rules as the operator worker below,
 so there is no separate screening step. The owner keeps seeing the
 original text. The redacted copy and its receipt are for research.
 
@@ -24,6 +24,18 @@ bun --env-file=.env.research-text.local run privacy:compare-research-text \
   --cohort temp/text-redaction/study-cohort.json \
   --output temp/text-redaction/compare --limit 300
 ```
+
+Add `--model` to try another model on the same chats. On 24 December 2026, 300
+chats with 162 redacted messages gave this result:
+
+| Model      | Missed | Real leaks                    | Extra | Rewritten |
+| ---------- | ------ | ----------------------------- | ----- | --------- |
+| Haiku 5.5  | 5      | 1 username, 2 clues to a home | 1     | 0         |
+| Sonnet 5.6 | 2      | 0                             | 2     | 0         |
+
+Half the chats were picked because they held contact details, so these are not
+rates for ordinary uploads. Details that both models and the operator worker
+missed do not show up.
 
 It needs `ANTHROPIC_API_KEY` and never writes to the database. It prints counts:
 `missed` (contact details still readable), `extra` (edited where the accepted

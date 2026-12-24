@@ -32,7 +32,7 @@ const { values } = parseArgs({
 const connectionString = process.env.TEXT_REDACTION_DATABASE_URL;
 if (!values.cohort || !values.output || !connectionString)
   throw new Error(
-    "Usage: TEXT_REDACTION_DATABASE_URL=... bun run privacy:compare-research-text --cohort mapping.json --output private-directory [--limit 300] [--model claude-sonnet-5-6]",
+    "Usage: TEXT_REDACTION_DATABASE_URL=... bun run privacy:compare-research-text --cohort mapping.json --output private-directory [--limit 300] [--model claude-haiku-5-5]",
   );
 const limit = z.coerce.number().int().positive().parse(values.limit);
 const members = cohortSchema.parse(

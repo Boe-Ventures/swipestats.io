@@ -64,7 +64,7 @@ export const TEXT_PIPELINE_DIGEST = digest({
  */
 export const UPLOAD_PIPELINE = {
   version: "upload-redaction-v1",
-  redactor: AI_MODELS.haiku5_5,
+  redactor: AI_MODELS.sonnet5_6,
   effort: "medium" as const,
 };
 export const UPLOAD_PIPELINE_DIGEST = digest({
