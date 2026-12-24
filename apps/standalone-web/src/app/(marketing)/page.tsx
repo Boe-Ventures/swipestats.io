@@ -174,8 +174,8 @@ const steps = [
     body: "Ask Tinder or Hinge for your export. It arrives by email in a day or two.",
   },
   {
-    title: "Upload the file",
-    body: "Drop it in as it is. You don't need an account.",
+    title: "Upload anonymously",
+    body: "Drop the file in as it is. You get a hashed ID, no account needed.",
   },
   {
     title: "See your insights",
@@ -193,7 +193,11 @@ function HowItWorks() {
       <div className="ss-wrap flex flex-col gap-14">
         <div className="flex max-w-[720px] flex-col gap-5">
           <p className="ss-label ss-label-rose">How it works</p>
-          <h2 className="ss-title">Four steps. Your name stays out of it.</h2>
+          <h2 className="ss-title">100% anonymous, in four steps.</h2>
+          <p className="ss-lede">
+            Your name, email and phone number are removed in your browser before
+            anything is uploaded.
+          </p>
         </div>
         <div className="ss-cells grid-cols-1 sm:grid-cols-2 lg:grid-cols-4">
           {steps.map((step, i) => (
