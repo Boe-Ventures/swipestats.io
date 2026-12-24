@@ -8,7 +8,16 @@
  * `swipeRankImageReviewStatus` stays null and only the owner sees the photo.
  */
 
-import { and, eq, inArray, isNotNull, or, type SQL } from "drizzle-orm";
+import {
+  and,
+  eq,
+  inArray,
+  isNotNull,
+  isNull,
+  notInArray,
+  or,
+  type SQL,
+} from "drizzle-orm";
 import sharp from "sharp";
 
 import { db, withTransaction, type TransactionClient } from "@/server/db";
@@ -187,8 +196,9 @@ export async function saveBrowserBlurredPhoto(input: {
     buffer,
     { access: "public", addRandomSuffix: true, contentType: "image/jpeg" },
   );
-  await withTransaction(async (tx) => {
-    await tx
+  // The owner can choose again while the file uploads, so check once more.
+  const saved = await withTransaction(async (tx) => {
+    const updated = await tx
       .update(mediaTable)
       .set({
         swipeRankAnonymizedUrl: blob.url,
@@ -199,25 +209,38 @@ export async function saveBrowserBlurredPhoto(input: {
         swipeRankImageReviewNote: null,
       })
       .where(
-        inArray(
-          mediaTable.id,
-          pending.map((row) => row.id),
+        and(
+          inArray(
+            mediaTable.id,
+            pending.map((row) => row.id),
+          ),
+          or(
+            isNull(mediaTable.swipeRankImageReviewStatus),
+            notInArray(mediaTable.swipeRankImageReviewStatus, [
+              "APPROVED",
+              "OWNER_ONLY",
+            ]),
+          ),
         ),
-      );
+      )
+      .returning({ id: mediaTable.id });
+    if (updated.length === 0) return false;
     await queueUploadJob(tx, "PHOTOS", input.provider, input.profileId);
+    return true;
   });
-  await deleteBlurredCopies(
-    pending.flatMap((row) =>
-      row.swipeRankAnonymizedUrl ? [row.swipeRankAnonymizedUrl] : [],
-    ),
-  );
-  return { saved: true as const };
+  // Files still in use stay, so this also removes the new one if it lost.
+  await deleteBlurredCopies([
+    blob.url,
+    ...pending.flatMap((row) => row.swipeRankAnonymizedUrl ?? []),
+  ]);
+  return { saved };
 }
 
 /**
  * Applies whether others may see blurred copies to all of a profile's photos,
  * and queues their background work. Call it after the photo rows are written.
- * Undefined means the uploader was not asked, so earlier choices stand. Copies that are no longer wanted go into `orphans`, as below.
+ * Undefined means the uploader was not asked, so earlier choices stand.
+ * Copies that are no longer wanted go into `orphans`, as below.
  */
 export async function applyPhotoChoiceInTx(
   tx: TransactionClient,

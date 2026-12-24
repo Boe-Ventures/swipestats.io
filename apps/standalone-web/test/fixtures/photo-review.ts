@@ -21,13 +21,16 @@ await mock.module("@/server/db", () => ({
 }));
 const deleted: string[] = [];
 let uploads = 0;
+let duringUpload: () => Promise<unknown> = () => Promise.resolve();
 const blob = await import("@/server/services/blob.service");
 await mock.module("@/server/services/blob.service", () => ({
   ...blob,
-  uploadBlob: (path: string) =>
-    Promise.resolve({
+  uploadBlob: async (path: string) => {
+    await duringUpload();
+    return {
       url: `https://x.public.blob.vercel-storage.com/${path}?${++uploads}`,
-    }),
+    };
+  },
   uploadPrivateBlob: (path: string) =>
     Promise.resolve({
       url: `https://x.private.blob.vercel-storage.com/${path}?${++uploads}`,
@@ -352,6 +355,26 @@ await pg.exec(`
     WHERE attrelid = 'tinder_profile'::regclass AND attnum > 0;
   INSERT INTO tinder_profile (tinder_id, user_id) VALUES ('O', 'owner');
 `);
+
+// Choosing originals only while a blurred copy uploads still wins.
+const { saveBrowserBlurredPhoto } =
+  await import("@/server/services/profile/blurred-photo.service");
+await applyPhotoChoiceInTx(tx, "tinder", "O", true, []);
+duringUpload = () => applyPhotoChoiceInTx(tx, "tinder", "O", false, []);
+const lateCopy = await saveBrowserBlurredPhoto({
+  userId: "owner",
+  provider: "tinder",
+  profileId: "O",
+  url: (await photo("o1")).url,
+  jpegBase64: jpeg.toString("base64"),
+  faceCount: 1,
+});
+duringUpload = () => Promise.resolve();
+assert.equal(lateCopy.saved, false);
+assert.equal((await photo("o1")).swipeRankImageReviewStatus, "OWNER_ONLY");
+assert.equal((await photo("o1")).swipeRankAnonymizedUrl, null);
+assert.match(deleted.at(-1)!, /tinder-photos\/blurred\/O\/o1\.jpg/);
+
 let viewer: string | null = null;
 await mock.module("@/server/better-auth/server", () => ({
   getSession: () => Promise.resolve(viewer ? { user: { id: viewer } } : null),
