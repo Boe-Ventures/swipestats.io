@@ -342,6 +342,29 @@ export async function listComparisons(userId: string) {
   return comparisons.map((comparison) => withIdentity(comparison));
 }
 
+/** Which of the user's profiles each gallery photo is in. */
+export async function listPhotoUses(userId: string) {
+  const comparisons = await db.query.profileComparisonTable.findMany({
+    where: eq(profileComparisonTable.userId, userId),
+    columns: { id: true },
+    with: {
+      columns: {
+        columns: { dataProvider: true },
+        with: { content: { columns: { attachmentId: true } } },
+      },
+    },
+  });
+  return comparisons.flatMap((comparison) =>
+    comparison.columns.flatMap((column) =>
+      column.content.flatMap(({ attachmentId }) =>
+        attachmentId
+          ? [{ attachmentId, dataProvider: column.dataProvider }]
+          : [],
+      ),
+    ),
+  );
+}
+
 // ---- ADMIN (read-only, unscoped) ----------------------------------
 //
 // The admin profile-compare inspector needs to read ANY user's comparison,
@@ -709,6 +732,8 @@ export async function addColumn(data: {
   prefill?: boolean;
   bio?: string;
   title?: string;
+  /** Gallery photos for the new profile, in order. */
+  photoAttachmentIds?: string[];
 }) {
   // Verify ownership
   const comparison = await db.query.profileComparisonTable.findFirst({
@@ -741,8 +766,9 @@ export async function addColumn(data: {
     useSource && first && data.dataProvider !== "RAYA"
       ? profileFieldsOf(first)
       : prefill?.fields;
-  const photoAttachmentIds =
-    data.prefill && prefill?.raya?.photoUrls.length
+  const photoAttachmentIds = data.photoAttachmentIds?.length
+    ? data.photoAttachmentIds
+    : data.prefill && prefill?.raya?.photoUrls.length
       ? (await registerRayaPhotos(data.userId, prefill.raya.photoUrls)).map(
           (p) => p.attachmentId,
         )
@@ -2281,6 +2307,7 @@ export const ProfileComparisonService = {
   addContentToColumn,
   addPhotoToColumn, // legacy
   addPhotosToColumn,
+  listPhotoUses,
   updateContent,
   setColumnPhotos,
   reorderContent,

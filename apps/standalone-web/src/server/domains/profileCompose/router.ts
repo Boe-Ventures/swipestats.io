@@ -1,6 +1,6 @@
 import { DomainError } from "@/server/domains/error";
 import { z } from "zod";
-import { and, eq, isNull } from "drizzle-orm";
+import { and, eq, inArray, isNull } from "drizzle-orm";
 
 import { aiProcedure } from "../procedure";
 import { attachmentTable, profileComparisonTable } from "@/server/db/schema";
@@ -19,14 +19,17 @@ export const profileComposeRouter = {
    * Compose a fresh profile column for a chosen app from the user's already-
    * analyzed gallery photos: AI picks + orders the best photos, writes a bio,
    * and (for prompt-driven apps) suggests prompts. Adds it as a new column on
-   * the target comparison (explicit id > latest used > a fresh one) and returns
+   * the target comparison (explicit id > latest used > a fresh one; null always
+   * starts a fresh one) and returns
    * the comparison id so the client can redirect. PLUS/ELITE only.
    */
   compose: aiProcedure
     .input(
       z.object({
         provider: z.enum(COMPOSE_PROVIDER_KEYS),
-        comparisonId: z.string().optional(),
+        comparisonId: z.string().nullish(),
+        /** Only choose among these photos. */
+        photoAttachmentIds: z.array(z.string()).min(1).max(100).optional(),
       }),
     )
     .handler(async ({ context: ctx, input }) => {
@@ -39,9 +42,12 @@ export const profileComposeRouter = {
           eq(attachmentTable.uploadedBy, userId),
           eq(attachmentTable.resourceType, "user_photo"),
           isNull(attachmentTable.deletedAt),
+          input.photoAttachmentIds
+            ? inArray(attachmentTable.id, input.photoAttachmentIds)
+            : undefined,
         ),
         orderBy: (t, { desc }) => [desc(t.createdAt)],
-        limit: 60,
+        limit: input.photoAttachmentIds ? 100 : 60,
       });
 
       const analyzed = attachments
@@ -114,8 +120,8 @@ export const profileComposeRouter = {
       const finalPhotoIds = orderedAttachmentIds.slice(0, PHOTO_COUNT);
 
       // Resolve the target comparison: explicit > latest used > a fresh one.
-      let comparisonId = input.comparisonId;
-      if (!comparisonId) {
+      let comparisonId = input.comparisonId ?? undefined;
+      if (input.comparisonId === undefined) {
         const latest = await ctx.db.query.profileComparisonTable.findFirst({
           where: eq(profileComparisonTable.userId, userId),
           orderBy: (t, { desc }) => [desc(t.updatedAt)],

@@ -94,6 +94,11 @@ export const profileCompareRouter = {
       return ProfileComparisonService.list(ctx.session.user.id);
     }),
 
+  // Which profiles each gallery photo is in
+  photoUses: protectedProcedure.handler(({ context: ctx }) =>
+    ProfileComparisonService.listPhotoUses(ctx.session.user.id),
+  ),
+
   // Get single comparison with full data
   get: protectedProcedure
     .meta(
@@ -281,6 +286,10 @@ export const profileCompareRouter = {
         dataProvider: z.enum(dataProviderEnum.enumValues),
         bio: z.string().optional(),
         title: z.string().optional(),
+        photoAttachmentIds: z
+          .array(z.string())
+          .max(MAX_PROFILE_PHOTOS)
+          .optional(),
       }),
     )
     .handler(async ({ context: ctx, input }) => {
