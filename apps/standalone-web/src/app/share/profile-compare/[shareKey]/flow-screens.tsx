@@ -4,6 +4,7 @@ import { useState } from "react";
 import {
   ArrowRight,
   ChevronLeft,
+  ChevronRight,
   MessageCircle,
   Plus,
   Send,
@@ -31,6 +32,98 @@ import type { SharePhoto, ShareVersion, Verdict } from "./use-friend-feedback";
 
 // ---- Landing -------------------------------------------------------------
 
+/** Tap the right or left half to go through the photos, like in the apps. */
+function VersionCard({
+  version,
+  who,
+  onRate,
+  onSeeProfile,
+}: {
+  version: ShareVersion;
+  who: string;
+  /** Without an index, rating starts at the first photo not seen before. */
+  onRate: (photoIndex?: number) => void;
+  onSeeProfile: () => void;
+}) {
+  const [current, setCurrent] = useState(0);
+  const count = version.photos.length;
+  const step = (by: number) => setCurrent((n) => (n + by + count) % count);
+  const following = version.photos[(current + 1) % count]!;
+
+  return (
+    <div className="flex w-[min(64vw,250px)] shrink-0 snap-start flex-col gap-2.5 lg:w-[clamp(260px,calc((100dvh-380px)*0.667),400px)]">
+      <div className="group relative aspect-[2/3] overflow-hidden rounded-[20px] bg-black/5">
+        {/* The next photo loads behind this one, so a tap shows it at once. */}
+        {count > 1 && (
+          <PhotoImage key={following.contentId} photo={following} />
+        )}
+        <PhotoImage
+          key={version.photos[current]!.contentId}
+          photo={version.photos[current]!}
+        />
+        <StoryBars count={count} current={current} />
+        <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/70 to-transparent px-4 pt-14 pb-3.5 text-lg font-bold text-white">
+          {who}
+        </div>
+        {count > 1 &&
+          [
+            { by: -1, label: "Previous photo", side: "left-0 justify-start" },
+            { by: 1, label: "Next photo", side: "right-0 justify-end" },
+          ].map(({ by, label, side }) => (
+            <button
+              key={by}
+              type="button"
+              aria-label={`${label} in ${version.name}`}
+              onClick={() => step(by)}
+              className={cn(
+                "group/tap absolute inset-y-0 flex w-1/2 touch-manipulation items-center px-3 outline-none",
+                side,
+              )}
+            >
+              <span className="grid size-9 place-items-center rounded-full bg-black/40 text-white opacity-0 backdrop-blur-sm transition-opacity group-focus-visible/tap:opacity-100 group-focus-visible/tap:ring-2 group-focus-visible/tap:ring-white [@media(hover:hover)]:group-hover:opacity-100">
+                {by < 0 ? (
+                  <ChevronLeft className="size-4" />
+                ) : (
+                  <ChevronRight className="size-4" />
+                )}
+              </span>
+            </button>
+          ))}
+      </div>
+      <div className="flex items-center justify-between gap-2">
+        <span className="text-foreground flex min-w-0 items-center gap-2 text-[14px] font-semibold">
+          <ProviderIconChip
+            config={version.config}
+            className="size-[22px] rounded-md"
+          />
+          <span className="truncate">{version.name}</span>
+        </span>
+        <span className="text-muted-foreground shrink-0 font-mono text-[11px]">
+          {count} photos
+        </span>
+      </div>
+      <div className="flex gap-2">
+        <Button
+          variant="outline"
+          size="sm"
+          className="flex-1"
+          onClick={onSeeProfile}
+        >
+          See full profile
+        </Button>
+        <Button
+          variant="outline"
+          size="sm"
+          aria-label={`Rate ${version.name}`}
+          onClick={() => onRate(current || undefined)}
+        >
+          Rate
+        </Button>
+      </div>
+    </div>
+  );
+}
+
 export function Landing({
   versions,
   shareKey,
@@ -50,7 +143,7 @@ export function Landing({
   ratedCount: number;
   totalPhotos: number;
   onStart: () => void;
-  onOpenVersion: (index: number) => void;
+  onOpenVersion: (index: number, photoIndex?: number) => void;
   onCommentAll: () => void;
   onBuild: () => void;
 }) {
@@ -114,44 +207,13 @@ export function Landing({
 
       <div className="mt-5 flex snap-x snap-mandatory scroll-px-[18px] gap-3 overflow-x-auto px-[18px] pb-2 sm:scroll-px-6 sm:px-6 lg:mt-7 lg:scroll-px-10 lg:gap-6 lg:px-10">
         {versions.map((version, i) => (
-          <div
+          <VersionCard
             key={version.id}
-            className="flex w-[min(64vw,250px)] shrink-0 snap-start flex-col gap-2.5 lg:w-[clamp(260px,calc((100dvh-380px)*0.667),400px)]"
-          >
-            <button
-              type="button"
-              onClick={() => onOpenVersion(i)}
-              className="w-full text-left"
-            >
-              <div className="relative aspect-[2/3] overflow-hidden rounded-[20px] bg-black/5">
-                <PhotoImage photo={version.photos[0]!} />
-                <StoryBars count={version.photos.length} current={0} />
-                <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/70 to-transparent px-4 pt-14 pb-3.5 text-lg font-bold text-white">
-                  {who}
-                </div>
-              </div>
-              <div className="mt-2.5 flex items-center justify-between gap-2">
-                <span className="text-foreground flex min-w-0 items-center gap-2 text-[14px] font-semibold">
-                  <ProviderIconChip
-                    config={version.config}
-                    className="size-[22px] rounded-md"
-                  />
-                  <span className="truncate">{version.name}</span>
-                </span>
-                <span className="text-muted-foreground shrink-0 font-mono text-[11px]">
-                  {version.photos.length} photos
-                </span>
-              </div>
-            </button>
-            <Button
-              variant="outline"
-              size="sm"
-              className="w-full"
-              onClick={() => setProfile(version)}
-            >
-              See full profile
-            </Button>
-          </div>
+            version={version}
+            who={who}
+            onRate={(photo) => onOpenVersion(i, photo)}
+            onSeeProfile={() => setProfile(version)}
+          />
         ))}
       </div>
 

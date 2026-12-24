@@ -262,7 +262,11 @@ function FriendFlow({
           ratedCount={ratedCount}
           totalPhotos={unique.length}
           onStart={start}
-          onOpenVersion={enterVersion}
+          onOpenVersion={(v, p) =>
+            p === undefined
+              ? enterVersion(v)
+              : setScreen({ name: "rate", v, p })
+          }
           onCommentAll={() => setCommentAllOpen(true)}
           onBuild={() => setScreen({ name: "build" })}
         />
