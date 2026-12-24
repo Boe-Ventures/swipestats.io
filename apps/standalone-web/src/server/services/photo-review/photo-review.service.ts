@@ -34,17 +34,14 @@ const PHOTOS_PER_STEP = 3;
 const MAX_PHOTOS_PER_PROFILE = 100;
 const DIRECTORY = "photos/reviewed";
 
-interface PendingPhoto extends SourceMediaRow {
-  seenBlurred: boolean;
-}
-
-async function pendingPhotos(job: UploadJob): Promise<PendingPhoto[]> {
+async function pendingPhotos(job: UploadJob): Promise<SourceMediaRow[]> {
   const rows = await db
     .select({
       id: mediaTable.id,
       // The browser's blurred copy is the better source: provider links expire.
       url: sql<string>`COALESCE(${mediaTable.swipeRankAnonymizedUrl}, ${mediaTable.url})`,
       model: mediaTable.swipeRankAnonymizationModel,
+      faceCount: mediaTable.swipeRankAnonymizedFaceCount,
     })
     .from(mediaTable)
     .where(
@@ -58,14 +55,16 @@ async function pendingPhotos(job: UploadJob): Promise<PendingPhoto[]> {
     )
     .orderBy(asc(mediaTable.id))
     .limit(MAX_PHOTOS_PER_PROFILE);
-  return rows.map(({ id, url, model }) => ({
-    id,
-    url,
+  return rows.map(({ model, ...photo }) => ({
+    ...photo,
     seenBlurred: model === BROWSER_BLUR_MODEL,
   }));
 }
 
-async function needsClaude(photo: PendingPhoto, image: PreparedSwipeRankImage) {
+async function needsClaude(
+  photo: SourceMediaRow,
+  image: PreparedSwipeRankImage,
+) {
   if (!photo.seenBlurred) return true;
   return env.TYPESAFE_API_KEY
     ? photoNeedsReview(image.buffer, env.TYPESAFE_API_KEY)
