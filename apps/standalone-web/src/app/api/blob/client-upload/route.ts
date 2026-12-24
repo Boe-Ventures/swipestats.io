@@ -29,9 +29,8 @@ const handleUploadBodySchema = z.discriminatedUnion("type", [
     type: z.literal("blob.generate-client-token"),
     payload: z.object({
       pathname: z.string(),
-      callbackUrl: z.string(),
-      multipart: z.boolean(),
-      clientPayload: z.string().nullable(),
+      multipart: z.boolean().optional(),
+      clientPayload: z.string().nullish(),
     }),
   }),
   z.object({
@@ -101,6 +100,9 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
         });
 
         return {
+          // The host the browser used: the default is the project's main
+          // domain, and the callback does not follow a redirect.
+          callbackUrl: `${request.nextUrl.origin}${request.nextUrl.pathname}`,
           allowedContentTypes: policy.allowedContentTypes,
           maximumSizeInBytes: policy.maximumSizeInBytes,
           validUntil: policy.validUntil,
