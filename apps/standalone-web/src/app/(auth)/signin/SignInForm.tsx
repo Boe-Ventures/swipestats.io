@@ -140,17 +140,10 @@ export function SignInForm() {
             )}
           </Field>
 
-          <Field>
-            <div className="flex items-baseline justify-between">
-              <FieldLabel htmlFor="password">Password</FieldLabel>
-              <button
-                type="button"
-                onClick={() => setIsForgotPasswordOpen(true)}
-                className="ss-link text-[13px]"
-              >
-                Forgot password?
-              </button>
-            </div>
+          <Field className="relative">
+            <FieldLabel htmlFor="password" className="leading-5">
+              Password
+            </FieldLabel>
             <Input
               id="password"
               type="password"
@@ -164,6 +157,14 @@ export function SignInForm() {
                 form.formState.errors.password ? "password-error" : undefined
               }
             />
+            {/* After the input, so Tab goes from username to password. */}
+            <button
+              type="button"
+              onClick={() => setIsForgotPasswordOpen(true)}
+              className="ss-link absolute top-0 right-0 text-[13px]"
+            >
+              Forgot password?
+            </button>
             {form.formState.errors.password && (
               <span
                 role="alert"
