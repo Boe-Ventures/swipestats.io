@@ -40,14 +40,11 @@ export const env = createEnv({
     // Pairs with NEXT_PUBLIC_AMPLITUDE_API_KEY for Basic Auth on the
     // Amplitude Taxonomy API. Optional: taxonomy tooling no-ops when unset.
     AMPLITUDE_SECRET_KEY: z.string().optional(),
-    // Meta ad conversions through Zernio. Nothing is sent until the switch is
-    // "true". A test code sends to Meta Test Events only.
-    ADVERTISING_SERVER_TRACKING_ENABLED: z.enum(["true", "false"]).optional(),
+    // Meta ad conversions through Zernio. Setting all four turns sending on.
     ZERNIO_API_KEY: z.string().optional(),
     ZERNIO_PROFILE_ID: z.string().optional(),
     ZERNIO_META_ACCOUNT_ID: z.string().optional(),
     ZERNIO_META_PIXEL_ID: z.string().optional(),
-    ZERNIO_META_TEST_CODE: z.string().optional(),
   },
 
   /**
@@ -99,13 +96,10 @@ export const env = createEnv({
     SLACK_WEBHOOK_RICH_MESSAGE_TEST:
       process.env.SLACK_WEBHOOK_RICH_MESSAGE_TEST,
     AMPLITUDE_SECRET_KEY: process.env.AMPLITUDE_SECRET_KEY,
-    ADVERTISING_SERVER_TRACKING_ENABLED:
-      process.env.ADVERTISING_SERVER_TRACKING_ENABLED,
     ZERNIO_API_KEY: process.env.ZERNIO_API_KEY,
     ZERNIO_PROFILE_ID: process.env.ZERNIO_PROFILE_ID,
     ZERNIO_META_ACCOUNT_ID: process.env.ZERNIO_META_ACCOUNT_ID,
     ZERNIO_META_PIXEL_ID: process.env.ZERNIO_META_PIXEL_ID,
-    ZERNIO_META_TEST_CODE: process.env.ZERNIO_META_TEST_CODE,
     // Priority: Portless > explicit override > true production > branch URL >
     // localhost default. Portless sets PORTLESS_URL before spawning Next.js;
     // it must win over a localhost URL that may already be present in .env.

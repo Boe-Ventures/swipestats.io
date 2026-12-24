@@ -16,7 +16,6 @@ export interface ZernioConversionsConfig {
   profileId: string;
   accountId: string;
   pixelId: string;
-  testCode?: string;
 }
 
 const responseSchema = z.object({
@@ -43,7 +42,6 @@ export function buildZernioRequest(
     destinations: [
       { accountId: config.accountId, destinationId: config.pixelId },
     ],
-    ...(config.testCode ? { testCode: config.testCode } : {}),
     events: [
       {
         // Zernio and Meta both drop a repeated event ID.
@@ -77,15 +75,12 @@ export async function sendAdConversion<T extends ServerAnalyticsEventName>(
   meta?: AnalyticsMetadata,
 ): Promise<void> {
   const {
-    ADVERTISING_SERVER_TRACKING_ENABLED: enabled,
     ZERNIO_API_KEY: apiKey,
     ZERNIO_PROFILE_ID: profileId,
     ZERNIO_META_ACCOUNT_ID: accountId,
     ZERNIO_META_PIXEL_ID: pixelId,
-    ZERNIO_META_TEST_CODE: testCode,
   } = env;
-  if (enabled !== "true" || !apiKey || !profileId || !accountId || !pixelId)
-    return;
+  if (!apiKey || !profileId || !accountId || !pixelId) return;
 
   // Without a Meta click or browser ID there is no one to match.
   const attribution = meta?.advertisingAttribution;
@@ -97,7 +92,7 @@ export async function sendAdConversion<T extends ServerAnalyticsEventName>(
     return;
   // A test purchase must never count as a real one.
   const { testMode } = { testMode: false, ...properties };
-  if (testMode && !testCode) return;
+  if (testMode) return;
   const conversion = resolveAdConversion(userId, event, properties);
   if (!conversion) return;
 
@@ -113,7 +108,6 @@ export async function sendAdConversion<T extends ServerAnalyticsEventName>(
           profileId,
           accountId,
           pixelId,
-          testCode,
         }),
       ),
     });

@@ -30,13 +30,14 @@ user ID, email or dating data is sent. Dataset purchases are not included.
 
 ## Configuration
 
-Nothing is sent until `ADVERTISING_SERVER_TRACKING_ENABLED="true"` and all of
-these are set:
+Sending starts once all four are set. Set them for Production only, so previews
+never report conversions:
 
 - `ZERNIO_API_KEY`
 - `ZERNIO_PROFILE_ID`
 - `ZERNIO_META_ACCOUNT_ID` (the Zernio connection ID, not `act_...`)
 - `ZERNIO_META_PIXEL_ID`
 
-Set `ZERNIO_META_TEST_CODE` to send to Meta Test Events only. Remove it to go
-live. Test-mode orders are ignored without a test code.
+Lemon Squeezy test-mode orders are never sent. To check the setup, accept
+advertising cookies, arrive through a Meta ad link, make one small real purchase
+and check that it appears once in Meta Events Manager.
