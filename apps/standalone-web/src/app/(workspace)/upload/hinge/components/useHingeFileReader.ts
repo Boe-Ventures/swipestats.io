@@ -1,5 +1,6 @@
 "use client";
 
+import { extraFieldNames } from "@/lib/upload/saved-extras";
 import { useRef, useState } from "react";
 import JSZip from "jszip";
 
@@ -326,6 +327,7 @@ export function useHingeFileReader(
         hasPhotos: photoCount > 0,
         hasPhotosConsent: true, // Default true at preview stage
         promptCount: json.Prompts?.length ?? 0,
+        unreadFields: extraFieldNames(json),
       });
 
       setPhase("done");

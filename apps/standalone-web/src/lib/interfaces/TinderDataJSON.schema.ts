@@ -5,6 +5,7 @@ import {
   isProviderTimestamp,
   parseProviderTimestamp,
 } from "../upload/provider-boundary-validation";
+import { extraSchema } from "../upload/saved-extras";
 
 // ── Primitives ──────────────────────────────────────────────────────────────
 
@@ -125,6 +126,7 @@ export const tinderMessageReactionSchema = z
     emoji: z.string().min(1).max(32),
     count: z.number().int().min(0).max(1000),
     by: z.array(tinderMessageSenderSchema),
+    extra: extraSchema,
   })
   .strict();
 export type TinderMessageReaction = z.infer<typeof tinderMessageReactionSchema>;
@@ -139,6 +141,7 @@ const anonymizedMessageSchema = z
     fixed_height: z.string().optional(),
     gif_description: z.string().max(500).optional(),
     reactions: z.array(tinderMessageReactionSchema).optional(),
+    extra: extraSchema,
   })
   .strict();
 
@@ -155,6 +158,7 @@ const anonymizedTinderJsonMatchSchema = z
   .object({
     match_id: providerMatchIdSchema,
     messages: z.array(anonymizedMessageSchema),
+    extra: extraSchema,
   })
   .strict();
 
@@ -210,6 +214,7 @@ const anonymizedTinderPhotoSchema = z
     type: z.string().optional(),
     url: z.string().min(1),
     prompt_text: z.string().nullable().optional(),
+    extra: extraSchema,
   })
   .strict();
 
@@ -264,7 +269,7 @@ export const usageSchema = z
   .passthrough()
   .superRefine(addTinderUsageDerivedCountIssues);
 
-const anonymizedUsageSchema = z
+export const anonymizedUsageSchema = z
   .object({
     app_opens: dateValueMapSchema.refine((obj) => Object.keys(obj).length > 0, {
       message: "app_opens must not be empty",
@@ -275,6 +280,7 @@ const anonymizedUsageSchema = z
     matches: dateValueMapSchema.optional(),
     messages_sent: dateValueMapSchema.optional(),
     messages_received: dateValueMapSchema.optional(),
+    extra: extraSchema,
   })
   .strict()
   .superRefine(addTinderUsageDerivedCountIssues);
@@ -336,24 +342,26 @@ const anonymizedCitySchema = z
   .object({
     name: z.string(),
     region: z.string().optional(),
+    extra: extraSchema,
   })
   .strict();
 
 const anonymizedJobSchema = z
   .object({
     company: z
-      .object({ displayed: z.boolean(), name: z.string() })
+      .object({ displayed: z.boolean(), name: z.string(), extra: extraSchema })
       .strict()
       .optional(),
     title: z
-      .object({ displayed: z.boolean(), name: z.string() })
+      .object({ displayed: z.boolean(), name: z.string(), extra: extraSchema })
       .strict()
       .optional(),
+    extra: extraSchema,
   })
   .strict();
 
 const anonymizedSchoolSchema = z
-  .object({ displayed: z.boolean(), name: z.string() })
+  .object({ displayed: z.boolean(), name: z.string(), extra: extraSchema })
   .strict();
 
 const anonymizedDescriptorSchema = z
@@ -361,6 +369,7 @@ const anonymizedDescriptorSchema = z
     name: z.string(),
     choices: z.array(z.string()),
     visibility: z.string(),
+    extra: extraSchema,
   })
   .strict();
 
@@ -543,8 +552,12 @@ const anonymizedTinderUserSchema = z
     instagram: z.boolean().optional().default(false),
     spotify: z.boolean().optional().default(false),
     country: z
-      .union([z.object({ code: z.string() }).strict(), z.string()])
+      .union([
+        z.object({ code: z.string(), extra: extraSchema }).strict(),
+        z.string(),
+      ])
       .optional(),
+    extra: extraSchema,
   })
   .strict()
   .superRefine(addTinderUserChronologyIssues);
@@ -585,6 +598,7 @@ export const anonymizedTinderDataSchema = z
     User: anonymizedTinderUserSchema,
     Messages: anonymizedTinderJsonMatchesSchema,
     Photos: anonymizedPhotosSchema.optional().default([]),
+    extra: extraSchema,
   })
   .strict();
 

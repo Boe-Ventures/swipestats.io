@@ -828,6 +828,12 @@ export const CLIENT_EVENT_PROPERTIES: EventPropertyRegistry<ClientEventPropertie
         required: true,
         description: "User consent state.",
       },
+      unreadFields: {
+        type: "string[]",
+        required: false,
+        description:
+          "Names, never values, of export fields we save but do not read yet.",
+      },
       usageDays: {
         type: "number",
         required: false,

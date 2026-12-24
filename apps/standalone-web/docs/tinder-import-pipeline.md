@@ -40,7 +40,7 @@ flowchart TD
 ```
 
 Everything up to the Blob upload runs in the browser. The raw export never
-leaves the device; only the allowlisted copy does.
+leaves the device; only the cleaned copy does.
 
 ## 1. Browser: reading the file
 
@@ -72,16 +72,24 @@ leaves the device; only the allowlisted copy does.
 2. `isValidTinderJson` adds the remaining checks: `Usage.app_opens` not empty,
    `User` present, a parseable `birth_date`. If `create_date` is missing it is
    inferred from the earliest app-open day and flagged `create_date_inferred`.
-3. `createAnonymizedTinderData` builds the stored copy from an **allowlist**,
-   so new provider fields never leak in. What survives:
+3. `createAnonymizedTinderData` builds the fields we use from an **allowlist**.
+   `withExtras` (`src/lib/upload/saved-extras.ts`) then keeps every other field
+   under `extra`, next to its neighbours, so a file can be read again later. It
+   leaves out fields named like contact details, IDs, logins, places, photos or
+   work, and masks emails, phone numbers, links and IPs inside kept text. The
+   database does not read `extra`. The names (never values) of these fields are
+   sent as `unreadFields` on `upload_preview_loaded`, which is where to look for
+   new export fields.
+   An odd value in a minor field is left out of the import and kept in `extra`;
+   it no longer rejects the upload. What the import uses:
 
-| Section        | Kept                                                                                                                                                                                                                                                       | Dropped                                                                                                 |
-| -------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
-| `Usage`        | `app_opens`, `swipes_likes`, `swipes_passes`, `superlikes`, `matches`, `messages_sent`, `messages_received`                                                                                                                                                | `advertising_id`, `idfa`                                                                                |
-| `User`         | birth and create date, gender fields, age filters, bio, city name and region, education, jobs, schools, interests, orientation, descriptors, Instagram and Spotify as booleans, country                                                                    | name, email, phone, IP, GPS positions, travel locations, auth IDs, username, prompts, consents, invites |
-| `Messages`     | `match_id`, and for every message from either side: `to`, `sender` (`user` when `from` is `"You"`, otherwise `match`), `message`, `sent_date`, `type`, `fixed_height`, `gif_description`, `reactions` (`emoji`, `count`, `by` mapped to `user` or `match`) | **`from`** (the "Match N" author label; it always equals the thread's `match_id`)                       |
-| `Photos`       | `type`, `url`, `prompt_text`                                                                                                                                                                                                                               | photo IDs, filenames, timestamps, verification flags                                                    |
-| Other sections | none                                                                                                                                                                                                                                                       | `Purchases`, `Campaigns`, `Tailor`, `YourType`, `SocialGraph`, and the rest                             |
+| Section        | Kept                                                                                                                                                                                                                                                       | Dropped                                                                           |
+| -------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
+| `Usage`        | `app_opens`, `swipes_likes`, `swipes_passes`, `superlikes`, `matches`, `messages_sent`, `messages_received`                                                                                                                                                | `advertising_id`, `idfa`                                                          |
+| `User`         | birth and create date, gender fields, age filters, bio, city name and region, education, jobs, schools, interests, orientation, descriptors, Instagram and Spotify as booleans, country                                                                    | name, email, phone, IP, GPS positions, travel locations, auth IDs, username       |
+| `Messages`     | `match_id`, and for every message from either side: `to`, `sender` (`user` when `from` is `"You"`, otherwise `match`), `message`, `sent_date`, `type`, `fixed_height`, `gif_description`, `reactions` (`emoji`, `count`, `by` mapped to `user` or `match`) | **`from`** (the "Match N" author label; it always equals the thread's `match_id`) |
+| `Photos`       | `type`, `url`, `prompt_text`                                                                                                                                                                                                                               | photo IDs, filenames, timestamps, verification flags                              |
+| Other sections | none, but `extra` keeps for example `Purchases` and `Campaigns`                                                                                                                                                                                            | `Spotify`, `SocialGraph`, `StudentVerifications`, `ShareMyDate`, `ReportContent`  |
 
 4. `deriveTinderProfileIdFromExport` (`src/lib/upload/tinder-profile-id.ts`):
    `tinderId = sha256("<birth_date>-<create_date>")` on the raw strings. The
@@ -281,8 +289,8 @@ profile from several archived exports at once.
    can cover a shorter window than an earlier one. `replaceTinderProfileRevision`
    then deleted the older days, matches and messages from insights.
    **Fixed 2026-12-20:** same-account uploads use `additiveUpdateProfile`.
-3. **Tinder prompts are dropped.** `User.prompts` is not in the allowlist,
-   so Profile Compare cannot prefill them from an upload.
+3. **Tinder prompts are saved but not used.** They are in `User.extra.prompts`,
+   so Profile Compare cannot prefill them from an upload yet.
 4. **The ZIP's photo files are ignored.** Media rows hotlink Tinder CDN URLs,
    which break when the user changes photos.
 5. **Sparse usage days.** New exports omit inactive days. Usage rows are

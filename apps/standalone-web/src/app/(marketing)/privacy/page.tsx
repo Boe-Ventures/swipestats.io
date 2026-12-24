@@ -148,6 +148,12 @@ export default function PrivacyPage() {
           </li>
           <li>Bio, interests, city, job and school</li>
           <li>Photos</li>
+          <li>
+            Other fields in your export that we don&apos;t use yet, such as
+            prompts, distance setting and purchases. We leave out fields that
+            hold contact details, IDs or locations, and mask emails, phone
+            numbers and links inside the rest
+          </li>
         </ul>
         <p>
           We keep each accepted anonymized Tinder export as a historical
@@ -179,6 +185,11 @@ export default function PrivacyPage() {
           </li>
           <li>Prompts and media</li>
           <li>Device type (not device ID)</li>
+          <li>
+            Other fields in your export that we don&apos;t use yet, such as
+            subscriptions. We leave out fields that hold contact details, IDs or
+            locations, and mask emails, phone numbers and links inside the rest
+          </li>
         </ul>
 
         <p>

@@ -71,6 +71,33 @@ function files(messages = ["hello,\nthere", "hello,\nthere"]): HingeCsvFiles {
 }
 
 describe("Hinge CSV import integrity", () => {
+  it("keeps odd values and new columns without rejecting the upload", async () => {
+    const { anonymizedHingeJson } = await extractHingeCsvData({
+      user: csv(
+        ["timestamp", "signup_timestamp", "age", "height", "pets", "last_ip"],
+        [[signup, signup, "30", "tall", "cat", "203.0.113.10"]],
+      ),
+      chat_message: csv(
+        ["timestamp", "message", "action", "match_id", "edited"],
+        [[later, "hello", "sent", "fictional-match", "true"]],
+      ),
+    });
+    const json = parseAnonymizedHingeBlob(anonymizedHingeJson);
+    expect(json.User.extra).toEqual({ pets: "cat" });
+    expect(json.User.profile.height_centimeters).toBeUndefined();
+    expect(json.User.profile.extra).toEqual({ height_centimeters: "tall" });
+    expect(json.Matches[0]!.chats![0]!.extra).toEqual({ edited: "true" });
+  });
+  it("imports chats that the live site saved outside Matches", async () => {
+    const { anonymizedHingeJson } = await extractHingeCsvData(files());
+    const { Matches, ...rest } = anonymizedHingeJson;
+    const json = parseAnonymizedHingeBlob({
+      ...rest,
+      Matches: [],
+      CsvConversations: Matches,
+    });
+    expect(json.Matches).toEqual(Matches);
+  });
   it("folds sparse updates, strips identifiers before transport, and keeps conversation text", async () => {
     const payload = await extractHingeCsvData(files());
     const json = parseAnonymizedHingeBlob(payload.anonymizedHingeJson);

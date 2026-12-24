@@ -750,6 +750,7 @@ export type ClientEventPropertiesDefinition = {
     hasWork?: boolean; // Tinder only - actual data presence
     hasWorkConsent?: boolean; // Tinder only - user consent state
     promptCount?: number; // Hinge only
+    unreadFields?: string[]; // Names only: export fields we save but do not read
     hasUnknownGender?: boolean; // Tinder only
   };
 
