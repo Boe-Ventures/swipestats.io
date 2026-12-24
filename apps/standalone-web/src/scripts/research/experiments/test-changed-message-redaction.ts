@@ -6,7 +6,7 @@ import {
   type Conversation,
 } from "@/lib/research/anonymization/conversation";
 import { profileHints } from "@/lib/research/anonymization/hints";
-import { createMessageRedactor } from "@/lib/research/anonymization/messages";
+import { createMessageRedactor } from "@/lib/research/anonymization/codex-redactor";
 
 // Small manual experiment, not a benchmark. Optional private input is read-only;
 // results stay in the private output directory and never write to the database.

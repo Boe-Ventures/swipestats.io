@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { CONTACT_POLICY, HINT_INSTRUCTIONS, REVIEW_VERSION } from "./hints";
 import { createHash } from "node:crypto";
+import { AI_MODELS } from "@/lib/ai/models";
 import {
   COMPACT_JEV_SCREEN_CHAR_THRESHOLD,
   RESEARCH_CONVERSATION_CHAR_LIMIT,
@@ -57,14 +58,36 @@ export const TEXT_PIPELINE_DIGEST = digest({
   conversationLimit: RESEARCH_CONVERSATION_CHAR_LIMIT,
 });
 
+/**
+ * What the site runs after every upload. The redaction rules are the same, but
+ * Claude reads every chat, so there is no separate screening step.
+ */
+export const UPLOAD_PIPELINE = {
+  version: "upload-redaction-v1",
+  redactor: AI_MODELS.haiku5_5,
+  effort: "medium" as const,
+};
+export const UPLOAD_PIPELINE_DIGEST = digest({
+  ...UPLOAD_PIPELINE,
+  redaction: MESSAGE_REDACTION_PROMPT,
+  reviewInstruction,
+  reviewVersion: REVIEW_VERSION,
+  responseSchemas,
+  conversationLimit: RESEARCH_CONVERSATION_CHAR_LIMIT,
+});
+
 // Only this reviewed policy accepts the prior screening release. A future
 // prompt, model or schema change must make its own compatibility decision.
 const compatibleRelease =
   "3976da78c903e62d6c0fbf3879e494ae57a68d4eb286663721009f5a32d6497c";
-export const COMPATIBLE_PIPELINE_DIGESTS =
+const operatorDigests =
   TEXT_PIPELINE_DIGEST === compatibleRelease
     ? [
         TEXT_PIPELINE_DIGEST,
         "170272ac56426c780d7612e55397437d3494c1b3c2d613764cdff8e77ee92fc4",
       ]
     : [TEXT_PIPELINE_DIGEST];
+export const COMPATIBLE_PIPELINE_DIGESTS = [
+  ...operatorDigests,
+  UPLOAD_PIPELINE_DIGEST,
+];

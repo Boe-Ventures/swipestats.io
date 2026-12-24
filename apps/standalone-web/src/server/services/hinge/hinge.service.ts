@@ -249,6 +249,7 @@ export async function createHingeProfile(data: {
     } else {
       console.log(`   ✓ No photos to insert (user may not have consented)`);
     }
+    await queueUploadJob(tx, "MESSAGES", "hinge", data.hingeId);
 
     // Bulk insert matches
     if (matchesInput.length > 0) {
@@ -613,6 +614,7 @@ export async function updateHingeProfile(data: {
     } else {
       console.log(`   ✓ No photos to insert (user may not have consented)`);
     }
+    await queueUploadJob(tx, "MESSAGES", "hinge", data.hingeId);
 
     // Bulk insert matches
     if (matchesInput.length > 0) {

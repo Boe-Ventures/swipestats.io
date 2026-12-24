@@ -4,7 +4,7 @@ import {
   type Conversation,
 } from "./conversation";
 import type { ReviewHints } from "./hints";
-import { messageWindows, type createMessageRedactor } from "./messages";
+import { messageWindows, type createRedactor } from "./messages";
 import {
   makeReceipt,
   requiresReview,
@@ -19,7 +19,7 @@ type Reviewer = {
     conversation: Conversation,
     hints: ReviewHints,
   ) => Promise<number | null>;
-  redactBatch: ReturnType<typeof createMessageRedactor>["redactBatch"];
+  redactBatch: ReturnType<typeof createRedactor>["redactBatch"];
 };
 
 // The caller prepares the entire profile once, then limits each page before

@@ -405,6 +405,7 @@ export async function createTinderProfile(data: {
     } else {
       console.log(`   ✓ No photos to insert (user may not have consented)`);
     }
+    await queueUploadJob(tx, "MESSAGES", "tinder", data.tinderId);
 
     // Bulk insert usage in batches (prevents timeout on large datasets)
     if (usageData.length > 0) {
@@ -777,6 +778,7 @@ export async function replaceTinderProfileRevision(data: {
     }
     if (media.length > 0) await tx.insert(mediaTable).values(media);
     await queueUploadJob(tx, "PHOTOS", "tinder", data.tinderId);
+    await queueUploadJob(tx, "MESSAGES", "tinder", data.tinderId);
 
     const fullProfile = await tx.query.tinderProfileTable.findFirst({
       where: eq(tinderProfileTable.tinderId, data.tinderId),

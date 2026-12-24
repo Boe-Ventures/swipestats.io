@@ -35,6 +35,7 @@ export function makeReceipt(
   score: number | null,
   windowCount?: number,
   kept?: ReadonlyMap<string, string>,
+  pipeline = TEXT_PIPELINE_DIGEST,
 ): TextRedactionReceipt {
   // No metadata, identity or message-count changes may be persisted.
   const metadata = (conversation: Conversation) => ({
@@ -48,7 +49,7 @@ export function makeReceipt(
   const keys = sanitized.messages.flatMap((m) => kept?.get(m.id) ?? []);
   return receiptSchema.parse({
     ...(keys.length ? { kept: keys } : {}),
-    pipeline: TEXT_PIPELINE_DIGEST,
+    pipeline,
     inputDigest: digest(source),
     outputDigest: digest(sanitized),
     score,

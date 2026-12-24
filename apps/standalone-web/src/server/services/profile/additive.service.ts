@@ -868,6 +868,7 @@ export async function absorbProfileIntoNew(data: {
     }
 
     await queueUploadJob(tx, "PHOTOS", "tinder", data.newTinderId);
+    await queueUploadJob(tx, "MESSAGES", "tinder", data.newTinderId);
 
     // 10. Recompute profile meta with all combined data
     const metaStart = Date.now();
@@ -1095,6 +1096,7 @@ export async function additiveUpdateProfile(data: {
       await tx.insert(mediaTable).values(newPhotosInput);
     }
     await queueUploadJob(tx, "PHOTOS", "tinder", data.tinderId);
+    await queueUploadJob(tx, "MESSAGES", "tinder", data.tinderId);
 
     // 2. Upsert usage records (newer export always has most complete data)
     const usageStart = Date.now();

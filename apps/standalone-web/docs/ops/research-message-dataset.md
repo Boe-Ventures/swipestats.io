@@ -4,7 +4,34 @@ Run the commands below from the standalone web app directory. Store private
 inputs, worker state, model attempts and exports outside the checkout or under
 ignored `temp/`. Only fictional examples belong in Git.
 
-## Processing and export
+## Automatic redaction after an upload
+
+Every upload queues its profile in `upload_job`, and
+`/api/cron/message-redaction` works the queue off every ten minutes. Claude
+Haiku 5.5 reads every chat under the same rules as the operator worker below,
+so there is no separate screening step. The owner keeps seeing the
+original text. The redacted copy and its receipt are for research.
+
+A chat that fails three times, or that Claude declines, keeps no receipt. The
+export refuses a cohort that contains one, so leave that profile out or process
+it with the operator worker. Old uploads are not queued.
+
+A different model or prompt gets a new receipt fingerprint. Before accepting
+one, compare it with chats the operator worker has already redacted:
+
+```sh
+bun --env-file=.env.research-text.local run privacy:compare-research-text \
+  --cohort temp/text-redaction/study-cohort.json \
+  --output temp/text-redaction/compare --limit 300
+```
+
+It needs `ANTHROPIC_API_KEY` and never writes to the database. It prints counts:
+`missed` (contact details still readable), `extra` (edited where the accepted
+copy was not) and `rewritten` (other text changed too). The disagreements are
+saved in the output directory. They contain private text, so delete them after
+review.
+
+## Operator processing and export
 
 Uploads invalidate receipts in `src/server/services/research/queue.ts` in
 the same transaction as the source update. An operator runs the worker

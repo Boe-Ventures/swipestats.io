@@ -2,11 +2,8 @@ import { expect, test } from "bun:test";
 import { mkdtemp, readdir, readFile, rm, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import {
-  applyMessageChanges,
-  createMessageRedactor,
-  messageWindows,
-} from "./messages";
+import { createMessageRedactor } from "./codex-redactor";
+import { applyMessageChanges, messageWindows } from "./messages";
 import type { Conversation } from "./conversation";
 
 // Existing merge tests do not cover retries and splitting: a fallback must not

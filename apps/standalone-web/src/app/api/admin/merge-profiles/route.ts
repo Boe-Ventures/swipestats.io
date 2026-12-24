@@ -202,6 +202,7 @@ export async function POST(request: Request) {
         .set({ tinderProfileId: newTinderId })
         .where(eq(mediaTable.tinderProfileId, oldTinderId));
       await queueUploadJob(tx, "PHOTOS", "tinder", newTinderId);
+      await queueUploadJob(tx, "MESSAGES", "tinder", newTinderId);
 
       // Transfer custom data
       await tx

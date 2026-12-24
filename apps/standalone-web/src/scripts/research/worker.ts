@@ -6,7 +6,7 @@ import {
 } from "@/lib/research/anonymization/receipts";
 
 import { REVIEW_VERSION } from "@/lib/research/anonymization/hints";
-import { createMessageRedactor } from "@/lib/research/anonymization/messages";
+import { createMessageRedactor } from "@/lib/research/anonymization/codex-redactor";
 import { reviewPage } from "@/lib/research/anonymization/pipeline";
 import { JevBudget } from "@/lib/research/anonymization/budget";
 import {

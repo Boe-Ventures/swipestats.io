@@ -531,6 +531,7 @@ export async function additiveUpdateHingeProfile(data: {
       }
     }
     await queueUploadJob(tx, "PHOTOS", "hinge", data.hingeId);
+    await queueUploadJob(tx, "MESSAGES", "hinge", data.hingeId);
     console.log(
       `   ✓ Media reconciled: ${newMediaInput.length} new, ${removedPhotoCount} removed (${Date.now() - mediaStart}ms)`,
     );
@@ -922,6 +923,7 @@ export async function absorbHingeProfileIntoNew(data: {
     }
 
     await queueUploadJob(tx, "PHOTOS", "hinge", data.newHingeId);
+    await queueUploadJob(tx, "MESSAGES", "hinge", data.newHingeId);
 
     // 11. Recompute profile meta with all combined data
     const metaStart = Date.now();

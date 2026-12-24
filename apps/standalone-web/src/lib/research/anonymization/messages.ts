@@ -1,15 +1,10 @@
 import { hasHints, keepKey, type ReviewHints } from "./hints";
-import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
-import path from "node:path";
-
-import { runCodexJson } from "./models/codex";
 import {
   modelInput,
   RESEARCH_CONVERSATION_CHAR_LIMIT,
   type Conversation,
 } from "./conversation";
 import {
-  TEXT_PIPELINE,
   responseSchemas,
   changesSchema,
   hintedChanges,
@@ -42,10 +37,21 @@ export function applyMessageChanges(
   }));
 }
 
-export function createMessageRedactor(
-  outputDirectory: string,
-  run: typeof runCodexJson = runCodexJson,
+/** These chats got no usable answer. Other chats are unaffected. */
+export class UnusableAnswerError extends Error {}
+/** The model declined to answer. Asking again would not change that. */
+export class ModelDeclinedError extends UnusableAnswerError {}
+
+export type RunJson = (request: {
+  prompt: string;
+  schema: object;
+}) => Promise<{ response: string }>;
+
+/** Wraps one JSON model call with the redaction rules, checks and retries. */
+export function createRedactor(
+  run: RunJson,
   hints: ReviewHints = new Map(),
+  saveInvalid?: (feedback: string, response: string) => Promise<void>,
 ) {
   async function redactBatch(
     conversations: Conversation[],
@@ -59,17 +65,29 @@ export function createMessageRedactor(
       throw new Error("Message batch exceeds the context window");
     const guided = conversations.some((c) => hasHints(c, hints));
     const schema = guided ? hintedChanges : changesSchema;
-    const directory = path.resolve(outputDirectory);
-    await mkdir(directory, { recursive: true, mode: 0o700 });
+    // Split only between conversations, preserving all message context.
+    const split = async () => {
+      const middle = Math.ceil(conversations.length / 2);
+      const left = await redactBatch(conversations.slice(0, middle), context);
+      const right = await redactBatch(conversations.slice(middle), context);
+      return {
+        redacted: [...left.redacted, ...right.redacted],
+        kept: new Map([...left.kept, ...right.kept]),
+      };
+    };
     let feedback = "";
     for (let attempt = 0; attempt < 3; attempt++) {
-      const result = await run({
-        directory,
-        model: TEXT_PIPELINE.redactor,
-        reasoning: TEXT_PIPELINE.reasoning,
-        schema: guided ? responseSchemas.guided : responseSchemas.plain,
-        prompt: `${MESSAGE_REDACTION_PROMPT}\n${guided ? reviewInstruction : ""}\n${feedback}\n${JSON.stringify(input)}`,
-      });
+      let result: Awaited<ReturnType<RunJson>>;
+      try {
+        result = await run({
+          schema: guided ? responseSchemas.guided : responseSchemas.plain,
+          prompt: `${MESSAGE_REDACTION_PROMPT}\n${guided ? reviewInstruction : ""}\n${feedback}\n${JSON.stringify(input)}`,
+        });
+      } catch (error) {
+        if (error instanceof ModelDeclinedError && conversations.length > 1)
+          return split();
+        throw error;
+      }
       const kept = new Map<string, string>();
       let redacted: Conversation[];
       try {
@@ -104,14 +122,8 @@ export function createMessageRedactor(
             ? cause.message
             : "Return valid JSON matching the required messages schema."
         }`;
-        const failed = await mkdtemp(path.join(directory, "invalid-"));
-        await writeFile(
-          path.join(failed, "response.json"),
-          JSON.stringify({ feedback, response: result.response }),
-          { mode: 0o600 },
-        );
+        await saveInvalid?.(feedback, result.response);
         if (attempt === 2) {
-          // Split only between conversations, preserving all message context.
           if (conversations.length > 1) {
             console.log(
               JSON.stringify({
@@ -119,21 +131,9 @@ export function createMessageRedactor(
                 conversations: conversations.length,
               }),
             );
-            const middle = Math.ceil(conversations.length / 2);
-            const left = await redactBatch(
-              conversations.slice(0, middle),
-              context,
-            );
-            const right = await redactBatch(
-              conversations.slice(middle),
-              context,
-            );
-            return {
-              redacted: [...left.redacted, ...right.redacted],
-              kept: new Map([...left.kept, ...right.kept]),
-            };
+            return split();
           }
-          throw new Error(
+          throw new UnusableAnswerError(
             `Changed-message response failed validation after 3 attempts. ${feedback}`,
             { cause },
           );
