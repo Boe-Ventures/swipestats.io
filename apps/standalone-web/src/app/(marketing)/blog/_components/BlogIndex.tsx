@@ -152,7 +152,7 @@ export function BlogIndex({ posts }: { posts: PostCardData[] }) {
             </button>
           </div>
         ) : (
-          <div className="grid gap-x-8 gap-y-14 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 lg:gap-5">
             {shown.map((p) => (
               <PostCard key={p.slug} post={p} />
             ))}

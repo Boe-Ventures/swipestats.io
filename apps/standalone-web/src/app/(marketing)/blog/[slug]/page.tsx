@@ -291,7 +291,7 @@ export default async function BlogPostPage({
       <section className="pt-[72px] pb-12">
         <div className="ss-wrap flex flex-col gap-7">
           <h2 className="ss-heading">Keep reading</h2>
-          <div className="grid gap-x-8 gap-y-12 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 lg:gap-5">
             {keepReading(post).map((p) => (
               <PostCard key={p.slug} post={p} />
             ))}
