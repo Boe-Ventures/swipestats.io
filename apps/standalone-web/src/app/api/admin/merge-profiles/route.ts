@@ -1,4 +1,4 @@
-import { queuePhotoReview } from "@/server/services/photo-review/queue";
+import { queueUploadJob } from "@/server/services/upload-jobs/queue";
 import { NextResponse } from "next/server";
 import { eq } from "drizzle-orm";
 
@@ -201,7 +201,7 @@ export async function POST(request: Request) {
         .update(mediaTable)
         .set({ tinderProfileId: newTinderId })
         .where(eq(mediaTable.tinderProfileId, oldTinderId));
-      await queuePhotoReview(tx, "tinder", newTinderId);
+      await queueUploadJob(tx, "PHOTOS", "tinder", newTinderId);
 
       // Transfer custom data
       await tx

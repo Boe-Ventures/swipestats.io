@@ -1,5 +1,5 @@
 {
-  "id": "e7378174-1d19-4b2c-8f30-c9fe04763bf1",
+  "id": "f5df4418-6665-4893-a99e-cb7705d84897",
   "prevId": "f2fa73db-9e56-46c2-a742-e54055d22338",
   "version": "7",
   "dialect": "postgresql",
@@ -6142,139 +6142,6 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.photo_review": {
-      "name": "photo_review",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "text",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "tinder_profile_id": {
-          "name": "tinder_profile_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "hinge_profile_id": {
-          "name": "hinge_profile_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "status": {
-          "name": "status",
-          "type": "photo_review_status",
-          "typeSchema": "public",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'PENDING'"
-        },
-        "attempts": {
-          "name": "attempts",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        },
-        "queued_at": {
-          "name": "queued_at",
-          "type": "timestamp",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "claimed_at": {
-          "name": "claimed_at",
-          "type": "timestamp",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "last_error": {
-          "name": "last_error",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        }
-      },
-      "indexes": {
-        "photo_review_status_idx": {
-          "name": "photo_review_status_idx",
-          "columns": [
-            {
-              "expression": "status",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "queued_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "photo_review_tinder_profile_id_tinder_profile_tinder_id_fk": {
-          "name": "photo_review_tinder_profile_id_tinder_profile_tinder_id_fk",
-          "tableFrom": "photo_review",
-          "tableTo": "tinder_profile",
-          "columnsFrom": [
-            "tinder_profile_id"
-          ],
-          "columnsTo": [
-            "tinder_id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "photo_review_hinge_profile_id_hinge_profile_hinge_id_fk": {
-          "name": "photo_review_hinge_profile_id_hinge_profile_hinge_id_fk",
-          "tableFrom": "photo_review",
-          "tableTo": "hinge_profile",
-          "columnsFrom": [
-            "hinge_profile_id"
-          ],
-          "columnsTo": [
-            "hinge_id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "photo_review_tinderProfileId_unique": {
-          "name": "photo_review_tinderProfileId_unique",
-          "nullsNotDistinct": false,
-          "columns": [
-            "tinder_profile_id"
-          ]
-        },
-        "photo_review_hingeProfileId_unique": {
-          "name": "photo_review_hingeProfileId_unique",
-          "nullsNotDistinct": false,
-          "columns": [
-            "hinge_profile_id"
-          ]
-        }
-      },
-      "policies": {},
-      "checkConstraints": {
-        "photo_review_one_profile": {
-          "name": "photo_review_one_profile",
-          "value": "num_nonnulls(\"photo_review\".\"tinder_profile_id\", \"photo_review\".\"hinge_profile_id\") = 1"
-        }
-      },
-      "isRLSEnabled": false
-    },
     "public.post": {
       "name": "post",
       "schema": "",
@@ -10239,6 +10106,154 @@
       },
       "isRLSEnabled": false
     },
+    "public.upload_job": {
+      "name": "upload_job",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "kind": {
+          "name": "kind",
+          "type": "upload_job_kind",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "tinder_profile_id": {
+          "name": "tinder_profile_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "hinge_profile_id": {
+          "name": "hinge_profile_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "status": {
+          "name": "status",
+          "type": "upload_job_status",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'PENDING'"
+        },
+        "attempts": {
+          "name": "attempts",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "queued_at": {
+          "name": "queued_at",
+          "type": "timestamp",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "claimed_at": {
+          "name": "claimed_at",
+          "type": "timestamp",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "last_error": {
+          "name": "last_error",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "upload_job_status_idx": {
+          "name": "upload_job_status_idx",
+          "columns": [
+            {
+              "expression": "kind",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "status",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "queued_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "upload_job_tinder_profile_id_tinder_profile_tinder_id_fk": {
+          "name": "upload_job_tinder_profile_id_tinder_profile_tinder_id_fk",
+          "tableFrom": "upload_job",
+          "tableTo": "tinder_profile",
+          "columnsFrom": [
+            "tinder_profile_id"
+          ],
+          "columnsTo": [
+            "tinder_id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "upload_job_hinge_profile_id_hinge_profile_hinge_id_fk": {
+          "name": "upload_job_hinge_profile_id_hinge_profile_hinge_id_fk",
+          "tableFrom": "upload_job",
+          "tableTo": "hinge_profile",
+          "columnsFrom": [
+            "hinge_profile_id"
+          ],
+          "columnsTo": [
+            "hinge_id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "upload_job_tinder_unique": {
+          "name": "upload_job_tinder_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "kind",
+            "tinder_profile_id"
+          ]
+        },
+        "upload_job_hinge_unique": {
+          "name": "upload_job_hinge_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "kind",
+            "hinge_profile_id"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "upload_job_one_profile": {
+          "name": "upload_job_one_profile",
+          "value": "num_nonnulls(\"upload_job\".\"tinder_profile_id\", \"upload_job\".\"hinge_profile_id\") = 1"
+        }
+      },
+      "isRLSEnabled": false
+    },
     "public.user": {
       "name": "user",
       "schema": "",
@@ -11627,16 +11642,6 @@
         "OTHER"
       ]
     },
-    "public.photo_review_status": {
-      "name": "photo_review_status",
-      "schema": "public",
-      "values": [
-        "PENDING",
-        "RUNNING",
-        "DONE",
-        "FAILED"
-      ]
-    },
     "public.SwipeRankAiReviewVerdict": {
       "name": "SwipeRankAiReviewVerdict",
       "schema": "public",
@@ -11720,6 +11725,24 @@
         "COMMITTED",
         "CLEANED",
         "ABANDONED"
+      ]
+    },
+    "public.upload_job_kind": {
+      "name": "upload_job_kind",
+      "schema": "public",
+      "values": [
+        "PHOTOS",
+        "MESSAGES"
+      ]
+    },
+    "public.upload_job_status": {
+      "name": "upload_job_status",
+      "schema": "public",
+      "values": [
+        "PENDING",
+        "RUNNING",
+        "DONE",
+        "FAILED"
       ]
     }
   },

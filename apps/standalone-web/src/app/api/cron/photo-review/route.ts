@@ -1,9 +1,7 @@
 import { NextResponse } from "next/server";
 
-import {
-  countPhotoReviews,
-  processPhotoReviews,
-} from "@/server/services/photo-review/photo-review.service";
+import { processPhotoReviews } from "@/server/services/photo-review/photo-review.service";
+import { countUploadJobs } from "@/server/services/upload-jobs/run";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 800;
@@ -21,6 +19,6 @@ export async function GET(request: Request) {
     ok: run.failed === 0,
     processedAt: new Date().toISOString(),
     run,
-    queue: await countPhotoReviews(),
+    queue: await countUploadJobs("PHOTOS"),
   });
 }

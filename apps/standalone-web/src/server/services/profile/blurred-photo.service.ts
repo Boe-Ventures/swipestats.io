@@ -19,7 +19,7 @@ import {
   tinderProfileTable,
 } from "@/server/db/schema";
 import { DomainError } from "@/server/domains/error";
-import { queuePhotoReview } from "@/server/services/photo-review/queue";
+import { queueUploadJob } from "@/server/services/upload-jobs/queue";
 import {
   deleteBlob,
   isTrustedVercelBlobUrl,
@@ -157,7 +157,7 @@ export async function saveBrowserBlurredPhoto(input: {
           pending.map((row) => row.id),
         ),
       );
-    await queuePhotoReview(tx, input.provider, input.profileId);
+    await queueUploadJob(tx, "PHOTOS", input.provider, input.profileId);
   });
   await deleteBlurredCopies(
     pending.flatMap((row) =>

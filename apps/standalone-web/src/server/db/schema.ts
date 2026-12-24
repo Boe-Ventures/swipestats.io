@@ -262,7 +262,12 @@ export const swipeRankImageReviewStatusEnum = pgEnum(
   ["APPROVED", "NEEDS_REVIEW", "SOURCE_UNAVAILABLE"],
 );
 
-export const photoReviewStatusEnum = pgEnum("photo_review_status", [
+export const uploadJobKindEnum = pgEnum("upload_job_kind", [
+  "PHOTOS",
+  "MESSAGES",
+]);
+
+export const uploadJobStatusEnum = pgEnum("upload_job_status", [
   "PENDING",
   "RUNNING",
   "DONE",
@@ -1089,32 +1094,34 @@ export type Media = typeof mediaTable.$inferSelect;
 export type MediaInsert = typeof mediaTable.$inferInsert;
 
 /**
- * One row per uploaded profile whose photos need blurred copies and a privacy
- * review. Uploads queue it, and /api/cron/photo-review works it off.
+ * Background work an upload needs: one row per profile and kind of work.
+ * Uploads queue it, and a cron per kind works it off. PHOTOS makes blurred
+ * copies and reviews them. MESSAGES redacts chats for research.
  */
-export const photoReviewTable = pgTable(
-  "photo_review",
+export const uploadJobTable = pgTable(
+  "upload_job",
   (t) => ({
     id: t.text().primaryKey(),
+    kind: uploadJobKindEnum().notNull(),
     tinderProfileId: t
       .text()
-      .unique()
       .references(() => tinderProfileTable.tinderId, { onDelete: "cascade" }),
     hingeProfileId: t
       .text()
-      .unique()
       .references(() => hingeProfileTable.hingeId, { onDelete: "cascade" }),
-    status: photoReviewStatusEnum().notNull().default("PENDING"),
+    status: uploadJobStatusEnum().notNull().default("PENDING"),
     attempts: t.integer().notNull().default(0),
-    /** Last upload activity. Review waits until this has been quiet a while. */
+    /** Last upload activity. Work waits until this has been quiet a while. */
     queuedAt: t.timestamp().notNull(),
     claimedAt: t.timestamp(),
     lastError: t.text(),
   }),
   (table) => [
-    index("photo_review_status_idx").on(table.status, table.queuedAt),
+    unique("upload_job_tinder_unique").on(table.kind, table.tinderProfileId),
+    unique("upload_job_hinge_unique").on(table.kind, table.hingeProfileId),
+    index("upload_job_status_idx").on(table.kind, table.status, table.queuedAt),
     check(
-      "photo_review_one_profile",
+      "upload_job_one_profile",
       sql`num_nonnulls(${table.tinderProfileId}, ${table.hingeProfileId}) = 1`,
     ),
   ],

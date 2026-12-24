@@ -1,4 +1,4 @@
-import { queuePhotoReview } from "@/server/services/photo-review/queue";
+import { queueUploadJob } from "@/server/services/upload-jobs/queue";
 import { and, eq } from "drizzle-orm";
 import {
   fillUserIdentity,
@@ -401,7 +401,7 @@ export async function createTinderProfile(data: {
       console.log(
         `   ✓ ${photosInput.length} photos inserted (${Date.now() - photosInsertStart}ms)`,
       );
-      await queuePhotoReview(tx, "tinder", data.tinderId);
+      await queueUploadJob(tx, "PHOTOS", "tinder", data.tinderId);
     } else {
       console.log(`   ✓ No photos to insert (user may not have consented)`);
     }
@@ -776,7 +776,7 @@ export async function replaceTinderProfileRevision(data: {
         .values(messagesInput.slice(index, index + 1000));
     }
     if (media.length > 0) await tx.insert(mediaTable).values(media);
-    await queuePhotoReview(tx, "tinder", data.tinderId);
+    await queueUploadJob(tx, "PHOTOS", "tinder", data.tinderId);
 
     const fullProfile = await tx.query.tinderProfileTable.findFirst({
       where: eq(tinderProfileTable.tinderId, data.tinderId),

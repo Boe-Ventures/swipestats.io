@@ -82,15 +82,14 @@ for (const file of (await readdir("drizzle"))
 // Only this feature's columns matter, so skip the parents' required fields.
 await pg.exec("SET session_replication_role = replica");
 
-const { queuePhotoReview } =
-  await import("@/server/services/photo-review/queue");
+const { queueUploadJob } = await import("@/server/services/upload-jobs/queue");
 const { processPhotoReviews } =
   await import("@/server/services/photo-review/photo-review.service");
 const { isFetchablePhotoUrl } =
   await import("@/server/services/swipe-rank/image-anonymization.service");
 
 const media = schema.mediaTable;
-const jobs = schema.photoReviewTable;
+const jobs = schema.uploadJobTable;
 const run = () => processPhotoReviews({ budgetMs: 600_000 });
 const add = (
   id: string,
@@ -107,9 +106,10 @@ const add = (
 const photo = async (id: string) =>
   (await db.select().from(media).where(eq(media.id, id)))[0]!;
 const queue = (provider: "tinder" | "hinge", id: string) =>
-  queuePhotoReview(
+  queueUploadJob(
     // PGlite runs the same queries as Neon; only the driver type differs.
-    db as unknown as Parameters<typeof queuePhotoReview>[0],
+    db as unknown as Parameters<typeof queueUploadJob>[0],
+    "PHOTOS",
     provider,
     id,
   );
