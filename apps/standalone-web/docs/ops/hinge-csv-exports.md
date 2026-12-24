@@ -158,3 +158,10 @@ upload/cross-account transfer in a disposable database. Confirm that CSV events
 survive, legacy match/interaction rows are not fabricated, and consent withdrawal
 removes media/work information. Shared dev and production migration policies are
 unchanged.
+
+## Fields we do not read yet
+
+New columns in `user.csv` and `chat_message.csv`, and odd values in minor
+profile fields, are kept under `extra` in the saved file, without personal
+fields (`src/lib/upload/saved-extras.ts`). New columns in other tables, and
+whole new tables, are not kept.

@@ -1,7 +1,9 @@
 /// <reference types="bun-types" />
 import { describe, expect, test } from "bun:test";
 
+import { parseAnonymizedTinderData } from "@/server/services/profile/validation.service";
 import { extractTinderData } from "./extract-tinder-data";
+import { extraFieldNames } from "./saved-extras";
 import { filterPayloadByConsent } from "@/lib/utils/filterTinderPayload";
 
 const rawExport = {
@@ -30,10 +32,21 @@ const rawExport = {
 };
 
 describe("extractTinderData", () => {
-  test("projects raw exports onto the strict public allowlist", async () => {
+  test("keeps unread fields apart and leaves personal ones out", async () => {
     const exportWithPrivateMetadata = {
       ...rawExport,
       private_top_level: { token: "never-upload" },
+      Purchases: {
+        subscription: [
+          {
+            product_type: "gold",
+            create_date: "2025-03-01T00:00:00.000Z",
+            pos: { lat: 59.91, lon: 10.75 },
+            position_info: { city: "Oslo", zip_code: "0150" },
+            email: "private@example.com",
+          },
+        ],
+      },
       Usage: {
         ...rawExport.Usage,
         advertising_id: { "2026-01-12": "ad-id" },
@@ -46,7 +59,11 @@ describe("extractTinderData", () => {
         pos: { lat: 59.91, lon: 10.75 },
         travel_pos: { lat: 40.71, lon: -74 },
         authIds: { phone: "private" },
-        future_private_field: "never-upload",
+        future_field: "write to me@example.com or +47 912 34 567",
+        prompts: [{ questionText: "Two truths", answerText: "I ski" }],
+        distance_filter: 50,
+        // An odd value in a minor field must not reject the upload.
+        age_filter_min: "eighteen",
         city: {
           name: "Oslo",
           region: "Oslo",
@@ -73,6 +90,7 @@ describe("extractTinderData", () => {
               message: "hello",
               sent_date: "2026-01-12T12:00:00.000Z",
               recipient_phone: "private",
+              edited: true,
             },
             {
               to: 1,
@@ -108,7 +126,26 @@ describe("extractTinderData", () => {
       "Photos",
       "Usage",
       "User",
+      "extra",
     ]);
+    expect(publicData.extra).toEqual({
+      Purchases: {
+        subscription: [
+          { product_type: "gold", create_date: "2025-03-01T00:00:00.000Z" },
+        ],
+      },
+    });
+    expect(publicData.User).toHaveProperty("extra", {
+      future_field: "write to [removed] or [removed]",
+      prompts: [{ questionText: "Two truths", answerText: "I ski" }],
+      distance_filter: 50,
+      age_filter_min: "eighteen",
+    });
+    expect(extraFieldNames(publicData)).toContain("User.prompts");
+    // The server accepts exactly what the browser saves.
+    expect(
+      parseAnonymizedTinderData(JSON.parse(JSON.stringify(publicData))).extra,
+    ).toEqual(publicData.extra);
     expect(publicData.Usage).not.toHaveProperty("advertising_id");
     expect(publicData.Usage).not.toHaveProperty("idfa");
     expect(publicData.Usage).not.toHaveProperty("future_private_metric");
@@ -116,7 +153,6 @@ describe("extractTinderData", () => {
     expect(publicData.User).not.toHaveProperty("pos");
     expect(publicData.User).not.toHaveProperty("travel_pos");
     expect(publicData.User).not.toHaveProperty("authIds");
-    expect(publicData.User).not.toHaveProperty("future_private_field");
     expect(publicData.User.city).toEqual({ name: "Oslo", region: "Oslo" });
     expect(publicData.User.jobs?.[0]?.company).toEqual({
       displayed: true,
@@ -130,6 +166,7 @@ describe("extractTinderData", () => {
           sender: "user",
           message: "hello",
           sent_date: "2026-01-12T12:00:00.000Z",
+          extra: { edited: true },
         },
         {
           to: 1,
@@ -144,6 +181,10 @@ describe("extractTinderData", () => {
         type: "photo",
         url: "https://example.com/photo.jpg",
         prompt_text: "My public prompt",
+        extra: {
+          created_at: "2026-01-01T00:00:00.000Z",
+          updated_at: "2026-01-02T00:00:00.000Z",
+        },
       },
     ]);
 
