@@ -72,7 +72,7 @@ export function PhotoStrip({
               <img
                 src={copy?.previewUrl ?? photo.url}
                 alt={
-                  photo.alt ??
+                  photo.alt ||
                   (blurred ? `Photo ${i + 1}, face blurred` : `Photo ${i + 1}`)
                 }
                 className={cn(

@@ -201,7 +201,7 @@ export function HingeUploadPage({ isDebug }: { isDebug: boolean }) {
         return file ? [{ key: photo.url, file }] : [];
       })
     : [];
-  const blur = useBlurredPhotos(consent.blurred ? photoSources : []);
+  const blur = useBlurredPhotos(photoSources, consent.blurred);
   const photos =
     finalPayload && includesPhotos(consent)
       ? photoList(finalPayload).filter(
