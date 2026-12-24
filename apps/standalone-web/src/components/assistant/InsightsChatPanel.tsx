@@ -19,12 +19,15 @@ import { ChatSession } from "@/app/app/chat/ChatSession";
 import {
   Composer,
   FooterNote,
+  GuestNotice,
   UpgradeNotice,
 } from "@/app/app/chat/ChatComposer";
 import type { Thread } from "@/app/app/chat/types";
+import { ConversionModal } from "@/app/app/dashboard/ConversionModal";
 import { SwipeStatsMark } from "@/components/ui/SwipeStatsMark";
 import { domain, domainClient } from "@/domain/react";
 import { assistantPageKey, type AssistantPageContext } from "@/lib/assistant";
+import { authClient } from "@/server/better-auth/client";
 import type { ChatSeed } from "./InsightsChatShell";
 
 const iconButton =
@@ -90,13 +93,34 @@ function pageLabel(page: AssistantPageContext | null) {
 export function InsightsChatPanel({
   page,
   seed,
+  onClose,
 }: {
   page: AssistantPageContext | null;
   seed?: ChatSeed;
+  onClose: () => void;
 }) {
   const queryClient = useQueryClient();
-  const access = useQuery(domain.assistant.access.queryOptions({ input: {} }));
+  const session = authClient.useSession();
+  const isGuest = session.data?.user.isAnonymous ?? false;
+  // Guests are always refused, so they get the account offer instead.
+  const access = useQuery({
+    ...domain.assistant.access.queryOptions({ input: {} }),
+    enabled: !session.isPending && !isGuest,
+  });
+  const [accountTab, setAccountTab] = useState<"create" | "signin" | null>(
+    null,
+  );
   const allowed = access.data?.allowed ?? false;
+  const uploads = useQuery({
+    ...domain.user.getUploadedProfiles.queryOptions({ input: undefined }),
+    enabled: isGuest,
+  });
+  // Without data the one free reply would only say there is nothing to see.
+  const guestHasData =
+    Boolean(page) ||
+    Boolean(uploads.data?.tinder.length || uploads.data?.hinge.length);
+  const canAsk = isGuest ? guestHasData : allowed;
+  const converted = useRef(false);
   const [draft, setDraft] = useState<{ id: string; text: string }>();
   const [thread, setThread] = useState<Thread | null>(null);
   const [firstPrompt, setFirstPrompt] = useState<string | null>(null);
@@ -212,6 +236,10 @@ export function InsightsChatPanel({
     // start reads the latest state; it only needs to run once per question.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pendingSend, allowed]);
+  useEffect(() => {
+    // A guest's question waits for the account, then is asked as usual.
+    if (pendingSend && isGuest && guestHasData) setAccountTab("create");
+  }, [pendingSend, isGuest, guestHasData]);
   const fullChat = new URLSearchParams(
     page?.kind === "profile"
       ? { provider: page.provider, profileId: page.profileId }
@@ -242,14 +270,16 @@ export function InsightsChatPanel({
           >
             <Plus className="size-4" />
           </button>
-          <Link
-            className={iconButton}
-            href={`/app/chat?${fullChat}`}
-            aria-label="Expand to full chat"
-            title="Expand to full chat"
-          >
-            <ArrowUpRight className="size-4" />
-          </Link>
+          {!isGuest && (
+            <Link
+              className={iconButton}
+              href={`/app/chat?${fullChat}`}
+              aria-label="Expand to full chat"
+              title="Expand to full chat"
+            >
+              <ArrowUpRight className="size-4" />
+            </Link>
+          )}
           <Dialog.Close className={iconButton} aria-label="Close chat">
             <X className="size-4" />
           </Dialog.Close>
@@ -321,8 +351,11 @@ export function InsightsChatPanel({
                 {starters(page).map(({ label, prompt }) => (
                   <button
                     key={label}
-                    disabled={!allowed || access.isPending}
-                    onClick={() => void start(prompt)}
+                    disabled={!canAsk}
+                    onClick={() => {
+                      if (isGuest) setPendingSend(prompt);
+                      else void start(prompt);
+                    }}
                     className="hover:bg-muted/40 flex w-full items-center justify-between gap-3 rounded-xl border px-4 py-3 text-left text-xs leading-5 transition-colors hover:border-rose-200 disabled:opacity-50"
                   >
                     {label}
@@ -330,17 +363,27 @@ export function InsightsChatPanel({
                   </button>
                 ))}
               </div>
-              <Link
-                href="/app/chat"
-                className="text-muted-foreground mt-6 inline-flex items-center gap-2 text-[11px] hover:text-rose-600"
-              >
-                <MessageCircle className="size-3.5" />
-                View all conversations
-                <ArrowUpRight className="size-3" />
-              </Link>
+              {!isGuest && (
+                <Link
+                  href="/app/chat"
+                  className="text-muted-foreground mt-6 inline-flex items-center gap-2 text-[11px] hover:text-rose-600"
+                >
+                  <MessageCircle className="size-3.5" />
+                  View all conversations
+                  <ArrowUpRight className="size-3" />
+                </Link>
+              )}
             </div>
             <div className="shrink-0 px-4 pt-2 pb-[max(16px,env(safe-area-inset-bottom))]">
-              {access.isError ? (
+              {isGuest ? (
+                uploads.isPending && !page ? null : (
+                  <GuestNotice
+                    hasData={guestHasData}
+                    onChoose={setAccountTab}
+                    onUpload={onClose}
+                  />
+                )
+              ) : access.isError ? (
                 <button
                   className="text-sm text-rose-600"
                   onClick={() => void access.refetch()}
@@ -368,6 +411,28 @@ export function InsightsChatPanel({
           </>
         )}
       </div>
+      {accountTab && (
+        <ConversionModal
+          key={accountTab}
+          open
+          initialTab={accountTab}
+          title={
+            accountTab === "create"
+              ? "Ask your first question"
+              : "Sign in to ask"
+          }
+          // Stay on this page: the chat opens up once the session changes.
+          onConverted={() => {
+            converted.current = true;
+            refresh();
+          }}
+          onOpenChange={(open) => {
+            if (open) return;
+            setAccountTab(null);
+            if (!converted.current) setPendingSend(undefined);
+          }}
+        />
+      )}
     </>
   );
 }

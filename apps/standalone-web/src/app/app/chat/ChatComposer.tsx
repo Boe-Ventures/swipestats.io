@@ -1,8 +1,55 @@
 "use client";
 import { ArrowRight, ArrowUp, Sparkles, Square } from "lucide-react";
 import Link from "next/link";
+import { Button, ButtonLink } from "@/components/ui/button";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { cn } from "@/components/ui/lib/utils";
+
+/** Guests need data to ask about, then a real account, before they can chat. */
+export function GuestNotice({
+  hasData,
+  onChoose,
+  onUpload,
+}: {
+  hasData: boolean;
+  onChoose: (tab: "create" | "signin") => void;
+  onUpload: () => void;
+}) {
+  if (!hasData)
+    return (
+      <div className="bg-muted/30 rounded-2xl border p-4 text-sm">
+        <p className="font-medium">Add your data first.</p>
+        <p className="text-muted-foreground mt-1 text-xs leading-5">
+          Upload Tinder or Hinge, then ask your first question for free.
+        </p>
+        <div className="mt-3 flex flex-wrap gap-2">
+          <ButtonLink size="sm" href="/upload" onClick={onUpload}>
+            Pick your app
+          </ButtonLink>
+          <Button size="sm" variant="ghost" onClick={() => onChoose("signin")}>
+            Sign in
+          </Button>
+        </div>
+      </div>
+    );
+  return (
+    <div className="bg-muted/30 rounded-2xl border p-4 text-sm">
+      <p className="font-medium">Your first question is free.</p>
+      <p className="text-muted-foreground mt-1 text-xs leading-5">
+        Create a free account to ask it. Your results move with you.
+      </p>
+      <div className="mt-3 flex flex-wrap gap-2">
+        <Button size="sm" onClick={() => onChoose("create")}>
+          Create free account
+        </Button>
+        <Button size="sm" variant="ghost" onClick={() => onChoose("signin")}>
+          Sign in
+        </Button>
+      </div>
+    </div>
+  );
+}
+
 export function UpgradeNotice() {
   return (
     <div className="bg-muted/30 rounded-2xl border p-4 text-sm">

@@ -169,7 +169,12 @@ export function InsightsChatShell({
                 (!open || upgradeOpen) && "hidden",
               )}
             >
-              <InsightsChatPanel key={key} page={page} seed={seed} />
+              <InsightsChatPanel
+                key={key}
+                page={page}
+                seed={seed}
+                onClose={() => changeOpen(false)}
+              />
             </Dialog.Popup>
           </Dialog.Portal>
         )}

@@ -46,6 +46,7 @@ interface ConversionModalProps {
   initialEmail?: string; // Pre-fill email if provided (e.g., from newsletter signup)
   /** Which side opens first: a new account, or signing in to an existing one. */
   initialTab?: "create" | "signin";
+  title?: string;
 }
 
 /** What transferAnonymousUserData moves into the new or existing account. */
@@ -78,6 +79,7 @@ export function ConversionModal({
   initialEmail,
   onConverted,
   initialTab = "create",
+  title = "Save your results",
 }: ConversionModalProps) {
   const router = useRouter();
   const { data: _session } = authClient.useSession();
@@ -210,13 +212,14 @@ export function ConversionModal({
     >
       <DialogContent
         size="xl"
+        dimParent
         className="gap-0 overflow-x-hidden p-0 sm:max-w-[880px] md:flex-row"
       >
         <div className="flex min-w-0 flex-col gap-5 pt-6 pb-7 md:flex-[1_1_400px] md:px-8 md:pt-7">
           <div className="flex flex-col gap-2.5 pr-10">
             <p className="ss-label">Guest account</p>
             <DialogTitle className="ss-heading justify-start text-left text-[28px] leading-[34px]">
-              Save your results
+              {title}
             </DialogTitle>
           </div>
 

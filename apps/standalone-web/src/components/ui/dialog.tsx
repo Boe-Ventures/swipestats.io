@@ -102,6 +102,7 @@ function DialogContentPrimitive({
   children,
   showCloseButton = true,
   size = "default",
+  dimParent = false,
   ...props
 }: Omit<
   DialogPrimitive.Popup.Props,
@@ -111,11 +112,13 @@ function DialogContentPrimitive({
   className?: string;
   style?: React.CSSProperties;
   showCloseButton?: boolean;
+  /** Base UI hides a nested dialog's backdrop; this keeps it. */
+  dimParent?: boolean;
   size?: "default" | "sm" | "lg" | "xl" | "sheet" | "2xl" | "full";
 }) {
   return (
     <DialogPortalPrimitive data-slot="dialog-portal">
-      <DialogOverlayPrimitive />
+      <DialogOverlayPrimitive forceRender={dimParent} />
       <DialogPrimitive.Popup
         data-slot="dialog-content"
         className={cn(
