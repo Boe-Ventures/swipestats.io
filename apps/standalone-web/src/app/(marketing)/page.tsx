@@ -7,6 +7,7 @@ import { marketingButton } from "./_components/marketing-ui";
 import { AboutBand } from "./_components/AboutBand";
 import { FaqList } from "./_components/FaqList";
 import { HeroDashboard } from "./_components/HeroDashboard";
+import { ProofBand, type Proof } from "./_components/ProofBand";
 import { UploadCtaBand } from "./_components/UploadCtaBand";
 import { ProfileCompareBand } from "./_components/ProfileCompareBand";
 import { PlusPricingCard } from "./_components/PlusPricingCard";
@@ -115,7 +116,7 @@ function Hero() {
 
 /* ----------------------------------------------------------------- cited */
 
-const cited = [
+const cited: Proof[] = [
   { label: "University of Chicago", href: "/research" },
   {
     label: "APA · peer-reviewed",
@@ -130,42 +131,6 @@ const cited = [
     href: "https://github.com/Boe-Ventures/swipestats.io",
   },
 ];
-
-function Cited() {
-  return (
-    <section className="border-border border-y">
-      <div className="ss-wrap flex flex-col gap-4 py-7 xl:flex-row xl:items-center xl:gap-12">
-        <p className="ss-label flex-none">Cited and covered</p>
-        <ul className="grid flex-1 gap-x-8 gap-y-3 sm:grid-cols-2 lg:grid-cols-4 xl:flex xl:justify-between">
-          {cited.map(({ label, href }) => {
-            const external = href.startsWith("http");
-            return (
-              <li key={label}>
-                <a
-                  href={href}
-                  {...(external
-                    ? { target: "_blank", rel: "noopener noreferrer" }
-                    : {})}
-                  className="hover:text-primary text-[17px] font-bold tracking-[-0.02em] underline-offset-4 transition-colors hover:underline"
-                >
-                  {label}
-                  {external && (
-                    <span
-                      aria-hidden
-                      className="text-muted-foreground ml-1 text-[13px]"
-                    >
-                      ↗
-                    </span>
-                  )}
-                </a>
-              </li>
-            );
-          })}
-        </ul>
-      </div>
-    </section>
-  );
-}
 
 /* ----------------------------------------------------------------- how it works */
 
@@ -431,7 +396,7 @@ export default function HomePage() {
       />
       {/* <ResearchBanner /> */}
       <Hero />
-      <Cited />
+      <ProofBand label="Cited and covered" items={cited} className="border-b" />
       <HowItWorks />
       <ProfileCompareBand />
       <InTheNews />

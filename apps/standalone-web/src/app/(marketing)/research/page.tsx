@@ -3,6 +3,7 @@ import Link from "next/link";
 import { ArrowRight, Download } from "lucide-react";
 import { marketingButton } from "../_components/marketing-ui";
 import { FaqList } from "../_components/FaqList";
+import { ProofBand, type Proof } from "../_components/ProofBand";
 import { InsightsShowcase } from "../InsightsShowcase";
 import { PublishedWorkGrid } from "./PublishedWork";
 
@@ -171,6 +172,24 @@ function Stats() {
     </section>
   );
 }
+
+/* ---------------------------------------------------------------- proof */
+
+const SCAMBRIDGE = "https://arxiv.org/html/2612.26774";
+
+const cited: Proof[] = [
+  { label: "University of Chicago" },
+  { label: "Penn State", href: SCAMBRIDGE },
+  { label: "University of Pennsylvania", href: SCAMBRIDGE },
+  {
+    label: "The Bold Italic",
+    href: "https://thebolditalic.com/the-two-worlds-of-tinder-f1c34e800db4",
+  },
+  {
+    label: "1.2M+ YouTube views",
+    href: "https://www.youtube.com/watch?v=02Ss76rFInw",
+  },
+];
 
 /* ---------------------------------------------------------------- why */
 
@@ -454,6 +473,7 @@ export default function ResearchPage() {
     <>
       <Hero />
       <Stats />
+      <ProofBand label="Cited and covered" items={cited} />
       <Why />
       <Schema />
       <Demo />
