@@ -985,9 +985,6 @@ export function LoveStoriesWorkspace({
             People, moments, and what they meant. Your private workspace, with
             no dating-data upload needed.
           </p>
-          <p className="mt-2 text-xs text-stone-500">
-            Experimental save-testing workspace
-          </p>
         </header>
         {session.isPending ? (
           <p>Loading your account…</p>

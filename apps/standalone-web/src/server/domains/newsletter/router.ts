@@ -98,11 +98,8 @@ export const newsletterRouter = {
           });
 
           if (!topicResult.success) {
-            console.warn(
-              `Failed to subscribe to topic ${topic}:`,
-              topicResult.error,
-            );
-            // Don't fail the whole operation if topic subscription fails
+            // Without the topic they would never get the email they asked for.
+            throw new Error(topicResult.error || "Failed to join the list");
           }
         }
 

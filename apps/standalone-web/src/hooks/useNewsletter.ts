@@ -161,13 +161,16 @@ export function useNewsletter(
       const email = emailParam || (isRealUser ? session?.user?.email : "");
       if (!email) throw new Error("Enter your email to subscribe.");
       setLocalData({ email });
-      await subscribeMutation.mutateAsync({
+      const result = await subscribeMutation.mutateAsync({
         email,
         topic,
         source,
         path:
           typeof window !== "undefined" ? window.location.pathname : undefined,
       });
+      // The server reports a failed signup in its answer, not as an error.
+      if (!result.success)
+        throw new Error("We couldn't save your email. Please try again.");
     },
     [isRealUser, session?.user?.email, subscribeMutation, setLocalData],
   );

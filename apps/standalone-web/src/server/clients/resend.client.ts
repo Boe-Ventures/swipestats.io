@@ -263,6 +263,11 @@ async function updateContactTopics(params: {
       topics: params.topics,
     });
 
+    if (response.error) {
+      console.error("❌ Failed to update topics:", response.error);
+      return { success: false as const, error: response.error.message };
+    }
+
     console.log(`✅ Updated topics for ${params.email}`);
     return { success: true as const, data: response };
   } catch (error) {

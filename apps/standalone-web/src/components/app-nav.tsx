@@ -146,7 +146,7 @@ export function appNavGroups({
           label: "Love Stories",
           icon: Heart,
           href: "/app/love-stories",
-          tail: "Beta",
+          tail: "Soon",
         },
       ],
     },
