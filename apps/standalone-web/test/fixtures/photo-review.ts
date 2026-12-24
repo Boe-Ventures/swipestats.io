@@ -11,6 +11,7 @@ import sharp from "sharp";
 import * as schema from "@/server/db/schema";
 
 process.env.ANTHROPIC_API_KEY = "test";
+process.env.TYPESAFE_API_KEY = "test";
 const pg = await PGlite.create();
 const db = drizzle(pg, { schema, casing: "snake_case" });
 await mock.module("@/server/db", () => ({
@@ -37,12 +38,14 @@ await mock.module("@/server/services/image-anonymization.service", () => ({
 }));
 let unsafe = false;
 let modelDown = false;
+let claudeCalls = 0;
 let duringReview: () => Promise<unknown> = () => Promise.resolve();
 await mock.module("@/lib/ai/generate-structured", () => ({
   generateStructured: async (input: {
     messages: { content: { type: string; text?: string }[] }[];
   }) => {
     if (modelDown) throw new Error("model down");
+    claudeCalls += 1;
     await duringReview();
     const numbers = input.messages[0]!.content.flatMap((part) => {
       const number = /^Image (\d+):$/.exec(part.text ?? "")?.[1];
@@ -67,8 +70,19 @@ const jpeg = await sharp({
   .toBuffer();
 const fetched: string[] = [];
 let status = 200;
+let jevScore = 0;
+let jevDown = false;
+let jevCalls = 0;
 globalThis.fetch = Object.assign(
   (url: string | URL | Request) => {
+    if (url === "https://api.typesafe.ai/v1/systemone") {
+      jevCalls += 1;
+      return Promise.resolve(
+        jevDown
+          ? new Response(null, { status: 503 })
+          : Response.json({ answers: { identifiable: { noul: jevScore } } }),
+      );
+    }
     fetched.push(url instanceof Request ? url.url : url.toString());
     return Promise.resolve(new Response(new Uint8Array(jpeg), { status }));
   },
@@ -241,6 +255,44 @@ assert.equal(
   (await photo("gone")).swipeRankImageReviewStatus,
   "SOURCE_UNAVAILABLE",
 );
+
+// Photos the uploader saw blurred: Claude is called only when Jev flags one.
+status = 200;
+const seen = {
+  swipeRankAnonymizedUrl: "https://x.blob.vercel-storage.com/seen.jpg",
+  swipeRankAnonymizationModel: "browser-mediapipe",
+};
+const reviewSeen = async (id: string) => {
+  await add(id, { tinderProfileId: "S" }, seen);
+  await queue("tinder", "S");
+  await settleDown();
+  const before = { claudeCalls, jevCalls };
+  await run();
+  return {
+    status: (await photo(id)).swipeRankImageReviewStatus,
+    claude: claudeCalls - before.claudeCalls,
+    jev: jevCalls - before.jevCalls,
+  };
+};
+assert.deepEqual(await reviewSeen("clear"), {
+  status: "APPROVED",
+  claude: 0,
+  jev: 1,
+});
+jevScore = 0.6;
+unsafe = true;
+assert.deepEqual(await reviewSeen("flagged"), {
+  status: "NEEDS_REVIEW",
+  claude: 1,
+  jev: 1,
+});
+// A failed screen is retried, not skipped.
+jevDown = true;
+assert.deepEqual(await reviewSeen("unscreened"), {
+  status: null,
+  claude: 0,
+  jev: 1,
+});
 
 await pg.close();
 console.log("photo review ok");

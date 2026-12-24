@@ -41,9 +41,9 @@ export default function PrivacyPage() {
           <li>
             <strong>We do store your photos</strong>, without your name or
             contact info. We blur faces and show other people only blurred
-            copies that passed a privacy check, unless you share an original
-            yourself. Our AI provider processes photos when you use an AI photo
-            feature and when we check them
+            copies, unless you share an original yourself. Our AI providers
+            process photos when you use an AI photo feature, and may check
+            blurred copies for details that should not be visible
           </li>
           <li>
             We never sell your personal data. We license anonymized datasets,
@@ -517,9 +517,12 @@ export default function PrivacyPage() {
             </tr>
             <tr>
               <td>OpenAI, Typesafe AI</td>
-              <td>Message text without account details</td>
-              <td>Finding and redacting personal details in messages</td>
-              <td>Used only to anonymize research data</td>
+              <td>
+                Message text without account details. Typesafe AI also gets
+                blurred photos
+              </td>
+              <td>Finding personal details in messages and blurred photos</td>
+              <td>Used only for anonymization</td>
             </tr>
             <tr>
               <td>LemonSqueezy (Stripe)</td>

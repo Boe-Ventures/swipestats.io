@@ -2,11 +2,10 @@
  * Stores a profile photo that the uploader's browser face-blurred
  * (`@/lib/face-blur/blur-faces-in-browser`) as that media row's blurred copy.
  *
- * The copy waits for the privacy review like a server-made one:
- * `swipeRankImageReviewStatus` stays null, so `profile.getMedia` and the
- * SwipeRank board show it only after review approves it. For Tinder the
- * review uses this copy as its source instead of the provider URL, which
- * expires. Each save queues that review (`photo-review.service`).
+ * Other people see the copy once `photo-review.service` approves it, which
+ * each save queues. The uploader saw this blur first, so that needs no model
+ * review unless the optional Jev screen flags the photo. Until then
+ * `swipeRankImageReviewStatus` stays null and only the owner sees the photo.
  */
 
 import { and, eq, inArray, or, type SQL } from "drizzle-orm";
