@@ -32,6 +32,8 @@ export const env = createEnv({
       process.env.NODE_ENV === "production"
         ? z.string()
         : z.string().optional(),
+    // Optional: Jev screens uploaded photos after the upload when this is set.
+    TYPESAFE_API_KEY: z.string().optional(),
     VERCEL_DEPLOY_HOOK_URL: z.string().url().optional(),
     // Slack webhooks
     SLACK_WEBHOOK_BOT_MESSAGES: z.string().url(),
@@ -86,6 +88,7 @@ export const env = createEnv({
     ADMIN_TOKEN: process.env.ADMIN_TOKEN,
     BLOB_READ_WRITE_TOKEN: process.env.BLOB_READ_WRITE_TOKEN,
     ANTHROPIC_API_KEY: process.env.ANTHROPIC_API_KEY,
+    TYPESAFE_API_KEY: process.env.TYPESAFE_API_KEY,
     // Slack webhooks
     VERCEL_DEPLOY_HOOK_URL: process.env.VERCEL_DEPLOY_HOOK_URL,
     SLACK_WEBHOOK_BOT_MESSAGES: process.env.SLACK_WEBHOOK_BOT_MESSAGES,

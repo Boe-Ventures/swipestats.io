@@ -510,6 +510,8 @@ async function saveReviewedImages(
   directory: string,
   images: PreparedSwipeRankImage[],
   audit: ImagePrivacyAudit,
+  /** What vouched for these copies. */
+  reviewedBy: string,
 ) {
   const uploadedUrls = new Map<number, string>();
   const unusedUrls: string[] = [];
@@ -585,7 +587,7 @@ async function saveReviewedImages(
           .set({
             swipeRankAnonymizedUrl: anonymizedUrl ?? null,
             swipeRankAnonymizedAt: completedAt,
-            swipeRankAnonymizationModel: AUDIT_MODEL,
+            swipeRankAnonymizationModel: reviewedBy,
             swipeRankAnonymizedFaceCount: image.faceCount,
             swipeRankImageReviewStatus: approved ? "APPROVED" : "NEEDS_REVIEW",
             swipeRankImageReviewNote: note,
@@ -662,8 +664,31 @@ export async function reviewAndSaveImages(
   }
   return {
     audit,
-    savedImageCount: await saveReviewedImages(directory, images, audit),
+    savedImageCount: await saveReviewedImages(
+      directory,
+      images,
+      audit,
+      AUDIT_MODEL,
+    ),
   };
+}
+
+/** Stores photos whose blur the uploader saw, without a model review. */
+export async function approveImages(
+  images: PreparedSwipeRankImage[],
+  directory: string,
+) {
+  const audit: ImagePrivacyAudit = {
+    verdict: "PASS",
+    summary: "The uploader saw the blurred copy.",
+    images: images.map((_, index) => ({
+      imageNumber: index + 1,
+      safe: true,
+      issues: [],
+      note: "",
+    })),
+  };
+  return saveReviewedImages(directory, images, audit, "uploader");
 }
 
 /** Fail-fast operator batch; privacy holds are completed review outcomes. */
