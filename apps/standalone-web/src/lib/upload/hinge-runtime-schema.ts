@@ -187,6 +187,7 @@ function createAnonymizedHingeBlobSchema(mode: ObjectMode) {
   const chat = object({
     body: z.string(),
     timestamp: validTimestamp,
+    sender: z.enum(["user", "match"]).optional(),
   });
   const likeReaction = object({
     timestamp: validTimestamp,
@@ -211,6 +212,10 @@ function createAnonymizedHingeBlobSchema(mode: ObjectMode) {
     timestamp: validTimestamp,
   });
   const conversation = object({
+    conversation_id: z
+      .string()
+      .regex(/^[a-f0-9]{64}$/)
+      .optional(),
     chats: z.array(chat).optional(),
     like: z.array(like).optional(),
     // REVIEW(provider assumption): Hinge currently exports at most one mutual
@@ -287,6 +292,9 @@ function createAnonymizedHingeBlobSchema(mode: ObjectMode) {
     }),
     Matches: z.array(conversation),
     CsvActivity: hingeCsvActivitySchema.optional(),
+    // Kept in the saved file only, so the chats can be imported later. They
+    // stay out of `Matches` because CSV threads have no match event.
+    CsvConversations: z.array(conversation).optional(),
     Prompts: prompts.optional(),
     Media: z.array(media).optional(),
   });
