@@ -12,10 +12,10 @@ import {
 } from "@/components/ui/sidebar";
 import { cn } from "@/components/ui/lib/utils";
 import { Skeleton } from "@/components/ui/skeleton";
-import { useDemoProfile } from "../InsightsShowcase";
 import { withInternalUtm } from "@/lib/cta-links";
 import { FunnelAiDemo } from "./FunnelAiDemo";
 import { marketingButton } from "./marketing-ui";
+import { useDemoProfile } from "./useDemoProfile";
 import { TinderProfileProvider } from "@/app/app/insights/tinder/[tinderId]/TinderProfileProvider";
 import { MasterActivityChart } from "@/app/app/insights/tinder/[tinderId]/_components/charts/MasterActivityChart";
 import { InsightsSummary } from "@/app/app/insights/tinder/[tinderId]/_components/InsightsSummary";
@@ -127,10 +127,15 @@ function DemoSidebar({
 }
 
 /**
- * The home hero's live demo: the real Tinder insights components in a browser
- * window, filled from the demo profile, its photos in the profile card.
+ * The live demo: the real Tinder insights components in a browser window,
+ * filled from the demo profile. `datasetOnly` leaves out what the research
+ * datasets don't contain: the photos and the AI funnel stages.
  */
-export function HeroDashboard() {
+export function HeroDashboard({
+  datasetOnly = false,
+}: {
+  datasetOnly?: boolean;
+}) {
   const { demoData, containerRef } = useDemoProfile();
   const [revealed, setRevealed] = useState(false);
   const matches = demoData?.profile.profileMeta[0]?.matchesTotal;
@@ -172,13 +177,15 @@ export function HeroDashboard() {
                 <MasterActivityChart />
                 <div className="grid gap-4 @[680px]/demo:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
                   <TinderInsightsFunnel>
-                    <FunnelAiDemo onReady={() => setRevealed(true)} />
+                    {!datasetOnly && (
+                      <FunnelAiDemo onReady={() => setRevealed(true)} />
+                    )}
                   </TinderInsightsFunnel>
                   <div className="flex min-w-0 flex-col gap-4">
                     <ProfileOverview
                       className="w-full self-auto"
                       showStats={false}
-                      photos={<DemoPhotos />}
+                      photos={datasetOnly ? undefined : <DemoPhotos />}
                     />
                     <MessagesMetaCard />
                     {revealed && <FunnelCta />}

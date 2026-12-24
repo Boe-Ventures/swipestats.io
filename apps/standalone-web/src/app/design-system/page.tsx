@@ -1203,7 +1203,7 @@ export default function DesignSystemPage() {
                 label="<Funnel> + <PercentileBars>"
                 surface="app"
                 status="golden"
-                note="src/components/golden/data-viz.tsx - the dating funnel + how-you-compare bars. (Full charts stay in InsightsShowcase / Recharts.)"
+                note="src/components/golden/data-viz.tsx - the dating funnel + how-you-compare bars. (Full charts stay in HeroDashboard / Recharts.)"
               >
                 <div className="grid w-full grid-cols-1 gap-6 md:grid-cols-2">
                   <Funnel
@@ -1291,7 +1291,7 @@ export default function DesignSystemPage() {
                 label="Chart palette (GOLDEN_CHART_COLORS)"
                 surface="app"
                 status="golden"
-                note="src/components/golden/charts.tsx - charts are the real data-driven Recharts (InsightsShowcase, live on /golden), themed with this palette. No hand-rolled fakes."
+                note="src/components/golden/charts.tsx - charts are the real data-driven Recharts (HeroDashboard, live on /golden), themed with this palette. No hand-rolled fakes."
               >
                 <div className="flex w-full flex-wrap gap-3">
                   {Object.entries(GOLDEN_CHART_COLORS).map(([name, value]) => (

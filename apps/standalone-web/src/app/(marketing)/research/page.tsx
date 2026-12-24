@@ -3,8 +3,8 @@ import Link from "next/link";
 import { ArrowRight, Download } from "lucide-react";
 import { marketingButton } from "../_components/marketing-ui";
 import { FaqList } from "../_components/FaqList";
+import { HeroDashboard } from "../_components/HeroDashboard";
 import { ProofBand, type Proof } from "../_components/ProofBand";
-import { InsightsShowcase } from "../InsightsShowcase";
 import { PublishedWorkGrid } from "./PublishedWork";
 
 import { ResearchFinalCta } from "./ResearchFinalCta";
@@ -324,7 +324,7 @@ function Demo() {
         </div>
         {/* the real, data-driven insights (same charts that ship) */}
         <div className="min-w-0">
-          <InsightsShowcase />
+          <HeroDashboard datasetOnly />
         </div>
         <Link
           href={SAMPLE_DOWNLOAD}
