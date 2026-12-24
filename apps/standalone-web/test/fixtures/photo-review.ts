@@ -162,6 +162,22 @@ assert.match(
   /\/photos\/reviewed\/h0\.jpg/,
 );
 
+// Duplicate rows share a browser copy, which must outlive the first review step.
+const shared = "https://x.blob.vercel-storage.com/shared.jpg";
+for (const id of ["dup0", "dup1", "dup2", "dup3"])
+  await add(id, { tinderProfileId: "T" }, { swipeRankAnonymizedUrl: shared });
+const deletedAt: number[] = [];
+duringReview = () => {
+  deletedAt.push(deleted.filter((url) => url === shared).length);
+  return Promise.resolve();
+};
+await queue("tinder", "T");
+await settleDown();
+await run();
+duringReview = () => Promise.resolve();
+assert.deepEqual(deletedAt, [0, 0]);
+assert.equal(deleted.filter((url) => url === shared).length, 1);
+
 // A photo that fails the check has no public copy.
 unsafe = true;
 await add("bad", { tinderProfileId: "T" });

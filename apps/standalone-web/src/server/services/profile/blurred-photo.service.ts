@@ -9,7 +9,7 @@
  * expires. Each save queues that review (`photo-review.service`).
  */
 
-import { and, eq, inArray, type SQL } from "drizzle-orm";
+import { and, eq, inArray, or, type SQL } from "drizzle-orm";
 import sharp from "sharp";
 
 import { db, withTransaction, type TransactionClient } from "@/server/db";
@@ -191,8 +191,25 @@ export async function deleteMediaRowsInTx(
   return removed.length;
 }
 
+/** Duplicate rows of a photo share one file, so it stays until the last goes. */
 export async function deleteBlurredCopies(urls: readonly string[]) {
-  for (const url of new Set(urls)) {
+  const unique = [...new Set(urls)];
+  if (unique.length === 0) return;
+  const rows = await db
+    .select({
+      url: mediaTable.url,
+      blurredUrl: mediaTable.swipeRankAnonymizedUrl,
+    })
+    .from(mediaTable)
+    .where(
+      or(
+        inArray(mediaTable.url, unique),
+        inArray(mediaTable.swipeRankAnonymizedUrl, unique),
+      ),
+    );
+  const used = new Set(rows.flatMap((row) => [row.url, row.blurredUrl]));
+  for (const url of unique) {
+    if (used.has(url)) continue;
     await deleteBlob(url).catch(() => undefined);
   }
 }

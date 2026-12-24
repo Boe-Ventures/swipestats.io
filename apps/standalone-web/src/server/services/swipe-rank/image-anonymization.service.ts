@@ -10,6 +10,7 @@ import {
   isTrustedVercelBlobUrl,
   uploadBlob,
 } from "@/server/services/blob.service";
+import { deleteBlurredCopies } from "@/server/services/profile/blurred-photo.service";
 import { anonymizeImageBuffer } from "@/server/services/image-anonymization.service";
 
 import { SWIPE_RANK_METRIC_VERSION } from "./constants";
@@ -599,8 +600,8 @@ async function saveReviewedImages(
     );
     throw error;
   }
-  // No row points at these any more, so nothing else would delete them.
-  await Promise.allSettled(unusedUrls.map((url) => deleteBlob(url)));
+  // Nothing else would delete these. A failure only leaves a file behind.
+  await deleteBlurredCopies(unusedUrls).catch(() => undefined);
   return savedCount;
 }
 
