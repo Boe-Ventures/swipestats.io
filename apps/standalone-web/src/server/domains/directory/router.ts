@@ -9,11 +9,11 @@ import {
 } from "@/server/db/schema";
 import { GENDERS } from "@/server/db/constants";
 import { getGenderDisplayName } from "@/lib/utils/gender";
-import { publicProcedure } from "../procedure";
+import { adminProcedure, publicProcedure } from "../procedure";
 
 export const directoryRouter = {
-  // List profiles with pagination and filters
-  list: publicProcedure
+  // Admins only: anyone holding a profile ID can open its shared insights.
+  list: adminProcedure
     .input(
       z.object({
         page: z.number().int().positive().default(1),
