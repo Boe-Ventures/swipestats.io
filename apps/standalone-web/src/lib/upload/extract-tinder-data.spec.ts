@@ -69,10 +69,16 @@ describe("extractTinderData", () => {
           messages: [
             {
               to: 1,
-              from: "Private Person",
+              from: "You",
               message: "hello",
               sent_date: "2026-01-12T12:00:00.000Z",
               recipient_phone: "private",
+            },
+            {
+              to: 1,
+              from: "Match 1",
+              message: "the match's own words",
+              sent_date: "2026-01-12T12:05:00.000Z",
             },
           ],
         },
@@ -121,8 +127,15 @@ describe("extractTinderData", () => {
       messages: [
         {
           to: 1,
+          sender: "user",
           message: "hello",
           sent_date: "2026-01-12T12:00:00.000Z",
+        },
+        {
+          to: 1,
+          sender: "match",
+          message: "the match's own words",
+          sent_date: "2026-01-12T12:05:00.000Z",
         },
       ],
     });
