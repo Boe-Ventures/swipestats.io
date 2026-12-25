@@ -37,6 +37,12 @@ const agentDiscoveryLinkHeader = [
 const config: NextConfig = {
   // The generated AGENTS.md block breaks our copy rule (bun copy:check).
   agentRules: false,
+  env: {
+    // The browser names the access of the store its upload token is for.
+    NEXT_PUBLIC_UPLOAD_DATA_ACCESS: process.env.BLOB_PRIVATE_READ_WRITE_TOKEN
+      ? "private"
+      : "public",
+  },
   allowedDevOrigins: [
     ...(process.env.NODE_ENV === "development" && process.env.LOCAL_DEV_ORIGIN
       ? [new URL(process.env.LOCAL_DEV_ORIGIN).hostname]

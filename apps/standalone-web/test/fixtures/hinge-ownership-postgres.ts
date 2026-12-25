@@ -31,11 +31,17 @@ await mock.module("@/server/db", () => ({
 // and stale maintenance restoring withdrawn private fields. Static checks and
 // mocked database tests cannot prove the transaction, ledger and storage boundary.
 const blobs = new Map<string, string>();
-const blobOrigin = "https://fixture.public.blob.vercel-storage.com";
+// New upload files are private: every call must carry the private token.
+const privateToken = "vercel_blob_rw_fixture_private";
+process.env.BLOB_PRIVATE_READ_WRITE_TOKEN = privateToken;
+const blobOrigin = "https://fixture.private.blob.vercel-storage.com";
 let storageWritesUntilFailure = Infinity;
 const writtenBlobUrls: string[] = [];
 const originalFetch = globalThis.fetch;
-globalThis.fetch = (async (input: string | URL | Request) => {
+globalThis.fetch = (async (
+  input: string | URL | Request,
+  init?: RequestInit,
+) => {
   const url =
     typeof input === "string"
       ? input
@@ -43,6 +49,10 @@ globalThis.fetch = (async (input: string | URL | Request) => {
         ? input.href
         : input.url;
   assert.ok(blobs.has(url), `Unexpected network request: ${url}`);
+  assert.equal(
+    new Headers(init?.headers).get("authorization"),
+    `Bearer ${privateToken}`,
+  );
   return new Response(blobs.get(url), {
     headers: { "content-type": "application/json" },
   });
@@ -59,19 +69,29 @@ function metadata(url: string) {
 }
 await mock.module("@vercel/blob", () => ({
   get: async () => null,
-  list: async ({ prefix = "" }: { prefix?: string } = {}) => ({
-    blobs: [...blobs.keys()]
-      .map(metadata)
-      .filter((blob) => blob.pathname.startsWith(prefix)),
-    hasMore: false,
-  }),
-  del: async (urls: string | string[]) => {
+  list: async ({ prefix = "", token }: { prefix?: string; token?: string }) => {
+    assert.equal(token, privateToken);
+    return {
+      blobs: [...blobs.keys()]
+        .map(metadata)
+        .filter((blob) => blob.pathname.startsWith(prefix)),
+      hasMore: false,
+    };
+  },
+  del: async (urls: string | string[], options?: { token?: string }) => {
+    assert.equal(options?.token, privateToken);
     for (const url of Array.isArray(urls) ? urls : [urls]) blobs.delete(url);
   },
   copy: async () => {
     throw new Error("Unexpected blob copy");
   },
-  put: async (pathname: string, body: string) => {
+  put: async (
+    pathname: string,
+    body: string,
+    options: { access: string; token?: string },
+  ) => {
+    assert.equal(options.access, "private");
+    assert.equal(options.token, privateToken);
     if (storageWritesUntilFailure-- === 0)
       throw new Error("Injected storage write failure");
     const url = `${blobOrigin}/${pathname}`;
@@ -79,7 +99,10 @@ await mock.module("@vercel/blob", () => ({
     writtenBlobUrls.push(url);
     return metadata(url);
   },
-  head: async (url: string) => metadata(url),
+  head: async (url: string, options?: { token?: string }) => {
+    assert.equal(options?.token, privateToken);
+    return metadata(url);
+  },
 }));
 const { createHingeProfile, updateHingeProfile } =
   await import("@/server/services/hinge/hinge.service");

@@ -86,6 +86,24 @@ function privateToken() {
   return token;
 }
 
+/** Which store a file is in, as options for any `@vercel/blob` call. */
+export function blobStoreFor(url: string) {
+  return isPrivateBlobUrl(url)
+    ? { access: "private" as const, token: privateToken() }
+    : { access: "public" as const, token: undefined };
+}
+
+/**
+ * Where new upload data files go: the private store, or the public one where
+ * no private store is set up (local and preview). Older files stay public.
+ */
+export function uploadDataStore() {
+  const token = env.BLOB_PRIVATE_READ_WRITE_TOKEN;
+  return token
+    ? { access: "private" as const, token }
+    : { access: "public" as const, token: undefined };
+}
+
 /** Stores a file that only our server can read. */
 export async function uploadPrivateBlob(
   pathname: string,
@@ -285,10 +303,7 @@ export async function deleteBlob(url: string): Promise<BlobDeleteResult> {
   try {
     console.log(`🗑️ Deleting blob: ${url}`);
 
-    await del(
-      url,
-      isPrivateBlobUrl(url) ? { token: privateToken() } : undefined,
-    );
+    await del(url, blobStoreFor(url));
 
     console.log(`✅ Blob deleted successfully`);
     return {
@@ -454,7 +469,9 @@ export async function fetchBlob(url: string): Promise<Response> {
     assertTrustedVercelBlobUrl(url);
     // console.log(`📥 Fetching blob from: ${url}`);
 
+    const { token } = blobStoreFor(url);
     const response = await fetch(url, {
+      headers: token ? { Authorization: `Bearer ${token}` } : undefined,
       redirect: "error",
       signal: AbortSignal.timeout(BLOB_FETCH_TIMEOUT_MS),
     });

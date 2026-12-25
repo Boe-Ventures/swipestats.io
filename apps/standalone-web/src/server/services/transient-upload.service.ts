@@ -6,7 +6,11 @@ import {
   isBlobPathForTransientLease,
   transientUploadCleanupPrefix,
 } from "@/lib/upload/transient-upload";
-import { isTrustedVercelBlobUrl } from "@/server/services/blob.service";
+import {
+  blobStoreFor,
+  isTrustedVercelBlobUrl,
+  uploadDataStore,
+} from "@/server/services/blob.service";
 import { db, type TransactionClient } from "@/server/db";
 import {
   originalAnonymizedFileTable,
@@ -26,10 +30,6 @@ export interface TransientUploadBinding {
 }
 
 export const TRANSIENT_UPLOAD_LEASE_MS = 24 * 60 * 60 * 1000;
-
-// REVIEW(storage constraint): @vercel/blob 0.27 client uploads only support
-// `access: "public"`. This lease narrows the public exposure window and makes
-// cleanup accountable, but it is not equivalent to private object storage.
 
 function providerPathPrefix(provider: TransientDataProvider): string {
   return provider === "TINDER" ? "tinder-data" : "hinge-data";
@@ -185,7 +185,7 @@ export async function registerTransientUploadForProcessing(
     if (!isTrustedVercelBlobUrl(binding.blobUrl)) {
       throw new Error("Temporary upload URL is not trusted.");
     }
-    const metadata = await head(binding.blobUrl);
+    const metadata = await head(binding.blobUrl, blobStoreFor(binding.blobUrl));
     if (
       metadata.url !== binding.blobUrl ||
       !isBlobPathForTransientLease(lease.expectedPathname, metadata.pathname) ||
@@ -272,12 +272,14 @@ export async function markTransientUploadCommittedInTx(
 
 async function listTransientLeaseUrls(
   expectedPathname: string,
+  token: string | undefined,
 ): Promise<string[]> {
   const urls: string[] = [];
   let cursor: string | undefined;
   do {
     const page = await list({
       prefix: transientUploadCleanupPrefix(expectedPathname),
+      token,
       ...(cursor ? { cursor } : {}),
     });
     urls.push(...page.blobs.map((blob) => blob.url));
@@ -287,11 +289,18 @@ async function listTransientLeaseUrls(
 }
 
 async function deleteEveryBlobForLease(lease: TransientUpload): Promise<void> {
-  const listedUrls = await listTransientLeaseUrls(lease.expectedPathname);
+  // A lease that never got its URL has its file in the store in use now.
+  const { token } = lease.blobUrl
+    ? blobStoreFor(lease.blobUrl)
+    : uploadDataStore();
+  const listedUrls = await listTransientLeaseUrls(
+    lease.expectedPathname,
+    token,
+  );
   const urls = Array.from(
     new Set([...listedUrls, ...(lease.blobUrl ? [lease.blobUrl] : [])]),
   );
-  if (urls.length > 0) await del(urls);
+  if (urls.length > 0) await del(urls, { token });
 }
 
 export interface TransientUploadCleanupSummary {
