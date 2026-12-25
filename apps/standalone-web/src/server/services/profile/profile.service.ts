@@ -560,14 +560,15 @@ export async function createTinderProfile(data: {
  * @param tinderId - The Tinder profile ID to reset
  */
 /**
- * Replace the derived Tinder records for a repeat export from the same
- * deterministic account identity. Each accepted source Blob remains attached
+ * Replace the derived Tinder records for a repeat export of the same account,
+ * or, with `startOver`, for whatever file the owner chose to start over with. Each accepted source Blob remains attached
  * to the user in original_anonymized_file, while the analytical projection is
  * rebuilt from the newest complete export.
  */
 export async function replaceTinderProfileRevision(data: {
   tinderId: string;
   reclaimFromGuestId?: string;
+  startOver?: boolean;
   blobUrl: string;
   userId: string;
   timezone?: string;
@@ -708,7 +709,10 @@ export async function replaceTinderProfileRevision(data: {
       );
     }
 
-    if (
+    if (data.startOver) {
+      // The saved ranking can describe someone else's data.
+      await purgeTinderSwipeRankProfilesInTx(tx, [data.tinderId]);
+    } else if (
       !tinderBirthDatesMatch(
         existing.birthDate,
         anonymizedTinderJson.User.birth_date,

@@ -29,7 +29,7 @@ const EXCLUDED = [
   /^assistant\.(access|threads|create|thread|delete)$/,
   // Uploads arrive as files, never as chat text.
   /^blob\.uploadFromBase64$/,
-  /^(profile|hingeProfile)\.(create|createProfile|mergeAccounts)$/,
+  /^(profile|hingeProfile|rayaProfile)\.saveProfile$/,
   // These send something to another person or business.
   /^inquiry\./,
   /^catalog\.(requestHelp|submitListing|claim)$/,

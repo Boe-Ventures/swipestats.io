@@ -5,6 +5,8 @@ import type {
 import { getTinderObservedUsageRange } from "@/lib/profile.utils";
 import { isGenderDataUnknown } from "@/lib/utils/gender";
 
+import type { GenderAnswer } from "../_components/GenderQuestion";
+
 export const nf = new Intl.NumberFormat("en-US");
 
 export const plural = (n: number, word: string) =>
@@ -86,12 +88,6 @@ export function needsGenderAnswer(payload: SwipestatsProfilePayload): boolean {
     isGenderDataUnknown(user.gender_filter)
   );
 }
-
-export type GenderAnswer = {
-  gender: "M" | "F" | "Other" | null;
-  /** "More" means everyone, as Tinder stores it. */
-  seeking: "M" | "F" | "More" | null;
-};
 
 export function applyGenderAnswer(
   payload: SwipestatsProfilePayload,

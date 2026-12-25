@@ -9,22 +9,29 @@ import { includesPhotos } from "@/lib/interfaces/PhotoChoice";
 import type { SwipestatsRayaProfilePayload } from "@/lib/interfaces/RayaDataJSON";
 import { authClient } from "@/server/better-auth/client";
 
+import {
+  NO_GENDER_ANSWER,
+  type GenderAnswer,
+} from "../_components/GenderQuestion";
+import {
+  NO_SAVE_CHOICE,
+  saveBlockedReason,
+  SavedProfileNotice,
+} from "../_components/Notice";
 import { photosBlockedReason, photosToSend } from "../_components/photosDetail";
 import { PreviewStep } from "../_components/PreviewStep";
 import { UploadFrame } from "../_components/UploadFrame";
 import { useBlurredPhotos } from "../_components/useBlurredPhotos";
 import { RayaChoices } from "./components/RayaChoices";
 import { RayaFileStep } from "./components/RayaFileStep";
-import {
-  RayaScenarioNotice,
-  type RayaScenario,
-} from "./components/RayaScenarioNotice";
 import { RayaPreview } from "./components/RayaSummaryPanel";
 import { useRayaFileReader } from "./components/useRayaFileReader";
 import { useRayaSubmit } from "./components/useRayaSubmit";
 import {
+  applyGenderAnswer,
   DEFAULT_RAYA_CONSENT,
   filterRayaPayload,
+  needsGenderAnswer,
   rayaDay,
   summarizeRayaPayload,
   type RayaConsent,
@@ -45,8 +52,13 @@ export function RayaUploadPage() {
     new Set(),
   );
 
+  const [answer, setAnswer] = useState<GenderAnswer>(NO_GENDER_ANSWER);
+  const [choice, setChoice] = useState(NO_SAVE_CHOICE);
+
   const reader = useRayaFileReader((result) => {
     setPayload(result.payload);
+    setAnswer(NO_GENDER_ANSWER);
+    setChoice(NO_SAVE_CHOICE);
     setBrokenPhotos(new Set());
   });
 
@@ -74,28 +86,27 @@ export function RayaUploadPage() {
   const savedLast = isoDay(savedProfile?.lastDayOnApp);
   // A guest submit starts a session, which starts this lookup again.
   const lookingUp = sessionLoading || (hasSession && !uploaded);
-  const scenario: RayaScenario | null =
-    !payload || lookingUp
+  const match =
+    !payload || !savedProfile
       ? null
-      : savedProfile && savedProfile.rayaId !== payload.rayaId
-        ? { kind: "other_account" }
-        : savedProfile
-          ? {
-              kind: "update",
-              rayaId: savedProfile.rayaId,
-              saved: {
-                first: rayaDay(savedFirst),
-                last: rayaDay(savedLast),
-              },
-              newDays: payload.anonymizedRayaJson.Usage.filter(
-                ({ date }) => date < savedFirst || date > savedLast,
-              ).length,
-            }
-          : { kind: "new" };
+      : isoDay(savedProfile.birthDate) ===
+          isoDay(new Date(payload.anonymizedRayaJson.User.birth_date))
+        ? "same_account"
+        : "other_person";
+  const newDays =
+    payload && savedProfile
+      ? payload.anonymizedRayaJson.Usage.filter(
+          ({ date }) => date < savedFirst || date > savedLast,
+        ).length
+      : null;
+  const askGender = payload ? needsGenderAnswer(payload) : false;
+  const answered = !askGender || !!answer.gender;
 
   // Dead links only matter when the originals go up, as on Tinder and Hinge.
   const deadPhotos = consent.originals ? brokenPhotos : NO_PHOTOS;
-  const json = payload && filterRayaPayload(payload, consent, deadPhotos);
+  const answeredPayload = payload && applyGenderAnswer(payload, answer);
+  const json =
+    answeredPayload && filterRayaPayload(answeredPayload, consent, deadPhotos);
   // Raya's export holds photo links, not files, so the blurring opens those.
   const blur = useBlurredPhotos(
     payload?.anonymizedRayaJson.User.photos.map(({ url }) => ({ key: url })) ??
@@ -108,23 +119,30 @@ export function RayaUploadPage() {
     payload: payload && json && { ...payload, anonymizedRayaJson: json },
     photoCount: summary?.photos ?? 0,
     consent,
+    startOver: choice.startOver,
     blurredPhotos: blur.uploads,
   });
 
   const blockedReason = lookingUp
     ? "Checking your saved profile."
-    : scenario?.kind === "other_account"
-      ? "Your account already has a different Raya profile."
-      : !consent.terms
-        ? "Tick the terms to upload."
-        : photosBlockedReason(blur, consent, !!summary?.photos);
-  const submitLabel =
-    scenario?.kind === "update" ? "Add to my profile" : "Upload";
+    : (saveBlockedReason(match, choice) ??
+      (!answered && !consent.terms
+        ? "Answer the question and tick the terms to upload."
+        : !answered
+          ? "Answer the question to upload."
+          : !consent.terms
+            ? "Tick the terms to upload."
+            : photosBlockedReason(blur, consent, !!summary?.photos)));
+  const submitLabel = !savedProfile
+    ? "Upload"
+    : choice.startOver
+      ? "Start over"
+      : "Add to my profile";
 
   // A guest's own submit starts a session, and must not leave the page.
   const ready =
-    !!payload && !!summary && (!!scenario || submitter.phase !== "idle");
-  const startOver = () => {
+    !!payload && !!summary && (!lookingUp || submitter.phase !== "idle");
+  const changeFile = () => {
     setPayload(null);
     reader.reset();
   };
@@ -138,7 +156,7 @@ export function RayaUploadPage() {
         <PreviewStep
           fileName={reader.file?.name}
           days={summary.days}
-          onChangeFile={startOver}
+          onChangeFile={changeFile}
           photos={photos}
           blur={consent.blurred ? blur : null}
           onBrokenPhoto={(url) =>
@@ -146,7 +164,7 @@ export function RayaUploadPage() {
           }
           preview={
             <RayaPreview
-              payload={payload}
+              payload={answeredPayload ?? payload}
               summary={summary}
               consent={consent}
               blur={blur}
@@ -161,13 +179,23 @@ export function RayaUploadPage() {
           phase={submitter.phase}
           error={submitter.error}
         >
-          {scenario && summary ? (
-            <RayaScenarioNotice
-              scenario={scenario}
+          {savedProfile && match ? (
+            <SavedProfileNotice
+              app="raya"
+              profileId={savedProfile.rayaId}
+              match={match}
+              saved={{ first: rayaDay(savedFirst), last: rayaDay(savedLast) }}
               file={{ first: summary.firstDay, last: summary.lastDay }}
+              newDays={newDays}
+              choice={choice}
+              onChoice={setChoice}
+              disabled={submitter.busy}
             />
           ) : null}
           <RayaChoices
+            askGender={askGender}
+            answer={answer}
+            onAnswer={setAnswer}
             summary={summary}
             consent={consent}
             onConsent={(next) => {
@@ -198,9 +226,9 @@ export function RayaUploadPage() {
               ? () => void refetchProfiles()
               : undefined
           }
-          onFile={(file) => {
+          onFiles={(files) => {
             setPayload(null);
-            void reader.read(file);
+            void reader.read(files);
           }}
         />
       )}

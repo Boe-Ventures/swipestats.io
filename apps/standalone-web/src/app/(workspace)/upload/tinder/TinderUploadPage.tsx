@@ -19,8 +19,16 @@ import { authClient } from "@/server/better-auth/client";
 
 import { DevAdminPanel } from "../_components/DevAdminPanel";
 import { TinderChoices } from "./components/TinderChoices";
-import { ScenarioNotice } from "./components/ScenarioNotice";
 import { TinderFileStep } from "./components/TinderFileStep";
+import {
+  NO_GENDER_ANSWER,
+  type GenderAnswer,
+} from "../_components/GenderQuestion";
+import {
+  NO_SAVE_CHOICE,
+  saveBlockedReason,
+  SavedProfileNotice,
+} from "../_components/Notice";
 import { useBlurredPhotos } from "../_components/useBlurredPhotos";
 import { photosBlockedReason, photosToSend } from "../_components/photosDetail";
 import { PreviewStep } from "../_components/PreviewStep";
@@ -34,7 +42,6 @@ import {
   photoList,
   summarizeTinderPayload,
   withoutBrokenPhotos,
-  type GenderAnswer,
 } from "./tinder-upload-summary";
 
 const NO_PHOTOS: ReadonlySet<string> = new Set();
@@ -47,10 +54,8 @@ export function TinderUploadPage({ isDebug }: { isDebug: boolean }) {
   const showDevTools = !env.NEXT_PUBLIC_IS_PRODUCTION;
 
   const [payload, setPayload] = useState<SwipestatsProfilePayload | null>(null);
-  const [answer, setAnswer] = useState<GenderAnswer>({
-    gender: null,
-    seeking: null,
-  });
+  const [answer, setAnswer] = useState<GenderAnswer>(NO_GENDER_ANSWER);
+  const [choice, setChoice] = useState(NO_SAVE_CHOICE);
   const [consent, setConsent] = useState<TinderConsentState>(
     DEFAULT_TINDER_CONSENT,
   );
@@ -65,7 +70,8 @@ export function TinderUploadPage({ isDebug }: { isDebug: boolean }) {
   const reader = useTinderFileReader(({ payload, photoFiles }) => {
     setPayload(payload);
     setPhotoFiles(photoFiles);
-    setAnswer({ gender: null, seeking: null });
+    setAnswer(NO_GENDER_ANSWER);
+    setChoice(NO_SAVE_CHOICE);
     setBrokenPhotos(new Set());
   });
 
@@ -141,7 +147,15 @@ export function TinderUploadPage({ isDebug }: { isDebug: boolean }) {
           },
         ).length
       : null;
-  const identityMismatch = uploadContext?.identityMismatch ?? false;
+  const savedProfile = uploadContext?.userProfile ?? null;
+  const match = !savedProfile
+    ? null
+    : uploadContext?.identityMismatch
+      ? "other_person"
+      : // An older account that was added before is in the saved history.
+        scenario === "same_tinderId" || newDays === 0
+        ? "same_account"
+        : "other_account";
 
   // The export's own photo files, matched to the payload by file name, are
   // face-blurred here; only those copies are shareable.
@@ -165,7 +179,8 @@ export function TinderUploadPage({ isDebug }: { isDebug: boolean }) {
   const submitter = useTinderSubmit({
     payload: finalPayload,
     consent,
-    scenario,
+    ready: !!uploadContext,
+    startOver: choice.startOver,
     timezone,
     country,
     blurredPhotos: blur.uploads,
@@ -173,25 +188,23 @@ export function TinderUploadPage({ isDebug }: { isDebug: boolean }) {
 
   const blockedReason = contextLoading
     ? "Checking your saved profile."
-    : identityMismatch
-      ? "This export can't be uploaded to this account."
-      : !answered && !consent.terms
+    : (saveBlockedReason(match, choice) ??
+      (!answered && !consent.terms
         ? "Answer the two questions and tick the terms to upload."
         : !answered
           ? "Answer the two questions to upload."
           : !consent.terms
             ? "Tick the terms to upload."
-            : photosBlockedReason(blur, consent, !!summary?.photos);
+            : photosBlockedReason(blur, consent, !!summary?.photos)));
 
-  const submitLabel =
-    scenario === "same_tinderId" || newDays === 0
-      ? "Add to my profile"
-      : scenario === "different_tinderId"
-        ? "Merge"
-        : "Upload";
+  const submitLabel = !savedProfile
+    ? "Upload"
+    : choice.startOver
+      ? "Start over"
+      : "Add to my profile";
 
   const ready = !!payload && !!summary && !!uploadContext;
-  const startOver = () => {
+  const changeFile = () => {
     setPayload(null);
     reader.reset();
   };
@@ -206,7 +219,7 @@ export function TinderUploadPage({ isDebug }: { isDebug: boolean }) {
           <PreviewStep
             fileName={reader.file?.name}
             days={summary.days}
-            onChangeFile={startOver}
+            onChangeFile={changeFile}
             photos={photos}
             blur={consent.blurred ? blur : null}
             onBrokenPhoto={(url) =>
@@ -230,14 +243,17 @@ export function TinderUploadPage({ isDebug }: { isDebug: boolean }) {
             phase={submitter.phase}
             error={submitter.error}
           >
-            {scenario && fileRange ? (
-              <ScenarioNotice
-                scenario={scenario}
+            {savedProfile && match && fileRange ? (
+              <SavedProfileNotice
+                app="tinder"
+                profileId={savedProfile.tinderId}
+                match={match}
                 saved={saved}
                 file={fileRange}
-                savedTinderId={uploadContext?.userProfile?.tinderId ?? null}
                 newDays={newDays}
-                identityMismatch={identityMismatch}
+                choice={choice}
+                onChoice={setChoice}
+                disabled={submitter.busy}
               />
             ) : null}
             <TinderChoices
@@ -289,24 +305,22 @@ export function TinderUploadPage({ isDebug }: { isDebug: boolean }) {
                 ? () => void refetchContext()
                 : undefined
             }
-            onFile={(file) => {
+            onFiles={(files) => {
               setPayload(null);
-              void reader.read(file);
+              void reader.read(files);
             }}
           />
         )}
       </UploadFrame>
-      {showDevTools &&
-        uploadContext &&
-        scenario !== "new_user" &&
-        scenario !== "new_profile" && (
-          <DevAdminPanel
-            provider="tinder"
-            uploadContext={uploadContext}
-            onDeleteProfile={(id) => deleteProfile.mutate({ tinderId: id })}
-            isDeletingProfile={deleteProfile.isPending}
-          />
-        )}
+      {showDevTools && scenario && savedProfile && (
+        <DevAdminPanel
+          provider="tinder"
+          scenario={scenario}
+          profileId={savedProfile.tinderId}
+          onDeleteProfile={(id) => deleteProfile.mutate({ tinderId: id })}
+          isDeletingProfile={deleteProfile.isPending}
+        />
+      )}
 
       {isDebug && payload && (
         <details className="bg-muted rounded-lg border p-4">

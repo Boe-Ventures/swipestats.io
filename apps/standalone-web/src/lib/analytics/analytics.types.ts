@@ -86,7 +86,6 @@ export type ServerAnalyticsEventName =
   // ─────────────────────────────────────────────────
   | "hinge_profile_created" // New Hinge profile uploaded successfully
   | "hinge_profile_updated" // Existing Hinge profile updated successfully
-  | "hinge_profile_merged" // Hinge profiles merged (cross-account)
   | "hinge_profile_upload_failed" // Hinge upload failed (for debugging)
 
   // ─────────────────────────────────────────────────
@@ -340,21 +339,6 @@ export type ServerEventPropertiesDefinition = {
     hingeId: string;
     incomingHingeId?: string;
     historicalIdVersion?: boolean;
-    matchCount: number | null;
-    messageCount: number;
-    photoCount: number;
-    promptCount: number;
-    interactionCount: number;
-    hasPhotos: boolean;
-    processingTimeMs: number;
-    jsonSizeMB: number;
-    consentPhotos: boolean;
-    consentWork: boolean;
-  };
-
-  hinge_profile_merged: {
-    hingeId: string;
-    oldHingeId: string;
     matchCount: number | null;
     messageCount: number;
     photoCount: number;

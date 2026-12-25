@@ -786,18 +786,12 @@ export async function addColumn(data: {
   const order = (existingColumns.at(-1)?.order ?? -1) + 1;
 
   // An explicit blank column never borrows another profile's information.
-  // Saved Raya details and photos are only prefilled into private comparisons.
-  const useSource =
-    data.prefill !== false &&
-    !(data.dataProvider === "RAYA" && comparison.isPublic);
+  const useSource = data.prefill !== false;
   const prefill = useSource
     ? await prefillColumn(data.userId, data.dataProvider)
     : undefined;
   const [first] = existingColumns;
-  const fields =
-    useSource && first && data.dataProvider !== "RAYA"
-      ? profileFieldsOf(first)
-      : prefill?.fields;
+  const fields = useSource && first ? profileFieldsOf(first) : prefill?.fields;
   // The first profile for an app also gets the photos and prompts from its
   // upload. A second one is a new version, so those are picked by hand.
   const fromUpload =
@@ -806,7 +800,7 @@ export async function addColumn(data: {
     !existingColumns.some((c) => c.dataProvider === data.dataProvider);
   const photoAttachmentIds = data.photoAttachmentIds?.length
     ? data.photoAttachmentIds
-    : fromUpload || (data.prefill && prefill?.raya)
+    : fromUpload
       ? await importUploadPhotos(data.userId, data.dataProvider)
       : [];
   return withTransaction((tx) =>
@@ -1545,9 +1539,6 @@ export async function getFeedbackForComparison(comparisonId: string) {
   return allFeedback;
 }
 
-/** Imported Raya photos are not offered to friends through other links. */
-const notFromRaya = sql`coalesce(${attachmentTable.metadata}->>'source', '') not like 'raya%'`;
-
 /**
  * Get comparison + available photos for friend creation
  * Returns comparison metadata and all photos from the comparison owner
@@ -1581,7 +1572,6 @@ export async function getForFriendCreation(shareKey: string) {
     where: and(
       eq(attachmentTable.uploadedBy, comparison.userId),
       eq(attachmentTable.resourceType, "user_photo"),
-      notFromRaya,
       isNull(attachmentTable.deletedAt),
     ),
     orderBy: (table, { desc }) => [desc(table.createdAt)],
@@ -1655,7 +1645,6 @@ export async function createFriendColumn(data: {
       inArray(attachmentTable.id, data.photoAttachmentIds),
       eq(attachmentTable.uploadedBy, comparison.userId),
       eq(attachmentTable.resourceType, "user_photo"),
-      notFromRaya,
       isNull(attachmentTable.deletedAt),
     ),
   });

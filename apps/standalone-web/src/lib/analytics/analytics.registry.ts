@@ -102,7 +102,6 @@ export const OPERATIONAL_SERVER_EVENTS = new Set<ServerAnalyticsEventName>([
   "tinder_profile_upload_failed",
   "hinge_profile_created",
   "hinge_profile_updated",
-  "hinge_profile_merged",
   "hinge_profile_upload_failed",
   // Monetization / billing (financial record)
   "subscription_trial_started",
@@ -183,11 +182,6 @@ export const SERVER_EVENT_REGISTRY = {
   hinge_profile_updated: {
     category: "Hinge Profile",
     description: "Existing Hinge profile re-uploaded / refreshed.",
-    status: "live",
-  },
-  hinge_profile_merged: {
-    category: "Hinge Profile",
-    description: "Two Hinge profiles merged across accounts.",
     status: "live",
   },
   hinge_profile_upload_failed: {

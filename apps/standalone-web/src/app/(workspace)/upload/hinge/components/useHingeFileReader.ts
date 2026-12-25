@@ -2,7 +2,6 @@
 
 import { extraFieldNames } from "@/lib/upload/saved-extras";
 import { useRef, useState } from "react";
-import JSZip from "jszip";
 
 import { useAnalytics } from "@/contexts/AnalyticsProvider";
 import { HINGE_CSV_ACTIVITY_TABLES } from "@/lib/hinge/csv-activity";
@@ -20,7 +19,14 @@ import {
   type HingeExportFileContents,
 } from "@/lib/upload/hinge-guided-upload";
 
+import {
+  describeFiles,
+  isZip,
+  openExport,
+  type ExportFile,
+} from "../../_components/exportFiles";
 import { useExportSwitch } from "../../_components/exportSwitch";
+import type { PickedFile } from "../../_components/FileRow";
 import type { HingeExportFormat } from "../hinge-upload-summary";
 
 export type ReadPhase =
@@ -31,13 +37,6 @@ export type ReadPhase =
   | "incomplete"
   | "done"
   | "error";
-
-export interface ReadFile {
-  name: string;
-  size: number;
-  /** How many files were chosen at once. */
-  count: number;
-}
 
 export interface ReadError {
   title: string;
@@ -116,14 +115,6 @@ function describeError(err: unknown): ReadError {
   };
 }
 
-function isZip(file: File) {
-  return (
-    file.type === "application/zip" ||
-    file.type === "application/x-zip-compressed" ||
-    file.name.toLowerCase().endsWith(".zip")
-  );
-}
-
 function fileTypeOf(files: File[]) {
   if (files.some(isZip)) return ".zip";
   if (files.some((f) => f.name.toLowerCase().endsWith(".csv"))) return ".csv";
@@ -159,7 +150,7 @@ export function useHingeFileReader(
 ) {
   const { trackEvent } = useAnalytics();
   const [phase, setPhase] = useState<ReadPhase>("idle");
-  const [file, setFile] = useState<ReadFile | null>(null);
+  const [file, setFile] = useState<PickedFile | null>(null);
   const [error, setError] = useState<ReadError | null>(null);
   const [format, setFormat] = useState<HingeExportFormat | null>(null);
   const [csvFiles, setCsvFiles] = useState<HingeCsvFiles>({});
@@ -178,17 +169,10 @@ export function useHingeFileReader(
   const read = async (files: File[]) => {
     if (busy.current || files.length === 0) return;
     busy.current = true;
-    const totalSize = files.reduce((n, f) => n + f.size, 0);
+    const chosen = describeFiles(files);
+    const totalSize = chosen.size;
     const fileType = fileTypeOf(files);
-    setFile(
-      files.length === 1 && files[0]
-        ? { name: files[0].name, size: files[0].size, count: 1 }
-        : {
-            name: `${files.length} files`,
-            size: totalSize,
-            count: files.length,
-          },
-    );
+    setFile(chosen);
     setError(null);
     setPhase("opening");
     trackEvent("upload_file_processing_started", {
@@ -226,46 +210,35 @@ export function useHingeFileReader(
           nextJson[jsonKey] = content;
         }
       };
-      for (const input of files) {
-        if (isZip(input)) {
-          let zip: JSZip;
-          try {
-            zip = await JSZip.loadAsync(input);
-          } catch (zipError) {
-            trackEvent("upload_file_read_failed", {
-              provider: "hinge",
-              fileSize: input.size,
-              fileType: ".zip",
-              errorType: "zip_extraction",
-              errorMessage:
-                zipError instanceof Error
-                  ? zipError.message.slice(0, 200)
-                  : "ZIP extraction failed",
-            });
-            throw new ReadProblem("zip", "The zip could not be opened.");
-          }
-          if (belongsElsewhere(Object.keys(zip.files), files)) return;
-          for (const [path, entry] of Object.entries(zip.files)) {
-            if (entry.dir) continue;
-            const photo = PHOTO_FILE.exec(path);
-            if (photo?.[1] && photo[2]) {
-              const blob = await entry.async("blob");
-              nextPhotos.set(
-                photo[1],
-                new File([blob], `${photo[1]}.${photo[2]}`, {
-                  type: photo[2] === "png" ? "image/png" : "image/jpeg",
-                }),
-              );
-              continue;
-            }
-            await stage(path, () => entry.async("text"));
-          }
+      let entries: ExportFile[];
+      try {
+        entries = await openExport(files);
+      } catch (zipError) {
+        trackEvent("upload_file_read_failed", {
+          provider: "hinge",
+          fileSize: totalSize,
+          fileType: ".zip",
+          errorType: "zip_extraction",
+          errorMessage:
+            zipError instanceof Error
+              ? zipError.message.slice(0, 200)
+              : "ZIP extraction failed",
+        });
+        throw new ReadProblem("zip", "The zip could not be opened.");
+      }
+      const paths = entries.map(({ path }) => path);
+      if (belongsElsewhere(paths, files)) return;
+      for (const entry of entries) {
+        const photo = PHOTO_FILE.exec(entry.path);
+        if (photo?.[1] && photo[2]) {
+          nextPhotos.set(
+            photo[1],
+            new File([await entry.blob()], `${photo[1]}.${photo[2]}`, {
+              type: photo[2] === "png" ? "image/png" : "image/jpeg",
+            }),
+          );
         } else {
-          if (input.size > MAX_FILE_BYTES) {
-            throw new ReadProblem("too_large", "A file is too large.");
-          }
-          if (belongsElsewhere([input.name], [input])) return;
-          await stage(input.name, () => input.text());
+          await stage(entry.path, entry.text);
         }
       }
       if (claimed.size === 0) {

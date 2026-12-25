@@ -57,23 +57,6 @@ export type MatchEvidenceConflict = {
   field: "like" | "weMet";
 };
 
-export function appendHingeCrossAccountMatchOrders<T extends { order: number }>(
-  retainedOrders: number[],
-  incomingMatches: T[],
-): T[] {
-  let nextOrder =
-    retainedOrders.reduce((highest, order) => Math.max(highest, order), -1) + 1;
-
-  // REVIEW(provider assumption): each Hinge account export starts its match
-  // sequence at zero, but cross-account history is required to be chronological.
-  // Append the newer account after retained history so display positions remain
-  // unique without pretending Hinge supplied a cross-account global order.
-  return incomingMatches.map((match) => ({
-    ...match,
-    order: nextOrder++,
-  }));
-}
-
 function getMessageKey(
   message: Pick<
     MessageInsert,

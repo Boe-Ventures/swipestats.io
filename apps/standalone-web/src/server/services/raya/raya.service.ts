@@ -3,6 +3,8 @@ import { and, eq, inArray } from "drizzle-orm";
 import { z } from "zod";
 
 import { mapHingeGender } from "@/lib/utils/gender";
+import { createSHA256Hash } from "@/lib/utils/hash";
+import { DomainError } from "@/server/domains/error";
 import { withTransaction, db } from "@/server/db";
 import {
   mediaTable,
@@ -168,16 +170,6 @@ function buildUsageInserts(
   });
 }
 
-export async function getRayaProfile(
-  rayaId: string,
-): Promise<RayaProfile | null> {
-  return (
-    (await db.query.rayaProfileTable.findFirst({
-      where: eq(rayaProfileTable.rayaId, rayaId),
-    })) ?? null
-  );
-}
-
 export async function getRayaProfileForUser(
   userId: string,
 ): Promise<RayaProfile | null> {
@@ -188,13 +180,17 @@ export async function getRayaProfileForUser(
   );
 }
 
+const isSameDay = (a: Date, b: Date) =>
+  a.toISOString().slice(0, 10) === b.toISOString().slice(0, 10);
+
+/** Raya exports no account ID, so the exact birth date shows whose file it is. */
 export async function saveRayaProfile(data: {
-  rayaId: string;
   blobUrl: string;
   userId: string;
   consentPhotos?: boolean;
   consentBlurred?: boolean;
   consentWork?: boolean;
+  startOver?: boolean;
 }): Promise<{
   profile: RayaProfile;
   created: boolean;
@@ -209,18 +205,26 @@ export async function saveRayaProfile(data: {
   const rawJson = await fetchBlobJson(data.blobUrl);
   const json = anonymizedRayaDataSchema.parse(rawJson);
   const summary = summarizeUsage(json);
-  const usageInput = buildUsageInserts(json, data.rayaId);
-  const existing = await getRayaProfile(data.rayaId);
-  const profileInput = existing
-    ? addToSavedProfile(
-        existing,
-        buildProfileInsert(json, summary, data.rayaId, data.userId),
-        data.consentWork ?? true,
-      )
-    : buildProfileInsert(json, summary, data.rayaId, data.userId);
+  const saved = await getRayaProfileForUser(data.userId);
+  const rayaId =
+    saved?.rayaId ??
+    (await createSHA256Hash(JSON.stringify(["raya-profile:v2", data.userId])));
+  const usageInput = buildUsageInserts(json, rayaId);
+  const incoming = buildProfileInsert(json, summary, rayaId, data.userId);
+  const addTo = data.startOver ? null : saved;
+  if (addTo && !isSameDay(addTo.birthDate, incoming.birthDate)) {
+    throw new DomainError({
+      code: "BAD_REQUEST",
+      message:
+        "This export has a different birth date from your saved Raya profile, so it can't be added to it.",
+    });
+  }
+  const profileInput = addTo
+    ? addToSavedProfile(addTo, incoming, data.consentWork ?? true)
+    : incoming;
 
   const olderFile =
-    !!existing && new Date(summary.lastActivityAt) < existing.lastDayOnApp;
+    !!addTo && new Date(summary.lastActivityAt) < addTo.lastDayOnApp;
 
   const orphanedCopies: string[] = [];
   const profile = await withTransaction(async (tx) => {
@@ -234,14 +238,16 @@ export async function saveRayaProfile(data: {
     });
 
     // Days in the newest file replace the saved ones. Other saved days stay.
-    if (existing && !olderFile) {
+    if (!olderFile) {
       await tx.delete(rayaUsageTable).where(
         and(
-          eq(rayaUsageTable.rayaProfileId, data.rayaId),
-          inArray(
-            rayaUsageTable.dateStampRaw,
-            usageInput.map((day) => day.dateStampRaw),
-          ),
+          eq(rayaUsageTable.rayaProfileId, rayaId),
+          data.startOver
+            ? undefined
+            : inArray(
+                rayaUsageTable.dateStampRaw,
+                usageInput.map((day) => day.dateStampRaw),
+              ),
         ),
       );
     }
@@ -264,14 +270,15 @@ export async function saveRayaProfile(data: {
       await tx.insert(rayaUsageTable).values(usageInput).onConflictDoNothing();
     }
 
-    const photos = photosOf("raya", data.rayaId);
+    const photos = photosOf("raya", rayaId);
+    if (data.startOver) await deleteMediaRowsInTx(tx, photos, orphanedCopies);
     const savedPhotos = await tx.query.mediaTable.findMany({
       where: photos,
       columns: { url: true },
     });
     const mediaPlan = planMediaReconciliation(
       savedPhotos.map((photo) => photo.url),
-      buildMediaInserts(json.User.photos, data.rayaId, data.userId),
+      buildMediaInserts(json.User.photos, rayaId, data.userId),
       data.consentPhotos ?? true,
     );
     if (mediaPlan.removeExisting) {
@@ -283,7 +290,7 @@ export async function saveRayaProfile(data: {
     await applyPhotoChoiceInTx(
       tx,
       "raya",
-      data.rayaId,
+      rayaId,
       data.consentBlurred,
       orphanedCopies,
       mediaPlan.uploaded,
@@ -296,7 +303,7 @@ export async function saveRayaProfile(data: {
 
   return {
     profile,
-    created: !existing,
+    created: !saved,
     metrics: {
       usageDays: usageInput.length,
       likes: summary.likes,

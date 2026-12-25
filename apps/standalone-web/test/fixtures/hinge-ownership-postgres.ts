@@ -110,7 +110,7 @@ await mock.module("@vercel/blob", () => ({
 }));
 const { createHingeProfile, updateHingeProfile } =
   await import("@/server/services/hinge/hinge.service");
-const { additiveUpdateHingeProfile, absorbHingeProfileIntoNew } =
+const { additiveUpdateHingeProfile } =
   await import("@/server/services/hinge/hinge-additive.service");
 const { fetchVerifiedHingeProfileBlob } =
   await import("@/server/services/hinge/hinge-blob.service");
@@ -366,29 +366,7 @@ try {
     transientUpload: binding,
     consentPhotos: false,
     consentWork: false,
-    requireAnonymousOwner: true,
   };
-  await db
-    .update(schema.userTable)
-    .set({ isAnonymous: false })
-    .where(eq(schema.userTable.id, "guest"));
-  await assert.rejects(updateHingeProfile(params), /Guest account changed/);
-  assert.equal(
-    (await db.query.transientUploadTable.findFirst({
-      where: eq(schema.transientUploadTable.id, uploadId),
-    }))!.status,
-    "UPLOADED",
-  );
-  assert.equal(
-    (
-      await sql`SELECT count(*)::int AS count FROM message WHERE hinge_profile_id = ${guestId}`
-    )[0]!.count,
-    1,
-  );
-  await db
-    .update(schema.userTable)
-    .set({ isAnonymous: true })
-    .where(eq(schema.userTable.id, "guest"));
   const beforeReplacement =
     await sql`SELECT to_jsonb(p) AS row FROM hinge_profile p WHERE hinge_id = ${guestId}`;
   const beforeLease =
@@ -647,11 +625,14 @@ try {
   assert.equal((await archives("registered")).length, 2);
   const nextData = structuredClone(data);
   nextData.User.account.signup_time = "2021-01-01T00:00:00.000Z";
-  const nextId = await deriveHingeProfileId(nextData.User.account.signup_time);
-  const merged = await upload("registered", nextId, nextData);
-  await absorbHingeProfileIntoNew({
-    oldHingeId: registeredId,
-    newHingeId: nextId,
+  const nextId = registeredId;
+  const merged = await upload(
+    "registered",
+    await deriveHingeProfileId(nextData.User.account.signup_time),
+    nextData,
+  );
+  await additiveUpdateHingeProfile({
+    hingeId: registeredId,
     userId: "registered",
     blobUrl: merged.blobUrl,
     transientUpload: merged,

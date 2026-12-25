@@ -114,24 +114,11 @@ function save(operation: string, input: Upload) {
 }
 await mock.module("@/server/services/hinge/hinge.service", () => ({
   createHingeProfile: async (input: Upload) => save("create", input),
-  updateHingeProfile: async (
-    input: Upload & { requireAnonymousOwner?: boolean },
-  ) => {
-    assert.equal(input.requireAnonymousOwner, true);
-    return save("replace", input);
-  },
+  updateHingeProfile: async (input: Upload) => save("replace", input),
   getHingeProfileWithUser: async (id: string) => profiles.get(id),
 }));
 await mock.module("@/server/services/hinge/hinge-additive.service", () => ({
   additiveUpdateHingeProfile: async (input: Upload) => save("update", input),
-  absorbHingeProfileIntoNew: async (
-    input: Upload & { oldHingeId: string; newHingeId: string },
-  ) => {
-    assert.equal(profiles.get(input.oldHingeId)?.userId, input.userId);
-    const result = save("create", { ...input, hingeId: input.newHingeId });
-    profiles.delete(input.oldHingeId);
-    return result;
-  },
 }));
 const { hingeProfileRouter } =
   await import("@/server/domains/hingeProfile/router");
@@ -197,20 +184,16 @@ assert.equal(
   (await caller("registered").getUploadContext(contextInput)).scenario,
   "new_profile",
 );
-assert.equal(
-  (await caller("registered").getUploadContext(contextInput)).targetProfile,
-  null,
-);
 await assert.rejects(
-  caller(null).createProfile(await upload("registered")),
+  caller(null).saveProfile(await upload("registered")),
   /Session required/,
 );
 
 // An abandoned guest or unrelated export with the same timestamp cannot block
 // a fresh import, and its stored rows must never become the write destination.
 const request = await upload("registered");
-const first = await caller("registered").createProfile(request);
-const second = await caller("another-person").create(
+const first = await caller("registered").saveProfile(request);
+const second = await caller("another-person").saveProfile(
   await upload("another-person"),
 );
 assert.notEqual(first.hingeId, legacyId);
@@ -222,28 +205,24 @@ assert.equal(
   "same_hingeId",
 );
 assert.deepEqual(
-  await caller("registered").updateProfile(await upload("registered")),
-  first,
-);
-assert.deepEqual(
-  await caller("registered").createProfile(await upload("registered")),
+  await caller("registered").saveProfile(await upload("registered")),
   first,
 );
 // The ledger keeps the transport ID and stored result ID separate on retry.
 blobs.delete(request.blobUrl);
 const beforeRetry = writes.length;
-assert.deepEqual(await caller("registered").createProfile(request), first);
+assert.deepEqual(await caller("registered").saveProfile(request), first);
 assert.equal(writes.length, beforeRetry);
 
 // Preserve both legacy links and v3 links when the authenticated guest is
 // converted to a registered owner. Account transfer itself is tested separately.
 assert.equal(
-  (await caller("old-guest").update(await upload("old-guest"))).hingeId,
+  (await caller("old-guest").saveProfile(await upload("old-guest"))).hingeId,
   legacyId,
 );
 profiles.get(second.hingeId)!.userId = "converted";
 assert.equal(
-  (await caller("converted").updateProfile(await upload("converted"))).hingeId,
+  (await caller("converted").saveProfile(await upload("converted"))).hingeId,
   second.hingeId,
 );
 assert.equal(
@@ -257,33 +236,18 @@ const lease = leases.get(forged.uploadId)!;
 forged.hingeId = "f".repeat(64);
 lease.profileId = forged.hingeId;
 await assert.rejects(
-  caller("registered").createProfile(forged),
+  caller("registered").saveProfile(forged),
   /does not match/,
 );
 await assert.rejects(
-  caller("unrelated").updateProfile(await upload("unrelated")),
-  /Profile not found/,
-);
-await assert.rejects(
-  caller("registered").updateProfile(
+  caller("registered").saveProfile(
     await upload("registered", "2021-01-01T00:00:00.000Z"),
   ),
-  /different Hinge account/,
+  /another Hinge account/,
 );
 assert.equal(writes.length, beforeInvalid);
-// An older account adds to the saved profile instead of replacing it.
-assert.equal(
-  (
-    await caller("registered").mergeAccounts(
-      await upload("registered", "2019-01-01T00:00:00.000Z"),
-    )
-  ).hingeId,
-  first.hingeId,
-);
-assert.equal(writes.at(-1)?.operation, "update");
-
-// Forward account merges also choose an owner-scoped destination even if a
-// different user already imported that signup timestamp under a legacy ID.
+// Once the person says the other account is theirs, it adds to the saved profile
+// and the ID stays, even if another user already imported that signup time.
 const nextSignup = "2021-01-01T00:00:00.000Z";
 const occupiedId = await deriveHingeProfileId(nextSignup);
 const occupied = {
@@ -293,20 +257,13 @@ const occupied = {
   createDate: new Date(nextSignup),
 };
 profiles.set(occupiedId, occupied);
-const merged = await caller("registered").mergeAccounts(
-  await upload("registered", nextSignup),
-);
-assert.notEqual(merged.hingeId, occupiedId);
+const joined = await caller("registered").saveProfile({
+  ...(await upload("registered", nextSignup)),
+  otherAccountIsMine: true,
+});
+assert.equal(joined.hingeId, first.hingeId);
+assert.equal(writes.at(-1)?.operation, "update");
 assert.deepEqual(profiles.get(occupiedId), occupied);
-assert.equal(profiles.get(first.hingeId), undefined);
-assert.equal(
-  (
-    await caller("registered").updateProfile(
-      await upload("registered", nextSignup),
-    )
-  ).hingeId,
-  merged.hingeId,
-);
 // Maintenance must continue to accept stored IDs, including a v3 ID whose
 // original guest owner has changed, while rejecting a different export/owner.
 const { fetchVerifiedHingeProfileBlob } =
@@ -336,52 +293,11 @@ await assert.rejects(
   ),
   /does not match/,
 );
-// Every guest mutation, including legacy aliases and a stale create/merge
-// request, must require the explicit choice and replace rather than merge.
-assert.equal(
-  (await caller("old-guest", true).getUploadContext(contextInput))
-    .requiresGuestChoice,
-  true,
-);
-for (const endpoint of [
-  "createProfile",
-  "updateProfile",
-  "mergeAccounts",
-  "create",
-  "update",
-] as const) {
-  const before = writes.length;
-  await assert.rejects(
-    caller("old-guest", true)[endpoint](await upload("old-guest")),
-    /choose Replace guest data/,
-  );
-  await assert.rejects(
-    caller("old-guest", true)[endpoint]({
-      ...(await upload("old-guest")),
-      guestReplacementProfileId: first.hingeId,
-    }),
-    /profile changed/,
-  );
-  assert.equal(writes.length, before);
-  const replacement = {
-    ...(await upload("old-guest", "2018-01-01T00:00:00.000Z")),
-    guestReplacementProfileId: legacyId,
-  };
-  assert.equal(
-    (await caller("old-guest", true)[endpoint](replacement)).hingeId,
-    legacyId,
-  );
-  assert.equal(writes.at(-1)?.operation, "replace");
-  const after = writes.length;
-  blobs.delete(replacement.blobUrl);
-  await caller("old-guest", true)[endpoint](replacement);
-  assert.equal(writes.length, after);
-}
-await assert.rejects(
-  caller("converted").updateProfile({
-    ...(await upload("converted")),
-    guestReplacementProfileId: second.hingeId,
-  }),
-  /profile changed/,
-);
+// Starting over is a choice for guests and accounts, and needs no other answer.
+const startedOver = await caller("old-guest", true).saveProfile({
+  ...(await upload("old-guest", "2018-01-01T00:00:00.000Z")),
+  startOver: true,
+});
+assert.equal(startedOver.hingeId, legacyId);
+assert.equal(writes.at(-1)?.operation, "replace");
 console.log("Hinge upload router ownership regressions passed");

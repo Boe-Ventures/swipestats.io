@@ -21,12 +21,6 @@ import {
   type BlurredUpload,
 } from "../../_components/storeBlurredPhotos";
 
-export type UploadScenario =
-  | "new_profile"
-  | "new_user"
-  | "same_tinderId"
-  | "different_tinderId";
-
 export type SubmitPhase =
   | "idle"
   | "session"
@@ -38,7 +32,9 @@ interface SubmitOptions {
   /** Null until a file is read. */
   payload: SwipestatsProfilePayload | null;
   consent: TinderConsentState;
-  scenario: UploadScenario | undefined;
+  /** The saved profile is looked up, so the page shows what this does. */
+  ready: boolean;
+  startOver: boolean;
   timezone?: string;
   country?: string;
   /** The copies made in this browser, stored before the profile is saved. */
@@ -48,13 +44,14 @@ interface SubmitOptions {
 /**
  * Sends the cleaned export: starts a guest account when there is none,
  * uploads the consent-filtered JSON to a transient blob, then asks the
- * server to create, update or merge the profile. Errors come back as text for
+ * server to save the profile. Errors come back as text for
  * the page to show; nothing uses `alert`.
  */
 export function useTinderSubmit({
   payload,
   consent,
-  scenario,
+  ready,
+  startOver,
   timezone,
   country,
   blurredPhotos,
@@ -74,43 +71,32 @@ export function useTinderSubmit({
   // Blurred files already stored, so a retry doesn't store them twice.
   const storedCopies = useRef(new Map<File, string>());
 
-  const mutationOptions = {
-    onSuccess: (data: { tinderId: string }) => {
-      setPhase("opening");
-      // Other pages load the new data when they open.
-      void queryClient.invalidateQueries({ refetchType: "none" });
-      router.push(`/app/insights/tinder/${data.tinderId}`);
-    },
-    onError: (err: { message?: string; code?: string }) => {
-      console.error("Error uploading profile:", err);
-      // Another tab or an account conversion may have changed our upload target.
-      void queryClient.invalidateQueries({
-        queryKey: domain.profile.getUploadContext.key(),
-      });
-      // The owner-bound lease makes a pre-commit processing retry safe.
-      if (!shouldReuseTransientUpload(err)) setUploadedBlob(null);
-      setPhase("idle");
-      setError(err.message || "Saving your profile failed. Try again.");
-    },
-  };
-  const createMutation = useMutation(
-    domain.profile.createProfile.mutationOptions(mutationOptions),
-  );
-  const updateMutation = useMutation(
-    domain.profile.updateProfile.mutationOptions(mutationOptions),
-  );
-  const mergeMutation = useMutation(
-    domain.profile.mergeAccounts.mutationOptions(mutationOptions),
+  const saveMutation = useMutation(
+    domain.profile.saveProfile.mutationOptions({
+      onSuccess: (data) => {
+        setPhase("opening");
+        // Other pages load the new data when they open.
+        void queryClient.invalidateQueries({ refetchType: "none" });
+        router.push(`/app/insights/tinder/${data.tinderId}`);
+      },
+      onError: (err) => {
+        console.error("Error uploading profile:", err);
+        // Another tab or an account conversion may have changed our upload target.
+        void queryClient.invalidateQueries({
+          queryKey: domain.profile.getUploadContext.key(),
+        });
+        // The owner-bound lease makes a pre-commit processing retry safe.
+        if (!shouldReuseTransientUpload(err)) setUploadedBlob(null);
+        setPhase("idle");
+        setError(err.message || "Saving your profile failed. Try again.");
+      },
+    }),
   );
 
-  const busy =
-    phase !== "idle" ||
-    createMutation.isPending ||
-    updateMutation.isPending ||
-    mergeMutation.isPending;
+  const busy = phase !== "idle" || saveMutation.isPending;
 
   const submit = async () => {
-    if (busy || !scenario || !payload) return;
+    if (busy || !ready || !payload) return;
     setError(null);
 
     const json = payload.anonymizedTinderJson;
@@ -191,7 +177,7 @@ export function useTinderSubmit({
       }
 
       setPhase("processing");
-      const uploadData = {
+      saveMutation.mutate({
         tinderId: payload.tinderId,
         uploadId,
         blobUrl,
@@ -203,14 +189,8 @@ export function useTinderSubmit({
         // A file without photos asked nothing about them.
         consentBlurred: photoCount > 0 ? consent.blurred : undefined,
         consentWork: consent.work,
-      };
-      if (scenario === "new_profile" || scenario === "new_user") {
-        createMutation.mutate(uploadData);
-      } else if (scenario === "same_tinderId") {
-        updateMutation.mutate(uploadData);
-      } else {
-        mergeMutation.mutate(uploadData);
-      }
+        startOver,
+      });
     } catch (err) {
       console.error("Upload error:", err);
       setPhase("idle");

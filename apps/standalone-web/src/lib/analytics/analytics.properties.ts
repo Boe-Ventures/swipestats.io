@@ -260,24 +260,6 @@ export const SERVER_EVENT_PROPERTIES: EventPropertyRegistry<ServerEventPropertie
       consentPhotos: { type: "boolean", required: true },
       consentWork: { type: "boolean", required: true },
     },
-    hinge_profile_merged: {
-      hingeId: { type: "string", required: true },
-      oldHingeId: {
-        type: "string",
-        required: true,
-        description: "The id that was merged away.",
-      },
-      matchCount: { type: "number", required: true },
-      messageCount: { type: "number", required: true },
-      photoCount: { type: "number", required: true },
-      promptCount: { type: "number", required: true },
-      interactionCount: { type: "number", required: true },
-      hasPhotos: { type: "boolean", required: true },
-      processingTimeMs: { type: "number", required: true },
-      jsonSizeMB: { type: "number", required: true },
-      consentPhotos: { type: "boolean", required: true },
-      consentWork: { type: "boolean", required: true },
-    },
     hinge_profile_upload_failed: {
       hingeId: {
         type: "string",

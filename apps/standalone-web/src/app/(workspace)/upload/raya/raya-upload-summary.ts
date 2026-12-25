@@ -1,5 +1,8 @@
 import { includesPhotos, type PhotoChoice } from "@/lib/interfaces/PhotoChoice";
 import type { SwipestatsRayaProfilePayload } from "@/lib/interfaces/RayaDataJSON";
+import { mapHingeGender } from "@/lib/utils/gender";
+
+import type { GenderAnswer } from "../_components/GenderQuestion";
 
 export const nf = new Intl.NumberFormat("en-US");
 
@@ -87,6 +90,26 @@ export function filterRayaPayload(
         ? json.User.photos.filter(({ url }) => !deadPhotos.has(url))
         : [],
       company: consent.work ? json.User.company : undefined,
+    },
+  };
+}
+
+export const needsGenderAnswer = (payload: SwipestatsRayaProfilePayload) =>
+  mapHingeGender(payload.anonymizedRayaJson.User.gender) === "UNKNOWN";
+
+const RAYA_GENDER = { M: "male", F: "female", Other: "other" } as const;
+
+export function applyGenderAnswer(
+  payload: SwipestatsRayaProfilePayload,
+  answer: GenderAnswer,
+): SwipestatsRayaProfilePayload {
+  if (!answer.gender) return payload;
+  const json = payload.anonymizedRayaJson;
+  return {
+    ...payload,
+    anonymizedRayaJson: {
+      ...json,
+      User: { ...json.User, gender: RAYA_GENDER[answer.gender] },
     },
   };
 }

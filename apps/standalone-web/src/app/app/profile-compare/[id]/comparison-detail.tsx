@@ -138,7 +138,6 @@ export function ComparisonDetail({ comparison }: ComparisonDetailProps) {
     addColumnMutation.mutate({
       comparisonId: comparison.id,
       dataProvider: provider,
-      prefill: provider === "RAYA" ? !comparison.isPublic : undefined,
     });
   };
 

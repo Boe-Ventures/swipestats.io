@@ -9,6 +9,7 @@ import { Tick } from "../../_components/Tick";
 import type { ReadError, ReadPhase } from "./useRayaFileReader";
 
 const ACCEPT = {
+  "application/json": [".json"],
   "application/zip": [".zip"],
   "application/x-zip-compressed": [".zip"],
 };
@@ -19,7 +20,7 @@ export function RayaFileStep({
   error,
   checking,
   onRetryCheck,
-  onFile,
+  onFiles,
 }: {
   phase: ReadPhase;
   file: PickedFile | null;
@@ -28,7 +29,7 @@ export function RayaFileStep({
   checking: boolean;
   /** Set when that lookup failed. */
   onRetryCheck?: () => void;
-  onFile: (file: File) => void;
+  onFiles: (files: File[]) => void;
 }) {
   const reading = phase === "opening" || phase === "cleaning" || checking;
 
@@ -40,7 +41,7 @@ export function RayaFileStep({
           <ul className="flex flex-col gap-2.5">
             <Tick state={phase === "opening" ? "run" : "ok"}>
               {phase === "opening"
-                ? "Opening the zip and finding the files SwipeStats reads"
+                ? "Opening the export and finding the files SwipeStats reads"
                 : "Found your profile, matches, messages and likes"}
             </Tick>
             <Tick
@@ -86,10 +87,10 @@ export function RayaFileStep({
         <DropZone
           label="Raya export file"
           title="Drop the Raya zip"
-          hint="With user, matches, messages and social_likes_dislikes.json"
+          hint="Or the unzipped folder, or the files in it"
           button={phase === "error" ? "Choose another file" : "Choose file"}
           accept={ACCEPT}
-          onFiles={([picked]) => picked && onFile(picked)}
+          onFiles={onFiles}
         />
       </div>
     </FileCard>

@@ -3,6 +3,7 @@ import { CircleAlert, Info } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
 
+import { Checkbox } from "@/components/ui/checkbox";
 import { cn } from "@/components/ui/lib/utils";
 
 import { APP_NAMES, type UploadApp } from "./apps";
@@ -44,46 +45,129 @@ export function Notice({
   );
 }
 
-/** The file is a newer or older export of the account that is already saved. */
-export function AddsToProfile({
+/**
+ * How the file relates to the saved profile. A person has one profile per app
+ * and every file adds to it, so there is little to choose.
+ */
+export type SavedMatch =
+  | "same_account"
+  /** Another account of the same person. */
+  | "other_account"
+  /** Another account, and the export can't show whose it is. */
+  | "other_account_unsure"
+  | "other_person";
+
+export interface SaveChoice {
+  /** The person says the other account is theirs too. */
+  otherAccountIsMine: boolean;
+  /** Replace what is saved with only this file. */
+  startOver: boolean;
+}
+
+export const NO_SAVE_CHOICE: SaveChoice = {
+  otherAccountIsMine: false,
+  startOver: false,
+};
+
+/** Why the file can't be saved yet, or null when it can. */
+export function saveBlockedReason(
+  match: SavedMatch | null,
+  choice: SaveChoice,
+) {
+  if (choice.startOver) return null;
+  if (match === "other_person")
+    return "This file has a different birth date from your saved profile.";
+  if (match === "other_account_unsure" && !choice.otherAccountIsMine)
+    return "Confirm that the other account is yours too.";
+  return null;
+}
+
+/** What the upload does to the profile that is already saved. */
+export function SavedProfileNotice({
   app,
   profileId,
+  match,
   saved,
   file,
   newDays,
   checking = false,
+  choice,
+  onChoice,
+  disabled,
 }: {
   app: UploadApp;
   profileId: string;
+  match: SavedMatch;
   saved: Range | null;
   file: Range;
   /** Days in the file outside the saved history, when known. */
   newDays: number | null;
   checking?: boolean;
+  choice: SaveChoice;
+  onChoice: (choice: SaveChoice) => void;
+  disabled: boolean;
 }) {
   const name = APP_NAMES[app];
-  return (
-    <Notice
-      tone={newDays === 0 ? "soft" : "tint"}
-      title={
-        newDays === 0
-          ? "Nothing new in this file"
-          : newDays === null
-            ? `This adds to your ${name} profile`
-            : `This adds ${newDays.toLocaleString("en-US")} new day${newDays === 1 ? "" : "s"} to your ${name} profile`
+  const { tone, title, text } = choice.startOver
+    ? {
+        tone: "tint" as const,
+        title: `This replaces your ${name} data`,
+        text: "Your profile link stays the same.",
       }
-    >
-      <p className="text-muted-foreground">
-        {checking
-          ? "Checking your saved history."
-          : newDays === 0
-            ? "Every day of activity in it is already saved. No saved activity is removed."
-            : "No saved activity is removed and your profile link stays the same."}
-      </p>
-      {saved && <HistoryTimeline saved={saved} file={file} />}
+    : match === "other_person"
+      ? {
+          tone: "error" as const,
+          title: "This file has a different birth date",
+          text: `It can't be added to your saved ${name} profile. Check that it's your own file.`,
+        }
+      : match !== "same_account"
+        ? {
+            tone: "tint" as const,
+            title: `This adds another ${name} account`,
+            text: "Both histories are kept in one profile, and the newer account describes you. Your profile link stays the same.",
+          }
+        : newDays === 0
+          ? {
+              tone: "soft" as const,
+              title: "Nothing new in this file",
+              text: "Every day of activity in it is already saved. No saved activity is removed.",
+            }
+          : {
+              tone: "tint" as const,
+              title:
+                newDays === null
+                  ? `This adds to your ${name} profile`
+                  : `This adds ${newDays.toLocaleString("en-US")} new day${newDays === 1 ? "" : "s"} to your ${name} profile`,
+              text: checking
+                ? "Checking your saved history."
+                : "No saved activity is removed and your profile link stays the same.",
+            };
+  return (
+    <Notice tone={tone} title={title}>
+      <p className="text-muted-foreground">{text}</p>
+      {saved && !choice.startOver && match !== "other_person" && (
+        <HistoryTimeline saved={saved} file={file} />
+      )}
+      {match === "other_account_unsure" && !choice.startOver && (
+        <ChoiceRow
+          label="This account is mine too"
+          checked={choice.otherAccountIsMine}
+          disabled={disabled}
+          onChange={(otherAccountIsMine) =>
+            onChoice({ ...choice, otherAccountIsMine })
+          }
+        />
+      )}
+      <ChoiceRow
+        label="Start over with only this file"
+        detail={`Removes the ${name} data you added before.`}
+        checked={choice.startOver}
+        disabled={disabled}
+        onChange={(startOver) => onChoice({ ...choice, startOver })}
+      />
       <Link
         href={`/app/insights/${app}/${profileId}`}
-        className="text-primary mt-2 inline-block font-semibold hover:underline"
+        className="text-primary mt-3 inline-block font-semibold hover:underline"
       >
         Just want to look? Open your insights
       </Link>
@@ -91,14 +175,41 @@ export function AddsToProfile({
   );
 }
 
-/** Saved history and this file on one axis, so "adds to" reads at a glance. */
-export function HistoryTimeline({
-  saved,
-  file,
+function ChoiceRow({
+  label,
+  detail,
+  checked,
+  disabled,
+  onChange,
 }: {
-  saved: Range;
-  file: Range;
+  label: string;
+  detail?: string;
+  checked: boolean;
+  disabled: boolean;
+  onChange: (checked: boolean) => void;
 }) {
+  return (
+    <label className="mt-3 flex cursor-pointer items-start gap-2.5">
+      <Checkbox
+        className="mt-0.5"
+        checked={checked}
+        disabled={disabled}
+        onCheckedChange={(next) => onChange(next === true)}
+      />
+      <span>
+        {label}
+        {detail && (
+          <span className="text-muted-foreground block text-[13px]">
+            {detail}
+          </span>
+        )}
+      </span>
+    </label>
+  );
+}
+
+/** Saved history and this file on one axis, so "adds to" reads at a glance. */
+function HistoryTimeline({ saved, file }: { saved: Range; file: Range }) {
   const start = Math.min(saved.first.getTime(), file.first.getTime());
   const end = Math.max(saved.last.getTime(), file.last.getTime());
   const span = Math.max(1, end - start);

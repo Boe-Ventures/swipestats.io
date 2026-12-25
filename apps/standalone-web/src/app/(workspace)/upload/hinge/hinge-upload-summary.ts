@@ -2,6 +2,9 @@ import { summarizeHingeCsvActivity } from "@/lib/hinge/csv-activity";
 import { parseHingeStringArray } from "@/lib/hinge/json-string-array";
 import { tryParseHingeTimestampToDate } from "@/lib/hinge/timestamp";
 import type { SwipestatsHingeProfilePayload } from "@/lib/interfaces/HingeDataJSON";
+import { mapHingeGender } from "@/lib/utils/gender";
+
+import type { GenderAnswer } from "../_components/GenderQuestion";
 
 export const nf = new Intl.NumberFormat("en-US");
 
@@ -180,4 +183,50 @@ export function withoutBrokenPhotos(
 export function countNewDays(fileDays: string[], savedDays: string[]): number {
   const saved = new Set(savedDays);
   return fileDays.filter((day) => !saved.has(day)).length;
+}
+
+/** The page asks when the export doesn't say who the person is or likes. */
+export function needsGenderAnswer(
+  payload: SwipestatsHingeProfilePayload,
+): boolean {
+  const { profile, preferences } = payload.anonymizedHingeJson.User;
+  return (
+    [profile.gender_identity, profile.gender].every(
+      (gender) => mapHingeGender(gender ?? "") === "UNKNOWN",
+    ) || !preferences.gender_preference
+  );
+}
+
+const HINGE_GENDER = { M: "male", F: "female", Other: "non-binary" } as const;
+const HINGE_PREFERENCE = { M: "Men", F: "Women", More: "Everyone" } as const;
+
+/** Stored in Hinge's own words. A custom identity label stays beside it. */
+export function applyGenderAnswer(
+  payload: SwipestatsHingeProfilePayload,
+  answer: GenderAnswer,
+): SwipestatsHingeProfilePayload {
+  if (!answer.gender || !answer.seeking) return payload;
+  const { User } = payload.anonymizedHingeJson;
+  const gender = HINGE_GENDER[answer.gender];
+  return {
+    ...payload,
+    anonymizedHingeJson: {
+      ...payload.anonymizedHingeJson,
+      User: {
+        ...User,
+        profile: {
+          ...User.profile,
+          gender,
+          gender_identity:
+            mapHingeGender(User.profile.gender_identity ?? "") === "UNKNOWN"
+              ? User.profile.gender_identity
+              : gender,
+        },
+        preferences: {
+          ...User.preferences,
+          gender_preference: HINGE_PREFERENCE[answer.seeking],
+        },
+      },
+    },
+  };
 }

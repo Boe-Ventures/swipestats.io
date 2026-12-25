@@ -1,7 +1,6 @@
 "use client";
 
 import { useRef, useState } from "react";
-import JSZip from "jszip";
 
 import type {
   RayaArchiveFiles,
@@ -9,6 +8,7 @@ import type {
 } from "@/lib/interfaces/RayaDataJSON";
 import { extractRayaData } from "@/lib/upload/extract-raya-data";
 
+import { describeFiles, openExport } from "../../_components/exportFiles";
 import { useExportSwitch } from "../../_components/exportSwitch";
 import type { PickedFile } from "../../_components/FileRow";
 import { missingRayaFiles } from "../raya-upload-summary";
@@ -27,7 +27,7 @@ export interface ReadResult {
 }
 
 const EXPORT_HINT =
-  "Raya sends a zip with a folder of JSON files, such as user.json and matches.json. Choose that zip, unchanged.";
+  "Raya sends a zip with a folder of JSON files, such as user.json and matches.json. Choose that zip, the unzipped folder, or all the files in it.";
 
 class MissingFilesError extends Error {
   constructor(readonly missing: string[]) {
@@ -41,10 +41,10 @@ function describeError(error: unknown): ReadError {
     return {
       title: all
         ? "This isn't a Raya export"
-        : `This zip is missing ${error.missing.join(", ")}`,
+        : `This is missing ${error.missing.join(", ")}`,
       hint: all
         ? `None of the files Raya exports are in it. ${EXPORT_HINT}`
-        : "Choose the original zip from Raya's email. Don't unzip and zip it again.",
+        : "Choose the zip from Raya's email, or all the files in it at once.",
       detail: error.message,
     };
   }
@@ -63,7 +63,7 @@ function describeError(error: unknown): ReadError {
   ) {
     return {
       title: "Part of this export can't be read",
-      hint: `A file in the zip isn't in the format Raya uses. ${EXPORT_HINT}`,
+      hint: `A file in it isn't in the format Raya uses. ${EXPORT_HINT}`,
       detail: message,
     };
   }
@@ -91,28 +91,22 @@ export function useRayaFileReader(onRead: (result: ReadResult) => void) {
   const [error, setError] = useState<ReadError | null>(null);
   const busy = useRef(false);
 
-  const read = async (input: File) => {
-    if (busy.current) return;
+  const read = async (inputs: File[]) => {
+    if (busy.current || inputs.length === 0) return;
     busy.current = true;
-    setFile({ name: input.name, size: input.size });
+    setFile(describeFiles(inputs));
     setError(null);
     setPhase("opening");
     try {
-      const zip = await JSZip.loadAsync(input);
-
-      const paths = Object.keys(zip.files).filter(
-        (name) => !zip.files[name]?.dir,
-      );
-      if (belongsElsewhere(paths, [input])) return;
+      const entries = await openExport(inputs);
+      const paths = entries.map(({ path }) => path);
+      if (belongsElsewhere(paths, inputs)) return;
       const missing = missingRayaFiles(paths);
       if (missing.length > 0) throw new MissingFilesError(missing);
 
       const files: RayaArchiveFiles = {};
-      for (const path of paths) {
-        const entry = zip.files[path];
-        if (entry && path.toLowerCase().endsWith(".json")) {
-          files[path] = await entry.async("text");
-        }
+      for (const { path, text } of entries) {
+        if (path.toLowerCase().endsWith(".json")) files[path] = await text();
       }
 
       setPhase("cleaning");
@@ -129,10 +123,7 @@ export function useRayaFileReader(onRead: (result: ReadResult) => void) {
     }
   };
 
-  const belongsElsewhere = useExportSwitch(
-    "raya",
-    ([first]) => first && void read(first),
-  );
+  const belongsElsewhere = useExportSwitch("raya", (files) => void read(files));
 
   const reset = () => {
     setPhase("idle");

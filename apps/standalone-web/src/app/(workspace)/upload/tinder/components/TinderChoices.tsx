@@ -2,13 +2,13 @@
 
 import type { TinderConsentState } from "@/lib/interfaces/TinderConsent";
 
-import { Group, Segmented, SwitchRow } from "../../_components/controls";
-import { PhotoChoices } from "../../_components/PhotoChoices";
+import { Group, SwitchRow } from "../../_components/controls";
 import {
-  plural,
+  GenderQuestion,
   type GenderAnswer,
-  type TinderUploadSummary,
-} from "../tinder-upload-summary";
+} from "../../_components/GenderQuestion";
+import { PhotoChoices } from "../../_components/PhotoChoices";
+import { plural, type TinderUploadSummary } from "../tinder-upload-summary";
 
 /** What of the file to send. */
 export function TinderChoices({
@@ -28,30 +28,7 @@ export function TinderChoices({
 }) {
   return (
     <>
-      {askGender && (
-        <Group title="Confirm your gender">
-          <Segmented
-            label="You are"
-            value={answer.gender}
-            onChange={(gender) => onAnswer({ ...answer, gender })}
-            options={[
-              { value: "M", label: "Man" },
-              { value: "F", label: "Woman" },
-              { value: "Other", label: "Other" },
-            ]}
-          />
-          <Segmented
-            label="Looking for"
-            value={answer.seeking}
-            onChange={(seeking) => onAnswer({ ...answer, seeking })}
-            options={[
-              { value: "M", label: "Men" },
-              { value: "F", label: "Women" },
-              { value: "More", label: "Everyone" },
-            ]}
-          />
-        </Group>
-      )}
+      {askGender && <GenderQuestion answer={answer} onAnswer={onAnswer} />}
 
       {summary.photos > 0 && (
         <PhotoChoices

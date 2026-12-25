@@ -13,7 +13,6 @@ export function DropZone({
   hint,
   button,
   accept,
-  multiple = false,
   onFiles,
 }: {
   /** Names the file input for screen readers. */
@@ -22,17 +21,16 @@ export function DropZone({
   hint?: string;
   button: string;
   accept: Accept;
-  multiple?: boolean;
   onFiles: (files: File[]) => void;
 }) {
   const { getRootProps, getInputProps, isDragActive, open } = useDropzone({
     // Rejected files go to the reader too, so a wrong file gets a clear error.
     onDrop: (accepted, rejected) => {
       const files = [...accepted, ...rejected.map((r) => r.file)];
-      if (files.length > 0) onFiles(multiple ? files : files.slice(0, 1));
+      if (files.length > 0) onFiles(files);
     },
     accept,
-    multiple,
+    multiple: true,
     noClick: true,
   });
   return (

@@ -17,7 +17,6 @@ import {
 } from "@/server/services/profile/blurred-photo.service";
 import {
   hingeProfileTable,
-  userTable,
   matchTable,
   mediaTable,
   messageTable,
@@ -427,7 +426,6 @@ export async function updateHingeProfile(data: {
   consentPhotos?: boolean;
   consentBlurred?: boolean;
   consentWork?: boolean;
-  requireAnonymousOwner?: boolean;
   transientUpload?: TransientUploadBinding;
 }): Promise<HingeProfileResult> {
   const startTime = Date.now();
@@ -509,17 +507,6 @@ export async function updateHingeProfile(data: {
       throw new Error(
         `Failed to replace Hinge profile ${data.hingeId}: ownership changed before processing.`,
       );
-    }
-    if (data.requireAnonymousOwner) {
-      const owner = await tx.query.userTable.findFirst({
-        where: eq(userTable.id, data.userId),
-        columns: { isAnonymous: true },
-      });
-      if (owner?.isAnonymous !== true) {
-        throw new Error(
-          "Guest account changed before replacement. Refresh and try again.",
-        );
-      }
     }
     const archive = await archiveHingeUploadInTx(tx, {
       ...data,

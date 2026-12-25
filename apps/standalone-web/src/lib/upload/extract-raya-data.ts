@@ -46,9 +46,8 @@ const rayaUserSchema = z.object(
       .refine((value) => value.length > 0 && !Number.isNaN(Date.parse(value)), {
         error: "Invalid Raya date in birth_date",
       }),
-    gender: z
-      .string({ error: "Raya user.json is missing gender" })
-      .min(1, { error: "Raya user.json is missing gender" }),
+    // The page asks for a gender the file leaves out.
+    gender: optionalText,
     email_address: z
       .string({ error: "Raya user.json is missing email_address" })
       .min(1, { error: "Raya user.json is missing email_address" }),
@@ -235,7 +234,7 @@ export async function extractRayaData(
   const read: AnonymizedRayaDataJSON = {
     User: {
       birth_date: user.birth_date,
-      gender: user.gender,
+      gender: user.gender ?? "",
       occupation: user.occupation || undefined,
       residence_location: user.residence_location || undefined,
       company: user.company_name || user.company || undefined,

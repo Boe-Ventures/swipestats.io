@@ -19,16 +19,11 @@ import {
 import { shouldReuseTransientUpload } from "@/lib/upload/transient-upload";
 import { authClient } from "@/server/better-auth/client";
 
+import type { SaveChoice } from "../../_components/Notice";
 import {
   storeBlurredPhotos,
   type BlurredUpload,
 } from "../../_components/storeBlurredPhotos";
-
-export type HingeUploadScenario =
-  | "new_profile"
-  | "new_user"
-  | "same_hingeId"
-  | "different_hingeId";
 
 export type SubmitPhase =
   | "idle"
@@ -41,9 +36,9 @@ interface SubmitOptions {
   /** Null until the export is read. */
   payload: SwipestatsHingeProfilePayload | null;
   consent: HingeConsentState;
-  scenario: HingeUploadScenario | undefined;
-  /** The guest profile this upload replaces, once the guest has agreed. */
-  guestReplacementProfileId: string | undefined;
+  /** Set once the saved profile is looked up. */
+  scenario: string | undefined;
+  choice: SaveChoice;
   timezone?: string;
   country?: string;
   /** The copies made in this browser, stored before the profile is saved. */
@@ -53,14 +48,14 @@ interface SubmitOptions {
 /**
  * Sends the cleaned export: starts a guest session when there is none,
  * uploads the consent-filtered JSON to a transient blob, then asks the server
- * to create, update or merge the profile. Errors come back as text for the
+ * to save the profile. Errors come back as text for the
  * page to show; nothing uses `alert`.
  */
 export function useHingeSubmit({
   payload,
   consent,
   scenario,
-  guestReplacementProfileId,
+  choice,
   timezone,
   country,
   blurredPhotos,
@@ -81,46 +76,29 @@ export function useHingeSubmit({
   // Blurred files already stored, so a retry doesn't store them twice.
   const storedCopies = useRef(new Map<File, string>());
 
-  const mutationOptions = {
-    onSuccess: (data: { hingeId: string }) => {
-      setPhase("opening");
-      // Other pages load the new data when they open.
-      void queryClient.invalidateQueries({ refetchType: "none" });
-      router.push(`/app/insights/hinge/${data.hingeId}`);
-    },
-    onError: (err: { message?: string; code?: string }) => {
-      console.error("Error uploading profile:", err);
-      // The owner-bound lease makes a pre-commit processing retry safe.
-      if (!shouldReuseTransientUpload(err)) setUploadedBlob(null);
-      // The target changed, for example after a guest made an account.
-      if (
-        ["PRECONDITION_FAILED", "CONFLICT", "NOT_FOUND"].includes(
-          err.code ?? "",
-        )
-      ) {
+  const saveMutation = useMutation(
+    domain.hingeProfile.saveProfile.mutationOptions({
+      onSuccess: (data) => {
+        setPhase("opening");
+        // Other pages load the new data when they open.
+        void queryClient.invalidateQueries({ refetchType: "none" });
+        router.push(`/app/insights/hinge/${data.hingeId}`);
+      },
+      onError: (err) => {
+        console.error("Error uploading profile:", err);
+        // The owner-bound lease makes a pre-commit processing retry safe.
+        if (!shouldReuseTransientUpload(err)) setUploadedBlob(null);
+        // Another tab or an account conversion may have changed what is saved.
         void queryClient.invalidateQueries({
           queryKey: domain.hingeProfile.getUploadContext.key(),
         });
-      }
-      setPhase("idle");
-      setError(err.message || "Saving your profile failed. Try again.");
-    },
-  };
-  const createMutation = useMutation(
-    domain.hingeProfile.createProfile.mutationOptions(mutationOptions),
-  );
-  const updateMutation = useMutation(
-    domain.hingeProfile.updateProfile.mutationOptions(mutationOptions),
-  );
-  const mergeMutation = useMutation(
-    domain.hingeProfile.mergeAccounts.mutationOptions(mutationOptions),
+        setPhase("idle");
+        setError(err.message || "Saving your profile failed. Try again.");
+      },
+    }),
   );
 
-  const busy =
-    phase !== "idle" ||
-    createMutation.isPending ||
-    updateMutation.isPending ||
-    mergeMutation.isPending;
+  const busy = phase !== "idle" || saveMutation.isPending;
 
   const submit = async () => {
     // Never start a session or a transport blob without a target.
@@ -210,7 +188,7 @@ export function useHingeSubmit({
       }
 
       setPhase("processing");
-      const uploadData = {
+      saveMutation.mutate({
         hingeId: payload.hingeId,
         uploadId,
         blobUrl,
@@ -222,15 +200,8 @@ export function useHingeSubmit({
         // A file without photos asked nothing about them.
         consentBlurred: photoCount > 0 ? consent.blurred : undefined,
         consentWork: consent.shareWorkInfo,
-        guestReplacementProfileId,
-      };
-      if (scenario === "new_profile" || scenario === "new_user") {
-        createMutation.mutate(uploadData);
-      } else if (scenario === "same_hingeId") {
-        updateMutation.mutate(uploadData);
-      } else {
-        mergeMutation.mutate(uploadData);
-      }
+        ...choice,
+      });
     } catch (err) {
       console.error("Upload error:", err);
       setPhase("idle");
@@ -238,7 +209,5 @@ export function useHingeSubmit({
     }
   };
 
-  const forgetUpload = () => setUploadedBlob(null);
-
-  return { submit, phase, busy, error, forgetUpload };
+  return { submit, phase, busy, error };
 }

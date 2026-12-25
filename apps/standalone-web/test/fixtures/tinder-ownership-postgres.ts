@@ -115,7 +115,7 @@ const caller = (userId: string | null, isAnonymous = false) =>
   });
 const { createTinderProfile, replaceTinderProfileRevision } =
   await import("@/server/services/profile/profile.service");
-const { additiveUpdateProfile, absorbProfileIntoNew } =
+const { additiveUpdateProfile } =
   await import("@/server/services/profile/additive.service");
 const { transferAnonymousUserData } =
   await import("@/server/services/anonymous.service");
@@ -381,10 +381,13 @@ try {
       field === "birth_date" ? "1995-01-02T00:00:00Z" : "2020-01-01T00:00:01Z";
     const params = await upload("converted", mismatch);
     const before = await state();
-    await assert.rejects(
-      additiveUpdateProfile({ ...params, tinderId: fresh.profile.tinderId }),
-      /different Tinder account/,
-    );
+    // A different creation date is another account of theirs, which can be added.
+    if (field === "birth_date") {
+      await assert.rejects(
+        additiveUpdateProfile({ ...params, tinderId: fresh.profile.tinderId }),
+        /different birth date/,
+      );
+    }
     await assert.rejects(
       replaceTinderProfileRevision({
         ...params,
@@ -471,21 +474,7 @@ try {
     messages_received: {},
   };
   next.Messages = [];
-  const wrongBirth = structuredClone(next);
-  wrongBirth.User.birth_date = "1995-02-01T00:00:00Z";
-  const wrongBirthUpload = await upload("converted", wrongBirth);
-  const beforeWrongBirth = await state();
-  await assert.rejects(
-    absorbProfileIntoNew({
-      ...wrongBirthUpload,
-      oldTinderId: fresh.profile.tinderId,
-      newTinderId: await target("converted", wrongBirth),
-    }),
-    /different birth date/,
-  );
-  assert.deepEqual(await state(), beforeWrongBirth);
-  // Source-linked paid/history artifacts must move before the old profile's
-  // cascading deletion, even when no incoming export contains those artifacts.
+  // Paid and history artifacts stay when a file replaces or adds to the profile.
   await db.insert(schema.tinderExportRevisionTable).values({
     id: "private-revision",
     tinderProfileId: fresh.profile.tinderId,
@@ -529,15 +518,10 @@ try {
     tinderProfileId: fresh.profile.tinderId,
   });
   const nextUpload = await upload("converted", next);
-  const nextId = await target("converted", next);
+  const nextId = fresh.profile.tinderId;
   assert.equal(
-    (
-      await absorbProfileIntoNew({
-        ...nextUpload,
-        oldTinderId: fresh.profile.tinderId,
-        newTinderId: nextId,
-      })
-    ).profile.tinderId,
+    (await additiveUpdateProfile({ ...nextUpload, tinderId: nextId })).profile
+      .tinderId,
     nextId,
   );
   assert.equal(
@@ -561,7 +545,7 @@ try {
         )
       )[0]!.count,
       table === "ai_output" ? 2 : 1,
-      `${table} survives profile merge`,
+      `${table} survives adding another account`,
     );
   }
   await assertCommitted(nextUpload, nextId);
@@ -601,6 +585,7 @@ try {
   ] as const) {
     await db.insert(schema.userTable).values({ id: owner, isAnonymous: false });
     const seen: unknown[] = [];
+    let profileId: string | undefined;
     for (const [index, json] of files.entries()) {
       const sent = await upload(owner, json);
       const request = {
@@ -608,8 +593,9 @@ try {
         uploadId: sent.transientUpload.id,
         blobUrl: sent.blobUrl,
       };
-      if (index === 0) await caller(owner).createProfile(request);
-      else await caller(owner).mergeAccounts(request);
+      const { tinderId } = await caller(owner).saveProfile(request);
+      profileId ??= tinderId;
+      assert.equal(tinderId, profileId, "The profile link never changes");
       const rows = await db.query.tinderProfileTable.findMany({
         where: eq(schema.tinderProfileTable.userId, owner),
         with: {
@@ -649,11 +635,39 @@ try {
     (joinedHistories[0] as { bio: string; days: unknown }).days,
     [
       ["2022-01-01", 1, 10, 0],
-      ["2022-03-01", 5, 25, 1],
+      ["2022-03-01", 3, 20, 1],
       ["2022-04-01", 1, 7, 0],
     ],
   );
   assert.equal((joinedHistories[0] as { bio: string }).bio, "newer bio");
+
+  // Someone else's file is refused. Starting over with a file keeps the link
+  // and nothing else.
+  const friend = structuredClone(newerAccount);
+  friend.User.birth_date = "1991-01-01T00:00:00.000Z";
+  const friendUpload = await upload("join-forward", friend);
+  const friendRequest = {
+    tinderId: friendUpload.verifiedTinderId,
+    uploadId: friendUpload.transientUpload.id,
+    blobUrl: friendUpload.blobUrl,
+  };
+  await assert.rejects(
+    caller("join-forward").saveProfile(friendRequest),
+    /different birth date/,
+  );
+  const [beforeStartOver] =
+    await sql`SELECT tinder_id FROM tinder_profile WHERE user_id = 'join-forward'`;
+  const { tinderId: startedOver } = await caller("join-forward").saveProfile({
+    ...friendRequest,
+    startOver: true,
+  });
+  assert.equal(startedOver, beforeStartOver!.tinder_id);
+  assert.deepEqual(
+    (
+      await sql`SELECT date_stamp_raw FROM tinder_usage WHERE tinder_profile_id = ${startedOver} ORDER BY 1`
+    ).map((row) => row.date_stamp_raw as string),
+    ["2022-03-01", "2022-04-01"],
+  );
 
   // Lost-session recovery: full export reclaims only a free, unregistered
   // guest, retaining the old account and all accepted source archives.
@@ -684,7 +698,7 @@ try {
     .set({ isLifetime: true })
     .where(eq(schema.userTable.id, "recover-guest"));
   await assert.rejects(
-    caller("recover-owner").createProfile(recoveryRequest),
+    caller("recover-owner").saveProfile(recoveryRequest),
     /support-assisted/,
   );
   assert.equal((await profile(recoveryId))!.userId, "recover-guest");
@@ -701,17 +715,16 @@ try {
     updatedAt: new Date(),
   });
   await assert.rejects(
-    caller("recover-owner").createProfile(recoveryRequest),
+    caller("recover-owner").saveProfile(recoveryRequest),
     /support-assisted/,
   );
   assert.equal((await profile(recoveryId))!.userId, "recover-guest");
   await db
     .delete(schema.accountTable)
     .where(eq(schema.accountTable.id, "recovery-oauth"));
-  const recovered =
-    await caller("recover-owner").createProfile(recoveryRequest);
+  const recovered = await caller("recover-owner").saveProfile(recoveryRequest);
   assert.equal(recovered.tinderId, recoveryId);
-  assert.equal(recovered.userId, "recover-owner");
+  assert.equal((await profile(recoveryId))!.userId, "recover-owner");
   assert.ok(
     await db.query.userTable.findFirst({
       where: eq(schema.userTable.id, "recover-guest"),
@@ -731,7 +744,7 @@ try {
   );
   await assertCommitted(recoveryUpload, recoveryId);
   assert.equal(
-    (await caller("recover-owner").createProfile(recoveryRequest)).tinderId,
+    (await caller("recover-owner").saveProfile(recoveryRequest)).tinderId,
     recoveryId,
   );
 
@@ -752,7 +765,6 @@ try {
   const initialContext =
     await caller("router-owner").getUploadContext(contextInput);
   assert.equal(initialContext.scenario, "new_profile");
-  assert.equal(initialContext.targetProfile, null);
   const foreignBefore = await profile(legacyUpload.verifiedTinderId);
   const routerUpload = await upload("router-owner");
   const request = {
@@ -760,13 +772,13 @@ try {
     uploadId: routerUpload.transientUpload.id,
     blobUrl: routerUpload.blobUrl,
   };
-  const routerCreated = await caller("router-owner").createProfile(request);
+  const routerCreated = await caller("router-owner").saveProfile(request);
   assert.notEqual(routerCreated.tinderId, request.tinderId);
   assert.equal(routerCreated.tinderId, await target("router-owner"));
   assert.deepEqual(await profile(legacyUpload.verifiedTinderId), foreignBefore);
   const beforeRetry = await state();
   assert.equal(
-    (await caller("router-owner").createProfile(request)).tinderId,
+    (await caller("router-owner").saveProfile(request)).tinderId,
     routerCreated.tinderId,
   );
   assert.deepEqual(await state(), beforeRetry);
@@ -784,11 +796,7 @@ try {
     blobUrl: aliasUpload.blobUrl,
   };
   assert.equal(
-    (await caller("router-owner").updateProfile(aliasRequest)).tinderId,
-    routerCreated.tinderId,
-  );
-  assert.equal(
-    (await caller("router-owner").mergeAccounts(aliasRequest)).tinderId,
+    (await caller("router-owner").saveProfile(aliasRequest)).tinderId,
     routerCreated.tinderId,
   );
 
@@ -802,26 +810,18 @@ try {
   };
   const priorProfile = await profile(routerCreated.tinderId);
   await assert.rejects(
-    caller("router-owner").updateProfile(mismatchRequest),
-    /different Tinder account/,
-  );
-  await assert.rejects(
-    caller("router-owner").mergeAccounts(mismatchRequest),
+    caller("router-owner").saveProfile(mismatchRequest),
     /different birth date/,
   );
   assert.deepEqual(await profile(routerCreated.tinderId), priorProfile);
 
   const legacyRouterUpload = await upload("router-legacy");
-  const legacyRouterResult = await caller("router-legacy").create({
+  const legacyRouterResult = await caller("router-legacy").saveProfile({
     tinderId: legacyRouterUpload.verifiedTinderId,
     uploadId: legacyRouterUpload.transientUpload.id,
     blobUrl: legacyRouterUpload.blobUrl,
   });
-  assert.ok("profile" in legacyRouterResult);
-  assert.equal(
-    legacyRouterResult.profile.tinderId,
-    await target("router-legacy"),
-  );
+  assert.equal(legacyRouterResult.tinderId, await target("router-legacy"));
   assert.deepEqual(await profile(legacyUpload.verifiedTinderId), foreignBefore);
   // Authorized maintenance must understand scoped IDs and reject destructive
   // legacy merges before changing protected source history.

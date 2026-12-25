@@ -227,7 +227,7 @@ try {
   assert.equal(
     (await ProfileComparisonService.getForFriendCreation(saved.shareKey)).photos
       .length,
-    0,
+    2,
   );
   // Starting on the website fills in the same details and photos.
   const web = await ProfileComparisonService.startFromApps({

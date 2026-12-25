@@ -4,14 +4,13 @@ import { Button } from "@/components/ui/button";
 
 import { DropZone, ReadErrorNotice } from "../../_components/DropZone";
 import { Notice } from "../../_components/Notice";
-import { FileRow } from "../../_components/FileRow";
+import { FileRow, type PickedFile } from "../../_components/FileRow";
 import { FileCard } from "../../_components/FileCard";
 import { Tick } from "../../_components/Tick";
 import type { HingeExportFormat } from "../hinge-upload-summary";
 import {
   missingFiles,
   type ReadError,
-  type ReadFile,
   type ReadPhase,
 } from "./useHingeFileReader";
 
@@ -33,7 +32,7 @@ export function HingeFileStep({
   onChange,
 }: {
   phase: ReadPhase;
-  file: ReadFile | null;
+  file: PickedFile | null;
   error: ReadError | null;
   format: HingeExportFormat | null;
   /** Export files read so far, like user.csv. */
@@ -130,7 +129,11 @@ export function HingeFileStep({
         <DropZone
           label="Hinge export files"
           title={incomplete ? "Drop the missing files" : "Drop the Hinge zip"}
-          hint={incomplete ? undefined : "Or the CSV or JSON files inside it"}
+          hint={
+            incomplete
+              ? undefined
+              : "Or the unzipped folder, or the files in it"
+          }
           button={
             incomplete
               ? "Add files"
@@ -139,7 +142,6 @@ export function HingeFileStep({
                 : "Choose file"
           }
           accept={ACCEPT}
-          multiple
           onFiles={onFiles}
         />
       </div>

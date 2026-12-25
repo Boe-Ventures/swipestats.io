@@ -3,11 +3,9 @@
 import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
-import { ConversionModal } from "@/app/app/dashboard/ConversionModal";
 import { useAnalytics } from "@/contexts/AnalyticsProvider";
 import { useDomain } from "@/domain/react";
 import { env } from "@/env";
-import { deriveApproximateHingeBirthDate } from "@/lib/hinge/age";
 import { includesPhotos } from "@/lib/interfaces/PhotoChoice";
 import type { HingeConsentState } from "@/lib/interfaces/HingeConsent";
 import { DEFAULT_HINGE_CONSENT } from "@/lib/interfaces/HingeConsent";
@@ -19,21 +17,29 @@ import {
 import { authClient } from "@/server/better-auth/client";
 
 import { DevAdminPanel } from "../_components/DevAdminPanel";
+import {
+  NO_GENDER_ANSWER,
+  type GenderAnswer,
+} from "../_components/GenderQuestion";
+import {
+  NO_SAVE_CHOICE,
+  saveBlockedReason,
+  SavedProfileNotice,
+  type Range,
+} from "../_components/Notice";
 import { useBlurredPhotos } from "../_components/useBlurredPhotos";
 import { photosBlockedReason, photosToSend } from "../_components/photosDetail";
 import { PreviewStep } from "../_components/PreviewStep";
 import { UploadFrame } from "../_components/UploadFrame";
 import { HingeChoices } from "./components/HingeChoices";
 import { HingeFileStep } from "./components/HingeFileStep";
-import {
-  HingeScenarioNotice,
-  type SavedHistory,
-} from "./components/HingeScenarioNotice";
 import { HingePreview } from "./components/HingeSummaryPanel";
 import { useHingeFileReader } from "./components/useHingeFileReader";
 import { useHingeSubmit } from "./components/useHingeSubmit";
 import {
+  applyGenderAnswer,
   countNewDays,
+  needsGenderAnswer,
   photoList,
   summarizeHingePayload,
   withoutBrokenPhotos,
@@ -57,15 +63,13 @@ export function HingeUploadPage({ isDebug }: { isDebug: boolean }) {
   const [brokenPhotos, setBrokenPhotos] = useState<ReadonlySet<string>>(
     new Set(),
   );
-  // Tied to the payload and profile it was given for: a new file resets it.
-  const [replaceChoice, setReplaceChoice] = useState<{
-    profileId: string;
-    payload: SwipestatsHingeProfilePayload;
-  } | null>(null);
-  const [conversionOpen, setConversionOpen] = useState(false);
+  const [answer, setAnswer] = useState<GenderAnswer>(NO_GENDER_ANSWER);
+  const [choice, setChoice] = useState(NO_SAVE_CHOICE);
 
   const reader = useHingeFileReader((next) => {
     setPayload(next);
+    setAnswer(NO_GENDER_ANSWER);
+    setChoice(NO_SAVE_CHOICE);
     setBrokenPhotos(new Set());
   });
 
@@ -74,16 +78,7 @@ export function HingeUploadPage({ isDebug }: { isDebug: boolean }) {
 
   const hingeId = payload?.hingeId;
   const signupTime = payload?.anonymizedHingeJson.User.account.signup_time;
-  // The server keeps this approximation as low-confidence debug context.
-  const birthDate = useMemo(() => {
-    if (!payload) return undefined;
-    const { account, profile } = payload.anonymizedHingeJson.User;
-    return deriveApproximateHingeBirthDate(
-      profile.age,
-      account.last_seen,
-    ).toISOString();
-  }, [payload]);
-  const contextInput = { hingeId, birthDate, signupTime };
+  const contextInput = { hingeId, signupTime };
   const {
     data: uploadContext,
     isFetching: contextLoading,
@@ -102,14 +97,11 @@ export function HingeUploadPage({ isDebug }: { isDebug: boolean }) {
 
   const scenario = uploadContext?.scenario;
   const savedHingeId = uploadContext?.userProfile?.hingeId ?? null;
-  const wantsHistory =
-    !!savedHingeId &&
-    (scenario === "same_hingeId" || scenario === "different_hingeId");
   const savedStats = useQuery({
     ...domain.hingeProfile.getWithStats.queryOptions({
       input: { hingeId: savedHingeId ?? "" },
     }),
-    enabled: wantsHistory,
+    enabled: !!savedHingeId,
     retry: false,
     staleTime: 60_000,
   });
@@ -132,51 +124,44 @@ export function HingeUploadPage({ isDebug }: { isDebug: boolean }) {
     () => (payload ? summarizeHingePayload(payload) : null),
     [payload],
   );
+  const askGender = payload ? needsGenderAnswer(payload) : false;
+  const answered = !askGender || (!!answer.gender && !!answer.seeking);
   // Dead links only matter when the originals go up: the blurred copies come
   // from the export's own files.
   const deadPhotos = consent.originals ? brokenPhotos : NO_PHOTOS;
   const finalPayload = useMemo(
-    () => (payload ? withoutBrokenPhotos(payload, deadPhotos) : null),
-    [payload, deadPhotos],
+    () =>
+      payload
+        ? withoutBrokenPhotos(applyGenderAnswer(payload, answer), deadPhotos)
+        : null,
+    [payload, answer, deadPhotos],
   );
 
   const fileRange = summary
     ? { first: summary.firstDay, last: summary.lastDay }
     : null;
-  const history: SavedHistory | null = !wantsHistory
+  const savedDays = savedStats.data?.insights.usage
+    .map((day) => day.dateStampRaw)
+    .sort();
+  const firstSaved = savedDays?.[0];
+  const lastSaved = savedDays?.at(-1);
+  const savedRange: Range | null =
+    firstSaved && lastSaved
+      ? {
+          first: new Date(`${firstSaved}T00:00:00Z`),
+          last: new Date(`${lastSaved}T00:00:00Z`),
+        }
+      : null;
+  const newDays = savedDays
+    ? countNewDays(summary?.dayKeys ?? [], savedDays)
+    : null;
+  // Hinge exports an age but no birth date, so only the person can say whose
+  // the other account is.
+  const match = !savedHingeId
     ? null
-    : savedStats.isError
-      ? { state: "error" }
-      : !savedStats.data
-        ? { state: "loading" }
-        : (() => {
-            const savedDays = savedStats.data.insights.usage
-              .map((day) => day.dateStampRaw)
-              .sort();
-            const first = savedDays[0];
-            const last = savedDays[savedDays.length - 1];
-            return {
-              state: "ready",
-              newDays: countNewDays(summary?.dayKeys ?? [], savedDays),
-              range:
-                first && last
-                  ? {
-                      first: new Date(`${first}T00:00:00Z`),
-                      last: new Date(`${last}T00:00:00Z`),
-                    }
-                  : null,
-            };
-          })();
-
-  const guestProfileId = uploadContext?.requiresGuestChoice
-    ? (uploadContext.userProfile?.hingeId ?? undefined)
-    : undefined;
-  const replaceConfirmed =
-    !!guestProfileId &&
-    replaceChoice?.profileId === guestProfileId &&
-    replaceChoice.payload === payload;
-
-  const identityMismatch = uploadContext?.identityMismatch ?? false;
+    : scenario === "same_hingeId"
+      ? "same_account"
+      : "other_account_unsure";
 
   // The zip's own photo files, matched to the payload by file name (Hinge
   // can give the same photo a .jpeg link and a .jpg file), are face-blurred
@@ -197,7 +182,7 @@ export function HingeUploadPage({ isDebug }: { isDebug: boolean }) {
     payload: finalPayload,
     consent,
     scenario,
-    guestReplacementProfileId: replaceConfirmed ? guestProfileId : undefined,
+    choice,
     timezone,
     country,
     blurredPhotos: blur.uploads,
@@ -205,27 +190,23 @@ export function HingeUploadPage({ isDebug }: { isDebug: boolean }) {
 
   const blockedReason = contextLoading
     ? "Checking your saved profile."
-    : identityMismatch
-      ? "This export can't be uploaded to this account."
-      : guestProfileId && !replaceConfirmed && !consent.terms
-        ? "Choose to replace your guest data and tick the terms to upload."
-        : guestProfileId && !replaceConfirmed
-          ? "Choose to replace your guest data, or create an account first."
+    : (saveBlockedReason(match, choice) ??
+      (!answered && !consent.terms
+        ? "Answer the two questions and tick the terms to upload."
+        : !answered
+          ? "Answer the two questions to upload."
           : !consent.terms
             ? "Tick the terms to upload."
-            : photosBlockedReason(blur, consent, !!summary?.photos);
+            : photosBlockedReason(blur, consent, !!summary?.photos)));
 
-  const submitLabel = guestProfileId
-    ? "Replace"
-    : scenario === "same_hingeId" ||
-        (history?.state === "ready" && history.newDays === 0)
-      ? "Add to my profile"
-      : scenario === "different_hingeId"
-        ? "Merge"
-        : "Upload";
+  const submitLabel = !savedHingeId
+    ? "Upload"
+    : choice.startOver
+      ? "Start over"
+      : "Add to my profile";
 
   const ready = !!payload && !!summary && !!uploadContext;
-  const startOver = () => {
+  const changeFile = () => {
     setPayload(null);
     reader.reset();
   };
@@ -240,7 +221,7 @@ export function HingeUploadPage({ isDebug }: { isDebug: boolean }) {
           <PreviewStep
             fileName={reader.file?.name}
             days={summary.days}
-            onChangeFile={startOver}
+            onChangeFile={changeFile}
             photos={photos}
             blur={consent.blurred ? blur : null}
             onBrokenPhoto={(url) =>
@@ -248,7 +229,7 @@ export function HingeUploadPage({ isDebug }: { isDebug: boolean }) {
             }
             preview={
               <HingePreview
-                payload={payload}
+                payload={finalPayload ?? payload}
                 summary={summary}
                 consent={consent}
                 blur={blur}
@@ -263,31 +244,24 @@ export function HingeUploadPage({ isDebug }: { isDebug: boolean }) {
             phase={submitter.phase}
             error={submitter.error}
           >
-            {scenario && fileRange ? (
-              <HingeScenarioNotice
-                scenario={scenario}
+            {savedHingeId && match && fileRange ? (
+              <SavedProfileNotice
+                app="hinge"
+                profileId={savedHingeId}
+                match={match}
+                saved={savedRange}
                 file={fileRange}
-                history={history}
-                savedHingeId={savedHingeId}
-                identityMismatch={identityMismatch}
-                guestChoice={
-                  guestProfileId && payload
-                    ? {
-                        replace: replaceConfirmed,
-                        onReplace: (replace) =>
-                          setReplaceChoice(
-                            replace
-                              ? { profileId: guestProfileId, payload }
-                              : null,
-                          ),
-                        onCreateAccount: () => setConversionOpen(true),
-                        disabled: submitter.busy,
-                      }
-                    : null
-                }
+                newDays={newDays}
+                checking={savedStats.isLoading}
+                choice={choice}
+                onChoice={setChoice}
+                disabled={submitter.busy}
               />
             ) : null}
             <HingeChoices
+              askGender={askGender}
+              answer={answer}
+              onAnswer={setAnswer}
               summary={summary}
               consent={consent}
               onConsent={(next) => {
@@ -324,21 +298,19 @@ export function HingeUploadPage({ isDebug }: { isDebug: boolean }) {
               setPayload(null);
               void reader.read(files);
             }}
-            onChange={startOver}
+            onChange={changeFile}
           />
         )}
       </UploadFrame>
-      {showDevTools &&
-        uploadContext &&
-        scenario !== "new_user" &&
-        scenario !== "new_profile" && (
-          <DevAdminPanel
-            provider="hinge"
-            uploadContext={uploadContext}
-            onDeleteProfile={(id) => deleteProfile.mutate({ hingeId: id })}
-            isDeletingProfile={deleteProfile.isPending}
-          />
-        )}
+      {showDevTools && scenario && savedHingeId && (
+        <DevAdminPanel
+          provider="hinge"
+          scenario={scenario}
+          profileId={savedHingeId}
+          onDeleteProfile={(id) => deleteProfile.mutate({ hingeId: id })}
+          isDeletingProfile={deleteProfile.isPending}
+        />
+      )}
 
       {isDebug && payload && (
         <details className="bg-muted rounded-lg border p-4">
@@ -350,18 +322,6 @@ export function HingeUploadPage({ isDebug }: { isDebug: boolean }) {
           </pre>
         </details>
       )}
-
-      <ConversionModal
-        open={conversionOpen}
-        onOpenChange={setConversionOpen}
-        onConverted={async () => {
-          setReplaceChoice(null);
-          submitter.forgetUpload();
-          await queryClient.invalidateQueries({
-            queryKey: domain.hingeProfile.getUploadContext.key(),
-          });
-        }}
-      />
     </>
   );
 }

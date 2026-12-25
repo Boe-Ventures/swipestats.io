@@ -8,7 +8,6 @@ import { summarizeHingeCsvActivity } from "@/lib/hinge/csv-activity";
 import { buildHingeInsightsSeries } from "@/lib/hinge/daily-usage";
 import { DomainError } from "@/server/domains/error";
 import { z } from "zod";
-import { differenceInYears } from "date-fns";
 import { eq, isNull } from "drizzle-orm";
 import { hingeProfileTable } from "@/server/db/schema";
 import { publicProcedure } from "../procedure";
@@ -18,21 +17,15 @@ import {
   updateHingeProfile,
   getHingeProfileWithUser,
 } from "@/server/services/hinge/hinge.service";
-import {
-  additiveUpdateHingeProfile,
-  absorbHingeProfileIntoNew,
-} from "@/server/services/hinge/hinge-additive.service";
+import { additiveUpdateHingeProfile } from "@/server/services/hinge/hinge-additive.service";
 import { processUploadedPhotos } from "@/server/services/photo-review/photo-review.service";
 import { trackServerEvent } from "@/server/services/analytics.service";
 import { captureException } from "@/server/clients/posthog.client";
 import { fetchVerifiedHingeBlob } from "@/server/services/hinge/hinge-blob.service";
 import { summarizeUploadError } from "@/server/services/upload-error.service";
-import { isSameHingeAccountSignup } from "@/lib/hinge/account-period";
+import { isKnownHingeAccount } from "@/lib/hinge/account-period";
 import { parseHingeTimestampToDate } from "@/lib/hinge/timestamp";
-import {
-  resolveHingeUploadTarget,
-  requiresHingeGuestReplacement,
-} from "@/server/services/hinge/hinge-upload-target";
+import { resolveHingeUploadTarget } from "@/server/services/hinge/hinge-upload-target";
 import {
   cleanupCommittedTransientUpload,
   registerTransientUploadForProcessing,
@@ -71,7 +64,7 @@ async function prepareHingeTransientUpload(params: {
   return { binding, committedProfile: null };
 }
 
-const hingeProfileProcedures = {
+export const hingeProfileRouter = {
   getComparison: publicProcedure
     .input(
       z.object({
@@ -171,12 +164,11 @@ const hingeProfileProcedures = {
       };
     }),
 
-  // Get upload context - helps frontend show appropriate UI
+  // What the upload page needs to know about the saved profile
   getUploadContext: publicProcedure
     .input(
       z.object({
         hingeId: z.string().optional(), // The hingeId from dropped file (if available)
-        birthDate: z.string().optional(), // Derived birth_date for identity validation
         signupTime: z.string().optional(),
       }),
     )
@@ -184,13 +176,7 @@ const hingeProfileProcedures = {
       // A timestamp-derived export ID is not a global ownership identifier.
       // Do not look up or expose another session's profile here.
       if (!ctx.session?.user?.id) {
-        return {
-          userProfile: null,
-          targetProfile: null,
-          scenario: "new_user" as const,
-          identityMismatch: false,
-          requiresGuestChoice: false,
-        };
+        return { userProfile: null, scenario: "new_user" as const };
       }
 
       // Get user's existing profile (1:1 so at most one)
@@ -198,69 +184,35 @@ const hingeProfileProcedures = {
         where: eq(hingeProfileTable.userId, ctx.session.user.id),
         columns: {
           hingeId: true,
-          createdAt: true,
-          createDate: true, // Hinge uses createDate (signup time) instead of firstDayOnApp
-          birthDate: true, // For identity mismatch detection
+          createDate: true,
+          firstAccountCreateDate: true,
         },
       });
-
       const sameAccount =
         userProfile &&
         (input.signupTime
-          ? isSameHingeAccountSignup(
-              userProfile.createDate,
+          ? isKnownHingeAccount(
+              userProfile,
               parseHingeTimestampToDate(input.signupTime),
             )
           : input.hingeId === userProfile.hingeId);
-      const scenario =
-        !userProfile || !input.hingeId
-          ? ("new_profile" as const)
-          : sameAccount
-            ? ("same_hingeId" as const)
-            : ("different_hingeId" as const);
-
-      // Hinge only exports age, not exact birth date. Keep the comparison as
-      // debug context, but do not block merges on this approximation.
-      const identityMismatch = false;
-      let identityComparison: {
-        oldBirthDate: string;
-        newBirthDate: string;
-        ageDifferenceYears: number;
-        confidence: "low";
-        reason: string;
-      } | null = null;
-
-      if (scenario === "different_hingeId" && userProfile && input.birthDate) {
-        const oldBirthDate = userProfile.birthDate;
-        const newBirthDate = new Date(input.birthDate);
-        const ageDifferenceYears = Math.abs(
-          differenceInYears(oldBirthDate, newBirthDate),
-        );
-
-        identityComparison = {
-          oldBirthDate: oldBirthDate.toISOString(),
-          newBirthDate: newBirthDate.toISOString(),
-          ageDifferenceYears,
-          confidence: "low",
-          reason:
-            "Hinge exports age, not exact birth date, so this is only a derived-age diagnostic.",
-        };
-      }
-
       return {
         userProfile,
-        targetProfile:
-          sameAccount && userProfile ? { hingeId: userProfile.hingeId } : null,
-        scenario,
-        identityMismatch,
-        identityComparison,
-        requiresGuestChoice:
-          !!userProfile && ctx.session.user.isAnonymous === true,
+        scenario:
+          !userProfile || !input.hingeId
+            ? ("new_profile" as const)
+            : sameAccount
+              ? ("same_hingeId" as const)
+              : ("different_hingeId" as const),
       };
     }),
 
-  // Import into the current owner's namespace, or update their same account.
-  createProfile: publicProcedure
+  /**
+   * Saves an upload. A person has one Hinge profile, and its ID never changes:
+   * the first file creates it and later files add to it, also when they come
+   * from another Hinge account of theirs.
+   */
+  saveProfile: publicProcedure
     .input(
       z.object({
         hingeId: z.string().min(1),
@@ -271,7 +223,10 @@ const hingeProfileProcedures = {
         consentPhotos: z.boolean().optional(),
         consentBlurred: z.boolean().optional(),
         consentWork: z.boolean().optional(),
-        guestReplacementProfileId: z.string().min(1).optional(),
+        /** The person says the file's other account is theirs too. */
+        otherAccountIsMine: z.boolean().optional(),
+        /** Replace what is saved with only this file. */
+        startOver: z.boolean().optional(),
       }),
     )
     .handler(async ({ context: ctx, input }) => {
@@ -282,7 +237,7 @@ const hingeProfileProcedures = {
           message: "Session required. Please sign in to upload your profile.",
         });
       }
-
+      const userId = ctx.session.user.id;
       const detectedLocation = uploadLocation(ctx.headers, input);
 
       try {
@@ -290,12 +245,12 @@ const hingeProfileProcedures = {
           uploadId: input.uploadId,
           blobUrl: input.blobUrl,
           hingeId: input.hingeId,
-          userId: ctx.session.user.id,
+          userId,
           sessionId: ctx.session.session.id,
         });
         if (preparedUpload.committedProfile) {
           await captureUploadLocation(
-            ctx.session.user.id,
+            userId,
             detectedLocation,
             preparedUpload.committedProfile,
           );
@@ -308,34 +263,40 @@ const hingeProfileProcedures = {
           input.blobUrl,
           input.hingeId,
         );
-        const existingForUser = await ctx.db.query.hingeProfileTable.findFirst({
-          where: eq(hingeProfileTable.userId, ctx.session.user.id),
-        });
-        const replaceGuest = requiresHingeGuestReplacement({
-          isAnonymous: ctx.session.user.isAnonymous === true,
-          existingProfileId: existingForUser?.hingeId,
-          confirmedProfileId: input.guestReplacementProfileId,
+        const saved = await ctx.db.query.hingeProfileTable.findFirst({
+          where: eq(hingeProfileTable.userId, userId),
+          columns: {
+            hingeId: true,
+            userId: true,
+            createDate: true,
+            firstAccountCreateDate: true,
+          },
         });
         const target = await resolveHingeUploadTarget({
-          userId: ctx.session.user.id,
+          userId,
           signupTime: verifiedJson.User.account.signup_time,
-          existingProfile: existingForUser,
+          existingProfile: saved,
         });
-        if (existingForUser && !replaceGuest && !target.isSameAccount) {
+        // Hinge exports no birth date to compare, so the person has to say it.
+        if (
+          saved &&
+          !isKnownHingeAccount(
+            saved,
+            parseHingeTimestampToDate(verifiedJson.User.account.signup_time),
+          ) &&
+          !input.otherAccountIsMine &&
+          !input.startOver
+        ) {
           throw new DomainError({
             code: "CONFLICT",
             message:
-              "You already have a Hinge profile. Refresh the upload step so this export can be merged safely.",
+              "This file is from another Hinge account. Confirm that it's yours too, then try again.",
           });
         }
-        const isExistingProfile = !!existingForUser;
         const uploadParams = {
-          hingeId:
-            replaceGuest && existingForUser
-              ? existingForUser.hingeId
-              : target.hingeId,
+          hingeId: saved?.hingeId ?? target.hingeId,
           blobUrl: input.blobUrl,
-          userId: ctx.session.user.id,
+          userId,
           timezone: detectedLocation.timeZone ?? undefined,
           country: detectedLocation.country ?? undefined,
           consentPhotos: input.consentPhotos ?? true,
@@ -344,306 +305,20 @@ const hingeProfileProcedures = {
           transientUpload: preparedUpload.binding,
           verifiedJson,
         };
-        const result = replaceGuest
-          ? await updateHingeProfile({
-              ...uploadParams,
-              requireAnonymousOwner: true,
-            })
-          : isExistingProfile
-            ? await additiveUpdateHingeProfile(uploadParams)
-            : await createHingeProfile(uploadParams);
-
-        const metrics = {
-          hingeId: result.profile.hingeId,
-          matchCount: result.metrics.matchCount,
-          messageCount: result.metrics.messageCount,
-          photoCount: result.metrics.photoCount,
-          promptCount: result.metrics.promptCount,
-          interactionCount: result.metrics.interactionCount,
-          hasPhotos: result.metrics.hasPhotos,
-          processingTimeMs: result.metrics.processingTimeMs,
-          jsonSizeMB: result.metrics.jsonSizeMB,
-          consentPhotos: input.consentPhotos ?? true,
-          consentWork: input.consentWork ?? true,
-        };
-
-        if (isExistingProfile) {
-          if (!result.isNoOp) {
-            trackServerEvent(
-              ctx.session.user.id,
-              "hinge_profile_updated",
-              metrics,
-            );
-          }
-        } else {
-          trackServerEvent(
-            ctx.session.user.id,
-            "hinge_profile_created",
-            metrics,
-          );
-        }
-
-        after(() => processUploadedPhotos("hinge", result.profile.hingeId));
-        await captureUploadLocation(
-          ctx.session.user.id,
-          detectedLocation,
-          result.profile,
-        );
-        return { hingeId: result.profile.hingeId };
-      } catch (error) {
-        if (error instanceof Error) {
-          await captureException(error, ctx.session.user.id);
-        }
-        const uploadError = summarizeUploadError(error);
-        trackServerEvent(ctx.session.user.id, "hinge_profile_upload_failed", {
-          hingeId: input.hingeId,
-          ...uploadError,
-        });
-        throw error;
-      }
-    }),
-
-  // Additive update endpoint for a profile owned by the current session.
-  updateProfile: publicProcedure
-    .input(
-      z.object({
-        hingeId: z.string().min(1),
-        uploadId: z.string().uuid(),
-        blobUrl: z.string().url(),
-        timezone: z.string().optional(),
-        country: z.string().optional(),
-        consentPhotos: z.boolean().optional(),
-        consentBlurred: z.boolean().optional(),
-        consentWork: z.boolean().optional(),
-        guestReplacementProfileId: z.string().min(1).optional(),
-      }),
-    )
-    .handler(async ({ context: ctx, input }) => {
-      // Require authenticated session
-      if (!ctx.session?.user?.id) {
-        throw new DomainError({
-          code: "UNAUTHORIZED",
-          message: "Session required. Please sign in to update your profile.",
-        });
-      }
-
-      const detectedLocation = uploadLocation(ctx.headers, input);
-
-      try {
-        const preparedUpload = await prepareHingeTransientUpload({
-          uploadId: input.uploadId,
-          blobUrl: input.blobUrl,
-          hingeId: input.hingeId,
-          userId: ctx.session.user.id,
-          sessionId: ctx.session.session.id,
-        });
-        if (preparedUpload.committedProfile) {
-          await captureUploadLocation(
-            ctx.session.user.id,
-            detectedLocation,
-            preparedUpload.committedProfile,
-          );
-          return { hingeId: preparedUpload.committedProfile.hingeId };
-        }
-
-        const verifiedJson = await fetchVerifiedHingeBlob(
-          input.blobUrl,
-          input.hingeId,
-        );
-        const existingProfile = await ctx.db.query.hingeProfileTable.findFirst({
-          where: eq(hingeProfileTable.userId, ctx.session.user.id),
-        });
-        if (!existingProfile) {
-          throw new DomainError({
-            code: "NOT_FOUND",
-            message: "Profile not found. Use createProfile instead.",
-          });
-        }
-        const replaceGuest = requiresHingeGuestReplacement({
-          isAnonymous: ctx.session.user.isAnonymous === true,
-          existingProfileId: existingProfile.hingeId,
-          confirmedProfileId: input.guestReplacementProfileId,
-        });
-        const target = await resolveHingeUploadTarget({
-          userId: ctx.session.user.id,
-          signupTime: verifiedJson.User.account.signup_time,
-          existingProfile,
-        });
-        if (!replaceGuest && !target.isSameAccount) {
-          throw new DomainError({
-            code: "CONFLICT",
-            message:
-              "This export is from a different Hinge account. Refresh the upload step to merge it safely.",
-          });
-        }
-        const uploadParams = {
-          hingeId: existingProfile.hingeId,
-          blobUrl: input.blobUrl,
-          userId: ctx.session.user.id,
-          timezone: detectedLocation.timeZone ?? undefined,
-          country: detectedLocation.country ?? undefined,
-          consentPhotos: input.consentPhotos ?? true,
-          consentBlurred: input.consentBlurred,
-          consentWork: input.consentWork ?? true,
-          transientUpload: preparedUpload.binding,
-          verifiedJson,
-        };
-        const result = replaceGuest
-          ? await updateHingeProfile({
-              ...uploadParams,
-              requireAnonymousOwner: true,
-            })
-          : await additiveUpdateHingeProfile(uploadParams);
+        const result = !saved
+          ? await createHingeProfile(uploadParams)
+          : input.startOver
+            ? await updateHingeProfile(uploadParams)
+            : await additiveUpdateHingeProfile(uploadParams);
 
         // Skip the event when the same export was re-uploaded (nothing new
         // merged in) - otherwise it reads as a noisy "0 new" update.
         if (!result.isNoOp) {
-          trackServerEvent(ctx.session.user.id, "hinge_profile_updated", {
-            hingeId: result.profile.hingeId,
-            matchCount: result.metrics.matchCount,
-            messageCount: result.metrics.messageCount,
-            photoCount: result.metrics.photoCount,
-            promptCount: result.metrics.promptCount,
-            interactionCount: result.metrics.interactionCount,
-            hasPhotos: result.metrics.hasPhotos,
-            processingTimeMs: result.metrics.processingTimeMs,
-            jsonSizeMB: result.metrics.jsonSizeMB,
-            consentPhotos: input.consentPhotos ?? true,
-            consentWork: input.consentWork ?? true,
-          });
-        }
-
-        after(() => processUploadedPhotos("hinge", result.profile.hingeId));
-        await captureUploadLocation(
-          ctx.session.user.id,
-          detectedLocation,
-          result.profile,
-        );
-        return { hingeId: result.profile.hingeId };
-      } catch (error) {
-        if (error instanceof Error) {
-          await captureException(error, ctx.session.user.id);
-        }
-        const uploadError = summarizeUploadError(error);
-        trackServerEvent(ctx.session.user.id, "hinge_profile_upload_failed", {
-          hingeId: input.hingeId,
-          ...uploadError,
-        });
-        throw error;
-      }
-    }),
-
-  // Cross-account merge endpoint for merging old Hinge account into new one
-  // Validates chronological order and prevents identity mismatches
-  mergeAccounts: publicProcedure
-    .input(
-      z.object({
-        hingeId: z.string().min(1),
-        uploadId: z.string().uuid(),
-        blobUrl: z.string().url(),
-        timezone: z.string().optional(),
-        country: z.string().optional(),
-        consentPhotos: z.boolean().optional(),
-        consentBlurred: z.boolean().optional(),
-        consentWork: z.boolean().optional(),
-        guestReplacementProfileId: z.string().min(1).optional(),
-      }),
-    )
-    .handler(async ({ context: ctx, input }) => {
-      // Require authenticated session
-      if (!ctx.session?.user?.id) {
-        throw new DomainError({
-          code: "UNAUTHORIZED",
-          message: "Session required. Please sign in to merge accounts.",
-        });
-      }
-
-      const detectedLocation = uploadLocation(ctx.headers, input);
-
-      try {
-        const preparedUpload = await prepareHingeTransientUpload({
-          uploadId: input.uploadId,
-          blobUrl: input.blobUrl,
-          hingeId: input.hingeId,
-          userId: ctx.session.user.id,
-          sessionId: ctx.session.session.id,
-        });
-        if (preparedUpload.committedProfile) {
-          await captureUploadLocation(
-            ctx.session.user.id,
-            detectedLocation,
-            preparedUpload.committedProfile,
-          );
-          return { hingeId: preparedUpload.committedProfile.hingeId };
-        }
-
-        // Fetch JSON from blob storage
-        const anonymizedHingeJson = await fetchVerifiedHingeBlob(
-          input.blobUrl,
-          input.hingeId,
-          { consume: false },
-        );
-
-        // Get user's existing profile
-        const existingUserProfile =
-          await ctx.db.query.hingeProfileTable.findFirst({
-            where: eq(hingeProfileTable.userId, ctx.session.user.id),
-          });
-
-        if (!existingUserProfile) {
-          throw new DomainError({
-            code: "CONFLICT",
-            message:
-              "No existing profile found to merge with. Use createProfile instead.",
-          });
-        }
-
-        const replaceGuest = requiresHingeGuestReplacement({
-          isAnonymous: ctx.session.user.isAnonymous === true,
-          existingProfileId: existingUserProfile.hingeId,
-          confirmedProfileId: input.guestReplacementProfileId,
-        });
-        const newSignupTime = parseHingeTimestampToDate(
-          anonymizedHingeJson.User.account.signup_time,
-        );
-        const target = await resolveHingeUploadTarget({
-          userId: ctx.session.user.id,
-          signupTime: anonymizedHingeJson.User.account.signup_time,
-          existingProfile: existingUserProfile,
-        });
-
-        // Preserve historical and guest-created public IDs after account linking.
-        // The newest account's profile stays, whichever was uploaded first: an
-        // older account only adds its history to it.
-        if (
-          replaceGuest ||
-          target.isSameAccount ||
-          newSignupTime < existingUserProfile.createDate
-        ) {
-          const uploadParams = {
-            hingeId: existingUserProfile.hingeId,
-            blobUrl: input.blobUrl,
-            userId: ctx.session.user.id,
-            timezone: detectedLocation.timeZone ?? undefined,
-            country: detectedLocation.country ?? undefined,
-            consentPhotos: input.consentPhotos ?? true,
-            consentBlurred: input.consentBlurred,
-            consentWork: input.consentWork ?? true,
-            verifiedJson: anonymizedHingeJson,
-            transientUpload: preparedUpload.binding,
-          };
-          const result = replaceGuest
-            ? await updateHingeProfile({
-                ...uploadParams,
-                requireAnonymousOwner: true,
-              })
-            : await additiveUpdateHingeProfile(uploadParams);
-
-          if (!result.isNoOp) {
-            trackServerEvent(ctx.session.user.id, "hinge_profile_updated", {
-              hingeId: existingUserProfile.hingeId,
-              incomingHingeId: input.hingeId,
-              historicalIdVersion: true,
+          trackServerEvent(
+            userId,
+            saved ? "hinge_profile_updated" : "hinge_profile_created",
+            {
+              hingeId: result.profile.hingeId,
               matchCount: result.metrics.matchCount,
               messageCount: result.metrics.messageCount,
               photoCount: result.metrics.photoCount,
@@ -654,74 +329,22 @@ const hingeProfileProcedures = {
               jsonSizeMB: result.metrics.jsonSizeMB,
               consentPhotos: input.consentPhotos ?? true,
               consentWork: input.consentWork ?? true,
-            });
-          }
-
-          after(() => processUploadedPhotos("hinge", result.profile.hingeId));
-          await captureUploadLocation(
-            ctx.session.user.id,
-            detectedLocation,
-            result.profile,
+            },
           );
-          return { hingeId: result.profile.hingeId };
         }
 
-        console.log(
-          `🔄 Cross-account merge: ${existingUserProfile.hingeId} → ${target.hingeId}`,
-        );
-        const result = await absorbHingeProfileIntoNew({
-          oldHingeId: existingUserProfile.hingeId,
-          newHingeId: target.hingeId,
-          blobUrl: input.blobUrl,
-          userId: ctx.session.user.id,
-          timezone: detectedLocation.timeZone ?? undefined,
-          country: detectedLocation.country ?? undefined,
-          consentPhotos: input.consentPhotos ?? true,
-          consentBlurred: input.consentBlurred,
-          consentWork: input.consentWork ?? true,
-          verifiedJson: anonymizedHingeJson,
-          transientUpload: preparedUpload.binding,
-        });
-
-        trackServerEvent(ctx.session.user.id, "hinge_profile_merged", {
-          hingeId: result.profile.hingeId,
-          oldHingeId: existingUserProfile.hingeId,
-          matchCount: result.metrics.matchCount,
-          messageCount: result.metrics.messageCount,
-          photoCount: result.metrics.photoCount,
-          promptCount: result.metrics.promptCount,
-          interactionCount: result.metrics.interactionCount,
-          hasPhotos: result.metrics.hasPhotos,
-          processingTimeMs: result.metrics.processingTimeMs,
-          jsonSizeMB: result.metrics.jsonSizeMB,
-          consentPhotos: input.consentPhotos ?? true,
-          consentWork: input.consentWork ?? true,
-        });
-
         after(() => processUploadedPhotos("hinge", result.profile.hingeId));
-        await captureUploadLocation(
-          ctx.session.user.id,
-          detectedLocation,
-          result.profile,
-        );
+        await captureUploadLocation(userId, detectedLocation, result.profile);
         return { hingeId: result.profile.hingeId };
       } catch (error) {
         if (error instanceof Error) {
-          await captureException(error, ctx.session.user.id);
+          await captureException(error, userId);
         }
-        const uploadError = summarizeUploadError(error);
-        trackServerEvent(ctx.session.user.id, "hinge_profile_upload_failed", {
+        trackServerEvent(userId, "hinge_profile_upload_failed", {
           hingeId: input.hingeId,
-          ...uploadError,
+          ...summarizeUploadError(error),
         });
         throw error;
       }
     }),
-};
-
-// Keep old clients on the same ownership and identity rules as the current flow.
-export const hingeProfileRouter = {
-  ...hingeProfileProcedures,
-  create: hingeProfileProcedures.createProfile,
-  update: hingeProfileProcedures.updateProfile,
 };

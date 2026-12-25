@@ -387,6 +387,7 @@ export const userRouter = {
         where: eq(rayaProfileTable.userId, userId),
         columns: {
           rayaId: true,
+          birthDate: true,
           createdAt: true,
           updatedAt: true,
           ageAtUpload: true,

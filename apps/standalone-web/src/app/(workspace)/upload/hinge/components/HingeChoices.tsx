@@ -3,6 +3,10 @@
 import type { HingeConsentState } from "@/lib/interfaces/HingeConsent";
 
 import { Group, SwitchRow } from "../../_components/controls";
+import {
+  GenderQuestion,
+  type GenderAnswer,
+} from "../../_components/GenderQuestion";
 import { PhotoChoices } from "../../_components/PhotoChoices";
 import { plural, type HingeUploadSummary } from "../hinge-upload-summary";
 
@@ -16,10 +20,16 @@ function mediaLabel(summary: HingeUploadSummary) {
 
 /** What of the file to send. */
 export function HingeChoices({
+  askGender,
+  answer,
+  onAnswer,
   summary,
   consent,
   onConsent,
 }: {
+  askGender: boolean;
+  answer: GenderAnswer;
+  onAnswer: (answer: GenderAnswer) => void;
   summary: HingeUploadSummary;
   consent: HingeConsentState;
   onConsent: (consent: HingeConsentState) => void;
@@ -27,6 +37,7 @@ export function HingeChoices({
   const media = mediaLabel(summary);
   return (
     <>
+      {askGender && <GenderQuestion answer={answer} onAnswer={onAnswer} />}
       {media && (
         <PhotoChoices
           title={media}

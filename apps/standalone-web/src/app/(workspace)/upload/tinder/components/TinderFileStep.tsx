@@ -3,10 +3,10 @@
 import { Button } from "@/components/ui/button";
 
 import { DropZone, ReadErrorNotice } from "../../_components/DropZone";
-import { FileRow } from "../../_components/FileRow";
+import { FileRow, type PickedFile } from "../../_components/FileRow";
 import { FileCard } from "../../_components/FileCard";
 import { Tick } from "../../_components/Tick";
-import type { ReadError, ReadFile, ReadPhase } from "./useTinderFileReader";
+import type { ReadError, ReadPhase } from "./useTinderFileReader";
 
 const ACCEPT = {
   "application/json": [".json"],
@@ -19,16 +19,16 @@ export function TinderFileStep({
   error,
   checking,
   onRetryCheck,
-  onFile,
+  onFiles,
 }: {
   phase: ReadPhase;
-  file: ReadFile | null;
+  file: PickedFile | null;
   error: ReadError | null;
   /** The file is read and the page is looking up the saved profile. */
   checking: boolean;
   /** Set when that lookup failed. */
   onRetryCheck?: () => void;
-  onFile: (file: File) => void;
+  onFiles: (files: File[]) => void;
 }) {
   const reading = phase === "opening" || phase === "cleaning" || checking;
 
@@ -86,10 +86,10 @@ export function TinderFileStep({
         <DropZone
           label="Tinder export file"
           title="Drop the Tinder zip"
-          hint="Or the data.json inside it"
+          hint="Or the unzipped folder, or the data.json in it"
           button={phase === "error" ? "Choose another file" : "Choose file"}
           accept={ACCEPT}
-          onFiles={([picked]) => picked && onFile(picked)}
+          onFiles={onFiles}
         />
       </div>
     </FileCard>

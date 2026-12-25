@@ -2,7 +2,6 @@
 
 import { extraFieldNames } from "@/lib/upload/saved-extras";
 import { useRef, useState } from "react";
-import JSZip from "jszip";
 
 import { useAnalytics } from "@/contexts/AnalyticsProvider";
 import type { SwipestatsProfilePayload } from "@/lib/interfaces/TinderDataJSON";
@@ -10,14 +9,16 @@ import { extractTinderData } from "@/lib/upload/extract-tinder-data";
 import { findUniqueTinderDataJsonPath } from "@/lib/upload/tinder-zip";
 import { isGenderDataUnknown } from "@/lib/utils/gender";
 
+import {
+  describeFiles,
+  isZip,
+  openExport,
+  type ExportFile,
+} from "../../_components/exportFiles";
 import { useExportSwitch } from "../../_components/exportSwitch";
+import type { PickedFile } from "../../_components/FileRow";
 
 export type ReadPhase = "idle" | "opening" | "cleaning" | "done" | "error";
-
-export interface ReadFile {
-  name: string;
-  size: number;
-}
 
 export interface ReadError {
   title: string;
@@ -28,22 +29,20 @@ export interface ReadError {
 
 export interface ReadResult {
   payload: SwipestatsProfilePayload;
-  /** The zip's own photo files, by file name, for blurring in the browser. */
+  /** The export's own photo files, by file name, for blurring in the browser. */
   photoFiles: ReadonlyMap<string, File>;
 }
 
-/** Photo files in a Tinder zip (your_photos/), by file name. */
-async function readPhotoFiles(zip: JSZip): Promise<Map<string, File>> {
+/** Photo files in a Tinder export (your_photos/), by file name. */
+async function readPhotoFiles(entries: ExportFile[]) {
   const files = new Map<string, File>();
-  for (const entry of Object.values(zip.files)) {
-    if (entry.dir) continue;
-    const name = entry.name.split("/").pop() ?? "";
-    if (!/(^|\/)your_photos\//.test(entry.name)) continue;
+  for (const entry of entries) {
+    const name = entry.path.split("/").pop() ?? "";
+    if (!/(^|\/)your_photos\//.test(entry.path)) continue;
     if (!/\.(jpe?g|png|webp)$/i.test(name)) continue;
-    const blob = await entry.async("blob");
     files.set(
       name,
-      new File([blob], name, {
+      new File([await entry.blob()], name, {
         type: /\.png$/i.test(name) ? "image/png" : "image/jpeg",
       }),
     );
@@ -57,14 +56,14 @@ const EXPORT_HINT =
 function describeError(message: string): ReadError {
   if (message.includes("Could not find data.json")) {
     return {
-      title: "This zip has no data.json in it",
+      title: "There is no data.json in this",
       hint: EXPORT_HINT,
       detail: message,
     };
   }
   if (message.includes("multiple data.json")) {
     return {
-      title: "This zip has more than one data.json",
+      title: "This has more than one data.json",
       hint: "Choose the original myData.zip from Tinder's email, unchanged.",
       detail: message,
     };
@@ -97,14 +96,6 @@ function describeError(message: string): ReadError {
   };
 }
 
-function isZip(file: File) {
-  return (
-    file.type === "application/zip" ||
-    file.type === "application/x-zip-compressed" ||
-    file.name.toLowerCase().endsWith(".zip")
-  );
-}
-
 /**
  * Reads a Tinder export in the browser and returns the cleaned payload. The
  * phases drive the step-by-step progress on the page.
@@ -112,70 +103,39 @@ function isZip(file: File) {
 export function useTinderFileReader(onRead: (result: ReadResult) => void) {
   const { trackEvent } = useAnalytics();
   const [phase, setPhase] = useState<ReadPhase>("idle");
-  const [file, setFile] = useState<ReadFile | null>(null);
+  const [file, setFile] = useState<PickedFile | null>(null);
   const [error, setError] = useState<ReadError | null>(null);
   const busy = useRef(false);
 
-  const read = async (input: File) => {
-    if (busy.current) return;
+  const read = async (inputs: File[]) => {
+    if (busy.current || inputs.length === 0) return;
     busy.current = true;
-    setFile({ name: input.name, size: input.size });
+    const chosen = describeFiles(inputs);
+    setFile(chosen);
     setError(null);
     setPhase("opening");
 
-    const fileType = isZip(input) ? ".zip" : ".json";
+    const zipped = inputs.some(isZip);
+    const fileType = zipped ? ".zip" : ".json";
     trackEvent("upload_file_processing_started", {
       provider: "tinder",
-      fileSize: input.size,
+      fileSize: chosen.size,
       fileType,
     });
 
     try {
-      let jsonContent: string;
-      let photoFiles = new Map<string, File>();
-      if (isZip(input)) {
-        try {
-          const zip = await new JSZip().loadAsync(input);
-          if (belongsElsewhere(Object.keys(zip.files), [input])) return;
-          let path: string;
-          try {
-            path = findUniqueTinderDataJsonPath(Object.keys(zip.files));
-          } catch (selectionError) {
-            trackEvent("upload_file_read_failed", {
-              provider: "tinder",
-              fileSize: input.size,
-              fileType: ".zip",
-              errorType: "zip_extraction",
-              errorMessage:
-                selectionError instanceof Error
-                  ? selectionError.message
-                  : "Could not select data.json in ZIP archive",
-              filesInZip: Object.keys(zip.files).length,
-            });
-            throw selectionError;
-          }
-          const entry = zip.file(path);
-          if (!entry)
-            throw new Error("Could not read data.json from ZIP archive");
-          jsonContent = await entry.async("text");
-          photoFiles = await readPhotoFiles(zip);
-        } catch (zipError) {
-          trackEvent("upload_file_read_failed", {
-            provider: "tinder",
-            fileSize: input.size,
-            fileType: ".zip",
-            errorType: "zip_extraction",
-            errorMessage:
-              zipError instanceof Error
-                ? zipError.message.slice(0, 200)
-                : "ZIP extraction failed",
-          });
-          throw zipError;
-        }
-      } else {
-        if (belongsElsewhere([input.name], [input])) return;
-        jsonContent = await input.text();
-      }
+      const entries = await openExport(inputs);
+      const paths = entries.map(({ path }) => path);
+      if (belongsElsewhere(paths, inputs)) return;
+      // A single JSON file can have any name.
+      const path =
+        !zipped && paths.length === 1
+          ? paths[0]
+          : findUniqueTinderDataJsonPath(paths);
+      const entry = entries.find((candidate) => candidate.path === path);
+      if (!entry) throw new Error("Could not find data.json");
+      const jsonContent = await entry.text();
+      const photoFiles = await readPhotoFiles(entries);
 
       setPhase("cleaning");
       const payload = await extractTinderData(jsonContent);
@@ -211,12 +171,16 @@ export function useTinderFileReader(onRead: (result: ReadResult) => void) {
           missingFields: [],
           errorMessage: message.slice(0, 200),
         });
-      } else if (!isZip(input)) {
+      } else {
         trackEvent("upload_file_read_failed", {
           provider: "tinder",
-          fileSize: input.size,
+          fileSize: chosen.size,
           fileType,
-          errorType: message.includes("JSON") ? "json_parse" : "file_read",
+          errorType: message.includes("JSON")
+            ? "json_parse"
+            : zipped
+              ? "zip_extraction"
+              : "file_read",
           errorMessage: message.slice(0, 200),
         });
       }
@@ -229,7 +193,7 @@ export function useTinderFileReader(onRead: (result: ReadResult) => void) {
 
   const belongsElsewhere = useExportSwitch(
     "tinder",
-    ([first]) => first && void read(first),
+    (files) => void read(files),
   );
 
   const reset = () => {

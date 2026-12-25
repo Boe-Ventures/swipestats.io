@@ -38,6 +38,7 @@ export function useRayaSubmit({
   payload,
   photoCount,
   consent,
+  startOver,
   blurredPhotos,
 }: {
   /** The choices applied. Null until a file is read. */
@@ -45,6 +46,7 @@ export function useRayaSubmit({
   /** How many photos the file holds, before the choices. */
   photoCount: number;
   consent: RayaConsent;
+  startOver: boolean;
   /** The copies made in this browser, stored before the profile is saved. */
   blurredPhotos: BlurredUpload[];
 }) {
@@ -147,7 +149,6 @@ export function useRayaSubmit({
       setPhase("processing");
       const timezone = getBrowserTimezone();
       saveMutation.mutate({
-        rayaId: payload.rayaId,
         blobUrl,
         timezone,
         country: getCountryFromTimezone(timezone),
@@ -157,6 +158,7 @@ export function useRayaSubmit({
         // A file without photos asked nothing about them.
         consentBlurred: photoCount > 0 ? consent.blurred : undefined,
         consentWork: consent.work,
+        startOver,
       });
     } catch (err) {
       console.error("Upload error:", err);
