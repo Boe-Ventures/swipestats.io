@@ -102,12 +102,14 @@ export async function runRealConversations(run: Run) {
         chats.slice(start, start + CHATS_AT_ONCE).map(async (chat) => {
           // The owner already told us they met.
           const result = chat.met
-            ? { verdict: "TWO_WAY" as const, inputTokens: 0 }
+            ? { verdict: "TWO_WAY" as const, plans: true, inputTokens: 0 }
             : await classifyChat(buildChatInput(chat), run.apiKey);
           inputTokens += result.inputTokens;
           verdicts.push({
             matchId: chat.matchId,
             verdict: result.verdict,
+            plans: result.plans,
+            bothSides: chat.fileHasBothSides,
             model: chat.met ? "owner" : JEV_MODEL,
             completedAt: new Date().toISOString(),
           });

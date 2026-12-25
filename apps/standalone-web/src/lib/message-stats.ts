@@ -6,6 +6,8 @@ export type Chat = {
   /** The number people see, as in chat #81. */
   number: number;
   outcome: MatchOutcome | null;
+  /** The AI found plans to meet, or a move to another app. */
+  plans: boolean;
   /** Epoch seconds, oldest first. */
   sentAt: number[];
   receivedAt: number[];
@@ -16,6 +18,10 @@ export type Chat = {
 /** The owner says they met this match. */
 export const hasMet = ({ outcome }: Pick<Chat, "outcome">) =>
   outcome === "MET" || outcome === "DATED";
+
+/** The AI found plans, and the owner has not said how it went. */
+export const maybeMet = ({ outcome, plans }: Pick<Chat, "outcome" | "plans">) =>
+  plans && !outcome;
 
 /** A lasting chat: five messages from the owner, or two separate days. */
 export function isSustainedConversation(chat: {

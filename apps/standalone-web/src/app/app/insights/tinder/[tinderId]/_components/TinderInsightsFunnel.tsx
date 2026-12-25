@@ -105,11 +105,17 @@ export function TinderInsightsFunnel({
   const dates = Math.max(customData?.dateAttended ?? 0, datesMarked);
   const real = readyRealConversationsCount(meta);
 
+  const madePlans = customData?.madePlans ?? null;
+
   const globalMeta = {
     ...meta,
     combinedSwipesTotal,
     // Someone they met did chat with them, whatever the AI made of it.
     realConversations: real === null ? null : Math.max(real, datesMarked),
+    madePlans:
+      real === null || madePlans === null
+        ? null
+        : Math.max(madePlans, datesMarked),
   };
 
   const offersAi =

@@ -12,7 +12,7 @@ import { cn } from "@/components/ui/lib/utils";
 import { Progress } from "@/components/ui/progress";
 import { Spinner } from "@/components/ui/spinner";
 import { useDomain, type RouterOutputs } from "@/domain/react";
-import type { Chat } from "@/lib/message-stats";
+import { maybeMet, type Chat } from "@/lib/message-stats";
 
 import type { MessagesApp } from "./MessagesPage";
 
@@ -368,7 +368,14 @@ function Outcome({ chat }: { chat: Chat }) {
 
   return (
     <div className="flex flex-col gap-2.5">
-      <h3 className="text-sm font-semibold">How did it go?</h3>
+      <div>
+        <h3 className="text-sm font-semibold">How did it go?</h3>
+        {maybeMet(chat) && (
+          <p className="text-muted-foreground text-sm">
+            AI found plans to meet or a contact swap in this chat.
+          </p>
+        )}
+      </div>
       <div className="flex flex-wrap gap-1.5">
         {OUTCOMES.map(({ value, label }) => (
           <Chip

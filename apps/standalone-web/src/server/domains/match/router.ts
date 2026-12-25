@@ -86,6 +86,7 @@ export const matchRouter = {
           id: matchTable.id,
           order: matchTable.order,
           outcome: matchTable.outcome,
+          plans: sql<boolean>`coalesce(${matchTable.aiConversationVerdict}->>'plans' = 'true', false)`,
           sentAt: sql<
             number[]
           >`coalesce(json_agg(extract(epoch from ${messageTable.sentDate})::int ${inOrder}) filter (where ${sentByUser}), '[]')`,

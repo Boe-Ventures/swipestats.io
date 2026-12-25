@@ -10,13 +10,18 @@ import {
   type RealConversationProvider,
 } from "@/server/services/real-conversations/real-conversations.service";
 
+import { HELD_OUT, TUNING, type PlansCase } from "./plans-cases";
+
 /**
  * Checks the AI's "real chats" verdicts against known answers.
  *
  *   TYPESAFE_API_KEY=... bun run src/scripts/llm-analysis/eval-real-conversations.ts
  *   ... eval-real-conversations.ts TINDER <profileId> [limit]
  *
- * Without a profile it reads fictional, hand-labelled chats that hold only the
+ *   ... eval-real-conversations.ts PLANS
+ *
+ * PLANS checks "made plans or left the app" on its own fictional chats, with
+ * the match's messages shown and hidden. Without a profile it reads fictional, hand-labelled chats that hold only the
  * uploader's side. With a profile whose file has both sides, it knows who got a
  * reply, and tests twice: with the replies shown, and with them hidden as in
  * an older file. It reads the database, never writes, and prints only counts.
@@ -254,10 +259,63 @@ async function evaluate(title: string, items: Labelled[], apiKey: string) {
   return rows;
 }
 
+function plansChat({ chat }: PlansCase, hideReplies: boolean): Chat {
+  let at = Date.parse("2026-05-01T18:00:00.000Z");
+  const messages = chat.split("\n").map((line, order) => {
+    const [, days, from, content = ""] = /^(?:(\d+)d )?([um]) (.*)$/.exec(
+      line,
+    )!;
+    at += days ? Number(days) * DAY * 60_000 : HOUR * 60_000;
+    return {
+      sender: from === "u" ? ("user" as const) : ("match" as const),
+      content,
+      messageType: "TEXT",
+      sentDate: new Date(at),
+      order,
+    };
+  });
+  return {
+    matchId: chat,
+    fileHasBothSides: !hideReplies,
+    met: false,
+    messages: hideReplies
+      ? messages.filter(({ sender }) => sender === "user")
+      : messages,
+  };
+}
+
+async function evaluatePlans(apiKey: string) {
+  for (const [set, cases] of Object.entries({ TUNING, HELD_OUT }))
+    for (const hideReplies of [false, true]) {
+      const rows = await Promise.all(
+        cases.map(async (item) => ({
+          ...item,
+          got: await classifyChat(
+            buildChatInput(plansChat(item, hideReplies)),
+            apiKey,
+          ),
+        })),
+      );
+      const known = rows.filter((row) => row.plans);
+      const flagged = rows.filter((row) => row.got.plans);
+      const both = known.filter((row) => row.got.plans);
+      console.log(
+        `${set}, replies ${hideReplies ? "hidden" : "shown"}: ${rows.filter((row) => row.plans === row.got.plans).length}/${rows.length} right. Found ${both.length} of ${known.length}, ${flagged.length - both.length} wrongly flagged. ${rows.reduce((sum, row) => sum + row.got.inputTokens, 0)} tokens.`,
+      );
+      if (set === "TUNING")
+        for (const row of rows)
+          if (row.plans !== row.got.plans)
+            console.log(
+              `  known ${row.plans}, ${row.got.verdict}: ${row.chat.replaceAll("\n", " / ")}`,
+            );
+    }
+}
+
 async function main() {
   const apiKey = process.env.TYPESAFE_API_KEY;
   if (!apiKey) throw new Error("TYPESAFE_API_KEY is required");
   const [provider, profileId, limit] = process.argv.slice(2);
+  if (provider === "PLANS") return evaluatePlans(apiKey);
   if (!profileId) {
     const rows = await evaluate(
       "Fictional chats",

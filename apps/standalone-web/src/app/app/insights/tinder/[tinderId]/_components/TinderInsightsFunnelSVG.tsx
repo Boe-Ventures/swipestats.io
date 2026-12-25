@@ -31,6 +31,8 @@ interface GlobalMeta {
   conversationsWithMessages: number;
   /** AI-estimated two-way conversations; null until the estimate is ready. */
   realConversations: number | null;
+  /** Of those, the ones that made plans or left the app. */
+  madePlans: number | null;
 }
 
 /** What the owner says came of it. */
@@ -97,14 +99,12 @@ export function TinderInsightsFunnelSVG({
         0,
       )
     : 0;
+  const madePlans = hasRealConversations ? globalMeta.madePlans : null;
+  const aiRows = (hasRealConversations ? 1 : 0) + (madePlans !== null ? 1 : 0);
   // Rows sit `stageSpacing` apart, more when there is height to fill.
   const firstRowY = 300;
   const hasLaterOutcomes = dates > 0 && relationships + sexualEncounters > 0;
-  const lastRow =
-    3 +
-    (hasRealConversations ? 1 : 0) +
-    (dates > 0 ? 1 : 0) +
-    (hasLaterOutcomes ? 1 : 0);
+  const lastRow = 3 + aiRows + (dates > 0 ? 1 : 0) + (hasLaterOutcomes ? 1 : 0);
   // 40 above the first bubble; the last bubble, its label and a gutter below.
   // Reported outcomes already take the place the pending stage would hang in.
   const showsPending = !!pendingRealChats && dates === 0;
@@ -117,8 +117,8 @@ export function TinderInsightsFunnelSVG({
       )
     : 256;
   const rowY = (row: number) => firstRowY + row * stageSpacing;
-  // Rows below "messaged records" shift down one step when the estimate exists.
-  const rowShift = hasRealConversations ? stageSpacing : 0;
+  // Rows below "messaged records" shift down for what the AI found.
+  const rowShift = aiRows * stageSpacing;
   const maxValue = combinedSwipesTotal || 1; // Avoid division by zero
 
   useLayoutEffect(() => {
@@ -363,6 +363,39 @@ export function TinderInsightsFunnelSVG({
     }
   }
 
+  // Row 5: real chats that led somewhere, from the same AI run.
+  const madePlansX = 330;
+  if (realConversations !== null && madePlans !== null) {
+    const row5Y = rowY(5);
+    const from = {
+      y: row5Y,
+      showPath: true,
+      prevStageX: realConversationsX,
+      prevStageHalfWidth: realConversationsWidth / 2,
+    };
+    stages.push({
+      ...from,
+      id: "made-plans",
+      value: madePlans,
+      label: "made plans\nor left the app",
+      note: "AI estimate",
+      labelPosition: "left",
+      x: madePlansX,
+    });
+    if (realConversations > madePlans) {
+      stages.push({
+        ...from,
+        id: "faded-out",
+        value: realConversations - madePlans,
+        label: "faded out",
+        labelPosition: "right",
+        x: 580,
+        isDropout: true,
+        dropoutSide: "right",
+      });
+    }
+  }
+
   // Self-reported outcome counts can overlap (for example, a relationship can
   // also be a sexual encounter), so they are displayed without residuals.
   // Next row: reported dates - only if custom data exists
@@ -379,13 +412,21 @@ export function TinderInsightsFunnelSVG({
       x: datesX,
       y: datesY,
       showPath: true,
-      prevStageX: hasRealConversations ? realConversationsX : chatsX,
-      prevStageHalfWidth: hasRealConversations
-        ? realConversationsWidth / 2
-        : chatsWidth / 2,
+      ...(madePlans !== null
+        ? {
+            prevStageX: madePlansX,
+            prevStageHalfWidth:
+              calculateStageWidth(madePlans, maxValue, maxWidth) / 2,
+          }
+        : hasRealConversations
+          ? {
+              prevStageX: realConversationsX,
+              prevStageHalfWidth: realConversationsWidth / 2,
+            }
+          : { prevStageX: chatsX, prevStageHalfWidth: chatsWidth / 2 }),
     });
 
-    // Row 5: independently reported outcomes
+    // Last row: independently reported outcomes
     const relationshipsX = 200;
     const sexualEncountersX = 450;
     const row5Y = rowY(5) + rowShift;
@@ -447,6 +488,9 @@ export function TinderInsightsFunnelSVG({
           messages.
           {hasRealConversations
             ? ` AI estimates that both of you wrote in ${realConversations.toLocaleString()} of them.`
+            : ""}
+          {madePlans !== null
+            ? ` ${madePlans.toLocaleString()} of those made plans or left the app.`
             : ""}
         </desc>
 
@@ -608,9 +652,11 @@ export function TinderInsightsFunnelSVG({
             isTopBubble,
             textWidths[stage.id] ?? estimatedTextWidth,
           );
+          const lines = stage.label.split("\n");
+          const longestLine = Math.max(...lines.map((line) => line.length));
           const labelBelow =
             stage.labelPosition === "left"
-              ? stage.x + bubble.x - 20 - stage.label.length * 17 < 24
+              ? stage.x + bubble.x - 20 - longestLine * 17 < 24
               : stage.labelPosition === "right" &&
                 stage.x + bubble.width / 2 + 20 + 110 > viewBoxWidth - 24;
 
@@ -719,14 +765,22 @@ export function TinderInsightsFunnelSVG({
                       textAnchor="end"
                       opacity={colors.textLabelOpacity}
                     >
-                      {stage.label}
+                      {lines.map((line, index) => (
+                        <tspan
+                          key={line}
+                          x={bubble.x - 20}
+                          y={40 + (index - (lines.length - 1) / 2) * 32}
+                        >
+                          {line}
+                        </tspan>
+                      ))}
                     </text>
                   )}
 
                   {stage.note && (
                     <text
                       x={labelBelow ? 0 : bubble.x - 20}
-                      y={labelBelow ? 124 : 74}
+                      y={(labelBelow ? 124 : 74) + (lines.length - 1) * 16}
                       fill={colors.textLabel}
                       fontSize="22"
                       textAnchor={labelBelow ? "middle" : "end"}

@@ -1,6 +1,6 @@
 import { DomainError } from "@/server/domains/error";
 
-import { eq, and, inArray, or } from "drizzle-orm";
+import { eq, and, or, sql } from "drizzle-orm";
 import {
   customDataTable,
   tinderProfileTable,
@@ -45,27 +45,32 @@ export const customDataRouter = {
         ),
       });
 
-      const datesMarked = input.tinderProfileId
-        ? await ctx.db.$count(
-            matchTable,
-            and(
-              inArray(matchTable.outcome, ["MET", "DATED"]),
-              inArray(
-                matchTable.tinderProfileId,
-                ctx.db
-                  .select({ id: tinderProfileTable.tinderId })
-                  .from(tinderProfileTable)
-                  .where(
-                    and(
-                      eq(tinderProfileTable.tinderId, input.tinderProfileId),
-                      eq(tinderProfileTable.userId, ctx.session.user.id),
-                    ),
-                  ),
+      // What the owner marked, and what the AI found, in the profile's chats.
+      const verdict = matchTable.aiConversationVerdict;
+      const [chats] = input.tinderProfileId
+        ? await ctx.db
+            .select({
+              datesMarked: sql<number>`(count(*) filter (where ${matchTable.outcome} in ('MET', 'DATED')))::int`,
+              plans: sql<number>`(count(*) filter (where ${verdict}->>'plans' = 'true'))::int`,
+              plansKnown: sql<boolean>`coalesce(bool_or(${verdict}->>'bothSides' = 'true'), false)`,
+            })
+            .from(matchTable)
+            .innerJoin(
+              tinderProfileTable,
+              eq(matchTable.tinderProfileId, tinderProfileTable.tinderId),
+            )
+            .where(
+              and(
+                eq(tinderProfileTable.tinderId, input.tinderProfileId),
+                eq(tinderProfileTable.userId, ctx.session.user.id),
               ),
-            ),
-          )
-        : 0;
-      return { ...customData, datesMarked };
+            )
+        : [];
+      return {
+        ...customData,
+        datesMarked: chats?.datesMarked ?? 0,
+        madePlans: chats?.plansKnown ? chats.plans : null,
+      };
     }),
 
   // Upsert custom data

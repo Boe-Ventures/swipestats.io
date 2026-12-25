@@ -79,6 +79,12 @@ export function useRealConversationsEstimate({
       ranHere.current = true;
     } else if (ranHere.current) {
       ranHere.current = false;
+      // The run also finds plans, for the funnel and the chats to mark.
+      for (const queryKey of [
+        domain.customData.get.key(),
+        domain.match.listChats.key(),
+      ])
+        void queryClient.invalidateQueries({ queryKey });
       // The Tinder page gets its profile from the server, Hinge from a query.
       if (provider === "TINDER") router.refresh();
       else

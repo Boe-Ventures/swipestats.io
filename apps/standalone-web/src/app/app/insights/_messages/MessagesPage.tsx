@@ -24,7 +24,7 @@ import { useMediaQuery } from "@/components/ui/hooks/use-media-query";
 import { cn } from "@/components/ui/lib/utils";
 import { Spinner } from "@/components/ui/spinner";
 import { useDomain } from "@/domain/react";
-import { lastMessageAt, type Chat } from "@/lib/message-stats";
+import { lastMessageAt, maybeMet, type Chat } from "@/lib/message-stats";
 
 import { ChatLengths, MessagesOverTime, Openers } from "./MessageCharts";
 import { ChatList } from "./ChatList";
@@ -142,7 +142,8 @@ function Messages({
     [chats],
   );
   const longest = byLength[0]!;
-  const unmarked = byLength.find((chat) => !chat.outcome);
+  const suggested = byLength.filter(maybeMet);
+  const unmarked = suggested[0] ?? byLength.find((chat) => !chat.outcome);
   const openers = chats.filter((chat) => chat.opener).length;
   const selected =
     chats.find((chat) => chat.id === selectedId) ??
@@ -206,9 +207,11 @@ function Messages({
                 tone="bg-amber-100 text-amber-700 dark:bg-amber-950 dark:text-amber-300"
                 title="Mark who you met"
                 note={
-                  unmarked === longest
-                    ? "Start with your longest chat. It fills in your dates."
-                    : `Next is chat #${unmarked.number}. It fills in your dates.`
+                  suggested.length > 0
+                    ? `AI found plans or a contact swap in ${n(suggested.length)} ${suggested.length === 1 ? "chat" : "chats"}. Start with #${unmarked.number}.`
+                    : unmarked === longest
+                      ? "Start with your longest chat. It fills in your dates."
+                      : `Next is chat #${unmarked.number}. It fills in your dates.`
                 }
                 onClick={() => select(unmarked, { scroll: true })}
               />

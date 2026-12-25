@@ -15,6 +15,13 @@ export type RealConversationVerdict =
 /** The AI's stamp on a match (`match.ai_conversation_verdict`). */
 export type AiConversationVerdict = {
   verdict: RealConversationVerdict;
+  /** They made plans or left the app. Runs before December 25, 2026 lack it. */
+  plans?: boolean;
+  /**
+   * The file holds both people's messages. Without them the AI misses plans,
+   * so it only suggests chats and the funnel shows no number.
+   */
+  bothSides?: boolean;
   model: string;
   completedAt: string;
 };

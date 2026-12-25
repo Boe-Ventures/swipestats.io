@@ -19,6 +19,7 @@ import {
   activeDays,
   hasMet,
   lastMessageAt,
+  maybeMet,
   type Chat,
 } from "@/lib/message-stats";
 
@@ -38,10 +39,11 @@ const FILTERS = {
     label: "1 message",
     test: (chat: Chat) => chat.sentAt.length === 1,
   },
+  maybe: { label: "Maybe met", test: maybeMet },
   met: { label: "You met", test: hasMet },
 };
 type Filter = keyof typeof FILTERS;
-const FILTER_KEYS: Filter[] = ["all", "longer", "one", "met"];
+const FILTER_KEYS: Filter[] = ["all", "longer", "one", "maybe", "met"];
 
 const SORTS = [
   { value: "most", label: "Most messages" },
@@ -94,7 +96,10 @@ export function ChatList({
       <div className="flex flex-wrap items-center justify-between gap-3 border-b px-5 py-4">
         {!days && (
           <div className="flex flex-wrap gap-1.5">
-            {FILTER_KEYS.map((key) => (
+            {FILTER_KEYS.filter(
+              (key) =>
+                key !== "maybe" || filter === key || chats.some(maybeMet),
+            ).map((key) => (
               <Chip
                 key={key}
                 variant="choice"

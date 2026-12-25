@@ -28,8 +28,8 @@ export type Chat = {
 };
 
 const MAX_MESSAGE_CHARS = 280;
-/** Whether both took part shows early, and this keeps long chats cheap. */
-const MAX_MESSAGES = 30;
+/** Plans come later than the first replies, but rarely this late. */
+const MAX_MESSAGES = 100;
 
 /** Case-insensitive phrase, so the capitalized-name group stays case-sensitive. */
 function anyCase(phrases: string[]): string {
