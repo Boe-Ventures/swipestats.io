@@ -121,7 +121,12 @@ export function useRayaSubmit({
       }
 
       setPhase("processing");
-      saveMutation.mutate({ rayaId: payload.rayaId, blobUrl });
+      saveMutation.mutate({
+        rayaId: payload.rayaId,
+        blobUrl,
+        consentPhotos: consent.photos,
+        consentWork: consent.work,
+      });
     } catch (err) {
       console.error("Upload error:", err);
       setPhase("idle");

@@ -15,6 +15,8 @@ export const rayaProfileRouter = {
       z.object({
         rayaId: z.string().length(64),
         blobUrl: z.url(),
+        consentPhotos: z.boolean().optional(),
+        consentWork: z.boolean().optional(),
       }),
     )
     .handler(async ({ context: ctx, input }) => {

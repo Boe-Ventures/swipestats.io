@@ -101,21 +101,25 @@ function buildProfileInsert(
 
 /**
  * A later upload adds to the saved history. The newest export describes the
- * person, and photos or an employer left out this time stay as they were.
+ * person. Photos or an employer missing from it stay as they were, unless the
+ * uploader turned them off, which removes them.
  */
 function addToSavedProfile(
   saved: RayaProfile,
   incoming: ReturnType<typeof buildProfileInsert>,
+  consent: { photos: boolean; work: boolean },
 ): ReturnType<typeof buildProfileInsert> {
   const firstDayOnApp = min([saved.firstDayOnApp, incoming.firstDayOnApp]);
   const lastDayOnApp = max([saved.lastDayOnApp, incoming.lastDayOnApp]);
   return {
     ...(incoming.lastDayOnApp < saved.lastDayOnApp ? saved : incoming),
     userId: incoming.userId,
-    company: incoming.company ?? saved.company,
-    photoUrls: incoming.photoUrls?.length
-      ? incoming.photoUrls
-      : saved.photoUrls,
+    company: consent.work ? (incoming.company ?? saved.company) : null,
+    photoUrls: !consent.photos
+      ? []
+      : incoming.photoUrls?.length
+        ? incoming.photoUrls
+        : saved.photoUrls,
     firstDayOnApp,
     lastDayOnApp,
     daysInProfilePeriod: differenceInDays(lastDayOnApp, firstDayOnApp) + 1,
@@ -167,6 +171,8 @@ export async function saveRayaProfile(data: {
   rayaId: string;
   blobUrl: string;
   userId: string;
+  consentPhotos?: boolean;
+  consentWork?: boolean;
 }): Promise<{
   profile: RayaProfile;
   created: boolean;
@@ -187,6 +193,10 @@ export async function saveRayaProfile(data: {
     ? addToSavedProfile(
         existing,
         buildProfileInsert(json, summary, data.rayaId, data.userId),
+        {
+          photos: data.consentPhotos ?? true,
+          work: data.consentWork ?? true,
+        },
       )
     : buildProfileInsert(json, summary, data.rayaId, data.userId);
 
