@@ -213,10 +213,10 @@ export async function removeAddedGuestProfileInTx(
   orphanedCopies: string[],
 ) {
   if (app !== "raya") {
-    const [output, message] =
+    const output =
       app === "tinder"
-        ? [aiOutputTable.tinderProfileId, messageTable.tinderProfileId]
-        : [aiOutputTable.hingeProfileId, messageTable.hingeProfileId];
+        ? aiOutputTable.tinderProfileId
+        : aiOutputTable.hingeProfileId;
     // Keep a roast the guest made, unless the profile already has one.
     await tx
       .update(aiOutputTable)
@@ -232,9 +232,18 @@ export async function removeAddedGuestProfileInTx(
           )`,
         ),
       );
-    // Messages restrict deleting their match, so they go first.
-    await tx.delete(messageTable).where(eq(message, from));
   }
+  // Messages restrict deleting their match, so they go first.
+  await tx.delete(messageTable).where(
+    eq(
+      {
+        tinder: messageTable.tinderProfileId,
+        hinge: messageTable.hingeProfileId,
+        raya: messageTable.rayaProfileId,
+      }[app],
+      from,
+    ),
+  );
   if (app === "tinder") {
     await tx
       .update(purchaseTable)

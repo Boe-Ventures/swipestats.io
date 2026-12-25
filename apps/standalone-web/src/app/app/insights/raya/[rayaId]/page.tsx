@@ -1,10 +1,10 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { eq } from "drizzle-orm";
+import { desc, eq } from "drizzle-orm";
 
 import { getSession } from "@/server/better-auth/server";
 import { db } from "@/server/db";
-import { rayaProfileTable } from "@/server/db/schema";
+import { matchTable, rayaProfileTable } from "@/server/db/schema";
 
 import { RayaInsights } from "./RayaInsights";
 
@@ -33,9 +33,22 @@ export default async function RayaInsightsPage({
     notFound();
   }
 
+  const messageDays = await db.query.matchTable.findMany({
+    where: eq(matchTable.rayaProfileId, rayaId),
+    orderBy: desc(matchTable.initialMessageAt),
+    columns: { id: true },
+    with: {
+      messages: {
+        columns: { id: true, sentDate: true, content: true },
+        orderBy: (message, { asc }) => [asc(message.order)],
+      },
+    },
+  });
+
   return (
     <RayaInsights
       usage={profile.usage}
+      messageDays={messageDays}
       facts={[
         [
           "Gender",

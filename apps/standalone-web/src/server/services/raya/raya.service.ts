@@ -7,11 +7,15 @@ import { createSHA256Hash } from "@/lib/utils/hash";
 import { DomainError } from "@/server/domains/error";
 import { withTransaction, db } from "@/server/db";
 import {
+  matchTable,
   mediaTable,
+  messageTable,
   originalAnonymizedFileTable,
   rayaProfileTable,
   rayaUsageTable,
+  type MatchInsert,
   type MediaInsert,
+  type MessageInsert,
   type RayaProfile,
   type RayaProfileInsert,
   type RayaUsageInsert,
@@ -33,6 +37,7 @@ const rayaUsageSchema = z.object({
   passes: z.number().int().nonnegative(),
   matches: z.number().int().nonnegative(),
   messagesSent: z.number().int().nonnegative(),
+  likeTimes: z.array(z.number().int()).max(10_000).optional(),
 });
 
 const anonymizedRayaDataSchema = z.object({
@@ -50,6 +55,15 @@ const anonymizedRayaDataSchema = z.object({
       .max(20),
   }),
   Usage: z.array(rayaUsageSchema).min(1).max(5000),
+  Messages: z
+    .array(
+      z.object({
+        sent_at: z.string().refine((date) => !Number.isNaN(Date.parse(date))),
+        content: z.string().min(1).max(20_000),
+      }),
+    )
+    .max(200_000)
+    .default([]),
   Summary: z.object({
     likes: z.number().int().nonnegative(),
     passes: z.number().int().nonnegative(),
@@ -166,8 +180,62 @@ function buildUsageInserts(
       messagesSent: day.messagesSent,
       matchRate: day.likes > 0 ? day.matches / day.likes : 0,
       likeRate: totalSwipes > 0 ? day.likes / totalSwipes : 0,
+      likeTimes: day.likeTimes ?? null,
     };
   });
+}
+
+/** One `match` row for each day, because Raya leaves out who a message went to. */
+async function buildMessageDays(json: AnonymizedRayaData, rayaId: string) {
+  const days = new Map<string, AnonymizedRayaData["Messages"]>();
+  for (const message of json.Messages) {
+    const date = message.sent_at.slice(0, 10);
+    days.set(date, [...(days.get(date) ?? []), message]);
+  }
+  return Promise.all(
+    [...days]
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(async ([date, unsorted], order) => {
+        const sent = [...unsorted].sort((a, b) =>
+          a.sent_at.localeCompare(b.sent_at),
+        );
+        // The same day has the same ID in every file.
+        const hash = await createSHA256Hash(
+          JSON.stringify(["raya-message-day", rayaId, date]),
+        );
+        const matchId = `match_${hash}`;
+        const messages = sent.map(
+          ({ sent_at, content }, index): MessageInsert => ({
+            id: createId("msg"),
+            matchId,
+            rayaProfileId: rayaId,
+            to: 0,
+            sentDate: new Date(sent_at),
+            sentDateRaw: sent_at,
+            contentRaw: content,
+            content,
+            charCount: content.length,
+            messageType: "TEXT",
+            sender: "user",
+            senderSource: "export",
+            order: index,
+          }),
+        );
+        const match: MatchInsert = {
+          id: matchId,
+          rayaProfileId: rayaId,
+          order,
+          totalMessageCount: messages.length,
+          textCount: messages.length,
+          gifCount: 0,
+          gestureCount: 0,
+          otherMessageTypeCount: 0,
+          initialMessageAt: messages[0]?.sentDate,
+          lastMessageAt: messages.at(-1)?.sentDate,
+        };
+        return { match, messages };
+      }),
+  );
 }
 
 export async function getRayaProfileForUser(
@@ -210,6 +278,7 @@ export async function saveRayaProfile(data: {
     saved?.rayaId ??
     (await createSHA256Hash(JSON.stringify(["raya-profile:v2", data.userId])));
   const usageInput = buildUsageInserts(json, rayaId);
+  const messageDays = await buildMessageDays(json, rayaId);
   const incoming = buildProfileInsert(json, summary, rayaId, data.userId);
   const addTo = data.startOver ? null : saved;
   if (addTo && !isSameDay(addTo.birthDate, incoming.birthDate)) {
@@ -250,6 +319,26 @@ export async function saveRayaProfile(data: {
               ),
         ),
       );
+      const replacedDays = data.startOver
+        ? undefined
+        : messageDays.map(({ match }) => match.id);
+      // Messages restrict deleting their day, so they go first.
+      await tx
+        .delete(messageTable)
+        .where(
+          and(
+            eq(messageTable.rayaProfileId, rayaId),
+            replacedDays && inArray(messageTable.matchId, replacedDays),
+          ),
+        );
+      await tx
+        .delete(matchTable)
+        .where(
+          and(
+            eq(matchTable.rayaProfileId, rayaId),
+            replacedDays && inArray(matchTable.id, replacedDays),
+          ),
+        );
     }
 
     const [savedProfile] = await tx
@@ -268,6 +357,21 @@ export async function saveRayaProfile(data: {
 
     if (usageInput.length > 0) {
       await tx.insert(rayaUsageTable).values(usageInput).onConflictDoNothing();
+    }
+    for (let i = 0; i < messageDays.length; i += 500) {
+      const batch = messageDays.slice(i, i + 500);
+      const inserted = await tx
+        .insert(matchTable)
+        .values(batch.map(({ match }) => match))
+        .onConflictDoNothing()
+        .returning({ id: matchTable.id });
+      const newDays = new Set(inserted.map(({ id }) => id));
+      const messages = batch.flatMap((day) =>
+        newDays.has(day.match.id) ? day.messages : [],
+      );
+      for (let j = 0; j < messages.length; j += 1000) {
+        await tx.insert(messageTable).values(messages.slice(j, j + 1000));
+      }
     }
 
     const photos = photosOf("raya", rayaId);

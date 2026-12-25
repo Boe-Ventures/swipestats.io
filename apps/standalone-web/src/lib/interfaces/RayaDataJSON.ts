@@ -4,6 +4,14 @@ export interface RayaDailyUsage {
   passes: number;
   matches: number;
   messagesSent: number;
+  /** Epoch seconds of each like. */
+  likeTimes?: number[];
+}
+
+/** One of the uploader's own messages. Raya leaves out who it went to. */
+export interface RayaMessage {
+  sent_at: string;
+  content: string;
 }
 
 export interface RayaPhoto {
@@ -25,6 +33,8 @@ export interface AnonymizedRayaDataJSON {
     photos: RayaPhoto[];
   };
   Usage: RayaDailyUsage[];
+  /** Missing in files saved before December 2026. */
+  Messages?: RayaMessage[];
   Summary: {
     likes: number;
     passes: number;

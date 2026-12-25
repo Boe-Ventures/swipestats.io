@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import type {
+  RayaMessage,
   AnonymizedRayaDataJSON,
   RayaArchiveFiles,
   RayaDailyUsage,
@@ -8,7 +9,7 @@ import type {
 } from "@/lib/interfaces/RayaDataJSON";
 import { createSHA256Hash } from "@/lib/utils/hash";
 
-import { withExtras } from "./saved-extras";
+import { maskText, withExtras } from "./saved-extras";
 
 const REQUIRED_FILES = [
   "user.json",
@@ -80,6 +81,10 @@ const rayaMatchSchema = z.object({
 const rayaMessageSchema = z.looseObject({
   sender: z.string().nullish(),
   created_at: z.string().min(1),
+  body: optionalText,
+  text: optionalText,
+  message: optionalText,
+  content: optionalText,
 });
 
 /** The files of the export we don't read yet, by name. */
@@ -134,8 +139,8 @@ function assertDate(value: string, field: string): void {
 function incrementDaily(
   daily: Map<string, RayaDailyUsage>,
   timestamp: string,
-  field: keyof Omit<RayaDailyUsage, "date">,
-): void {
+  field: "likes" | "passes" | "matches" | "messagesSent",
+): RayaDailyUsage {
   assertDate(timestamp, field);
   const date = timestamp.slice(0, 10);
   const row = daily.get(date) ?? {
@@ -147,6 +152,7 @@ function incrementDaily(
   };
   row[field] += 1;
   daily.set(date, row);
+  return row;
 }
 
 function collectPhotos(user: RayaUser): string[] {
@@ -161,9 +167,9 @@ function collectPhotos(user: RayaUser): string[] {
  * Parse a Raya GDPR archive and remove direct identifiers in the browser.
  *
  * Raya currently exports messages without a recipient or conversation ID, so
- * the pages use daily sent-message counts. The uploader's own messages and the
- * files we don't read yet are kept in the saved file only, under `extra`, for
- * a later import. Names, email, Instagram username, contacts, places, and
+ * only the uploader's own messages are kept, with contact details removed.
+ * Files we don't read yet stay in the saved file only, under `extra`, for a
+ * later import. Names, email, Instagram username, contacts, places, and
  * swipe-user IDs never enter the anonymized payload.
  */
 export async function extractRayaData(
@@ -178,7 +184,8 @@ export async function extractRayaData(
   const user = parseUser(files);
   const matches = parseRecords(files, "matches.json", rayaMatchSchema);
   const messages = parseRecords(files, "messages.json", rayaMessageSchema);
-  const ownMessages: unknown[] = [];
+  const ownMessages: RayaMessage[] = [];
+  const unreadMessageFields: unknown[] = [];
   const swipes = parseRecords(
     files,
     "social_likes_dislikes.json",
@@ -188,7 +195,16 @@ export async function extractRayaData(
   const daily = new Map<string, RayaDailyUsage>();
 
   for (const swipe of swipes) {
-    incrementDaily(daily, swipe.swiped_at, swipe.liked ? "likes" : "passes");
+    const day = incrementDaily(
+      daily,
+      swipe.swiped_at,
+      swipe.liked ? "likes" : "passes",
+    );
+    if (swipe.liked) {
+      (day.likeTimes ??= []).push(
+        Math.floor(Date.parse(swipe.swiped_at) / 1000),
+      );
+    }
   }
 
   for (const match of matches) {
@@ -206,7 +222,18 @@ export async function extractRayaData(
     // that a received message was sent by the uploader.
     if (message.sender && selfUserIds.has(message.sender)) {
       incrementDaily(daily, message.created_at, "messagesSent");
-      ownMessages.push(message);
+      const {
+        created_at,
+        body,
+        text,
+        message: line,
+        content,
+        ...rest
+      } = message;
+      const written = body || text || line || content;
+      if (!written) continue;
+      ownMessages.push({ sent_at: created_at, content: maskText(written) });
+      unreadMessageFields.push(rest);
     }
   }
 
@@ -244,6 +271,7 @@ export async function extractRayaData(
       photos: collectPhotos(user).map((url) => ({ url })),
     },
     Usage: usage,
+    Messages: ownMessages,
     Summary: {
       ...summary,
       firstActivityAt: firstDay.date,
@@ -254,7 +282,7 @@ export async function extractRayaData(
   const raw = {
     ...unreadFiles(files),
     User: parseFile(files, "user.json"),
-    messages: ownMessages,
+    Messages: unreadMessageFields,
   };
   return { rayaId, anonymizedRayaJson: withExtras(raw, read) };
 }

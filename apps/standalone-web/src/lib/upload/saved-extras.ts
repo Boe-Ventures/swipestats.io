@@ -48,7 +48,7 @@ const CONTACT_DETAILS = [
 const PHONE_NUMBER = /\+?\d(?:[\s().-]*\d){7,}/g;
 const DATE_VALUE = /^\d{4}-\d{2}-\d{2}(?:$|[ T])/;
 
-function maskText(text: string): string {
+export function maskText(text: string): string {
   let masked = text;
   for (const pattern of CONTACT_DETAILS)
     masked = masked.replace(pattern, "[removed]");

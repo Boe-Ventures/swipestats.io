@@ -67,17 +67,15 @@ describe("extractRayaData", () => {
     });
     expect(result.anonymizedRayaJson.Usage).toHaveLength(2);
     expect(serialized).not.toContain("Private");
+    expect(result.anonymizedRayaJson.Messages).toEqual([
+      {
+        content: "coffee on Friday? [removed]",
+        sent_at: "2026-01-03T10:00:00.000Z",
+      },
+    ]);
     // Kept for a later import, without personal details.
     expect(result.anonymizedRayaJson).toMatchObject({
-      extra: {
-        messages: [
-          {
-            body: "coffee on Friday? [removed]",
-            created_at: "2026-01-03T10:00:00.000Z",
-          },
-        ],
-        purchases: [{ product: "membership" }],
-      },
+      extra: { purchases: [{ product: "membership" }] },
     });
     expect(serialized).not.toContain("a friend");
     expect(serialized).not.toContain("a hotel bar");

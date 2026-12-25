@@ -8,12 +8,12 @@ import { HingeActivityChart } from "./HingeActivityChart";
 import { HingeFunnel } from "./HingeFunnel";
 import { ProfileOverview } from "./ProfileOverview";
 import { HingeWhoLikedFirst } from "./HingeWhoLikedFirst";
-import { HingeLikeHeatmap } from "./HingeLikeHeatmap";
 import { HingeConversationLengths } from "./HingeConversationLengths";
+import { LikeHeatmap } from "@/app/app/insights/_shared/LikeHeatmap";
 import { InsightsNextRow } from "@/app/app/insights/_shared/InsightsNextRow";
 
 export function MainHingeInsightsContent() {
-  const { usageLoading, summary, isOwner } = useHingeInsights();
+  const { usageLoading, summary, isOwner, profile } = useHingeInsights();
 
   if (usageLoading) {
     return <HingeInsightsSkeleton />;
@@ -34,7 +34,7 @@ export function MainHingeInsightsContent() {
       </div>
 
       <div className="grid items-start gap-6 lg:grid-cols-2">
-        <HingeLikeHeatmap />
+        <LikeHeatmap likeTimes={profile?.insights.likeTimes} />
         <HingeConversationLengths />
       </div>
 

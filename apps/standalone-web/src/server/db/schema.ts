@@ -925,6 +925,8 @@ export const rayaUsageTable = pgTable(
     messagesSent: t.integer().notNull(),
     matchRate: t.doublePrecision().notNull(),
     likeRate: t.doublePrecision().notNull(),
+    /** Epoch seconds of each like, for a heatmap in the viewer's time zone. */
+    likeTimes: t.integer().array(),
   }),
   (t) => ({
     pk: primaryKey({ columns: [t.dateStampRaw, t.rayaProfileId] }),
@@ -993,10 +995,16 @@ export const matchTable = pgTable(
     hingeProfileId: t
       .text()
       .references(() => hingeProfileTable.hingeId, { onDelete: "cascade" }),
+    // Raya exports messages without who they went to. One row holds a day of
+    // them, so it isn't a match: count Raya matches in `raya_usage`.
+    rayaProfileId: t
+      .text()
+      .references(() => rayaProfileTable.rayaId, { onDelete: "cascade" }),
   }),
   (table) => [
     index("match_tinder_profile_id_idx").on(table.tinderProfileId),
     index("match_hinge_profile_id_idx").on(table.hingeProfileId),
+    index("match_raya_profile_id_idx").on(table.rayaProfileId),
   ],
 );
 
@@ -1047,6 +1055,9 @@ export const messageTable = pgTable(
     hingeProfileId: t
       .text()
       .references(() => hingeProfileTable.hingeId, { onDelete: "cascade" }),
+    rayaProfileId: t
+      .text()
+      .references(() => rayaProfileTable.rayaId, { onDelete: "cascade" }),
     contentSanitized: t.text(),
     timeSinceLastMessage: t.integer(),
   }),
@@ -1054,6 +1065,7 @@ export const messageTable = pgTable(
     index("message_match_id_idx").on(table.matchId),
     index("message_tinder_profile_id_idx").on(table.tinderProfileId),
     index("message_hinge_profile_id_idx").on(table.hingeProfileId),
+    index("message_raya_profile_id_idx").on(table.rayaProfileId),
   ],
 );
 

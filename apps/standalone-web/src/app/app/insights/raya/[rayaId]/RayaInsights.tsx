@@ -13,8 +13,10 @@ import {
   type ActivityMetric,
 } from "../../_shared/ActivityChart";
 import { DEFAULT_ACTIVITY_TOOLTIP_LABELS } from "../../_shared/ActivityTooltipContent";
+import { LikeHeatmap } from "../../_shared/LikeHeatmap";
 import { InsightsNextRow } from "../../_shared/InsightsNextRow";
 import { InsightsPageHeader } from "../../_shared/InsightsPageHeader";
+import { RayaMessages, type RayaMessageDay } from "./RayaMessages";
 
 const n = (v: number) => v.toLocaleString("en-US");
 const month = (day: string) => format(new Date(`${day}T00:00:00`), "MMM yyyy");
@@ -32,9 +34,12 @@ const HIDDEN_METRICS: ActivityMetric[] = ["appOpens", "messagesReceived"];
 /** The owner's Raya page, in the same layout as Hinge. */
 export function RayaInsights({
   usage,
+  messageDays,
   facts,
 }: {
   usage: RayaUsage[];
+  /** Newest first. */
+  messageDays: RayaMessageDay[];
   facts: [string, string][];
 }) {
   const domain = useDomain();
@@ -67,7 +72,7 @@ export function RayaInsights({
       note: `${n(matches)} of ${n(likes)} likes`,
       rose: true,
     },
-    { label: "Messages sent", value: n(sent), note: "received: N/A" },
+    { label: "Messages sent", value: n(sent), note: "Raya leaves out replies" },
     {
       label: "Days active",
       value: n(usage.length),
@@ -121,16 +126,10 @@ export function RayaInsights({
         <HingeSection title="Profile">
           <Facts items={facts} />
         </HingeSection>
-        <HingeSection title="Not in Raya's export">
-          <Facts
-            items={[
-              ["Conversations", "Messages come without a recipient"],
-              ["Replies", "Received messages are left out"],
-              ["App opens", "Not recorded"],
-            ]}
-          />
-        </HingeSection>
+        <LikeHeatmap likeTimes={usage.flatMap((day) => day.likeTimes ?? [])} />
       </div>
+
+      <RayaMessages days={messageDays} />
 
       <InsightsNextRow
         app="raya"

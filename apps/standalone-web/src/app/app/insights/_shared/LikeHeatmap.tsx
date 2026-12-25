@@ -1,8 +1,8 @@
 "use client";
 
 import { useMemo } from "react";
-import { useHingeInsights } from "../HingeInsightsProvider";
-import { HingeSection } from "./HingeInsightsSummary";
+
+import { HingeSection } from "../hinge/[hingeId]/_components/HingeInsightsSummary";
 
 const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 const DAY_NAMES = [
@@ -18,10 +18,12 @@ const HOUR_TICKS = [0, 6, 12, 18];
 const LIKES_COLOR = "var(--data-likes)";
 
 /** Likes by weekday and hour, in the viewer's local time. */
-export function HingeLikeHeatmap() {
-  const { profile } = useHingeInsights();
-  const likeTimes = profile?.insights.likeTimes;
-
+export function LikeHeatmap({
+  likeTimes,
+}: {
+  /** Epoch seconds of each like. */
+  likeTimes: number[] | undefined;
+}) {
   const grid = useMemo(() => {
     const cells = Array.from({ length: 7 }, () => Array<number>(24).fill(0));
     for (const seconds of likeTimes ?? []) {

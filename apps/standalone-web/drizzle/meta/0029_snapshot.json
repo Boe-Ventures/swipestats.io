@@ -5363,6 +5363,12 @@
           "type": "text",
           "primaryKey": false,
           "notNull": false
+        },
+        "raya_profile_id": {
+          "name": "raya_profile_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {
@@ -5395,6 +5401,21 @@
           "concurrently": false,
           "method": "btree",
           "with": {}
+        },
+        "match_raya_profile_id_idx": {
+          "name": "match_raya_profile_id_idx",
+          "columns": [
+            {
+              "expression": "raya_profile_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         }
       },
       "foreignKeys": {
@@ -5413,6 +5434,15 @@
           "tableTo": "hinge_profile",
           "columnsFrom": ["hinge_profile_id"],
           "columnsTo": ["hinge_id"],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "match_raya_profile_id_raya_profile_raya_id_fk": {
+          "name": "match_raya_profile_id_raya_profile_raya_id_fk",
+          "tableFrom": "match",
+          "tableTo": "raya_profile",
+          "columnsFrom": ["raya_profile_id"],
+          "columnsTo": ["raya_id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -5753,6 +5783,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "raya_profile_id": {
+          "name": "raya_profile_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "content_sanitized": {
           "name": "content_sanitized",
           "type": "text",
@@ -5811,6 +5847,21 @@
           "concurrently": false,
           "method": "btree",
           "with": {}
+        },
+        "message_raya_profile_id_idx": {
+          "name": "message_raya_profile_id_idx",
+          "columns": [
+            {
+              "expression": "raya_profile_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         }
       },
       "foreignKeys": {
@@ -5838,6 +5889,15 @@
           "tableTo": "hinge_profile",
           "columnsFrom": ["hinge_profile_id"],
           "columnsTo": ["hinge_id"],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "message_raya_profile_id_raya_profile_raya_id_fk": {
+          "name": "message_raya_profile_id_raya_profile_raya_id_fk",
+          "tableFrom": "message",
+          "tableTo": "raya_profile",
+          "columnsFrom": ["raya_profile_id"],
+          "columnsTo": ["raya_id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -6991,6 +7051,12 @@
           "type": "double precision",
           "primaryKey": false,
           "notNull": true
+        },
+        "like_times": {
+          "name": "like_times",
+          "type": "integer[]",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {
