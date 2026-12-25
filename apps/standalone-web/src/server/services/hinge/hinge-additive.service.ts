@@ -20,6 +20,7 @@ import {
 } from "@/server/services/profile/blurred-photo.service";
 import { queueTextRedactionInTx } from "../research/queue";
 import {
+  aiOutputTable,
   hingeProfileTable,
   hingeInteractionTable,
   hingePromptTable,
@@ -217,8 +218,9 @@ async function refreshExistingHingeRows(
 }
 
 /**
- * Same-account additive: Merge new data into existing Hinge profile
- * Used when user uploads newer export of same hingeId
+ * Adds a file's data to the saved Hinge profile, which keeps its ID and link.
+ * The file is another export of the same account, or of one the person had
+ * before it.
  *
  * Flow:
  * 1. Update profile metadata (demographics, preferences, etc.)
@@ -309,10 +311,14 @@ export async function additiveUpdateHingeProfile(data: {
     if (!profileData.lastSeenAt) {
       throw new Error("Hinge last-seen timestamp is missing");
     }
-    const applyCurrentSnapshot = shouldApplyHingeProfileSnapshot(
-      existingProfileState.lastSeenAt,
-      profileData.lastSeenAt,
-    );
+    // A file from an earlier account only adds history: the newest account's
+    // profile stays, whichever was uploaded first.
+    const applyCurrentSnapshot =
+      profileData.createDate >= existingProfileState.createDate &&
+      shouldApplyHingeProfileSnapshot(
+        existingProfileState.lastSeenAt,
+        profileData.lastSeenAt,
+      );
     const csvActivity = mergeHingeCsvActivity(
       existingProfileState.csvActivity,
       anonymizedHingeJson.CsvActivity,
@@ -497,12 +503,13 @@ export async function additiveUpdateHingeProfile(data: {
       `   ✓ Existing rows refreshed: ${refreshed.matchCount} matches, ${refreshed.messageCount} messages, ${refreshed.interactionCount} interactions (${Date.now() - backfillStart}ms)`,
     );
 
-    // 4. Replace prompts only when prompts.json was actually included.
+    // 4. Replace prompts only when prompts.json was actually included, and is
+    // at least as new as the saved profile.
     // REVIEW(provider assumption): a Hinge export can omit optional sidecars;
     // omission is not evidence that the user's current prompt set is empty.
     const promptStart = Date.now();
     let promptsInput: ReturnType<typeof transformHingePromptsForDb> = [];
-    if (anonymizedHingeJson.Prompts !== undefined) {
+    if (applyCurrentSnapshot && anonymizedHingeJson.Prompts !== undefined) {
       await tx
         .delete(hingePromptTable)
         .where(eq(hingePromptTable.hingeProfileId, data.hingeId));
@@ -559,6 +566,7 @@ export async function additiveUpdateHingeProfile(data: {
       data.consentBlurred,
       orphanedCopies,
       mediaPlan.uploaded,
+      !applyCurrentSnapshot,
     );
     console.log(
       `   ✓ Media reconciled: ${newMediaInput.length} new, ${removedPhotoCount} removed (${Date.now() - mediaStart}ms)`,
@@ -837,6 +845,12 @@ export async function absorbHingeProfileIntoNew(data: {
       .update(customDataTable)
       .set({ hingeProfileId: data.newHingeId })
       .where(eq(customDataTable.hingeProfileId, data.oldHingeId));
+
+    // Roasts and other results the person made or paid for.
+    await tx
+      .update(aiOutputTable)
+      .set({ hingeProfileId: data.newHingeId })
+      .where(eq(aiOutputTable.hingeProfileId, data.oldHingeId));
 
     // Preserve historical prompts across an account-history merge when the
     // new upload omitted prompts.json. If the sidecar is present, its current

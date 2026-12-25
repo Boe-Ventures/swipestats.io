@@ -1,5 +1,7 @@
 "use client";
 
+import { Button } from "@/components/ui/button";
+
 import { DropZone, ReadErrorNotice } from "../../_components/DropZone";
 import { FileRow, type PickedFile } from "../../_components/FileRow";
 import { FileCard } from "../../_components/FileCard";
@@ -15,14 +17,20 @@ export function RayaFileStep({
   phase,
   file,
   error,
+  checking,
+  onRetryCheck,
   onFile,
 }: {
   phase: ReadPhase;
   file: PickedFile | null;
   error: ReadError | null;
+  /** The file is read and the page is looking up the saved profile. */
+  checking: boolean;
+  /** Set when that lookup failed. */
+  onRetryCheck?: () => void;
   onFile: (file: File) => void;
 }) {
-  const reading = phase === "opening" || phase === "cleaning";
+  const reading = phase === "opening" || phase === "cleaning" || checking;
 
   if (reading && file) {
     return (
@@ -35,10 +43,32 @@ export function RayaFileStep({
                 ? "Opening the zip and finding the files SwipeStats reads"
                 : "Found your profile, matches, messages and likes"}
             </Tick>
-            <Tick state={phase === "opening" ? "wait" : "run"}>
+            <Tick
+              state={
+                phase === "opening"
+                  ? "wait"
+                  : phase === "cleaning"
+                    ? "run"
+                    : "ok"
+              }
+            >
               Removing your name, email, contacts and locations
             </Tick>
+            <Tick state={checking && !onRetryCheck ? "run" : "wait"}>
+              Checking whether this Raya account is already on SwipeStats
+            </Tick>
           </ul>
+          {onRetryCheck && (
+            <>
+              <ReadErrorNotice
+                title="We couldn't reach SwipeStats"
+                hint="Your file is fine. Check your connection and try again."
+              />
+              <Button size="lg" onClick={onRetryCheck}>
+                Try again
+              </Button>
+            </>
+          )}
         </div>
       </FileCard>
     );

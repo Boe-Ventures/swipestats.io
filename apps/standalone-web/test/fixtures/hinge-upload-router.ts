@@ -270,13 +270,17 @@ await assert.rejects(
   ),
   /different Hinge account/,
 );
-await assert.rejects(
-  caller("registered").mergeAccounts(
-    await upload("registered", "2019-01-01T00:00:00.000Z"),
-  ),
-  /older Hinge account/,
-);
 assert.equal(writes.length, beforeInvalid);
+// An older account adds to the saved profile instead of replacing it.
+assert.equal(
+  (
+    await caller("registered").mergeAccounts(
+      await upload("registered", "2019-01-01T00:00:00.000Z"),
+    )
+  ).hingeId,
+  first.hingeId,
+);
+assert.equal(writes.at(-1)?.operation, "update");
 
 // Forward account merges also choose an owner-scoped destination even if a
 // different user already imported that signup timestamp under a legacy ID.

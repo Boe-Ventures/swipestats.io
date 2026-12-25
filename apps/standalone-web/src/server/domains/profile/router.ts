@@ -624,7 +624,24 @@ export const profileRouter = {
           });
         }
 
-        if (target.isSameAccount) {
+        if (
+          !target.isSameAccount &&
+          anonymizedTinderJson.User.create_date_inferred === true
+        ) {
+          throw new DomainError({
+            code: "BAD_REQUEST",
+            message:
+              "This Tinder export omits the provider account creation date, so SwipeStats cannot safely decide whether it is a repeat export or a different account. Please upload a complete export or contact support.",
+          });
+        }
+
+        // The newest account's profile stays, whichever was uploaded first: an
+        // older account only adds its history to it.
+        const olderAccount =
+          !target.isSameAccount &&
+          new Date(anonymizedTinderJson.User.create_date) <
+            existingUserProfile.createDate;
+        if (target.isSameAccount || olderAccount) {
           // REVIEW(provider assumption): Exact birth calendar date plus exact
           // account-create instant identifies the same owned Tinder account
           // across historical raw timestamp spellings. Preserve the existing
@@ -640,6 +657,7 @@ export const profileRouter = {
             consentPhotos: input.consentPhotos,
             consentBlurred: input.consentBlurred,
             consentWork: input.consentWork,
+            olderAccount,
             verifiedTinderJson: anonymizedTinderJson,
             transientUpload: preparedUpload.binding,
           });
@@ -663,35 +681,6 @@ export const profileRouter = {
             result.profile,
           );
           return result.profile;
-        }
-
-        if (anonymizedTinderJson.User.create_date_inferred === true) {
-          throw new DomainError({
-            code: "BAD_REQUEST",
-            message:
-              "This Tinder export omits the provider account creation date, so SwipeStats cannot safely decide whether it is a repeat export or a different account. Please upload a complete export or contact support.",
-          });
-        }
-
-        // Safety check: Prevent backward merges (uploading older account after newer one)
-        const newProfileDates = getTinderObservedUsageRange(
-          anonymizedTinderJson.Usage,
-        );
-
-        if (
-          existingUserProfile.lastDayOnApp &&
-          newProfileDates.lastDayOnApp < existingUserProfile.lastDayOnApp
-        ) {
-          console.log(
-            `⚠️ Backward merge blocked: new profile ends ${newProfileDates.lastDayOnApp.toISOString()}, existing ends ${existingUserProfile.lastDayOnApp.toISOString()}`,
-          );
-          throw new DomainError({
-            code: "BAD_REQUEST",
-            message:
-              "This appears to be an older Tinder account than your current profile. " +
-              "Cross-account merges must go from older → newer accounts. " +
-              "Contact support to review the older export without deleting your current profile or saved history.",
-          });
         }
 
         console.log(

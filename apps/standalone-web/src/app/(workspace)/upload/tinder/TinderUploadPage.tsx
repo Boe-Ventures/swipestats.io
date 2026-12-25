@@ -141,11 +141,6 @@ export function TinderUploadPage({ isDebug }: { isDebug: boolean }) {
           },
         ).length
       : null;
-  const isBackwardMerge =
-    scenario === "different_tinderId" &&
-    !!saved &&
-    !!fileRange &&
-    fileRange.last < saved.last;
   const identityMismatch = uploadContext?.identityMismatch ?? false;
 
   // The export's own photo files, matched to the payload by file name, are
@@ -180,15 +175,13 @@ export function TinderUploadPage({ isDebug }: { isDebug: boolean }) {
     ? "Checking your saved profile."
     : identityMismatch
       ? "This export can't be uploaded to this account."
-      : isBackwardMerge
-        ? "Older accounts can't be merged into newer ones."
-        : !answered && !consent.terms
-          ? "Answer the two questions and tick the terms to upload."
-          : !answered
-            ? "Answer the two questions to upload."
-            : !consent.terms
-              ? "Tick the terms to upload."
-              : photosBlockedReason(blur, consent, !!summary?.photos);
+      : !answered && !consent.terms
+        ? "Answer the two questions and tick the terms to upload."
+        : !answered
+          ? "Answer the two questions to upload."
+          : !consent.terms
+            ? "Tick the terms to upload."
+            : photosBlockedReason(blur, consent, !!summary?.photos);
 
   const submitLabel =
     scenario === "same_tinderId"
@@ -244,7 +237,6 @@ export function TinderUploadPage({ isDebug }: { isDebug: boolean }) {
                 file={fileRange}
                 savedTinderId={uploadContext?.userProfile?.tinderId ?? null}
                 newDays={newDays}
-                isBackwardMerge={isBackwardMerge}
                 identityMismatch={identityMismatch}
               />
             ) : null}

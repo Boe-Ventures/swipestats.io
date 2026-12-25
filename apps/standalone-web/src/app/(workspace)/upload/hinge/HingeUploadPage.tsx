@@ -8,7 +8,6 @@ import { useAnalytics } from "@/contexts/AnalyticsProvider";
 import { useDomain } from "@/domain/react";
 import { env } from "@/env";
 import { deriveApproximateHingeBirthDate } from "@/lib/hinge/age";
-import { tryParseHingeTimestampToDate } from "@/lib/hinge/timestamp";
 import { includesPhotos } from "@/lib/interfaces/PhotoChoice";
 import type { HingeConsentState } from "@/lib/interfaces/HingeConsent";
 import { DEFAULT_HINGE_CONSENT } from "@/lib/interfaces/HingeConsent";
@@ -177,19 +176,6 @@ export function HingeUploadPage({ isDebug }: { isDebug: boolean }) {
     replaceChoice?.profileId === guestProfileId &&
     replaceChoice.payload === payload;
 
-  const savedSignup = uploadContext?.userProfile?.createDate
-    ? new Date(uploadContext.userProfile.createDate)
-    : null;
-  const fileSignup = signupTime
-    ? tryParseHingeTimestampToDate(signupTime)
-    : null;
-  // Merges go from older to newer, by signup date.
-  const isBackwardMerge =
-    scenario === "different_hingeId" &&
-    !guestProfileId &&
-    !!savedSignup &&
-    !!fileSignup &&
-    fileSignup < savedSignup;
   const identityMismatch = uploadContext?.identityMismatch ?? false;
 
   // The zip's own photo files, matched to the payload by file name (Hinge
@@ -221,15 +207,13 @@ export function HingeUploadPage({ isDebug }: { isDebug: boolean }) {
     ? "Checking your saved profile."
     : identityMismatch
       ? "This export can't be uploaded to this account."
-      : isBackwardMerge
-        ? "Older accounts can't be merged into newer ones."
-        : guestProfileId && !replaceConfirmed && !consent.terms
-          ? "Choose to replace your guest data and tick the terms to upload."
-          : guestProfileId && !replaceConfirmed
-            ? "Choose to replace your guest data, or create an account first."
-            : !consent.terms
-              ? "Tick the terms to upload."
-              : photosBlockedReason(blur, consent, !!summary?.photos);
+      : guestProfileId && !replaceConfirmed && !consent.terms
+        ? "Choose to replace your guest data and tick the terms to upload."
+        : guestProfileId && !replaceConfirmed
+          ? "Choose to replace your guest data, or create an account first."
+          : !consent.terms
+            ? "Tick the terms to upload."
+            : photosBlockedReason(blur, consent, !!summary?.photos);
 
   const submitLabel = guestProfileId
     ? "Replace"
@@ -284,9 +268,6 @@ export function HingeUploadPage({ isDebug }: { isDebug: boolean }) {
                 file={fileRange}
                 history={history}
                 savedHingeId={savedHingeId}
-                savedSignup={savedSignup}
-                fileSignup={fileSignup}
-                isBackwardMerge={isBackwardMerge}
                 identityMismatch={identityMismatch}
                 guestChoice={
                   guestProfileId && payload

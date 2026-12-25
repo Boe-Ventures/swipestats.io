@@ -151,9 +151,11 @@ export async function applyPhotoChoiceInTx(
   shareBlurred: boolean | undefined,
   orphans: string[],
   uploaded: MediaInsert[] = [],
+  /** The file is older than the saved profile, so its order doesn't apply. */
+  keepOrder = false,
 ) {
   const profile = photosOf(provider, profileId);
-  if (uploaded.length > 0) {
+  if (uploaded.length > 0 && !keepOrder) {
     // Photos that are no longer on the profile go last.
     await tx.update(mediaTable).set({ position: null }).where(profile);
     for (const { url, position } of uploaded) {

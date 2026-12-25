@@ -471,22 +471,19 @@ try {
     messages_received: {},
   };
   next.Messages = [];
-  for (const invalid of ["birth", "overlap"] as const) {
-    const json = structuredClone(next);
-    if (invalid === "birth") json.User.birth_date = "1995-02-01T00:00:00Z";
-    else json.Usage = data.Usage;
-    const params = await upload("converted", json);
-    const before = await state();
-    await assert.rejects(
-      absorbProfileIntoNew({
-        ...params,
-        oldTinderId: fresh.profile.tinderId,
-        newTinderId: await target("converted", json),
-      }),
-      invalid === "birth" ? /different birth date/ : /overlap/,
-    );
-    assert.deepEqual(await state(), before);
-  }
+  const wrongBirth = structuredClone(next);
+  wrongBirth.User.birth_date = "1995-02-01T00:00:00Z";
+  const wrongBirthUpload = await upload("converted", wrongBirth);
+  const beforeWrongBirth = await state();
+  await assert.rejects(
+    absorbProfileIntoNew({
+      ...wrongBirthUpload,
+      oldTinderId: fresh.profile.tinderId,
+      newTinderId: await target("converted", wrongBirth),
+    }),
+    /different birth date/,
+  );
+  assert.deepEqual(await state(), beforeWrongBirth);
   // Source-linked paid/history artifacts must move before the old profile's
   // cascading deletion, even when no incoming export contains those artifacts.
   await db.insert(schema.tinderExportRevisionTable).values({
@@ -568,6 +565,96 @@ try {
     );
   }
   await assertCommitted(nextUpload, nextId);
+  // Two accounts that share a day join to the same history in either order,
+  // and sending the older account's file again changes nothing.
+  const olderAccount = structuredClone(data);
+  olderAccount.User.create_date = "2022-01-01T00:00:00.000Z";
+  olderAccount.User.bio = "older bio";
+  olderAccount.Usage = {
+    app_opens: { "2022-01-01": 1, "2022-03-01": 2 },
+    swipes_likes: { "2022-01-01": 10, "2022-03-01": 20 },
+    swipes_passes: {},
+    matches: { "2022-03-01": 1 },
+    messages_sent: {},
+    messages_received: {},
+  };
+  olderAccount.Messages = [
+    ...structuredClone(data.Messages).slice(0, 1),
+    { match_id: "Match 9", messages: [] },
+  ];
+  const newerAccount = structuredClone(olderAccount);
+  newerAccount.User.create_date = "2022-03-01T12:00:00.000Z";
+  newerAccount.User.bio = "newer bio";
+  newerAccount.Usage = {
+    app_opens: { "2022-03-01": 3, "2022-04-01": 1 },
+    swipes_likes: { "2022-03-01": 5, "2022-04-01": 7 },
+    swipes_passes: {},
+    matches: {},
+    messages_sent: {},
+    messages_received: {},
+  };
+  newerAccount.Messages = [{ match_id: "Match 9", messages: [] }];
+  const joinedHistories: unknown[] = [];
+  for (const [owner, files] of [
+    ["join-forward", [olderAccount, newerAccount, olderAccount, newerAccount]],
+    ["join-backward", [newerAccount, olderAccount, olderAccount, newerAccount]],
+  ] as const) {
+    await db.insert(schema.userTable).values({ id: owner, isAnonymous: false });
+    const seen: unknown[] = [];
+    for (const [index, json] of files.entries()) {
+      const sent = await upload(owner, json);
+      const request = {
+        tinderId: sent.verifiedTinderId,
+        uploadId: sent.transientUpload.id,
+        blobUrl: sent.blobUrl,
+      };
+      if (index === 0) await caller(owner).createProfile(request);
+      else await caller(owner).mergeAccounts(request);
+      const rows = await db.query.tinderProfileTable.findMany({
+        where: eq(schema.tinderProfileTable.userId, owner),
+        with: {
+          usage: { orderBy: (day, { asc }) => [asc(day.dateStampRaw)] },
+          matches: {
+            orderBy: (match, { asc }) => [asc(match.order)],
+            with: { messages: true },
+          },
+        },
+      });
+      assert.equal(rows.length, 1);
+      const [row] = rows;
+      seen.push({
+        bio: row!.bio,
+        createDate: row!.createDate,
+        firstDay: row!.firstDayOnApp,
+        lastDay: row!.lastDayOnApp,
+        days: row!.usage.map((day) => [
+          day.dateStampRaw,
+          day.appOpens,
+          day.swipeLikes,
+          day.matches,
+        ]),
+        matches: row!.matches.map((match) => [
+          match.order,
+          match.tinderMatchId,
+          match.messages.length,
+        ]),
+      });
+    }
+    assert.deepEqual(seen[2], seen[1], `${owner}: older file sent again`);
+    assert.deepEqual(seen[3], seen[1], `${owner}: newer file sent again`);
+    joinedHistories.push(seen[1]);
+  }
+  assert.deepEqual(joinedHistories[0], joinedHistories[1]);
+  assert.deepEqual(
+    (joinedHistories[0] as { bio: string; days: unknown }).days,
+    [
+      ["2022-01-01", 1, 10, 0],
+      ["2022-03-01", 5, 25, 1],
+      ["2022-04-01", 1, 7, 0],
+    ],
+  );
+  assert.equal((joinedHistories[0] as { bio: string }).bio, "newer bio");
+
   // Lost-session recovery: full export reclaims only a free, unregistered
   // guest, retaining the old account and all accepted source archives.
   const recoveryData = structuredClone(data);

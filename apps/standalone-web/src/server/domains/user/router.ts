@@ -369,6 +369,8 @@ export const userRouter = {
         with: {
           profileMeta: {
             columns: {
+              from: true,
+              to: true,
               matchesTotal: true,
               swipeLikesTotal: true,
               swipePassesTotal: true,

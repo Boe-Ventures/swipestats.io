@@ -6,6 +6,10 @@ import { DomainError } from "@/server/domains/error";
 import { publicProcedure } from "@/server/domains/procedure";
 import { processUploadedPhotos } from "@/server/services/photo-review/photo-review.service";
 import {
+  captureUploadLocation,
+  uploadLocation,
+} from "@/server/services/user/location.service";
+import {
   getRayaProfile,
   getRayaProfileForUser,
   saveRayaProfile,
@@ -17,6 +21,8 @@ export const rayaProfileRouter = {
       z.object({
         rayaId: z.string().length(64),
         blobUrl: z.url(),
+        timezone: z.string().optional(),
+        country: z.string().optional(),
         consentPhotos: z.boolean().optional(),
         consentBlurred: z.boolean().optional(),
         consentWork: z.boolean().optional(),
@@ -56,6 +62,11 @@ export const rayaProfileRouter = {
         userId,
       });
       after(() => processUploadedPhotos("raya", result.profile.rayaId));
+      await captureUploadLocation(
+        userId,
+        uploadLocation(ctx.headers, input),
+        {},
+      );
 
       return {
         rayaId: result.profile.rayaId,

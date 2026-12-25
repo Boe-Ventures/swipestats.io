@@ -1,5 +1,9 @@
 "use client";
-import { useSignIn, type SignIn } from "@/components/auth/account-forms";
+import {
+  signInWithPassword,
+  useSignIn,
+  type SignIn,
+} from "@/components/auth/account-forms";
 
 import { ClientAuthForm } from "../../../components/auth/ClientAuthForm";
 import { useState } from "react";
@@ -26,15 +30,12 @@ export function SignInForm() {
   const [error, setError] = useState<string | null>(null);
   const [isForgotPasswordOpen, setIsForgotPasswordOpen] = useState(false);
 
-  const handleSignIn = async ({ username, password }: SignIn) => {
+  const handleSignIn = async (values: SignIn) => {
     setIsLoading(true);
     setError(null);
 
     try {
-      const { data, error } = await authClient.signIn.username({
-        username,
-        password,
-      });
+      const { data, error } = await signInWithPassword(values);
 
       if (error) {
         setError(error.message ?? "Failed to sign in");
@@ -115,12 +116,12 @@ export function SignInForm() {
           className="flex flex-col gap-6"
         >
           <Field>
-            <FieldLabel htmlFor="username">Username</FieldLabel>
+            <FieldLabel htmlFor="username">Username or email</FieldLabel>
             <Input
               id="username"
               type="text"
               autoComplete="username"
-              placeholder="your username"
+              placeholder="your username or email"
               required
               disabled={isLoading}
               {...form.register("username")}
@@ -157,7 +158,7 @@ export function SignInForm() {
                 form.formState.errors.password ? "password-error" : undefined
               }
             />
-            {/* After the input, so Tab goes from username to password. */}
+            {/* After the input, so Tab goes from this field to password. */}
             <button
               type="button"
               onClick={() => setIsForgotPasswordOpen(true)}

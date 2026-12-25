@@ -1,14 +1,13 @@
-import Link from "next/link";
-import { format } from "date-fns";
-
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 
-import { HistoryTimeline, Notice, type Range } from "../../_components/Notice";
-import { plural } from "../hinge-upload-summary";
+import {
+  AddsToProfile,
+  HistoryTimeline,
+  Notice,
+  type Range,
+} from "../../_components/Notice";
 import type { HingeUploadScenario } from "./useHingeSubmit";
-
-const when = (d: Date) => format(d, "MMM d, yyyy");
 
 /** What the saved history lookup found, for the "adds to" notice. */
 export type SavedHistory =
@@ -21,9 +20,6 @@ export function HingeScenarioNotice({
   file,
   history,
   savedHingeId,
-  savedSignup,
-  fileSignup,
-  isBackwardMerge,
   identityMismatch,
   guestChoice,
 }: {
@@ -31,9 +27,6 @@ export function HingeScenarioNotice({
   file: Range;
   history: SavedHistory | null;
   savedHingeId: string | null;
-  savedSignup: Date | null;
-  fileSignup: Date | null;
-  isBackwardMerge: boolean;
   identityMismatch: boolean;
   /** Set when a guest already has a Hinge upload. */
   guestChoice: {
@@ -89,49 +82,17 @@ export function HingeScenarioNotice({
     );
   }
 
-  if (scenario === "different_hingeId" && isBackwardMerge) {
-    return (
-      <Notice tone="error" title="This export is from an older Hinge account">
-        <p className="text-muted-foreground">
-          {`Your saved account signed up ${savedSignup ? when(savedSignup) : "later"}, and this one signed up ${fileSignup ? when(fileSignup) : "earlier"}.`}{" "}
-          Accounts can only be merged from older to newer. Contact support to
-          look at the older export without losing your saved history.
-        </p>
-      </Notice>
-    );
-  }
-
-  if (scenario === "same_hingeId") {
+  if (scenario === "same_hingeId" && savedHingeId) {
     const ready = history?.state === "ready" ? history : null;
-    const nothingNew = ready?.newDays === 0;
     return (
-      <Notice
-        tone={nothingNew ? "soft" : "tint"}
-        title={
-          nothingNew
-            ? "Nothing new in this file"
-            : ready
-              ? `This adds ${plural(ready.newDays, "new day")} to your Hinge profile`
-              : "This adds to your Hinge profile"
-        }
-      >
-        <p className="text-muted-foreground">
-          {history?.state === "loading"
-            ? "Checking your saved history."
-            : nothingNew
-              ? "Every day of activity in it is already saved. No saved activity is removed."
-              : "No saved activity is removed and your profile link stays the same."}
-        </p>
-        {ready?.range && <HistoryTimeline saved={ready.range} file={file} />}
-        {savedHingeId && (
-          <Link
-            href={`/app/insights/hinge/${savedHingeId}`}
-            className="text-primary mt-2 inline-block font-semibold hover:underline"
-          >
-            Just want to look? Open your insights
-          </Link>
-        )}
-      </Notice>
+      <AddsToProfile
+        app="hinge"
+        profileId={savedHingeId}
+        saved={ready?.range ?? null}
+        file={file}
+        newDays={ready?.newDays ?? null}
+        checking={history?.state === "loading"}
+      />
     );
   }
 
@@ -140,8 +101,8 @@ export function HingeScenarioNotice({
     return (
       <Notice tone="tint" title="This merges two Hinge accounts">
         <p className="text-muted-foreground">
-          Your saved profile is from a different Hinge account. This upload
-          moves the older account&apos;s history into the newer one.
+          Your saved profile is from a different Hinge account. Both histories
+          are kept, and the newer account&apos;s profile is the one you see.
         </p>
         {range && <HistoryTimeline saved={range} file={file} />}
       </Notice>

@@ -3,6 +3,7 @@ import { Controller } from "react-hook-form";
 import {
   useCreateAccount,
   type CreateAccount,
+  signInWithPassword,
   useSignIn,
   type SignIn,
   accountDefaults,
@@ -160,18 +161,12 @@ export function ConversionModal({
     }
   };
 
-  const handleSignIn = async ({
-    username: signinUsername,
-    password: signinPassword,
-  }: SignIn) => {
+  const handleSignIn = async (values: SignIn) => {
     setIsLoading(true);
     setError(null);
 
     try {
-      const { data, error: signInError } = await authClient.signIn.username({
-        username: signinUsername,
-        password: signinPassword,
-      });
+      const { data, error: signInError } = await signInWithPassword(values);
 
       if (signInError) {
         setError(signInError.message ?? "Failed to sign in");
@@ -416,7 +411,9 @@ export function ConversionModal({
                 anything you have there already.
               </p>
               <Field>
-                <FieldLabel htmlFor="signin-username">Username</FieldLabel>
+                <FieldLabel htmlFor="signin-username">
+                  Username or email
+                </FieldLabel>
                 <Input
                   id="signin-username"
                   type="text"
@@ -429,7 +426,7 @@ export function ConversionModal({
                       : undefined
                   }
                   required
-                  placeholder="your username"
+                  placeholder="your username or email"
                   disabled={isLoading}
                 />{" "}
                 {signIn.formState.errors.username && (

@@ -613,7 +613,13 @@ const hingeProfileProcedures = {
         });
 
         // Preserve historical and guest-created public IDs after account linking.
-        if (replaceGuest || target.isSameAccount) {
+        // The newest account's profile stays, whichever was uploaded first: an
+        // older account only adds its history to it.
+        if (
+          replaceGuest ||
+          target.isSameAccount ||
+          newSignupTime < existingUserProfile.createDate
+        ) {
           const uploadParams = {
             hingeId: existingUserProfile.hingeId,
             blobUrl: input.blobUrl,
@@ -658,19 +664,6 @@ const hingeProfileProcedures = {
             result.profile,
           );
           return { hingeId: result.profile.hingeId };
-        }
-
-        if (newSignupTime < existingUserProfile.createDate) {
-          console.log(
-            `⚠️ Backward merge blocked: new profile signup ${newSignupTime.toISOString()}, existing signup ${existingUserProfile.createDate.toISOString()}`,
-          );
-          throw new DomainError({
-            code: "BAD_REQUEST",
-            message:
-              "This appears to be an older Hinge account than your current profile. " +
-              "Cross-account merges must go from older → newer accounts. " +
-              "If you need to merge data from an older account, please delete your current profile first and re-upload in chronological order (oldest first).",
-          });
         }
 
         console.log(

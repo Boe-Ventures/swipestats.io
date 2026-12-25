@@ -3,7 +3,9 @@
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 
+import { useAnalytics } from "@/contexts/AnalyticsProvider";
 import { useDomain } from "@/domain/react";
+import { includesPhotos } from "@/lib/interfaces/PhotoChoice";
 import type { SwipestatsRayaProfilePayload } from "@/lib/interfaces/RayaDataJSON";
 import { authClient } from "@/server/better-auth/client";
 
@@ -31,6 +33,7 @@ import {
 const NO_PHOTOS: ReadonlySet<string> = new Set();
 
 export function RayaUploadPage() {
+  const { trackEvent } = useAnalytics();
   const domain = useDomain();
   const { data: session, isPending: sessionLoading } = authClient.useSession();
 
@@ -48,7 +51,12 @@ export function RayaUploadPage() {
   });
 
   const hasSession = !!session?.user;
-  const { data: uploaded, isPending: profilesPending } = useQuery({
+  const {
+    data: uploaded,
+    isFetching: profilesLoading,
+    isError: profilesFailed,
+    refetch: refetchProfiles,
+  } = useQuery({
     ...domain.user.getUploadedProfiles.queryOptions({ input: undefined }),
     enabled: hasSession,
   });
@@ -59,8 +67,13 @@ export function RayaUploadPage() {
   );
 
   const savedProfile = hasSession ? (uploaded?.raya[0] ?? null) : null;
+  // Saved as UTC midnight of the Raya day; read back as that day.
+  const isoDay = (date: Date | undefined) =>
+    date ? new Date(date).toISOString().slice(0, 10) : "";
+  const savedFirst = isoDay(savedProfile?.firstDayOnApp);
+  const savedLast = isoDay(savedProfile?.lastDayOnApp);
   // A guest submit starts a session, which starts this lookup again.
-  const lookingUp = sessionLoading || (hasSession && profilesPending);
+  const lookingUp = sessionLoading || (hasSession && !uploaded);
   const scenario: RayaScenario | null =
     !payload || lookingUp
       ? null
@@ -71,14 +84,12 @@ export function RayaUploadPage() {
               kind: "update",
               rayaId: savedProfile.rayaId,
               saved: {
-                // Saved as UTC midnight of the Raya day; read back as that day.
-                first: rayaDay(
-                  new Date(savedProfile.firstDayOnApp).toISOString(),
-                ),
-                last: rayaDay(
-                  new Date(savedProfile.lastDayOnApp).toISOString(),
-                ),
+                first: rayaDay(savedFirst),
+                last: rayaDay(savedLast),
               },
+              newDays: payload.anonymizedRayaJson.Usage.filter(
+                ({ date }) => date < savedFirst || date > savedLast,
+              ).length,
             }
           : { kind: "new" };
 
@@ -110,7 +121,9 @@ export function RayaUploadPage() {
   const submitLabel =
     scenario?.kind === "update" ? "Add to my profile" : "Upload";
 
-  const ready = !!payload && !!summary;
+  // A guest's own submit starts a session, and must not leave the page.
+  const ready =
+    !!payload && !!summary && (!!scenario || submitter.phase !== "idle");
   const startOver = () => {
     setPayload(null);
     reader.reset();
@@ -157,7 +170,21 @@ export function RayaUploadPage() {
           <RayaChoices
             summary={summary}
             consent={consent}
-            onConsent={setConsent}
+            onConsent={(next) => {
+              if (includesPhotos(next) !== includesPhotos(consent)) {
+                trackEvent("upload_consent_photos_toggled", {
+                  provider: "raya",
+                  consentGiven: includesPhotos(next),
+                });
+              }
+              if (next.work !== consent.work) {
+                trackEvent("upload_consent_work_toggled", {
+                  provider: "raya",
+                  consentGiven: next.work,
+                });
+              }
+              setConsent(next);
+            }}
           />
         </PreviewStep>
       ) : (
@@ -165,6 +192,12 @@ export function RayaUploadPage() {
           phase={reader.phase}
           file={reader.file}
           error={reader.error}
+          checking={!!payload}
+          onRetryCheck={
+            profilesFailed && !profilesLoading
+              ? () => void refetchProfiles()
+              : undefined
+          }
           onFile={(file) => {
             setPayload(null);
             void reader.read(file);

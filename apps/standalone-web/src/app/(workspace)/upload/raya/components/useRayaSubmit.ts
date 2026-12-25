@@ -10,6 +10,10 @@ import { useAnalytics } from "@/contexts/AnalyticsProvider";
 import { useDomain } from "@/domain/react";
 import { includesPhotos } from "@/lib/interfaces/PhotoChoice";
 import type { SwipestatsRayaProfilePayload } from "@/lib/interfaces/RayaDataJSON";
+import {
+  getBrowserTimezone,
+  getCountryFromTimezone,
+} from "@/lib/utils/timezone";
 import { authClient } from "@/server/better-auth/client";
 
 import {
@@ -58,9 +62,8 @@ export function useRayaSubmit({
     domain.rayaProfile.saveProfile.mutationOptions({
       onSuccess: ({ rayaId }) => {
         setPhase("opening");
-        void queryClient.invalidateQueries({
-          queryKey: domain.user.getUploadedProfiles.key(),
-        });
+        // Other pages load the new data when they open.
+        void queryClient.invalidateQueries({ refetchType: "none" });
         router.push(`/app/insights/raya/${rayaId}`);
       },
       onError: (mutationError) => {
@@ -142,9 +145,12 @@ export function useRayaSubmit({
       }
 
       setPhase("processing");
+      const timezone = getBrowserTimezone();
       saveMutation.mutate({
         rayaId: payload.rayaId,
         blobUrl,
+        timezone,
+        country: getCountryFromTimezone(timezone),
         // Without originals and without a single copy, nothing is left to share,
         // and originals from an earlier upload have to go too.
         consentPhotos: includesPhotos(consent) && !everyCopyFailed,

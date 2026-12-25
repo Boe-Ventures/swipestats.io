@@ -755,14 +755,14 @@ export type ClientEventPropertiesDefinition = {
   };
 
   upload_consent_photos_toggled: {
-    provider: "tinder" | "hinge";
+    provider: "tinder" | "hinge" | "raya";
     tinderId?: string;
     hingeId?: string;
     consentGiven: boolean;
   };
 
   upload_consent_work_toggled: {
-    provider: "tinder" | "hinge";
+    provider: "tinder" | "hinge" | "raya";
     tinderId?: string;
     hingeId?: string;
     consentGiven: boolean;

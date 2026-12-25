@@ -112,20 +112,20 @@ function buildProfileInsert(
 
 /**
  * A later upload adds to the saved history. The newest export describes the
- * person. An employer missing from it stays as it was, unless the uploader
- * turned it off, which removes it.
+ * person, as on Tinder and Hinge.
  */
 function addToSavedProfile(
   saved: RayaProfile,
   incoming: ReturnType<typeof buildProfileInsert>,
   consentWork: boolean,
 ): ReturnType<typeof buildProfileInsert> {
+  const newest = incoming.lastDayOnApp < saved.lastDayOnApp ? saved : incoming;
   const firstDayOnApp = min([saved.firstDayOnApp, incoming.firstDayOnApp]);
   const lastDayOnApp = max([saved.lastDayOnApp, incoming.lastDayOnApp]);
   return {
-    ...(incoming.lastDayOnApp < saved.lastDayOnApp ? saved : incoming),
+    ...newest,
     userId: incoming.userId,
-    company: consentWork ? (incoming.company ?? saved.company) : null,
+    company: consentWork ? newest.company : null,
     firstDayOnApp,
     lastDayOnApp,
     daysInProfilePeriod: differenceInDays(lastDayOnApp, firstDayOnApp) + 1,
@@ -219,6 +219,9 @@ export async function saveRayaProfile(data: {
       )
     : buildProfileInsert(json, summary, data.rayaId, data.userId);
 
+  const olderFile =
+    !!existing && new Date(summary.lastActivityAt) < existing.lastDayOnApp;
+
   const orphanedCopies: string[] = [];
   const profile = await withTransaction(async (tx) => {
     await tx.insert(originalAnonymizedFileTable).values({
@@ -230,8 +233,8 @@ export async function saveRayaProfile(data: {
       userId: data.userId,
     });
 
-    // Days in this file replace the saved ones. Other saved days stay.
-    if (existing) {
+    // Days in the newest file replace the saved ones. Other saved days stay.
+    if (existing && !olderFile) {
       await tx.delete(rayaUsageTable).where(
         and(
           eq(rayaUsageTable.rayaProfileId, data.rayaId),
@@ -258,7 +261,7 @@ export async function saveRayaProfile(data: {
     if (!savedProfile) throw new Error("Failed to save Raya profile");
 
     if (usageInput.length > 0) {
-      await tx.insert(rayaUsageTable).values(usageInput);
+      await tx.insert(rayaUsageTable).values(usageInput).onConflictDoNothing();
     }
 
     const photos = photosOf("raya", data.rayaId);
@@ -284,6 +287,7 @@ export async function saveRayaProfile(data: {
       data.consentBlurred,
       orphanedCopies,
       mediaPlan.uploaded,
+      olderFile,
     );
 
     return savedProfile;

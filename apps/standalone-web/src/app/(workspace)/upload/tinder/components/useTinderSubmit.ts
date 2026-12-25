@@ -75,8 +75,10 @@ export function useTinderSubmit({
   const storedCopies = useRef(new Map<File, string>());
 
   const mutationOptions = {
-    onSuccess: async (data: { tinderId: string }) => {
+    onSuccess: (data: { tinderId: string }) => {
       setPhase("opening");
+      // Other pages load the new data when they open.
+      void queryClient.invalidateQueries({ refetchType: "none" });
       router.push(`/app/insights/tinder/${data.tinderId}`);
     },
     onError: (err: { message?: string; code?: string }) => {

@@ -1,8 +1,11 @@
 import { format } from "date-fns";
 import { CircleAlert, Info } from "lucide-react";
+import Link from "next/link";
 import type { ReactNode } from "react";
 
 import { cn } from "@/components/ui/lib/utils";
+
+import { APP_NAMES, type UploadApp } from "./apps";
 
 export type Range = { first: Date; last: Date };
 
@@ -38,6 +41,53 @@ export function Notice({
         {children}
       </div>
     </div>
+  );
+}
+
+/** The file is a newer or older export of the account that is already saved. */
+export function AddsToProfile({
+  app,
+  profileId,
+  saved,
+  file,
+  newDays,
+  checking = false,
+}: {
+  app: UploadApp;
+  profileId: string;
+  saved: Range | null;
+  file: Range;
+  /** Days in the file outside the saved history, when known. */
+  newDays: number | null;
+  checking?: boolean;
+}) {
+  const name = APP_NAMES[app];
+  return (
+    <Notice
+      tone={newDays === 0 ? "soft" : "tint"}
+      title={
+        newDays === 0
+          ? "Nothing new in this file"
+          : newDays === null
+            ? `This adds to your ${name} profile`
+            : `This adds ${newDays.toLocaleString("en-US")} new day${newDays === 1 ? "" : "s"} to your ${name} profile`
+      }
+    >
+      <p className="text-muted-foreground">
+        {checking
+          ? "Checking your saved history."
+          : newDays === 0
+            ? "Every day of activity in it is already saved. No saved activity is removed."
+            : "No saved activity is removed and your profile link stays the same."}
+      </p>
+      {saved && <HistoryTimeline saved={saved} file={file} />}
+      <Link
+        href={`/app/insights/${app}/${profileId}`}
+        className="text-primary mt-2 inline-block font-semibold hover:underline"
+      >
+        Just want to look? Open your insights
+      </Link>
+    </Notice>
   );
 }
 

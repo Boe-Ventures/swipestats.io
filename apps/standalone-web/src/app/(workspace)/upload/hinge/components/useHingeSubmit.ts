@@ -82,18 +82,10 @@ export function useHingeSubmit({
   const storedCopies = useRef(new Map<File, string>());
 
   const mutationOptions = {
-    onSuccess: async (data: { hingeId: string }) => {
+    onSuccess: (data: { hingeId: string }) => {
       setPhase("opening");
-      await Promise.all([
-        queryClient.invalidateQueries(
-          domain.event.list.queryOptions({ input: undefined }),
-        ),
-        queryClient.invalidateQueries(
-          domain.hingeProfile.getWithStats.queryOptions({
-            input: { hingeId: data.hingeId },
-          }),
-        ),
-      ]);
+      // Other pages load the new data when they open.
+      void queryClient.invalidateQueries({ refetchType: "none" });
       router.push(`/app/insights/hinge/${data.hingeId}`);
     },
     onError: (err: { message?: string; code?: string }) => {

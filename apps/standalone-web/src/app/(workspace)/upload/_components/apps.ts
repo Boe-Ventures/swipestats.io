@@ -19,8 +19,20 @@ export const APP_NAMES: Record<UploadApp, string> = {
   bumble: "Bumble",
 };
 
-/** The apps this account already has data for, each with its insights page. */
-export function useAddedApps(): Map<UploadApp, string> {
+export interface AddedApp {
+  /** Its insights page. */
+  href: string;
+  first: Date | null;
+  last: Date | null;
+  updatedAt: Date;
+  /** Null when the export doesn't say. */
+  likes: number | null;
+  matches: number | null;
+  messages: number | null;
+}
+
+/** The apps this account already has data for. */
+export function useAddedApps(): Map<UploadApp, AddedApp> {
   const domain = useDomain();
   const { data: session } = authClient.useSession();
   const { data } = useQuery({
@@ -30,9 +42,42 @@ export function useAddedApps(): Map<UploadApp, string> {
   const tinder = data?.tinder[0];
   const hinge = data?.hinge[0];
   const raya = data?.raya[0];
-  const added = new Map<UploadApp, string>();
-  if (tinder) added.set("tinder", `/app/insights/tinder/${tinder.tinderId}`);
-  if (hinge) added.set("hinge", `/app/insights/hinge/${hinge.hingeId}`);
-  if (raya) added.set("raya", `/app/insights/raya/${raya.rayaId}`);
+  const added = new Map<UploadApp, AddedApp>();
+  if (tinder)
+    added.set("tinder", {
+      href: `/app/insights/tinder/${tinder.tinderId}`,
+      first: tinder.firstDayOnApp,
+      last: tinder.lastDayOnApp,
+      updatedAt: tinder.updatedAt,
+      likes: tinder.stats?.swipeLikesTotal ?? null,
+      matches: tinder.stats?.matchesTotal ?? null,
+      messages: tinder.stats?.messagesSentTotal ?? null,
+    });
+  if (hinge) {
+    const meta = hinge.profileMeta[0];
+    added.set("hinge", {
+      href: `/app/insights/hinge/${hinge.hingeId}`,
+      first: meta?.from ?? null,
+      last: meta?.to ?? null,
+      updatedAt: hinge.updatedAt,
+      // A CSV on its own holds no match or like totals.
+      likes:
+        hinge.stats?.matchesTotal == null
+          ? null
+          : (meta?.swipeLikesTotal ?? null),
+      matches: hinge.stats?.matchesTotal ?? null,
+      messages: hinge.stats?.messagesSentTotal ?? null,
+    });
+  }
+  if (raya)
+    added.set("raya", {
+      href: `/app/insights/raya/${raya.rayaId}`,
+      first: raya.firstDayOnApp,
+      last: raya.lastDayOnApp,
+      updatedAt: raya.updatedAt,
+      likes: raya.stats.swipeLikesTotal,
+      matches: raya.stats.matchesTotal,
+      messages: raya.stats.messagesSentTotal,
+    });
   return added;
 }
