@@ -1,7 +1,6 @@
 import { waitUntil } from "@vercel/functions";
 import { and, eq, gt, sql } from "drizzle-orm";
 
-import { env } from "@/env";
 import { JEV_MODEL } from "@/lib/ai/models";
 import type {
   AiConversationVerdict,
