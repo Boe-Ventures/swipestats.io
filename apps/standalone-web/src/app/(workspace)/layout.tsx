@@ -1,14 +1,13 @@
 import { cookies } from "next/headers";
-import Link from "next/link";
 import type { ReactNode } from "react";
 
 import { InsightsChatShell } from "@/components/assistant/InsightsChatShell";
-import { SidebarInset, SidebarTrigger } from "@/components/ui/sidebar";
-import { SwipeStatsMark } from "@/components/ui/SwipeStatsMark";
+import { SidebarInset } from "@/components/ui/sidebar";
 import { domain, HydrateClient, prefetch } from "@/domain/server";
 import { getSession } from "@/server/better-auth/server";
 
 import { AppMain } from "../app/AppMain";
+import { AppMobileHeader } from "../app/AppMobileHeader";
 import { AppSidebar } from "../app/AppSidebar";
 import { AppSidebarProvider } from "../app/AppSidebarProvider";
 import { StartGuestAccount } from "./upload/_components/StartGuestAccount";
@@ -40,18 +39,7 @@ export default async function WorkspaceLayout({
         >
           <AppSidebar session={session?.user ? session : null} />
           <SidebarInset className="dark:bg-background min-h-0 min-w-0 overflow-y-auto bg-gray-50">
-            <header className="bg-background/90 sticky top-0 z-20 flex h-14 items-center gap-3 border-b px-4 backdrop-blur md:hidden">
-              <SidebarTrigger />
-              <Link
-                href={session?.user ? "/app/dashboard" : "/"}
-                className="flex items-center gap-2"
-              >
-                <SwipeStatsMark tile className="size-6 shrink-0" />
-                <span className="text-[15px] font-extrabold tracking-[-0.03em]">
-                  SwipeStats
-                </span>
-              </Link>
-            </header>
+            <AppMobileHeader home={session?.user ? "/app/dashboard" : "/"} />
             <AppMain>{children}</AppMain>
             {!session?.user && <StartGuestAccount />}
           </SidebarInset>

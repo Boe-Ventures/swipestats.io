@@ -21,7 +21,7 @@ export function AppMain({ children }: { children: ReactNode }) {
     // a page can break a row out of the max-width column with `100cqw`, as
     // Profile Compare's columns do.
     <div className="@container/main">
-      <div className="mx-auto w-full max-w-7xl px-6 py-12 md:pb-28 lg:px-8">
+      <div className="mx-auto w-full max-w-7xl px-6 pt-6 pb-12 md:pt-12 md:pb-28 lg:px-8">
         {children}
       </div>
     </div>

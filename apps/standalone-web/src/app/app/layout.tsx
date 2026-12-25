@@ -1,10 +1,8 @@
 import { cookies, headers } from "next/headers";
-import Link from "next/link";
 import { redirect } from "next/navigation";
 import type { ReactNode } from "react";
 
-import { SidebarInset, SidebarTrigger } from "@/components/ui/sidebar";
-import { SwipeStatsMark } from "@/components/ui/SwipeStatsMark";
+import { SidebarInset } from "@/components/ui/sidebar";
 import { domain, HydrateClient, prefetch } from "@/domain/server";
 import { AUTH_RETURN_TO_HEADER, getSafeInternalPath } from "@/lib/auth-utils";
 import { getSession } from "@/server/better-auth/server";
@@ -13,6 +11,7 @@ import {
   InsightsChatShell,
 } from "@/components/assistant/InsightsChatShell";
 import { AppMain } from "./AppMain";
+import { AppMobileHeader } from "./AppMobileHeader";
 import { AppSidebar } from "./AppSidebar";
 import { AppSidebarProvider } from "./AppSidebarProvider";
 import { AnonymousUpgradeBanner } from "./dashboard/AnonymousUpgradeBanner";
@@ -52,16 +51,9 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
         >
           <AppSidebar session={session} />
           <SidebarInset className="dark:bg-background min-h-0 min-w-0 overflow-y-auto bg-gray-50">
-            <header className="bg-background/90 sticky top-0 z-20 flex h-14 items-center gap-3 border-b px-4 backdrop-blur md:hidden">
-              <SidebarTrigger />
-              <Link href="/app/dashboard" className="flex items-center gap-2">
-                <SwipeStatsMark tile className="size-6 shrink-0" />
-                <span className="text-[15px] font-extrabold tracking-[-0.03em]">
-                  SwipeStats
-                </span>
-              </Link>
+            <AppMobileHeader home="/app/dashboard">
               <InsightsChatHeaderButton />
-            </header>
+            </AppMobileHeader>
             {isAnonymous && <AnonymousUpgradeBanner />}
             <AppMain>{children}</AppMain>
           </SidebarInset>
