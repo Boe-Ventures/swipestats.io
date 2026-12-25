@@ -343,7 +343,7 @@ const PRODUCT_CONFIG: Record<BlogProductKey, ProductCardConfig> = {
     eyebrow: "SwipeRank",
     title: "See where your match rate ranks",
     description:
-      "Your Tinder match rate next to everyone else's, for every month you swiped.",
+      "Your Tinder match rate next to everyone else's on SwipeStats, with a new board every month.",
     buttonText: SWIPE_RANK_LIVE ? "Find my SwipeRank" : "How it works",
     buttonHref: "/leaderboard",
     badge: SWIPE_RANK_LIVE
