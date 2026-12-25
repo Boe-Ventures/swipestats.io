@@ -1,5 +1,6 @@
 "use client";
 
+import { ORPCError } from "@orpc/client";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 
@@ -28,7 +29,12 @@ export function useStatsRoast() {
   const generate = useMutation(
     domain.roast.generate.mutationOptions({
       onSuccess: (roast) => queryClient.setQueryData(saved.queryKey, roast),
-      onError: () => toast.error("Could not write your roast. Try again."),
+      onError: (error) =>
+        toast.error(
+          error instanceof ORPCError && error.code === "TOO_MANY_REQUESTS"
+            ? error.message
+            : "Could not write your roast. Try again.",
+        ),
     }),
   );
   const makePublic = useMutation(domain.roast.makePublic.mutationOptions());
