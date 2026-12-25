@@ -1,6 +1,9 @@
 import type { ProfileMeta } from "@/server/db/schema";
 import { AI_MODELS } from "@/lib/ai/models";
-import { generateStructured } from "@/lib/ai/generate-structured";
+import {
+  generateStructured,
+  type OnAiUsage,
+} from "@/lib/ai/generate-structured";
 import {
   statsRoastSchema,
   type StatsRoastResult,
@@ -31,6 +34,7 @@ export interface RoastBenchmark {
 }
 
 export interface RoastInput {
+  onUsage: OnAiUsage;
   profileMeta: ProfileMeta;
   tone: RoastTone;
   gender?: string;
@@ -256,6 +260,7 @@ For the "Real Talk" insights, be genuinely helpful - what would actually move th
       "A punchy, data-driven roast of someone's dating-app stats: a score, a one-line verdict, roast lines, and real-talk tips.",
     model: STATS_ROAST_MODEL,
     temperature: 0.9,
+    onUsage: input.onUsage,
     logTag: "[roast] stats roast",
     prompt,
   });

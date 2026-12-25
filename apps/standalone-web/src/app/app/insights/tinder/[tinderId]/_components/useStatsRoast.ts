@@ -1,9 +1,9 @@
 "use client";
 
-import { ORPCError } from "@orpc/client";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 
+import { aiErrorMessage } from "@/lib/ai/limit-error";
 import type { Tone } from "@/components/roast/tones.client";
 import { useUpgrade } from "@/contexts/UpgradeContext";
 import { useDomain } from "@/domain/react";
@@ -31,9 +31,7 @@ export function useStatsRoast() {
       onSuccess: (roast) => queryClient.setQueryData(saved.queryKey, roast),
       onError: (error) =>
         toast.error(
-          error instanceof ORPCError && error.code === "TOO_MANY_REQUESTS"
-            ? error.message
-            : "Could not write your roast. Try again.",
+          aiErrorMessage(error, "Could not write your roast. Try again."),
         ),
     }),
   );

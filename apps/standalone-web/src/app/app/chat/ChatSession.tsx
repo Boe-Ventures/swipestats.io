@@ -219,12 +219,12 @@ export function ChatSession({
     !upgradeShown &&
     savedRun &&
     ["failed", "stopped", "running"].includes(savedRun.status);
-  const outOfUses = access.data?.usage?.left === 0;
+  const outOfAi = access.data?.usage?.percentLeft === 0;
   const canRetry =
     !busy &&
     !syncing &&
     !upgradeShown &&
-    !outOfUses &&
+    !outOfAi &&
     messages.length > 0 &&
     !error;
   // Saved replies can share an empty id, so the latest one is found by index.
@@ -309,7 +309,7 @@ export function ChatSession({
           {!busy &&
             !syncing &&
             !upgradeShown &&
-            !outOfUses &&
+            !outOfAi &&
             messages.some((m) => m.role === "assistant") &&
             !error &&
             !interrupted && (
@@ -362,7 +362,7 @@ export function ChatSession({
             placeholder="Ask a follow-up..."
             onSend={send}
             busy={busy}
-            disabled={syncing || Boolean(syncError) || outOfUses}
+            disabled={syncing || Boolean(syncError) || outOfAi}
             onStop={() => {
               void stop();
               setStopped(true);

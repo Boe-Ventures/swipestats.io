@@ -2,6 +2,7 @@ import { profileTool } from "../profile-tool";
 import { z } from "zod";
 
 import type { db as Database } from "@/server/db";
+import { withAiBudget } from "@/server/services/ai-usage.service";
 import { aiProcedure } from "../procedure";
 import { loadOwnedColumnWithContent } from "@/server/services/comparison-column.service";
 import {
@@ -86,11 +87,17 @@ export const promptSuggestRouter = {
         ctx.session.user.id,
       );
 
-      const suggestions = await suggestPrompts({
-        ...loaded,
-        mode: input.mode,
-        count: SUGGEST_COUNT,
-      });
+      const suggestions = await withAiBudget(
+        ctx.user,
+        "prompt_suggestions",
+        (onUsage) =>
+          suggestPrompts({
+            ...loaded,
+            mode: input.mode,
+            count: SUGGEST_COUNT,
+            onUsage,
+          }),
+      );
 
       return { suggestions };
     }),
@@ -127,12 +134,18 @@ export const promptSuggestRouter = {
         ctx.session.user.id,
       );
 
-      const suggestion = await regeneratePrompt({
-        ...loaded,
-        mode: input.mode,
-        current: input.current,
-        steer: input.steer,
-      });
+      const suggestion = await withAiBudget(
+        ctx.user,
+        "prompt_suggestions",
+        (onUsage) =>
+          regeneratePrompt({
+            ...loaded,
+            mode: input.mode,
+            current: input.current,
+            steer: input.steer,
+            onUsage,
+          }),
+      );
 
       return { suggestion };
     }),

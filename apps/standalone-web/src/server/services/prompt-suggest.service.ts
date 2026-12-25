@@ -1,7 +1,10 @@
 import { z } from "zod";
 
 import { AI_MODELS } from "@/lib/ai/models";
-import { generateStructured } from "@/lib/ai/generate-structured";
+import {
+  generateStructured,
+  type OnAiUsage,
+} from "@/lib/ai/generate-structured";
 import type { SuggestMode } from "@/lib/prompt-suggest-modes";
 import { getProviderMeta } from "./providers";
 
@@ -123,6 +126,7 @@ ${
  * Generate a batch of prompt suggestions tailored to the app + the person.
  */
 export async function suggestPrompts(input: {
+  onUsage: OnAiUsage;
   providerKey: string;
   mode: SuggestMode;
   bankPrompts: string[];
@@ -148,6 +152,7 @@ Give exactly ${input.count} suggestions. Vary them across different vibes (funny
       "Distinct, on-brand dating-profile prompt/answer suggestions personalised to the user.",
     model: PROMPT_SUGGEST_MODEL,
     temperature: 0.9,
+    onUsage: input.onUsage,
     logTag: "[prompt-suggest]",
     prompt,
   });
@@ -160,6 +165,7 @@ Give exactly ${input.count} suggestions. Vary them across different vibes (funny
  * (e.g. "make it funnier" or "mention that I love climbing").
  */
 export async function regeneratePrompt(input: {
+  onUsage: OnAiUsage;
   providerKey: string;
   mode: SuggestMode;
   bankPrompts: string[];
@@ -193,6 +199,7 @@ Return a SINGLE improved suggestion. You may keep the same prompt and only rewor
       "A single improved dating-profile prompt/answer suggestion, following the user's steering.",
     model: PROMPT_SUGGEST_MODEL,
     temperature: 0.9,
+    onUsage: input.onUsage,
     logTag: "[prompt-suggest] regenerate",
     prompt,
   });

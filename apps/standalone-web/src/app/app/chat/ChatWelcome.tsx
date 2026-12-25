@@ -30,7 +30,7 @@ export function Welcome({
             as="h1"
             page={page}
             allowed={allowed}
-            disabled={!allowed || usage?.left === 0}
+            disabled={!allowed || usage?.percentLeft === 0}
             onAsk={onSend}
             onDraft={(text) => setDraft({ id: crypto.randomUUID(), text })}
           />
@@ -43,7 +43,7 @@ export function Welcome({
           <Composer
             onSend={onSend}
             busy={false}
-            disabled={billingLoading || usage?.left === 0}
+            disabled={billingLoading || usage?.percentLeft === 0}
             draft={draft}
             scope={scope}
           />

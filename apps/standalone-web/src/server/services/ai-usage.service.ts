@@ -1,110 +1,96 @@
 import { and, eq, gte, sql } from "drizzle-orm";
+import type { LanguageModelUsage } from "ai";
+import type { OnAiUsage } from "@/lib/ai/generate-structured";
+import type { AiModelId } from "@/lib/ai/models";
+import { aiCostMicros } from "@/lib/ai/prices";
 import {
+  AI_BUDGET_MICROS,
   aiLimitMessage,
-  AI_USES_PER_MONTH,
+  aiPercentLeft,
+  type AiFeature,
   type AiUsage,
 } from "@/lib/ai/usage";
-import {
-  db,
-  withAdvisoryLockTransaction,
-  type TransactionClient,
-} from "@/server/db";
-import { assistantDailyUsageTable, type User } from "@/server/db/schema";
+import { db, type TransactionClient } from "@/server/db";
+import { aiUsageTable, type User } from "@/server/db/schema";
 import { DomainError } from "@/server/domains/error";
 
-/** Chat turns and roasts share this lock, so they cannot overspend together. */
-export const aiUseLock = (userId: string) => `assistant:${userId}`;
-
-const isoDay = (date: Date) => date.toISOString().slice(0, 10);
+type Payer = Pick<User, "id" | "isLifetime">;
+type Reader = Pick<TransactionClient, "select">;
 
 /** What a paid account has left this calendar month. */
 export async function getAiUsage(
-  client: Pick<TransactionClient, "select">,
-  user: Pick<User, "id" | "isLifetime">,
+  client: Reader,
+  user: Payer,
   now = new Date(),
 ): Promise<AiUsage> {
   const [year, month] = [now.getUTCFullYear(), now.getUTCMonth()];
   const [row] = await client
     .select({
-      used: sql<number>`coalesce(sum(${assistantDailyUsageTable.turns}), 0)`.mapWith(
+      spent: sql<number>`coalesce(sum(${aiUsageTable.costMicros}), 0)`.mapWith(
         Number,
       ),
     })
-    .from(assistantDailyUsageTable)
+    .from(aiUsageTable)
     .where(
       and(
-        eq(assistantDailyUsageTable.userId, user.id),
-        gte(
-          assistantDailyUsageTable.day,
-          isoDay(new Date(Date.UTC(year, month, 1))),
-        ),
+        eq(aiUsageTable.userId, user.id),
+        gte(aiUsageTable.createdAt, new Date(Date.UTC(year, month, 1))),
       ),
     );
-  const limit = AI_USES_PER_MONTH[user.isLifetime ? "lifetime" : "monthly"];
   return {
-    limit,
-    left: Math.max(0, limit - (row?.used ?? 0)),
+    percentLeft: aiPercentLeft(
+      row?.spent ?? 0,
+      AI_BUDGET_MICROS[user.isLifetime ? "lifetime" : "monthly"],
+    ),
     resetsAt: new Date(Date.UTC(year, month + 1, 1)).toISOString(),
   };
 }
 
-export async function assertAiUseLeft(
-  tx: TransactionClient,
-  user: Pick<User, "id" | "isLifetime">,
-) {
-  const usage = await getAiUsage(tx, user);
-  if (usage.left === 0)
+/**
+ * Refuse a new call once the month's budget is spent. The cost is only known
+ * afterwards, so the last call can go slightly over. That is fine.
+ */
+export async function assertAiBudgetLeft(client: Reader, user: Payer) {
+  const usage = await getAiUsage(client, user);
+  if (usage.percentLeft === 0)
     throw new DomainError({
       code: "TOO_MANY_REQUESTS",
       message: aiLimitMessage(usage),
     });
 }
 
-export async function recordAiUse(
-  tx: TransactionClient,
+/** Save one model call. A failed save is logged and never breaks the reply. */
+export async function recordAiUsage(
   userId: string,
-  at: Date,
+  feature: AiFeature,
+  model: AiModelId,
+  usage: LanguageModelUsage,
 ) {
-  await tx
-    .insert(assistantDailyUsageTable)
-    .values({ userId, day: isoDay(at), turns: 1 })
-    .onConflictDoUpdate({
-      target: [assistantDailyUsageTable.userId, assistantDailyUsageTable.day],
-      set: { turns: sql`${assistantDailyUsageTable.turns} + 1` },
-    });
-}
-
-/** Give a use back when the model produced nothing. */
-export async function refundAiUse(
-  client: Pick<TransactionClient, "update"> | Pick<typeof db, "update">,
-  userId: string,
-  at: Date,
-) {
-  await client
-    .update(assistantDailyUsageTable)
-    .set({ turns: sql`greatest(${assistantDailyUsageTable.turns} - 1, 0)` })
-    .where(
-      and(
-        eq(assistantDailyUsageTable.userId, userId),
-        eq(assistantDailyUsageTable.day, isoDay(at)),
-      ),
-    );
-}
-
-/** Run one roast as one AI use. Wrap only the model call, not cached reads. */
-export async function withAiUse<T>(
-  user: Pick<User, "id" | "isLifetime">,
-  run: () => Promise<T>,
-): Promise<T> {
-  const at = new Date();
-  await withAdvisoryLockTransaction(aiUseLock(user.id), async (tx) => {
-    await assertAiUseLeft(tx, user);
-    await recordAiUse(tx, user.id, at);
-  });
   try {
-    return await run();
+    await db.insert(aiUsageTable).values({
+      userId,
+      feature,
+      model,
+      inputTokens: usage.inputTokens ?? 0,
+      outputTokens: usage.outputTokens ?? 0,
+      cacheReadTokens: usage.inputTokenDetails.cacheReadTokens ?? 0,
+      cacheWriteTokens: usage.inputTokenDetails.cacheWriteTokens ?? 0,
+      costMicros: aiCostMicros(model, usage),
+    });
   } catch (error) {
-    await refundAiUse(db, user.id, at);
-    throw error;
+    console.error("[ai-usage] could not save usage", { feature, model, error });
   }
+}
+
+/**
+ * Check the budget, then run a feature that reports its usage. Wrap only the
+ * model call, not cached reads.
+ */
+export async function withAiBudget<T>(
+  user: Payer,
+  feature: AiFeature,
+  run: (onUsage: OnAiUsage) => Promise<T>,
+): Promise<T> {
+  await assertAiBudgetLeft(db, user);
+  return run((model, usage) => recordAiUsage(user.id, feature, model, usage));
 }

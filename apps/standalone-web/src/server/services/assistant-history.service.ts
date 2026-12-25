@@ -7,12 +7,7 @@ import { AI_MODELS } from "@/lib/ai/models";
 import { db } from "@/server/db";
 import type { AssistantRun } from "@/lib/assistant";
 import { canAccessFeature } from "@/server/services/gating.service";
-import {
-  aiUseLock,
-  assertAiUseLeft,
-  recordAiUse,
-  refundAiUse,
-} from "@/server/services/ai-usage.service";
+import { assertAiBudgetLeft } from "@/server/services/ai-usage.service";
 import { DomainError } from "@/server/domains/error";
 import {
   ASSISTANT_LEASE_MS,
@@ -25,7 +20,7 @@ export async function beginAssistantTurn(
   userId: string,
   input: z.infer<typeof assistantRequestSchema>,
 ) {
-  return withAdvisoryLockTransaction(aiUseLock(userId), async (tx) => {
+  return withAdvisoryLockTransaction(`assistant:${userId}`, async (tx) => {
     const [thread] = await tx
       .select()
       .from(assistantThreadTable)
@@ -154,9 +149,8 @@ export async function beginAssistantTurn(
         isFreeTrial: false,
       };
     }
-    if (paid) await assertAiUseLeft(tx, user);
+    if (paid) await assertAiBudgetLeft(tx, user);
     const startedAt = new Date();
-    await recordAiUse(tx, userId, startedAt);
     const run: AssistantRun = {
       turnId,
       model: AI_MODELS.assistant,
@@ -249,7 +243,7 @@ export async function finishAssistantTurn(
   failed = false,
   run?: AssistantRun,
 ) {
-  await withAdvisoryLockTransaction(aiUseLock(userId), async (tx) => {
+  await withAdvisoryLockTransaction(`assistant:${userId}`, async (tx) => {
     const [thread] = await tx
       .select()
       .from(assistantThreadTable)
@@ -306,9 +300,8 @@ export async function finishAssistantTurn(
           eq(assistantThreadTable.activeTurnId, turnId),
         ),
       );
-    // A provider failure should not cost a use, or the only free reply.
+    // A provider failure should not cost the only free reply.
     if (failed && !hasReply && thread.activeAt) {
-      await refundAiUse(tx, userId, thread.activeAt);
       await tx
         .update(userTable)
         .set({ assistantFreeReplyUsedAt: null })

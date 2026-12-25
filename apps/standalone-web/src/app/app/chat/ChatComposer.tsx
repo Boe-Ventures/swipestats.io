@@ -75,8 +75,8 @@ export function FooterNote({
         </span>
       )}
       {usage &&
-        (usage.left > 0
-          ? `${usage.left} of ${usage.limit} AI uses left this month. `
+        (usage.percentLeft > 0
+          ? `${usage.percentLeft}% of this month's AI left. `
           : `${aiLimitMessage(usage)} `)}
       AI can make mistakes.
       {!freeReply && " Chats are private to your account."}

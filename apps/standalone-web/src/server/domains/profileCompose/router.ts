@@ -4,6 +4,7 @@ import { and, eq, inArray, isNull } from "drizzle-orm";
 
 import { aiProcedure } from "../procedure";
 import { attachmentTable, profileComparisonTable } from "@/server/db/schema";
+import { withAiBudget } from "@/server/services/ai-usage.service";
 import { composeProfilePhotos } from "@/server/services/compose-profile.service";
 import { suggestPrompts } from "@/server/services/prompt-suggest.service";
 import { ProfileComparisonService } from "@/server/services/profile-comparison.service";
@@ -77,27 +78,34 @@ export const profileComposeRouter = {
         : [];
 
       // Photo curation + prompts run independently.
-      const [composition, promptSuggestions] = await Promise.all([
-        composeProfilePhotos({
-          providerKey,
-          photos: analyzed.map((x) => ({
-            name: x.analysis.name,
-            description: x.analysis.description,
-            tags: x.analysis.tags,
-          })),
-          count: PHOTO_COUNT,
-        }),
-        wantsPrompts
-          ? suggestPrompts({
+      const [composition, promptSuggestions] = await withAiBudget(
+        ctx.user,
+        "compose_profile",
+        (onUsage) =>
+          Promise.all([
+            composeProfilePhotos({
+              onUsage,
               providerKey,
-              mode: "full",
-              bankPrompts,
-              existingPrompts: [],
-              context: {},
-              count: PROMPT_COUNT,
-            })
-          : Promise.resolve([]),
-      ]);
+              photos: analyzed.map((x) => ({
+                name: x.analysis.name,
+                description: x.analysis.description,
+                tags: x.analysis.tags,
+              })),
+              count: PHOTO_COUNT,
+            }),
+            wantsPrompts
+              ? suggestPrompts({
+                  onUsage,
+                  providerKey,
+                  mode: "full",
+                  bankPrompts,
+                  existingPrompts: [],
+                  context: {},
+                  count: PROMPT_COUNT,
+                })
+              : Promise.resolve([]),
+          ]),
+      );
 
       // Map the model's indexes back to attachment ids - validate, dedupe, cap.
       // Never trust model-emitted ids; it only ever references our list indexes.

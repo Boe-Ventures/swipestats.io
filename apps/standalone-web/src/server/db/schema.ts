@@ -1,3 +1,4 @@
+import type { AiFeature } from "@/lib/ai/usage";
 import type { AssistantRun } from "@/lib/assistant";
 import type { UIMessage } from "ai";
 import { ageRanges } from "@/lib/love-stories/model";
@@ -99,6 +100,31 @@ export const assistantThreadTable = pgTable(
   (t) => [index("assistant_thread_user_updated_idx").on(t.userId, t.updatedAt)],
 );
 
+// One row per model call: our own record of what each account costs, whatever
+// payment provider we use. The monthly AI allowance is a sum of these rows.
+export const aiUsageTable = pgTable(
+  "ai_usage",
+  (t) => ({
+    id: t.uuid().primaryKey().defaultRandom(),
+    userId: t
+      .text()
+      .notNull()
+      .references(() => userTable.id, { onDelete: "cascade" }),
+    feature: t.text().$type<AiFeature>().notNull(),
+    model: t.text().notNull(),
+    /** Every input token, cached ones included. */
+    inputTokens: t.integer().notNull(),
+    outputTokens: t.integer().notNull(),
+    cacheReadTokens: t.integer().notNull(),
+    cacheWriteTokens: t.integer().notNull(),
+    /** Millionths of a dollar, at the price on the day of the call. */
+    costMicros: t.integer().notNull(),
+    createdAt: t.timestamp({ withTimezone: true }).notNull().defaultNow(),
+  }),
+  (t) => [index("ai_usage_user_created_idx").on(t.userId, t.createdAt)],
+);
+
+/** Unused since `ai_usage`. Drop it in a cleanup after the release. */
 export const assistantDailyUsageTable = pgTable(
   "assistant_daily_usage",
   (t) => ({

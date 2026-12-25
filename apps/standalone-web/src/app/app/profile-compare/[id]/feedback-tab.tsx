@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Image from "next/image";
-import { ORPCError } from "@orpc/client";
+import { aiErrorMessage } from "@/lib/ai/limit-error";
 import { Check, Flame, Plus, Sparkles } from "lucide-react";
 import { useAskSwipeStats } from "@/components/assistant/InsightsChatShell";
 import {
@@ -46,13 +46,8 @@ interface FeedbackTabProps {
   onScope?: (columnId: string | undefined) => void;
 }
 
-/** Out of AI uses needs its own message; any other failure can be retried. */
 const showRoastError = (error: unknown) =>
-  toast.error(
-    error instanceof ORPCError && error.code === "TOO_MANY_REQUESTS"
-      ? error.message
-      : "The roast failed. Try again.",
-  );
+  toast.error(aiErrorMessage(error, "The roast failed. Try again."));
 
 const nameOf = (c: Column) => c.title || getProviderConfig(c.dataProvider).name;
 

@@ -35,9 +35,9 @@ export function SubscriptionCard() {
     billingStatus;
   const aiLine = aiUsage && (
     <p className="text-sm">
-      {aiUsage.left} of {aiUsage.limit} AI uses left this month.{" "}
+      {aiUsage.percentLeft}% of this month&apos;s AI left.{" "}
       <span className="text-ink-muted-foreground">
-        They reset on {aiResetDay(aiUsage.resetsAt)}.
+        It resets on {aiResetDay(aiUsage.resetsAt)}.
       </span>
     </p>
   );

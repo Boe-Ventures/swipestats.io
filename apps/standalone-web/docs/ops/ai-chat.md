@@ -76,7 +76,7 @@ the existing `ANTHROPIC_API_KEY`. The assistant model is configured in
   tool calls, including event writes, and removes unfinished tool inputs. The
   thread's `last_run` records model, status, timing, step/tool counts and reported
   input/output/cache tokens; final metadata is saved with the assistant message.
-  This is lightweight diagnostics, not a dollar-denominated billing ledger.
+  This is lightweight diagnostics; `ai_usage` holds the cost.
   Stream cleanup uses Next.js `after()`; Stop or a disconnected request can abort
   generation while completed steps remain recoverable. Reloaded failed/stopped
   turns show a retry path, and expired leases do not leave the composer stuck.
@@ -84,12 +84,18 @@ the existing `ANTHROPIC_API_KEY`. The assistant model is configured in
   the UI stream without calling a model or increasing model usage. The card
   explains AI costs and opens the existing plan selector. Paid access is checked
   from the current database state before every model turn.
-- Plus and Elite use the existing AI entitlement. A chat reply or a roast is one
-  AI use. Recurring plans get 100 per calendar month (UTC) and lifetime plans
-  get 30, both set in `src/lib/ai/usage.ts`. Uses are counted in
-  `assistant_daily_usage` and refunded when the model produced nothing. Photo
-  analysis, single-photo corrections, compose and prompt suggestions are not
-  counted.
+- Plus and Elite use the existing AI entitlement, with a monthly AI budget
+  (calendar month, UTC): $6 for recurring plans and $2 for lifetime plans, set
+  in `src/lib/ai/usage.ts`. People see a percentage left, never tokens or dollars.
+- Every model call an account makes adds one `ai_usage` row: feature, model,
+  tokens and cost, priced from `src/lib/ai/prices.ts` at the time of the call.
+  This covers chat steps, roasts, photo analysis, compose and prompt
+  suggestions. The table is our own record and does not depend on the payment
+  provider. Internal jobs without a user are not recorded.
+- The budget is checked before a call and the cost is saved after it, so the
+  last call of the month can go slightly over. Failed, retried and stopped
+  replies count for each finished step, because we paid for them. A step cut off
+  halfway reports no usage and is not counted.
 - Requests turn on Anthropic's automatic prompt caching, so later steps and
   follow-ups within five minutes read the repeated prefix from cache.
 - A reply has at most 12 model steps, 2,500 output tokens per step, and a
