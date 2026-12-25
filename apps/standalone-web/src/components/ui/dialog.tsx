@@ -285,8 +285,12 @@ function DialogContent({
     );
   }
 
-  // Filter out showCloseButton for drawer (not supported)
-  const { showCloseButton: _showCloseButton, ...drawerProps } = props;
+  // The drawer supports neither of these.
+  const {
+    showCloseButton: _showCloseButton,
+    dimParent: _dimParent,
+    ...drawerProps
+  } = props;
 
   return (
     <DrawerContentPrimitive

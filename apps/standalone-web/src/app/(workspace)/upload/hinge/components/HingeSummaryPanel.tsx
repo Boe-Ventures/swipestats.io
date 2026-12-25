@@ -18,7 +18,7 @@ import { nf, plural, type HingeUploadSummary } from "../hinge-upload-summary";
 /** What the extractor drops, per export format. */
 function removedItems(summary: HingeUploadSummary) {
   return summary.format === "csv"
-    ? "Name, email, phone, login IDs, birthday, exact location, comments on your likes, voice note files, selfies, app logs and payment details"
+    ? "Name, email, phone, login IDs, birthday, exact location, voice note files, selfies, app logs and payment details"
     : "Name, email, phone, IP addresses, device IDs, exact location and selfie checks";
 }
 
@@ -41,7 +41,8 @@ function profileBits(
     profile.height_centimeters ? "height" : null,
     location?.country ? "country" : null,
     profile.dating_intention ? "dating intention" : null,
-    profile.religions || profile.ethnicities ? "background" : null,
+    profile.religions ? "religion" : null,
+    profile.ethnicities ? "ethnicity" : null,
     summary.jobTitle ? "job title" : null,
     profile.schools ? "school" : null,
     profile.smoking || profile.drinking || profile.marijuana || profile.drugs
@@ -58,12 +59,14 @@ function profileBits(
 
 /** The counts the figures above leave out. */
 function activityDetail(summary: HingeUploadSummary) {
+  const { roses, skips, removed } = summary;
   const bits = [
-    summary.format === "csv" ? plural(summary.roses, "rose") : null,
-    summary.format === "csv" ? plural(summary.skips, "skip") : null,
-    `${nf.format(summary.removed)} removed`,
+    roses > 0 && `sent ${plural(roses, "rose")}`,
+    skips > 0 && `skipped ${plural(skips, "person", "people")}`,
+    removed > 0 &&
+      `removed ${summary.format === "json" ? plural(removed, "match", "matches") : plural(removed, "person", "people")}`,
   ].filter(Boolean);
-  return bits.join(", ");
+  return bits.length > 0 ? `You ${bits.join(", ")}` : null;
 }
 
 /** What the file holds, once it is read. */
@@ -87,7 +90,7 @@ export function HingePreview({
     summary.messagesReceived > 0
       ? `${nf.format(summary.messagesReceived)} from matches`
       : null,
-    summary.format === "json" && summary.likeComments > 0
+    summary.likeComments > 0
       ? plural(summary.likeComments, "like comment")
       : null,
     summary.format === "json" && summary.voiceNotesSent > 0
@@ -96,6 +99,8 @@ export function HingePreview({
   ]
     .filter(Boolean)
     .join(", ");
+
+  const activity = activityDetail(summary);
 
   return (
     <>
@@ -125,12 +130,15 @@ export function HingePreview({
             title: plural(summary.conversations, "conversation"),
             detail: messages,
           },
-          { title: "Activity", detail: activityDetail(summary) },
+          activity ? { title: "Activity", detail: activity } : null,
           {
             title: "Profile",
             detail: profileBits(payload, summary).join(", "),
           },
-          hasPhotos && { title: "Photos", detail: photosDetail(blur, consent) },
+          hasPhotos && {
+            title: "Photos",
+            detail: photosDetail(blur, consent, { canShare: false }),
+          },
           summary.subscriptions > 0 && {
             title: "Subscription dates",
             detail: plural(summary.subscriptions, "period"),

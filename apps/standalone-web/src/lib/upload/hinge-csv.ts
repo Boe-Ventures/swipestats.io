@@ -335,7 +335,10 @@ export async function extractHingeCsvData(
               ? { charCount: [...(row.message ?? "")].length }
               : {}),
             ...(table === "match_likes" || table === "match_roses"
-              ? { hasComment: !!row.comment }
+              ? {
+                  hasComment: !!row.comment,
+                  comment: row.comment || undefined,
+                }
               : {}),
           };
         }),

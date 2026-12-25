@@ -147,7 +147,7 @@ export function missingFiles(
 }
 
 /** A profile photo in the zip's user_media folder: [, name, extension]. */
-const PHOTO_FILE = /(?:^|\/)user_media\/([^/]+)\.(jpe?g|png)$/i;
+const PHOTO_FILE = /(?:^|\/)user_media\/([^/]+)\.(jpe?g|png|webp)$/i;
 
 /**
  * Reads a Hinge export in the browser: the zip, its CSV files, or the older

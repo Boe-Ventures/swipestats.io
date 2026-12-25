@@ -155,7 +155,7 @@ export function useHingeSubmit({
         });
         if (signInError) {
           setPhase("idle");
-          setError("Starting a guest session failed. Try again.");
+          setError("Starting a guest account failed. Try again.");
           return;
         }
       }

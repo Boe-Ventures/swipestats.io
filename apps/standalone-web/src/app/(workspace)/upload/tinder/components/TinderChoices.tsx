@@ -3,7 +3,7 @@
 import type { TinderConsentState } from "@/lib/interfaces/TinderConsent";
 
 import { Group, Segmented, SwitchRow } from "../../_components/controls";
-import { PhotoChoices } from "../../_components/PhotoChoices";
+import { COMPARE_INFO, PhotoChoices } from "../../_components/PhotoChoices";
 import {
   plural,
   type GenderAnswer,
@@ -57,7 +57,7 @@ export function TinderChoices({
         <PhotoChoices
           title={plural(summary.photos, "photo")}
           choice={consent}
-          originalsInfo="You can use these in Profile Compare. Others only see them if you share your comparison."
+          originalsInfo={COMPARE_INFO}
           onChoice={(choice) => onConsent({ ...consent, ...choice })}
         />
       )}

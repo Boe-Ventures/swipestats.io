@@ -9,9 +9,7 @@ import {
   PreviewLines,
   PreviewProfile,
 } from "../../_components/PreviewStep";
-import { photosDetail, type PhotoBlur } from "../../_components/photosDetail";
 import {
-  nf,
   plural,
   type RayaConsent,
   type RayaUploadSummary,
@@ -24,7 +22,7 @@ function genderLabel(gender: string) {
   const g = gender.toLowerCase();
   if (g.includes("female") || g.includes("woman")) return "Woman";
   if (g.includes("male") || g.includes("man")) return "Man";
-  return "Person";
+  return g.includes("binary") ? "Nonbinary" : "Person";
 }
 
 /** What the file holds, once it is read. */
@@ -32,13 +30,11 @@ export function RayaPreview({
   payload,
   summary,
   consent,
-  blur,
   hasPhotos,
 }: {
   payload: SwipestatsRayaProfilePayload;
   summary: RayaUploadSummary;
   consent: RayaConsent;
-  blur: PhotoBlur;
   hasPhotos: boolean;
 }) {
   const user = payload.anonymizedRayaJson.User;
@@ -71,18 +67,18 @@ export function RayaPreview({
       />
       <PreviewLines
         lines={[
-          {
-            title: "Messages per day",
-            detail: `${nf.format(summary.messagesSent)} from you. Raya leaves out replies`,
+          summary.messagesSent > 0 && {
+            title: plural(summary.messagesSent, "message"),
+            detail: "From you, counted per day. Raya leaves out replies",
           },
-          {
+          summary.passes > 0 && {
             title: "Activity",
-            detail: plural(summary.passes, "pass", "passes"),
+            detail: `You passed on ${plural(summary.passes, "person", "people")}`,
           },
           { title: "Profile", detail: profileBits.join(", ") },
           hasPhotos && {
             title: "Photos",
-            detail: photosDetail(blur, { blurred: false, originals: true }),
+            detail: "Only you see them, unless you share them",
           },
           { title: "Removed", detail: REMOVED },
         ]}

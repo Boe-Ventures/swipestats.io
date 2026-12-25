@@ -7,12 +7,19 @@ import { cn } from "@/components/ui/lib/utils";
 export interface PickedFile {
   name: string;
   size: number;
+  /** How many files were chosen at once, when more than one can be. */
+  count?: number;
 }
 
 function fileSize(bytes: number) {
   return bytes >= 1024 * 1024
     ? `${(bytes / 1024 / 1024).toFixed(1)} MB`
     : `${Math.max(1, Math.round(bytes / 1024))} KB`;
+}
+
+function badge(file: PickedFile) {
+  if (file.count && file.count > 1) return "FILES";
+  return /\.(\w{1,4})$/.exec(file.name)?.[1]?.toUpperCase() ?? "FILE";
 }
 
 export function FileRow({
@@ -22,7 +29,6 @@ export function FileRow({
   file: PickedFile;
   state: "reading" | "error";
 }) {
-  const zip = file.name.toLowerCase().endsWith(".zip");
   return (
     <div
       className={cn(
@@ -31,7 +37,7 @@ export function FileRow({
       )}
     >
       <span className="text-muted-foreground grid size-9 shrink-0 place-items-center rounded-lg border bg-gray-50 font-mono text-[10px] font-semibold dark:bg-transparent">
-        {zip ? "ZIP" : "JSON"}
+        {badge(file)}
       </span>
       <div className="min-w-0 flex-1">
         <p className="truncate text-sm font-semibold">{file.name}</p>

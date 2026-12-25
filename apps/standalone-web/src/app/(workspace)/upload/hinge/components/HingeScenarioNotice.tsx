@@ -110,17 +110,17 @@ export function HingeScenarioNotice({
         title={
           nothingNew
             ? "Nothing new in this file"
-            : "This adds to your Hinge profile"
+            : ready
+              ? `This adds ${plural(ready.newDays, "new day")} to your Hinge profile`
+              : "This adds to your Hinge profile"
         }
       >
         <p className="text-muted-foreground">
           {history?.state === "loading"
             ? "Checking your saved history."
-            : ready
-              ? nothingNew
-                ? "Every day of activity in it is already saved. No saved activity is removed."
-                : `It adds ${plural(ready.newDays, "new day")} of activity to your saved history. No saved activity is removed and your profile link stays the same.`
-              : "New days join your saved history. No saved activity is removed and your profile link stays the same."}
+            : nothingNew
+              ? "Every day of activity in it is already saved. No saved activity is removed."
+              : "No saved activity is removed and your profile link stays the same."}
         </p>
         {ready?.range && <HistoryTimeline saved={ready.range} file={file} />}
         {savedHingeId && (

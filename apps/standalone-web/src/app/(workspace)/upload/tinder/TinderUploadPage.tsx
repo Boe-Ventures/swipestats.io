@@ -224,7 +224,7 @@ export function TinderUploadPage({ isDebug }: { isDebug: boolean }) {
             days={summary.days}
             onChangeFile={startOver}
             photos={photos}
-            blur={blur}
+            blur={consent.blurred ? blur : null}
             onBrokenPhoto={(url) =>
               setBrokenPhotos((prev) => new Set(prev).add(url))
             }
@@ -245,7 +245,6 @@ export function TinderUploadPage({ isDebug }: { isDebug: boolean }) {
             onSubmit={() => void submitter.submit()}
             phase={submitter.phase}
             error={submitter.error}
-            originalsOnly={!consent.blurred}
           >
             {scenario && fileRange ? (
               <ScenarioNotice

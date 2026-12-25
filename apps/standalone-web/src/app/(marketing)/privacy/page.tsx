@@ -113,8 +113,8 @@ export default function PrivacyPage() {
           <strong>Dating app data you upload:</strong>
         </p>
         <p>
-          When you upload a data export from Tinder or Hinge, we process the
-          full file but{" "}
+          When you upload a data export from Tinder, Hinge or Raya, we process
+          the full file but{" "}
           <strong>immediately strip personally identifiable information</strong>{" "}
           before storing anything. Here&apos;s exactly what happens:
         </p>
@@ -186,6 +186,7 @@ export default function PrivacyPage() {
             message, including your matches&apos; replies when the export has
             them
           </li>
+          <li>Comments you wrote on likes</li>
           <li>Prompts and media</li>
           <li>Device type (not device ID)</li>
           <li>
@@ -193,6 +194,28 @@ export default function PrivacyPage() {
             subscriptions. We leave out fields that hold contact details, IDs or
             locations, and mask emails, phone numbers and links inside the rest
           </li>
+        </ul>
+
+        <p>
+          <strong>For Raya uploads, we remove:</strong>
+        </p>
+        <ul>
+          <li>Name, email, contacts and location history</li>
+          <li>The text of your messages</li>
+          <li>
+            Instagram username and website (we only keep a yes/no for whether
+            they were added)
+          </li>
+        </ul>
+
+        <p>
+          <strong>For Raya uploads, we keep:</strong>
+        </p>
+        <ul>
+          <li>Birth date, gender, city, job title and Raya status</li>
+          <li>Your employer, unless you turn it off when you upload</li>
+          <li>Daily counts of likes, passes, matches and messages you sent</li>
+          <li>Links to your photos, unless you turn them off</li>
         </ul>
 
         <p>

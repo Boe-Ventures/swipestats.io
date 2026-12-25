@@ -93,14 +93,14 @@ export function PreviewStep({
   onSubmit,
   phase,
   error,
-  originalsOnly = false,
 }: {
   fileName: string | undefined;
   days: number;
   onChangeFile: () => void;
   /** The photos that go up with the current choices. */
   photos: UploadPhoto[];
-  blur: PhotoBlur;
+  /** Null when no blurred copies go up: the photos show as they are. */
+  blur: PhotoBlur | null;
   onBrokenPhoto: (url: string) => void;
   /** What else the file holds. */
   preview: ReactNode;
@@ -114,14 +114,12 @@ export function PreviewStep({
   onSubmit: () => void;
   phase: UploadPhase;
   error: string | null;
-  /** No blurred copies go up, so the preview shows the photos as they are. */
-  originalsOnly?: boolean;
 }) {
   const strip = photos.length > 0 && (
     <PhotoStrip
       photos={photos}
       onBroken={onBrokenPhoto}
-      blurred={originalsOnly ? null : blur.photos}
+      blurred={blur && blur.photos}
     />
   );
 

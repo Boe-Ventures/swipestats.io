@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 
 import { DropZone, ReadErrorNotice } from "../../_components/DropZone";
 import { Notice } from "../../_components/Notice";
-import { HingeFileRow } from "./HingeFileRow";
+import { FileRow } from "../../_components/FileRow";
 import { FileCard } from "../../_components/FileCard";
 import { Tick } from "../../_components/Tick";
 import type { HingeExportFormat } from "../hinge-upload-summary";
@@ -20,16 +20,6 @@ const ACCEPT = {
   "text/csv": [".csv"],
   "application/json": [".json"],
 };
-
-function cleaningText(format: HingeExportFormat | null) {
-  if (format === "csv") {
-    return "Removing your name, contact details and exact location";
-  }
-  if (format === "json") {
-    return "Removing your name, contact details, device IDs and exact location";
-  }
-  return "Removing your name, contact details and exact location";
-}
 
 export function HingeFileStep({
   phase,
@@ -61,7 +51,7 @@ export function HingeFileStep({
     return (
       <FileCard app="hinge" title="Reading your file">
         <div className="flex flex-col gap-3.5">
-          <HingeFileRow file={file} state="reading" />
+          <FileRow file={file} state="reading" />
           <ul className="flex flex-col gap-2.5">
             <Tick state={phase === "opening" ? "run" : "ok"}>
               {phase === "opening"
@@ -77,7 +67,7 @@ export function HingeFileStep({
                     : "ok"
               }
             >
-              {cleaningText(format)}
+              Removing your name, email, phone and exact location
             </Tick>
             <Tick state={checking && !onRetryCheck ? "run" : "wait"}>
               Checking whether this Hinge account is already on SwipeStats
@@ -116,7 +106,7 @@ export function HingeFileStep({
       <div className="flex flex-1 flex-col gap-3">
         {phase === "error" && file && error && (
           <>
-            <HingeFileRow file={file} state="error" />
+            <FileRow file={file} state="error" />
             <ReadErrorNotice {...error} />
           </>
         )}

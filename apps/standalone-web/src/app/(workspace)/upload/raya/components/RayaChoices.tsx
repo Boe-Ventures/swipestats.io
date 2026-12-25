@@ -1,6 +1,7 @@
 "use client";
 
 import { Group, SwitchRow } from "../../_components/controls";
+import { COMPARE_INFO } from "../../_components/PhotoChoices";
 import {
   plural,
   type RayaConsent,
@@ -25,6 +26,7 @@ export function RayaChoices({
             <SwitchRow
               label="Photos"
               value={plural(summary.photos, "photo")}
+              info={COMPARE_INFO}
               checked={consent.photos}
               onChange={(photos) => onConsent({ ...consent, photos })}
             />

@@ -9,30 +9,10 @@ export interface BlurredPhoto {
   file?: File;
 }
 
-/**
- * A photo from the export, keyed by the URL the payload holds for it: the
- * export's own file, or a link to fetch when the export has only links.
- */
+/** The export's own photo file, keyed by the URL the payload holds for it. */
 export interface PhotoSource {
   key: string;
-  file: File | string;
-}
-
-async function loadPhoto(file: File | string): Promise<File> {
-  if (typeof file !== "string") return file;
-  let response: Response;
-  try {
-    response = await fetch(file, { cache: "no-store" });
-  } catch {
-    // The page's <img> may have cached a copy without CORS headers, at the
-    // CDN or here; a distinct URL fetches a fresh one that has them.
-    const fresh = new URL(file);
-    fresh.searchParams.set("cors", "1");
-    response = await fetch(fresh, { cache: "no-store" });
-  }
-  if (!response.ok) throw new Error(`Photo fetch failed: ${response.status}`);
-  const blob = await response.blob();
-  return new File([blob], "photo", { type: blob.type || "image/jpeg" });
+  file: File;
 }
 
 /** Loaded on demand: TensorFlow.js and the detector stay out of the bundle. */
@@ -90,7 +70,7 @@ export function useBlurredPhotos(sources: PhotoSource[], enabled = true) {
         if (cancelled) return;
         try {
           const { blurFacesInBrowser } = await loadFaceBlur();
-          const result = await blurFacesInBrowser(await loadPhoto(source.file));
+          const result = await blurFacesInBrowser(source.file);
           const previewUrl = URL.createObjectURL(result.file);
           previews.push(previewUrl);
           set(source.key, {

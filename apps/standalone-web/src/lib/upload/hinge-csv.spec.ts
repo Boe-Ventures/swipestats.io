@@ -114,7 +114,6 @@ describe("Hinge CSV import integrity", () => {
       "+15555550123",
       "1995-01-01",
       "raw-private-conversation-id",
-      "private like comment",
     ])
       expect(serialized).not.toContain(secret);
     expect(() =>
@@ -137,6 +136,20 @@ describe("Hinge CSV import integrity", () => {
     expect(JSON.stringify(summary)).not.toContain(
       json.CsvActivity!.events[0]!.id,
     );
+    // The uploader's comment is kept, but never reaches the public summary.
+    expect(json.CsvActivity!.events.map((e) => e.comment)).toContain(
+      "private like comment",
+    );
+    expect(JSON.stringify(summary)).not.toContain("private like comment");
+    const withoutText = json.CsvActivity!.events.map(
+      ({ comment: _, ...event }) => event,
+    );
+    expect(
+      mergeHingeCsvActivity(
+        { ...json.CsvActivity!, events: withoutText },
+        json.CsvActivity,
+      )!.events.find((e) => e.kind === "LIKE")?.comment,
+    ).toBe("private like comment");
     const filtered = filterHingeJsonByConsent(json, {
       sharePhotos: false,
       shareWorkInfo: false,

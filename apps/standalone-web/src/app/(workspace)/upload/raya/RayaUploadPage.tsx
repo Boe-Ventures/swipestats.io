@@ -7,7 +7,6 @@ import { useDomain } from "@/domain/react";
 import type { SwipestatsRayaProfilePayload } from "@/lib/interfaces/RayaDataJSON";
 import { authClient } from "@/server/better-auth/client";
 
-import { useBlurredPhotos } from "../_components/useBlurredPhotos";
 import { PreviewStep } from "../_components/PreviewStep";
 import { UploadFrame } from "../_components/UploadFrame";
 import { RayaChoices } from "./components/RayaChoices";
@@ -83,18 +82,14 @@ export function RayaUploadPage() {
 
   const submitter = useRayaSubmit({ payload, consent, brokenPhotos });
 
-  // Raya's export holds photo links only. Its photo server allows browser
-  // reads, so faces are blurred here for the preview. Nothing shares Raya
-  // photos, so no copies are stored; the links stay private to the owner.
+  // Raya's export holds photo links, not files, and only their owner sees them.
+  // So nothing is blurred: the preview shows the photos as they are kept.
   const photos =
     consent.photos && payload
       ? payload.anonymizedRayaJson.User.photos
           .filter((url) => !brokenPhotos.has(url))
           .map((url) => ({ url }))
       : [];
-  const blur = useBlurredPhotos(
-    photos.map(({ url }) => ({ key: url, file: url })),
-  );
 
   const blockedReason = lookingUp
     ? "Checking your saved profile."
@@ -122,7 +117,7 @@ export function RayaUploadPage() {
           days={summary.days}
           onChangeFile={startOver}
           photos={photos}
-          blur={blur}
+          blur={null}
           onBrokenPhoto={(url) =>
             setBrokenPhotos((prev) => new Set(prev).add(url))
           }
@@ -131,7 +126,6 @@ export function RayaUploadPage() {
               payload={payload}
               summary={summary}
               consent={consent}
-              blur={blur}
               hasPhotos={photos.length > 0}
             />
           }
