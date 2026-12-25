@@ -1,4 +1,4 @@
--- Profile fields moved from profile_comparison to comparison_column (0029).
+-- Profile fields moved from profile_comparison to comparison_column (0026).
 -- Copy each comparison's old values into its columns, without overwriting
 -- anything a column already has. The old columns are dropped later.
 UPDATE "comparison_column" AS cc

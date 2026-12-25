@@ -1,2 +1,0 @@
-CREATE INDEX "hinge_interaction_hinge_profile_id_idx" ON "hinge_interaction" USING btree ("hinge_profile_id");--> statement-breakpoint
-CREATE INDEX "hinge_interaction_match_id_idx" ON "hinge_interaction" USING btree ("match_id");

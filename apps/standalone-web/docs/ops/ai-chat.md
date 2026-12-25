@@ -112,10 +112,8 @@ the existing `ANTHROPIC_API_KEY`. The assistant model is configured in
   rankings, not success probabilities. Replies lead with a practical
   recommendation and explain the outgoing-activity proxy briefly.
 
-The generated additive migrations are `0026_assistant_threads.sql` and
-`0027_assistant_free_reply_and_run.sql`. They have been applied only to the isolated Draupnir experiment database during this
-work. Production/shared-dev release still needs their normal migration and
-deployment workflow.
+The chat tables are part of the release migration `0026_release_ds_v2.sql`.
+Production needs it before the new code is live.
 
 ## Validation
 

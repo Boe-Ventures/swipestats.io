@@ -187,120 +187,15 @@
     {
       "idx": 26,
       "version": "7",
-      "when": 1796358664130,
-      "tag": "0026_assistant_threads",
+      "when": 1798205975851,
+      "tag": "0026_release_ds_v2",
       "breakpoints": true
     },
     {
       "idx": 27,
       "version": "7",
-      "when": 1796385068134,
-      "tag": "0027_assistant_free_reply_and_run",
-      "breakpoints": true
-    },
-    {
-      "idx": 28,
-      "version": "7",
-      "when": 1797512174856,
-      "tag": "0028_real_conversations",
-      "breakpoints": true
-    },
-    {
-      "idx": 29,
-      "version": "7",
-      "when": 1797603776254,
-      "tag": "0029_profile_compare_column_fields",
-      "breakpoints": true
-    },
-    {
-      "idx": 30,
-      "version": "7",
-      "when": 1797603962531,
-      "tag": "0030_profile_compare_copy_fields_to_columns",
-      "breakpoints": true
-    },
-    {
-      "idx": 31,
-      "version": "7",
-      "when": 1797770750832,
-      "tag": "0031_profile_photo_crop",
-      "breakpoints": true
-    },
-    {
-      "idx": 32,
-      "version": "7",
-      "when": 1797776844757,
-      "tag": "0032_ai_output_comparison_subject",
-      "breakpoints": true
-    },
-    {
-      "idx": 33,
-      "version": "7",
-      "when": 1797793199314,
-      "tag": "0033_user_identity_and_column_source",
-      "breakpoints": true
-    },
-    {
-      "idx": 34,
-      "version": "7",
-      "when": 1797807783928,
-      "tag": "0034_profile_compare_photo_verdicts",
-      "breakpoints": true
-    },
-    {
-      "idx": 35,
-      "version": "7",
-      "when": 1797773229006,
-      "tag": "0035_message_sender",
-      "breakpoints": true
-    },
-    {
-      "idx": 36,
-      "version": "7",
-      "when": 1798126545443,
-      "tag": "0036_upload_job",
-      "breakpoints": true
-    },
-    {
-      "idx": 37,
-      "version": "7",
-      "when": 1798146521038,
-      "tag": "0037_photo_choices",
-      "breakpoints": true
-    },
-    {
-      "idx": 38,
-      "version": "7",
-      "when": 1798151151336,
-      "tag": "0038_love_stories_age_ranges",
-      "breakpoints": true
-    },
-    {
-      "idx": 39,
-      "version": "7",
-      "when": 1798194191765,
-      "tag": "0039_hinge_interaction_indexes",
-      "breakpoints": true
-    },
-    {
-      "idx": 40,
-      "version": "7",
-      "when": 1798202392548,
-      "tag": "0040_ai_usage",
-      "breakpoints": true
-    },
-    {
-      "idx": 41,
-      "version": "7",
-      "when": 1798204628795,
-      "tag": "0041_ai_conversation_verdict",
-      "breakpoints": true
-    },
-    {
-      "idx": 42,
-      "version": "7",
       "when": 1798205975852,
-      "tag": "0042_real_conversations_check",
+      "tag": "0027_copy_profile_compare_fields",
       "breakpoints": true
     }
   ]
