@@ -140,7 +140,9 @@ export function useTinderSubmit({
           storedCopies.current,
         );
         everyCopyFailed =
-          photoCount > 0 && filtered.anonymizedTinderJson.Photos.length === 0;
+          !consent.originals &&
+          photoCount > 0 &&
+          filtered.anonymizedTinderJson.Photos.length === 0;
       }
       const serializedPayload = JSON.stringify(filtered.anonymizedTinderJson);
       const reusable =

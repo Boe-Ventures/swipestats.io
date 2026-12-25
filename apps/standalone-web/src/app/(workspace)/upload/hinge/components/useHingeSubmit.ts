@@ -142,7 +142,8 @@ export function useHingeSubmit({
           consent.originals,
           storedCopies.current,
         );
-        everyCopyFailed = photoCount > 0 && Media.length === 0;
+        everyCopyFailed =
+          !consent.originals && photoCount > 0 && Media.length === 0;
         sent = { ...payload, anonymizedHingeJson: { ...json, Media } };
       }
       const prepared = prepareHingeTransientUpload(sent, consent);

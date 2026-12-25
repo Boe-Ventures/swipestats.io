@@ -120,7 +120,8 @@ export function useRayaSubmit({
           consent.originals,
           storedCopies.current,
         );
-        everyCopyFailed = photoCount > 0 && photos.length === 0;
+        everyCopyFailed =
+          !consent.originals && photoCount > 0 && photos.length === 0;
         json = { ...json, User: { ...user, photos } };
       }
       const date = new Date().toISOString().slice(0, 10);
