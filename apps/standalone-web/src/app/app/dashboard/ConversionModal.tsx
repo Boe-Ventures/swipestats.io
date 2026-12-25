@@ -407,8 +407,8 @@ export function ConversionModal({
               className="flex flex-col gap-4"
             >
               <p className="ss-body text-[15px] leading-6">
-                Sign in and your guest results move into that account, next to
-                anything you have there already.
+                Sign in and your guest results are added to what you already
+                have in that account.
               </p>
               <Field>
                 <FieldLabel htmlFor="signin-username">
