@@ -238,8 +238,7 @@ export function HingeUploadPage({ isDebug }: { isDebug: boolean }) {
             ? "Choose to replace your guest data, or create an account first."
             : !consent.terms
               ? "Tick the terms to upload."
-              : // With the originals, the server blurs what isn't done here.
-                blur.blurring > 0 && !consent.originals
+              : blur.blurring > 0
                 ? `Blurring faces, ${blur.done} of ${blur.total}.`
                 : noneBlurred
                   ? "None of your photos could be blurred. Turn on originals, or turn both off."
@@ -291,7 +290,6 @@ export function HingeUploadPage({ isDebug }: { isDebug: boolean }) {
             onSubmit={() => void submitter.submit()}
             phase={submitter.phase}
             error={submitter.error}
-            blurredCount={consent.originals ? blur.uploads.length : 0}
             originalsOnly={!consent.blurred}
           >
             {scenario && fileRange ? (

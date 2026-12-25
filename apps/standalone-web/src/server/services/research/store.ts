@@ -94,14 +94,19 @@ export function createTextStore(connectionString: string) {
     FILTER (WHERE msg.id IS NOT NULL), '[]'::jsonb) AS messages`;
   return {
     close: () => pool.end(),
-    async pendingMembers(): Promise<TextCohortMember[]> {
+    /** Profiles with pending chats whose owner uploaded on or after `since`. */
+    async pendingMembers(since: string): Promise<TextCohortMember[]> {
       const rows = await sql(
         `SELECT DISTINCT tinder_profile_id, hinge_profile_id FROM match m
-        WHERE (m.tinder_profile_id IS NOT NULL OR m.hinge_profile_id IS NOT NULL)
+        LEFT JOIN tinder_profile t ON t.tinder_id=m.tinder_profile_id
+        LEFT JOIN hinge_profile h ON h.hinge_id=m.hinge_profile_id
+        WHERE EXISTS (SELECT 1 FROM original_anonymized_file f
+          WHERE f.user_id=coalesce(t.user_id, h.user_id) AND f.created_at >= $2
+            AND f.data_provider::text=CASE WHEN t.tinder_id IS NULL THEN 'HINGE' ELSE 'TINDER' END)
         AND ${senderSettled}
         AND (coalesce(m.text_redaction->>'pipeline', '') <> ALL($1::text[])
           OR EXISTS (SELECT 1 FROM message msg WHERE msg.match_id=m.id AND ${uploaderMessage} AND msg.content_sanitized IS NULL))`,
-        [COMPATIBLE_PIPELINE_DIGESTS],
+        [COMPATIBLE_PIPELINE_DIGESTS, since],
       );
       return rows
         .map((row) => {

@@ -1,8 +1,6 @@
 CREATE TYPE "public"."love_age_range" AS ENUM('18_to_20', 'early_20s', 'mid_to_late_20s', 'early_30s', 'mid_to_late_30s', 'early_40s', 'mid_to_late_40s', 'early_50s', 'mid_to_late_50s', 'early_60s', 'mid_to_late_60s');--> statement-breakpoint
 CREATE TYPE "public"."MessageSender" AS ENUM('user', 'match', 'unknown');--> statement-breakpoint
 CREATE TYPE "public"."MessageSenderSource" AS ENUM('export', 'inferred');--> statement-breakpoint
-CREATE TYPE "public"."upload_job_kind" AS ENUM('PHOTOS', 'MESSAGES');--> statement-breakpoint
-CREATE TYPE "public"."upload_job_status" AS ENUM('PENDING', 'RUNNING', 'DONE', 'FAILED');--> statement-breakpoint
 ALTER TYPE "public"."SwipeRankImageReviewStatus" ADD VALUE 'OWNER_ONLY';--> statement-breakpoint
 CREATE TABLE "ai_usage" (
 	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
@@ -17,22 +15,11 @@ CREATE TABLE "ai_usage" (
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL
 );
 --> statement-breakpoint
-CREATE TABLE "assistant_daily_usage" (
-	"user_id" text NOT NULL,
-	"day" date NOT NULL,
-	"turns" integer DEFAULT 0 NOT NULL,
-	CONSTRAINT "assistant_daily_usage_user_id_day_pk" PRIMARY KEY("user_id","day")
-);
---> statement-breakpoint
 CREATE TABLE "assistant_thread" (
 	"id" uuid PRIMARY KEY NOT NULL,
 	"user_id" text NOT NULL,
 	"title" text DEFAULT 'New conversation' NOT NULL,
 	"messages" jsonb DEFAULT '[]'::jsonb NOT NULL,
-	"version" integer DEFAULT 0 NOT NULL,
-	"active_turn_id" uuid,
-	"active_at" timestamp with time zone,
-	"last_run" jsonb,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL
 );
@@ -48,21 +35,6 @@ CREATE TABLE "comparison_photo_verdict" (
 	"position" smallint,
 	"created_at" timestamp NOT NULL,
 	"updated_at" timestamp NOT NULL
-);
---> statement-breakpoint
-CREATE TABLE "upload_job" (
-	"id" text PRIMARY KEY NOT NULL,
-	"kind" "upload_job_kind" NOT NULL,
-	"tinder_profile_id" text,
-	"hinge_profile_id" text,
-	"status" "upload_job_status" DEFAULT 'PENDING' NOT NULL,
-	"attempts" integer DEFAULT 0 NOT NULL,
-	"queued_at" timestamp NOT NULL,
-	"claimed_at" timestamp,
-	"last_error" text,
-	CONSTRAINT "upload_job_tinder_unique" UNIQUE("kind","tinder_profile_id"),
-	CONSTRAINT "upload_job_hinge_unique" UNIQUE("kind","hinge_profile_id"),
-	CONSTRAINT "upload_job_one_profile" CHECK (num_nonnulls("upload_job"."tinder_profile_id", "upload_job"."hinge_profile_id") = 1)
 );
 --> statement-breakpoint
 ALTER TABLE "ai_output" DROP CONSTRAINT "ai_output_subject_key";--> statement-breakpoint
@@ -120,18 +92,14 @@ ALTER TABLE "user" ADD COLUMN "nationality" text;--> statement-breakpoint
 ALTER TABLE "user" ADD COLUMN "height_cm" integer;--> statement-breakpoint
 ALTER TABLE "user" ADD COLUMN "hometown" text;--> statement-breakpoint
 ALTER TABLE "ai_usage" ADD CONSTRAINT "ai_usage_user_id_user_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."user"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "assistant_daily_usage" ADD CONSTRAINT "assistant_daily_usage_user_id_user_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."user"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "assistant_thread" ADD CONSTRAINT "assistant_thread_user_id_user_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."user"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "comparison_photo_verdict" ADD CONSTRAINT "comparison_photo_verdict_comparison_id_profile_comparison_id_fk" FOREIGN KEY ("comparison_id") REFERENCES "public"."profile_comparison"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "comparison_photo_verdict" ADD CONSTRAINT "comparison_photo_verdict_attachment_id_attachment_id_fk" FOREIGN KEY ("attachment_id") REFERENCES "public"."attachment"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "comparison_photo_verdict" ADD CONSTRAINT "comparison_photo_verdict_author_id_user_id_fk" FOREIGN KEY ("author_id") REFERENCES "public"."user"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "upload_job" ADD CONSTRAINT "upload_job_tinder_profile_id_tinder_profile_tinder_id_fk" FOREIGN KEY ("tinder_profile_id") REFERENCES "public"."tinder_profile"("tinder_id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "upload_job" ADD CONSTRAINT "upload_job_hinge_profile_id_hinge_profile_hinge_id_fk" FOREIGN KEY ("hinge_profile_id") REFERENCES "public"."hinge_profile"("hinge_id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 CREATE INDEX "ai_usage_user_created_idx" ON "ai_usage" USING btree ("user_id","created_at");--> statement-breakpoint
 CREATE INDEX "assistant_thread_user_updated_idx" ON "assistant_thread" USING btree ("user_id","updated_at");--> statement-breakpoint
 CREATE UNIQUE INDEX "cpv_comparison_attachment_author_unique" ON "comparison_photo_verdict" USING btree ("comparison_id","attachment_id","author_id");--> statement-breakpoint
 CREATE INDEX "cpv_attachment_id_idx" ON "comparison_photo_verdict" USING btree ("attachment_id");--> statement-breakpoint
-CREATE INDEX "upload_job_status_idx" ON "upload_job" USING btree ("kind","status","queued_at");--> statement-breakpoint
 ALTER TABLE "ai_output" ADD CONSTRAINT "ai_output_comparison_id_profile_comparison_id_fk" FOREIGN KEY ("comparison_id") REFERENCES "public"."profile_comparison"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "comparison_column" ADD CONSTRAINT "comparison_column_source_column_id_comparison_column_id_fk" FOREIGN KEY ("source_column_id") REFERENCES "public"."comparison_column"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "profile_comparison_feedback" ADD CONSTRAINT "pcf_comparison_fk" FOREIGN KEY ("comparison_id") REFERENCES "public"."profile_comparison"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint

@@ -67,7 +67,6 @@
     "privacy:attach-research-text": "bun run src/scripts/research/attach.ts",
     "privacy:audit-research-text": "bun run src/scripts/research/audit.ts",
     "privacy:research-text": "bun run src/scripts/research/anonymize.ts",
-    "privacy:redact-uploads": "bun run src/scripts/research/redact-uploads.ts",
     "dev:local": "node scripts/local-dev.mjs local",
     "dev:shared": "node scripts/local-dev.mjs shared",
     "dev:doctor": "node scripts/local-dev.mjs doctor",

@@ -133,7 +133,7 @@ export function InsightsChatPanel({
         id: crypto.randomUUID(),
       });
       setFirstPrompt(text);
-      setThread({ ...created, isRunning: false });
+      setThread(created);
       remember(created.id);
       refresh();
     } catch (cause) {

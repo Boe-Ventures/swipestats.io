@@ -25,6 +25,8 @@ export interface AnonymizedTinderPhoto {
   extra?: Record<string, unknown>;
   type?: string;
   url: string;
+  /** Our stored face-blurred copy, for a photo sent with its original. */
+  blurredUrl?: string;
   prompt_text?: string | null;
 }
 

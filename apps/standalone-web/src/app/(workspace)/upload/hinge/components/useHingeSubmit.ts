@@ -20,10 +20,9 @@ import { shouldReuseTransientUpload } from "@/lib/upload/transient-upload";
 import { authClient } from "@/server/better-auth/client";
 
 import {
-  saveBlurredPhotos,
   storeBlurredPhotos,
   type BlurredUpload,
-} from "../../_components/saveBlurredPhotos";
+} from "../../_components/storeBlurredPhotos";
 
 export type HingeUploadScenario =
   | "new_profile"
@@ -36,7 +35,6 @@ export type SubmitPhase =
   | "session"
   | "uploading"
   | "processing"
-  | "photos"
   | "opening";
 
 interface SubmitOptions {
@@ -48,7 +46,7 @@ interface SubmitOptions {
   guestReplacementProfileId: string | undefined;
   timezone?: string;
   country?: string;
-  /** Sent after the profile is saved, when photos are included. */
+  /** The copies made in this browser, stored before the profile is saved. */
   blurredPhotos: BlurredUpload[];
 }
 
@@ -85,10 +83,6 @@ export function useHingeSubmit({
 
   const mutationOptions = {
     onSuccess: async (data: { hingeId: string }) => {
-      if (consent.originals && blurredPhotos.length > 0) {
-        setPhase("photos");
-        await saveBlurredPhotos("hinge", data.hingeId, blurredPhotos);
-      }
       setPhase("opening");
       await Promise.all([
         queryClient.invalidateQueries(
@@ -169,23 +163,15 @@ export function useHingeSubmit({
       // Reuse a transport blob only for the exact consent-filtered payload:
       // switches can change after a failure.
       let sent = payload;
-      if (consent.blurred && !consent.originals) {
+      if (consent.blurred && json.Media) {
         setPhase("uploading");
-        try {
-          // Videos and photos without a file here can't be blurred, so they
-          // are left out.
-          const Media = await storeBlurredPhotos(
-            json.Media ?? [],
-            blurredPhotos,
-            storedCopies.current,
-          );
-          sent = { ...payload, anonymizedHingeJson: { ...json, Media } };
-        } catch (storeError) {
-          console.error("Storing a blurred photo failed:", storeError);
-          setPhase("idle");
-          setError("Uploading your photos failed. Try again.");
-          return;
-        }
+        const Media = await storeBlurredPhotos(
+          json.Media,
+          blurredPhotos,
+          consent.originals,
+          storedCopies.current,
+        );
+        sent = { ...payload, anonymizedHingeJson: { ...json, Media } };
       }
       const prepared = prepareHingeTransientUpload(sent, consent);
       const reusable =

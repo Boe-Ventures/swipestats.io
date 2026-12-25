@@ -22,8 +22,7 @@ sessionStorage entry stores only the thread ID; reload retrieves the authorized
 server history. Expand opens that same conversation in `/app/chat`.
 
 Requests optionally carry a provider/profile context. The server checks its
-ownership through the owned-profiles procedure before reserving a turn or
-calling the model. Page context includes the profile only, not chart filters,
+ownership through the owned-profiles procedure before calling the model. Page context includes the profile only, not chart filters,
 hover states or selected conversations. Public profile viewers have no sidebar.
 
 ## Local development
@@ -58,35 +57,31 @@ the existing `ANTHROPIC_API_KEY`. The assistant model is configured in
   cards and invalidate the shared event query so open charts refresh immediately.
   Events appear within the chart's selected date range. If there are no events,
   a starter prefills the composer so the user can supply details before sending.
-- The server accepts only a new user message or a retry request. History and
-  tool results come from the account-owned database conversation, never from
-  client-supplied assistant messages.
-- Conversation turns use version checks and a transaction-scoped user lock.
-  A late response cannot overwrite a newer turn or restore a deleted chat.
-  Interrupted tool inputs are removed before history is replayed.
+- The server accepts only a user message. History and tool results come from
+  the account-owned database conversation, never from client-supplied
+  assistant messages.
+- The conversation is saved once, when the reply has ended. A stopped or failed
+  reply keeps the question and whatever arrived. Unfinished tool calls are
+  removed, so they cannot break the next turn.
+- "Try again" sends the last question again with the same ID. The server
+  replaces that question and everything after it. There are no locks: with two
+  tabs on one conversation, the reply that ends last is the one that is saved.
 - Chat requires a signed-in, non-anonymous account. Username-only accounts work;
   email verification is not required. Anonymous guest sessions cannot access
   chat history, tools or the model endpoint.
 - Accounts without a subscription receive one free assistant reply, tracked by
-  `user.assistant_free_reply_used_at`. There is no separate free-trial table or
-  anti-abuse state machine. A provider failure with no answer clears the timestamp;
-  stopped/partial replies consume it. Free tools are scoped to the active server
-  turn and owned data, without unlocking other paid AI endpoints.
-- Completed model steps checkpoint the transcript. Retrying preserves completed
-  tool calls, including event writes, and removes unfinished tool inputs. The
-  thread's `last_run` records model, status, timing, step/tool counts and reported
-  input/output/cache tokens; final metadata is saved with the assistant message.
-  This is lightweight diagnostics; `ai_usage` holds the cost.
-  Stream cleanup uses Next.js `after()`; Stop or a disconnected request can abort
-  generation while completed steps remain recoverable. Reloaded failed/stopped
-  turns show a retry path, and expired leases do not leave the composer stuck.
-- The next free-account message receives a persisted `data-upgrade` card through
-  the UI stream without calling a model or increasing model usage. The card
-  explains AI costs and opens the existing plan selector. Paid access is checked
-  from the current database state before every model turn.
+  `user.assistant_free_reply_used_at`. It is set when a reply with an answer is
+  saved, so a failed reply does not use it and a stopped answer does. Two
+  questions sent at the same moment can both be answered. Free tools work only
+  within that reply and on owned data, without unlocking other paid AI endpoints.
+- The next free-account message receives a saved `data-upgrade` card through
+  the UI stream without calling a model. The card explains AI costs and opens
+  the existing plan selector. Paid access is checked from the current database
+  state before every reply.
 - Plus and Elite use the existing AI entitlement, with a monthly AI budget
   (calendar month, UTC): $6 for recurring plans and $2 for lifetime plans, set
-  in `src/lib/ai/usage.ts`. People see a percentage left, never tokens or dollars.
+  in `src/lib/ai/usage.ts`. Free accounts have the $6 cap too, because failed
+  replies cost money. People see a percentage left, never tokens or dollars.
 - Every model call an account makes adds one `ai_usage` row: feature, model,
   tokens and cost, priced from `src/lib/ai/prices.ts` at the time of the call.
   This covers chat steps, roasts, photo analysis, compose, prompt
@@ -124,11 +119,9 @@ bun test:assistant:postgres
 
 The PostgreSQL test starts a disposable local server, applies the real
 migrations, and checks account isolation, entitlement, forged history,
-concurrent sends, late completions, interrupted tool calls, usage limits,
-username-only login, guest rejection, free-preview concurrency, retry recovery,
-checkpoint recovery, usage metadata, scoped tool access, persisted upgrade
-cards, event ownership, duplicate event protection, event-tool history replay
-and deletion cascades. It uses fictional accounts and no provider calls.
+interrupted tool calls, trying again, usage limits, guest rejection, the one
+free reply, scoped tool access, event ownership, duplicate event protection,
+event-tool history replay and deletion cascades. It uses fictional accounts and no provider calls.
 
 Browser checks covered a live tool-grounded reply, persistence after reload,
 stop followed by another message, recovery from a failed request before it
@@ -151,12 +144,3 @@ rendered a chart marker without reload; a follow-up edit renamed and moved that
 marker immediately. Starting another conversation then hid the empty-timeline
 starter. Tool dates stay JSON strings in saved history so subsequent turns can
 replay and validate completed event calls.
-
-The simplified preview was verified with a fictional username-only account with
-no email or email verification: one answer, then the upgrade card, persisted on
-reload. A guest account was redirected to sign-in and rejected by the assistant
-API. A paid reply was stopped after its event-list tool completed; after reload,
-the tool result and retry action remained available. Retry completed and the
-saved answer reloaded correctly. Model, step and token totals were checked in
-stored message metadata. The retired free-trial table was removed only from the
-isolated experiment, preserving consumed free replies on the user records.

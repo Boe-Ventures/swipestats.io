@@ -1,3 +1,4 @@
+import { after } from "next/server";
 import {
   uploadLocation,
   captureUploadLocation,
@@ -21,6 +22,7 @@ import {
   additiveUpdateHingeProfile,
   absorbHingeProfileIntoNew,
 } from "@/server/services/hinge/hinge-additive.service";
+import { processUploadedPhotos } from "@/server/services/photo-review/photo-review.service";
 import { trackServerEvent } from "@/server/services/analytics.service";
 import { captureException } from "@/server/clients/posthog.client";
 import { fetchVerifiedHingeBlob } from "@/server/services/hinge/hinge-blob.service";
@@ -381,6 +383,7 @@ const hingeProfileProcedures = {
           );
         }
 
+        after(() => processUploadedPhotos("hinge", result.profile.hingeId));
         await captureUploadLocation(
           ctx.session.user.id,
           detectedLocation,
@@ -510,6 +513,7 @@ const hingeProfileProcedures = {
           });
         }
 
+        after(() => processUploadedPhotos("hinge", result.profile.hingeId));
         await captureUploadLocation(
           ctx.session.user.id,
           detectedLocation,
@@ -647,6 +651,7 @@ const hingeProfileProcedures = {
             });
           }
 
+          after(() => processUploadedPhotos("hinge", result.profile.hingeId));
           await captureUploadLocation(
             ctx.session.user.id,
             detectedLocation,
@@ -700,6 +705,7 @@ const hingeProfileProcedures = {
           consentWork: input.consentWork ?? true,
         });
 
+        after(() => processUploadedPhotos("hinge", result.profile.hingeId));
         await captureUploadLocation(
           ctx.session.user.id,
           detectedLocation,

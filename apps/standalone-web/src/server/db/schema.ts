@@ -1,5 +1,4 @@
 import type { AiFeature } from "@/lib/ai/usage";
-import type { AssistantRun } from "@/lib/assistant";
 import type { UIMessage } from "ai";
 import { ageRanges } from "@/lib/love-stories/model";
 import type {
@@ -90,10 +89,6 @@ export const assistantThreadTable = pgTable(
       .references(() => userTable.id, { onDelete: "cascade" }),
     title: t.text().notNull().default("New conversation"),
     messages: t.jsonb().$type<UIMessage[]>().notNull().default([]),
-    version: t.integer().notNull().default(0),
-    activeTurnId: t.uuid(),
-    activeAt: t.timestamp({ withTimezone: true }),
-    lastRun: t.jsonb().$type<AssistantRun>(),
     createdAt: t.timestamp({ withTimezone: true }).notNull().defaultNow(),
     updatedAt: t.timestamp({ withTimezone: true }).notNull().defaultNow(),
   }),
@@ -122,20 +117,6 @@ export const aiUsageTable = pgTable(
     createdAt: t.timestamp({ withTimezone: true }).notNull().defaultNow(),
   }),
   (t) => [index("ai_usage_user_created_idx").on(t.userId, t.createdAt)],
-);
-
-/** Unused since `ai_usage`. Drop it in a cleanup after the release. */
-export const assistantDailyUsageTable = pgTable(
-  "assistant_daily_usage",
-  (t) => ({
-    userId: t
-      .text()
-      .notNull()
-      .references(() => userTable.id, { onDelete: "cascade" }),
-    day: t.date().notNull(),
-    turns: t.integer().notNull().default(0),
-  }),
-  (t) => [primaryKey({ columns: [t.userId, t.day] })],
 );
 
 export const dataProviderEnum = pgEnum("DataProvider", [
@@ -288,18 +269,6 @@ export const swipeRankImageReviewStatusEnum = pgEnum(
   "SwipeRankImageReviewStatus",
   ["APPROVED", "NEEDS_REVIEW", "SOURCE_UNAVAILABLE", "OWNER_ONLY"],
 );
-
-export const uploadJobKindEnum = pgEnum("upload_job_kind", [
-  "PHOTOS",
-  "MESSAGES",
-]);
-
-export const uploadJobStatusEnum = pgEnum("upload_job_status", [
-  "PENDING",
-  "RUNNING",
-  "DONE",
-  "FAILED",
-]);
 
 export const catalogVerificationStatusEnum = pgEnum(
   "catalog_verification_status",
@@ -1129,40 +1098,6 @@ export const mediaTable = pgTable(
 
 export type Media = typeof mediaTable.$inferSelect;
 export type MediaInsert = typeof mediaTable.$inferInsert;
-
-/**
- * Background work an upload needs: one row per profile and kind of work.
- * Uploads queue it, and a cron per kind works it off. PHOTOS makes blurred
- * copies and reviews them. MESSAGES redacts chats for research.
- */
-export const uploadJobTable = pgTable(
-  "upload_job",
-  (t) => ({
-    id: t.text().primaryKey(),
-    kind: uploadJobKindEnum().notNull(),
-    tinderProfileId: t
-      .text()
-      .references(() => tinderProfileTable.tinderId, { onDelete: "cascade" }),
-    hingeProfileId: t
-      .text()
-      .references(() => hingeProfileTable.hingeId, { onDelete: "cascade" }),
-    status: uploadJobStatusEnum().notNull().default("PENDING"),
-    attempts: t.integer().notNull().default(0),
-    /** Last upload activity. Work waits until this has been quiet a while. */
-    queuedAt: t.timestamp().notNull(),
-    claimedAt: t.timestamp(),
-    lastError: t.text(),
-  }),
-  (table) => [
-    unique("upload_job_tinder_unique").on(table.kind, table.tinderProfileId),
-    unique("upload_job_hinge_unique").on(table.kind, table.hingeProfileId),
-    index("upload_job_status_idx").on(table.kind, table.status, table.queuedAt),
-    check(
-      "upload_job_one_profile",
-      sql`num_nonnulls(${table.tinderProfileId}, ${table.hingeProfileId}) = 1`,
-    ),
-  ],
-);
 
 // ProfileMeta - one current, all-time aggregate row per provider profile.
 // Tinder rows are computed by computeProfileMeta() in meta.service.ts; Hinge
