@@ -364,7 +364,7 @@ export function TinderInsightsFunnelSVG({
   }
 
   // Row 5: real chats that led somewhere, from the same AI run.
-  const madePlansX = 330;
+  const madePlansX = 370;
   if (realConversations !== null && madePlans !== null) {
     const row5Y = rowY(5);
     const from = {
@@ -389,7 +389,7 @@ export function TinderInsightsFunnelSVG({
         value: realConversations - madePlans,
         label: "faded out",
         labelPosition: "right",
-        x: 580,
+        x: 640,
         isDropout: true,
         dropoutSide: "right",
       });
