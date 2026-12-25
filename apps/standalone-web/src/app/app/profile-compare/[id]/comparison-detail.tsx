@@ -1,10 +1,11 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { Plus, Pencil, Sparkles } from "lucide-react";
+import { Plus, Pencil } from "lucide-react";
 import {
   ChatScope,
   useAskSwipeStats,
+  AskButton,
 } from "@/components/assistant/InsightsChatShell";
 import { z } from "zod";
 
@@ -422,8 +423,7 @@ export function ComparisonDetail({ comparison }: ComparisonDetailProps) {
             Share
           </Button>
           {chat && (
-            <Button
-              variant="outline"
+            <AskButton
               onClick={() =>
                 chat.ask(
                   undefined,
@@ -432,10 +432,7 @@ export function ComparisonDetail({ comparison }: ComparisonDetailProps) {
                     : undefined,
                 )
               }
-            >
-              <Sparkles className="text-primary size-4" />
-              Ask
-            </Button>
+            />
           )}
           <Button onClick={() => openAdd("new")}>Add profile</Button>
         </div>

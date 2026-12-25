@@ -54,8 +54,9 @@ export function useAskSwipeStats() {
 }
 
 /**
- * From 1024px the assistant is a column that pushes the page aside, and the
- * page stays usable. Below that it covers the page.
+ * From 1024px the assistant is a column that pushes the page aside. From 640px
+ * it lies over the page's edge. The page stays usable beside it in both. Below
+ * that it fills the screen.
  * `everywhere` offers the chat on every page (the app); otherwise only where a
  * page registers a scope (marketing insights for the profile's owner).
  */
@@ -91,7 +92,7 @@ export function InsightsChatShell({
   const [open, setOpen] = useState(false);
   const [visited, setVisited] = useState(false);
   const [seed, setSeed] = useState<ChatSeed>();
-  const desktop = useMediaQuery("(min-width: 1024px)");
+  const besidePage = useMediaQuery("(min-width: 640px)");
   // The full chat page is its own chat; never stack the panel on top of it.
   const onChatPage = usePathname() === "/app/chat";
   const available = !onChatPage && (everywhere || Boolean(page));
@@ -149,8 +150,8 @@ export function InsightsChatShell({
             return;
           changeOpen(next);
         }}
-        modal={!desktop}
-        disablePointerDismissal={desktop}
+        modal={!besidePage}
+        disablePointerDismissal={besidePage}
       >
         {available && (
           <InsightsChatLauncher
@@ -161,12 +162,6 @@ export function InsightsChatShell({
         )}
         {available && visited && (
           <Dialog.Portal keepMounted>
-            <Dialog.Backdrop
-              className={cn(
-                "fixed inset-0 z-50 bg-black/30 lg:hidden",
-                (!open || upgradeOpen) && "hidden",
-              )}
-            />
             <Dialog.Popup
               className={cn(
                 "bg-background fixed inset-y-0 right-0 z-50 flex h-dvh w-full flex-col overflow-hidden border-l shadow-xl transition-[translate,visibility] duration-200 ease-linear outline-none motion-reduce:transition-none sm:w-[420px] lg:w-[380px] lg:shadow-none xl:w-[420px] 2xl:w-[460px]",
@@ -206,36 +201,46 @@ export function ChatScope(page: AssistantPageContext) {
   return null;
 }
 
+/** The AI pill at header size: tinted, so the page's red button stays the main one. */
+export function AskButton({
+  onClick,
+  className,
+  children = "Ask",
+}: {
+  onClick: () => void;
+  className?: string;
+  children?: ReactNode;
+}) {
+  return (
+    <Button
+      size="sm"
+      variant="outline"
+      className={cn(
+        // The invisible edge brings the 36px pill up to a 44px tap target.
+        "relative h-9 gap-1.5 rounded-full border-rose-200 bg-rose-50 pr-4 pl-3 font-semibold text-rose-700 after:absolute after:-inset-1 hover:bg-rose-100 hover:text-rose-800 dark:border-rose-400/30 dark:bg-rose-400/10 dark:text-rose-300 dark:hover:bg-rose-400/20 dark:hover:text-rose-200",
+        className,
+      )}
+      onClick={onClick}
+    >
+      <Sparkles aria-hidden className="size-4" />
+      {children}
+    </Button>
+  );
+}
+
 /** The assistant in the app's phone header, where a floating button covers content. */
 export function InsightsChatHeaderButton() {
   const chat = useContext(InsightsChatContext);
   if (usePathname() === "/app/chat") return null;
-  return (
-    <Button
-      size="sm"
-      variant="ghost"
-      className="ml-auto"
-      onClick={() => chat?.ask()}
-    >
-      <Sparkles className="text-primary size-4" />
-      Ask
-    </Button>
-  );
+  return <AskButton className="ml-auto" onClick={() => chat?.ask()} />;
 }
 
 export function InsightsChatTrigger() {
   const context = useContext(InsightsChatContext);
   if (!context?.page) return null;
   return (
-    <Button
-      size="sm"
-      variant="outline"
-      onClick={() => context.setOpen(!context.open)}
-      aria-label="Ask SwipeStats"
-      className="border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100 dark:border-rose-900 dark:bg-rose-950/30 dark:text-rose-300"
-    >
-      <Sparkles className="size-4" />
-      <span>Ask SwipeStats</span>
-    </Button>
+    <AskButton onClick={() => context.setOpen(!context.open)}>
+      Ask SwipeStats
+    </AskButton>
   );
 }

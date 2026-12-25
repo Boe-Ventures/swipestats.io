@@ -3,9 +3,8 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { formatDistanceToNow } from "date-fns";
-import { ArrowRight, Plus, RefreshCw } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 
-import { ButtonLink } from "@/components/ui/button";
 import { cn } from "@/components/ui/lib/utils";
 import { PlatformRequestDialog } from "@/components/inquiries/PlatformRequestDialog";
 import type { RouterOutputs } from "@/domain/react";
@@ -64,68 +63,62 @@ export function SectionTitle({
   );
 }
 
-function Stat({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="min-w-[64px]">
-      <div className={kickerClass}>{label}</div>
-      <div className="text-foreground mt-0.5 text-xl font-bold tracking-[-0.02em] tabular-nums">
-        {value}
-      </div>
-    </div>
-  );
-}
+type Stat = { label: string; value: string };
 
+/** The whole row is one link: to the app's insights, or to add it. */
 function AppRow({
   provider,
+  href,
   updatedAt,
   stats,
-  insightHref,
-  updateHref,
   children,
 }: {
   provider: Provider;
-  updatedAt: Date;
-  stats: { label: string; value: string }[];
-  insightHref: string;
-  updateHref: string;
+  href: string;
+  updatedAt?: Date;
+  stats?: Stat[];
   children?: ReactNode;
 }) {
   return (
-    <div className="border-border border-t first:border-t-0">
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-3 px-4.5 py-4">
+    <div className="border-border group/row border-t first:border-t-0">
+      <Link
+        href={href}
+        className="hover:bg-muted/60 focus-visible:outline-ring group/link grid grid-cols-[auto_1fr_auto] items-center gap-x-3 gap-y-3 px-4 py-4 -outline-offset-2 transition-colors group-first/row:rounded-t-[17px] focus-visible:outline-2 @[460px]/apps:grid-cols-[auto_1fr_auto_auto] @[460px]/apps:gap-x-4 @[460px]/apps:px-4.5"
+      >
         <ProviderIconChip
           config={getProviderConfig(provider)}
           className="size-9 rounded-[10px]"
         />
-        <div className="min-w-[150px] flex-1">
+        <div className="min-w-0">
           <div className="text-foreground text-base font-semibold">
             {PROVIDER_NAMES[provider]}
           </div>
-          <div className="text-muted-foreground mt-0.5 font-mono text-xs">
-            {updatedLabel(updatedAt)}
+          <div className="text-muted-foreground mt-0.5 text-xs">
+            {updatedAt ? updatedLabel(updatedAt) : "Not added"}
           </div>
         </div>
-        <div className="flex gap-7">
-          {stats.map((stat) => (
-            <Stat key={stat.label} {...stat} />
-          ))}
-        </div>
-        <div className="ml-auto flex gap-2">
-          <ButtonLink href={insightHref} size="sm">
-            Insights
-            <ArrowRight className="size-4" />
-          </ButtonLink>
-          <ButtonLink
-            href={updateHref}
-            size="icon"
-            variant="outline"
-            className="size-8"
-            aria-label={`Update ${PROVIDER_NAMES[provider]} data`}
-          >
-            <RefreshCw className="size-4" />
-          </ButtonLink>
-        </div>
-      </div>
+        {stats && (
+          <div className="grid grid-cols-[84px_84px] gap-x-4 @max-[460px]/apps:col-start-2 @max-[460px]/apps:row-start-2">
+            {stats.map(({ label, value }) => (
+              <div key={label}>
+                <div className={kickerClass}>{label}</div>
+                <div className="text-foreground mt-0.5 text-xl font-bold tracking-[-0.02em] tabular-nums">
+                  {value}
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+        <span className="text-muted-foreground group-hover/link:text-foreground -col-end-1 flex items-center gap-3">
+          {!stats && (
+            <span className="text-primary text-sm font-semibold">Add</span>
+          )}
+          <ArrowRight
+            aria-hidden
+            className="size-4 transition-[translate,color] motion-safe:group-hover/link:translate-x-0.5"
+          />
+        </span>
+      </Link>
       {children}
     </div>
   );
@@ -180,34 +173,7 @@ function SwipeRankStrip({ tinderId }: { tinderId: string }) {
   );
 }
 
-function AddRow({ provider }: { provider: Provider }) {
-  return (
-    <div className="border-border flex items-center gap-4 border-t px-4.5 py-4 first:border-t-0">
-      <ProviderIconChip
-        config={getProviderConfig(provider)}
-        className="size-9 rounded-[10px]"
-      />
-      <div className="flex-1">
-        <div className="text-foreground text-base font-semibold">
-          {PROVIDER_NAMES[provider]}
-        </div>
-        <div className="text-muted-foreground mt-0.5 font-mono text-xs">
-          Not added
-        </div>
-      </div>
-      <ButtonLink
-        href={`/upload/${provider.toLowerCase()}`}
-        size="sm"
-        variant="outline"
-      >
-        <Plus className="size-4" />
-        Add {PROVIDER_NAMES[provider]}
-      </ButtonLink>
-    </div>
-  );
-}
-
-/** One list of every supported app: stats where uploaded, an add button where not. */
+/** One list of every supported app: its insights where uploaded, a way to add it where not. */
 export function DashboardApps({ profiles }: { profiles: UploadedProfiles }) {
   const tinder = profiles.tinder[0];
   const hinge = profiles.hinge[0];
@@ -216,13 +182,12 @@ export function DashboardApps({ profiles }: { profiles: UploadedProfiles }) {
   return (
     <section className="flex min-w-0 flex-col gap-3">
       <SectionTitle>Your apps</SectionTitle>
-      <div className={cn(cardClass, "overflow-hidden")}>
+      <div className={cn(cardClass, "@container/apps overflow-hidden")}>
         {tinder ? (
           <AppRow
             provider="TINDER"
             updatedAt={tinder.updatedAt}
-            insightHref={`/app/insights/tinder/${tinder.tinderId}`}
-            updateHref="/upload/tinder"
+            href={`/app/insights/tinder/${tinder.tinderId}`}
             stats={[
               {
                 label: "Matches",
@@ -237,14 +202,13 @@ export function DashboardApps({ profiles }: { profiles: UploadedProfiles }) {
             {SWIPE_RANK_LIVE && <SwipeRankStrip tinderId={tinder.tinderId} />}
           </AppRow>
         ) : (
-          <AddRow provider="TINDER" />
+          <AppRow provider="TINDER" href="/upload/tinder" />
         )}
         {hinge ? (
           <AppRow
             provider="HINGE"
             updatedAt={hinge.updatedAt}
-            insightHref={`/app/insights/hinge/${hinge.hingeId}`}
-            updateHref="/upload/hinge"
+            href={`/app/insights/hinge/${hinge.hingeId}`}
             stats={[
               {
                 label: "Matches",
@@ -257,14 +221,13 @@ export function DashboardApps({ profiles }: { profiles: UploadedProfiles }) {
             ]}
           />
         ) : (
-          <AddRow provider="HINGE" />
+          <AppRow provider="HINGE" href="/upload/hinge" />
         )}
         {raya ? (
           <AppRow
             provider="RAYA"
             updatedAt={raya.updatedAt}
-            insightHref={`/app/insights/raya/${raya.rayaId}`}
-            updateHref="/upload/raya"
+            href={`/app/insights/raya/${raya.rayaId}`}
             stats={[
               {
                 label: "Matches",
@@ -277,9 +240,9 @@ export function DashboardApps({ profiles }: { profiles: UploadedProfiles }) {
             ]}
           />
         ) : (
-          <AddRow provider="RAYA" />
+          <AppRow provider="RAYA" href="/upload/raya" />
         )}
-        <div className="border-border bg-muted/40 flex items-center justify-between gap-3 border-t px-4.5 py-3">
+        <div className="border-border bg-muted/40 flex items-center justify-between gap-3 border-t px-4 py-3 @[460px]/apps:px-4.5">
           <span className="text-muted-foreground text-[13.5px]">
             On Bumble, Feeld or another app?
           </span>

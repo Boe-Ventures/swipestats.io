@@ -19,7 +19,7 @@ export function AnonymousUpgradeBanner() {
   if (dismissed || !session?.user?.isAnonymous) return null;
 
   return (
-    <div className="mx-auto -mb-4 w-full max-w-7xl px-6 pt-6 md:hidden">
+    <div className="mx-auto w-full max-w-7xl px-6 pt-6 md:hidden">
       <div className="@container">
         <div
           role="region"
