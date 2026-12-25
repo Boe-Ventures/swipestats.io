@@ -184,7 +184,7 @@ export function TinderUploadPage({ isDebug }: { isDebug: boolean }) {
             : photosBlockedReason(blur, consent, !!summary?.photos);
 
   const submitLabel =
-    scenario === "same_tinderId"
+    scenario === "same_tinderId" || newDays === 0
       ? "Add to my profile"
       : scenario === "different_tinderId"
         ? "Merge"

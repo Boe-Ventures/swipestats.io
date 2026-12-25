@@ -82,8 +82,9 @@ export function HingeScenarioNotice({
     );
   }
 
-  if (scenario === "same_hingeId" && savedHingeId) {
-    const ready = history?.state === "ready" ? history : null;
+  const ready = history?.state === "ready" ? history : null;
+  // An older account that was joined before is in the saved history already.
+  if (savedHingeId && (scenario === "same_hingeId" || ready?.newDays === 0)) {
     return (
       <AddsToProfile
         app="hinge"

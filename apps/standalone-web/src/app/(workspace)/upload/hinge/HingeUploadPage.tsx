@@ -217,7 +217,8 @@ export function HingeUploadPage({ isDebug }: { isDebug: boolean }) {
 
   const submitLabel = guestProfileId
     ? "Replace"
-    : scenario === "same_hingeId"
+    : scenario === "same_hingeId" ||
+        (history?.state === "ready" && history.newDays === 0)
       ? "Add to my profile"
       : scenario === "different_hingeId"
         ? "Merge"

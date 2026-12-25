@@ -35,7 +35,8 @@ export function ScenarioNotice({
     );
   }
 
-  if (scenario === "same_tinderId" && savedTinderId) {
+  // An older account that was joined before is in the saved history already.
+  if (savedTinderId && (scenario === "same_tinderId" || newDays === 0)) {
     return (
       <AddsToProfile
         app="tinder"
