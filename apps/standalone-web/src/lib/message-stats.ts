@@ -118,9 +118,9 @@ export function openerComparisons(chats: Chat[]) {
     ],
     [
       kind("Under 20 characters", (o) => o.length < 20),
-      kind("20 to 49", (o) => o.length >= 20 && o.length < 50),
-      kind("50 to 99", (o) => o.length >= 50 && o.length < 100),
-      kind("100 or more", (o) => o.length >= 100),
+      kind("20 to 49 characters", (o) => o.length >= 20 && o.length < 50),
+      kind("50 to 99 characters", (o) => o.length >= 50 && o.length < 100),
+      kind("Over 99 characters", (o) => o.length >= 100),
     ],
   ].flatMap((kinds) => {
     const known = kinds.filter((k) => k.used >= MIN_OPENERS);

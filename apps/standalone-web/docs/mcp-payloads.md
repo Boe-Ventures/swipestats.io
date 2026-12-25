@@ -72,7 +72,7 @@ The first call returns an overview; follow-up calls page through detail.
   and returns `total` and `nextOffset`. Entries default to 10 per page (at
   most 20) and omit `originalBody` when it equals `body`.
 - **Page loaders leave the assistant.** `profile.getUsage`,
-  `profile.getWithUsage`, `match.listMatches`, `match.getMessages` and
+  `profile.getWithUsage`, `match.listChats`, `match.getMessages` and
   `hingeProfile.getWithStats` still serve the insights pages unchanged, but
   are no longer assistant tools.
 - **Oversized results explain themselves.** Instead of a cut-off preview, the
