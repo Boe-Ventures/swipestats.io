@@ -76,12 +76,12 @@ export function useBlurredPhotos(sources: PhotoSource[], enabled = true) {
     };
 
     void (async () => {
-      // Loaded on demand: TensorFlow.js and the detector stay out of the bundle.
-      const { blurFacesInBrowser } =
-        await import("@/lib/face-blur/blur-faces-in-browser");
-      for (const source of sources) {
+      for (const [i, source] of sources.entries()) {
         if (cancelled) return;
         try {
+          // Loaded on demand: TensorFlow.js and the detector stay out of the bundle.
+          const { blurFacesInBrowser } =
+            await import("@/lib/face-blur/blur-faces-in-browser");
           const result = await blurFacesInBrowser(await loadPhoto(source.file));
           const previewUrl = URL.createObjectURL(result.file);
           previews.push(previewUrl);
@@ -94,6 +94,12 @@ export function useBlurredPhotos(sources: PhotoSource[], enabled = true) {
         } catch (error) {
           console.error("Face blur failed for one photo", error);
           set(source.key, { status: "failed" });
+          // The detector hangs here, so the other photos would wait as long.
+          if (error instanceof Error && error.name === "TimeoutError") {
+            for (const rest of sources.slice(i + 1))
+              set(rest.key, { status: "failed" });
+            return;
+          }
         }
       }
     })();

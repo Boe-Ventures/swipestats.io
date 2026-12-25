@@ -1,4 +1,5 @@
 import Image from "next/image";
+import Link from "next/link";
 import { Check, UserRound } from "lucide-react";
 
 import { AppLogo } from "@/components/AppLogo";
@@ -17,6 +18,11 @@ import { FaqList } from "../_components/FaqList";
 
 const UPLOAD_HREF = "/upload/tinder?source=swiperank_landing";
 const PROFILE_COMPARE_HREF = "/profile-compare";
+/** Until ranks open, an upload shows your own match rate, so promise that. */
+const UPLOAD_LABEL = SWIPE_RANK_LIVE
+  ? "Find my SwipeRank"
+  : "See my match rate";
+const STATISTICS_HREF = "/blog/tinder-statistics";
 const PHOTO = "/images/swiperank/demo";
 
 const n = (value: number) => value.toLocaleString("en-US");
@@ -128,27 +134,42 @@ const STEPS = [
     body: "Request it from Tinder, then drop the file here. Your name, email and phone number are removed in your browser before anything uploads.",
   },
   {
-    n: "m ÷ rs",
-    title: "One number per season",
-    body: "Matches divided by right swipes, counted inside each month, quarter and year you were active.",
+    n: "2",
+    title: "We divide matches by right swipes",
+    body: "That's your match rate, and it's the whole formula. It's worked out separately for each month, quarter and year.",
   },
   {
     n: "The 1st",
-    title: "Ranks publish when a season closes",
-    body: "Each season closes and publishes on the 1st. A published rank stays as it is.",
+    title: "The board closes and ranks go out",
+    body: "Last month's board is settled on the 1st and stays that way. Quarters and years close the same way.",
   },
 ];
 
 const FAQ = [
+  ...(SWIPE_RANK_LIVE
+    ? []
+    : [
+        {
+          q: "When does it open?",
+          a: "There's no date yet, we're still tuning it. You can upload your Tinder data now and see your own match rate right away.",
+        },
+      ]),
+  {
+    q: "What's a good match rate on Tinder?",
+    a: "On SwipeStats, the typical man matches on about 2% of his right swipes and the typical woman on about 41%. Half of each group lands higher, half lower.",
+  },
   {
     q: "Who gets ranked?",
-    a: "Anyone with enough activity in a season: 100 right swipes and 5 active days for a month, 250 and 15 for a quarter, 500 and 40 for a year.",
+    a: "Everyone who uploads Tinder data and swiped enough that season. You're included automatically. It takes 100 right swipes and 5 active days for a month, 250 and 15 for a quarter, 500 and 40 for a year. Exports that show more matches than right swipes are left out.",
   },
   {
-    q: "What's on the public board?",
-    a: "Rank, age, city, who you're into, match rate, and match and right swipe counts. Photos only if you share them, with every face blurred. No names, no messages.",
+    q: "Is this everyone on Tinder?",
+    a: "No. It's people who uploaded their Tinder data to SwipeStats, so your rank is your place among them.",
   },
-
+  {
+    q: "What can other people see about me?",
+    a: "Your rank, age, gender, city, who you're into, match rate, and match and right swipe counts. No names, no messages. Faces in photos are always blurred, and you can leave photos out when you upload.",
+  },
   {
     q: "Does it cost anything?",
     a: "Your own rank and the top of the board are free. Sign in to see the full board, your peers and your history.",
@@ -295,25 +316,24 @@ function Hero() {
             {SWIPE_RANK_LIVE ? "SwipeRank" : "SwipeRank · Coming soon"}
           </p>
           <h1 className="ss-display text-[clamp(48px,5.4vw,80px)]">
-            See how you stack up.
+            Is your match rate any good?
           </h1>
           <p className="ss-lede m-0">
-            SwipeRank puts your Tinder match rate next to everyone else&apos;s,
-            for every month, quarter and year you swiped. One export, no name
-            attached.
+            Tinder never tells you.{" "}
+            {SWIPE_RANK_LIVE ? "SwipeRank puts" : "SwipeRank will put"} your
+            matches per right swipe next to everyone else&apos;s on SwipeStats,
+            with a new board every month.
           </p>
           <div className="flex flex-wrap gap-3">
-            {SWIPE_RANK_LIVE && (
-              <ButtonLink href={UPLOAD_HREF} size="lg">
-                Find my SwipeRank
-              </ButtonLink>
-            )}
+            <ButtonLink href={UPLOAD_HREF} size="lg">
+              {UPLOAD_LABEL}
+            </ButtonLink>
             <ButtonLink href="#how-it-works" size="lg" variant="outline">
               How it works
             </ButtonLink>
           </div>
           <ul className="ss-mono text-muted-foreground m-0 flex list-none flex-wrap gap-x-5 gap-y-2 p-0 text-[13px]">
-            {["Free to upload", "Anonymous", "New ranks every month"].map(
+            {["Free to upload", "No names", "A new board every month"].map(
               (item) => (
                 <li key={item} className="flex items-center gap-1.5">
                   <Check className="size-3.5" aria-hidden />
@@ -469,7 +489,7 @@ function SectionHead({
 }: {
   label: string;
   title: string;
-  aside?: string;
+  aside?: React.ReactNode;
 }) {
   return (
     <div className="flex flex-wrap items-end justify-between gap-x-12 gap-y-4">
@@ -488,8 +508,17 @@ function ThreeReads() {
       <div className="ss-wrap flex flex-col gap-10">
         <SectionHead
           label="What a rank tells you"
-          title="Three ways to read one number."
-          aside="Your match rate is matches divided by right swipes. On its own it's hard to read. Next to everyone else's, it says something."
+          title="A match rate alone is just a number."
+          aside={
+            <>
+              The typical man on SwipeStats matches on about 2% of his right
+              swipes, the typical woman on about 41%. So 12% is excellent for
+              him and low for her.{" "}
+              <Link href={STATISTICS_HREF} className="ss-link">
+                See the statistics
+              </Link>
+            </>
+          }
         />
         <div className="ss-cells grid-cols-[repeat(auto-fit,minmax(300px,1fr))]">
           <div className="flex flex-col gap-5 p-7">
@@ -508,8 +537,8 @@ function ThreeReads() {
             <ReadText
               num="#96"
               of="of 486"
-              title="Your place in the field"
-              body="Everyone who swiped enough that season, ranked by match rate. Yours is one row on that board."
+              title="Next to everyone"
+              body="Everyone on SwipeStats who swiped enough that season, in one long line. The blunt answer."
             />
           </div>
           <div className="flex flex-col gap-5 p-7">
@@ -531,8 +560,8 @@ function ThreeReads() {
             <ReadText
               num="#58"
               of="of 312"
-              title="Your place among your peers"
-              body="Ranked again against people of your gender who are into the same people as you."
+              title="Next to people like you"
+              body="Men into women next to men into women, and so on. The fairer answer."
             />
           </div>
           <div className="flex flex-col gap-5 p-7">
@@ -560,10 +589,10 @@ function ThreeReads() {
               ))}
             </div>
             <ReadText
-              num="+8"
-              of="places since October"
-              title="How you moved"
-              body="Every month, quarter and year closes with its own rank, so a new photo or a quieter month shows up as a move."
+              num="Top 20%"
+              of="from 22% in October"
+              title="Next to yourself"
+              body="Each season gets its own rank. See whether your summer really was better than your autumn."
             />
           </div>
         </div>
@@ -600,7 +629,7 @@ function HowItWorks() {
       <div className="ss-wrap flex flex-col gap-10">
         <div className="flex max-w-[720px] flex-col gap-4">
           <p className="ss-label m-0">How it works</p>
-          <h2 className="ss-title">One file in, one rank per season out.</h2>
+          <h2 className="ss-title">Swipe, upload, see where you landed.</h2>
         </div>
         <div className="ss-cells grid-cols-[repeat(auto-fit,minmax(260px,1fr))]">
           {STEPS.map((step) => (
@@ -622,14 +651,14 @@ function TheBoard() {
       <div className="ss-wrap flex flex-wrap items-center gap-x-[72px] gap-y-12">
         <div className="flex max-w-[480px] flex-[1_1_380px] flex-col gap-5">
           <p className="ss-label m-0">The board</p>
-          <h2 className="ss-title">Everyone who swiped, on one board.</h2>
+          <h2 className="ss-title">Look around. Nobody has a name.</h2>
           <p className="ss-body m-0">
             Each row is one person&apos;s match rate for the season, with their
-            age, city and who they&apos;re into. Filter to men or women, or jump
-            straight to the rows around yours.
+            age, city and who they&apos;re into. Start at the top, filter to men
+            or women, or jump to the rows on either side of yours.
           </p>
           <p className="ss-mono text-muted-foreground m-0 text-xs">
-            Anonymous. Photos optional, faces blurred.
+            Photos optional, faces always blurred.
           </p>
         </div>
         <div className="flex min-w-0 flex-[999_1_520px] flex-col gap-2.5">
@@ -673,12 +702,13 @@ function WithProfileCompare() {
           <div className="flex max-w-[520px] flex-[1_1_360px] flex-col gap-[18px]">
             <p className="ss-label m-0">SwipeRank + Profile Compare</p>
             <h2 className="ss-title text-[clamp(30px,3vw,42px)]">
-              See what the top of the board leads with.
+              Curious what a top profile looks like?
             </h2>
             <p className="ss-body m-0">
-              Top profiles that share photos show which one they open with and
-              how many they use. Put your own photos side by side in Profile
-              Compare and choose your order.
+              {SWIPE_RANK_LIVE ? "Top" : "When SwipeRank opens, top"} profiles
+              that share photos show which one comes first and how many they
+              use. Profile Compare lays your own photos out the same way, and
+              it&apos;s open now.
             </p>
             <div>
               <ButtonLink
@@ -744,15 +774,15 @@ function FinalCta() {
   return (
     <CtaSplit
       label={SWIPE_RANK_LIVE ? "SwipeRank" : "SwipeRank · Coming soon"}
-      title="Where do you land this season?"
+      title="Start with your own number."
       lead={
         SWIPE_RANK_LIVE
-          ? "One Tinder export gives you a rank for every month, quarter and year you swiped, and a card to keep."
-          : "Upload your Tinder export now to see your insights. Your ranks join them when SwipeRank opens."
+          ? "Upload your Tinder export, see your match rate and join the next board."
+          : "Upload your Tinder export and see your match rate today. SwipeRank adds everyone else's when it opens."
       }
       actions={
         <ButtonLink href={UPLOAD_HREF} size="lg">
-          {SWIPE_RANK_LIVE ? "Find my SwipeRank" : "Upload Tinder data"}
+          {UPLOAD_LABEL}
         </ButtonLink>
       }
       visual={<RankCard />}

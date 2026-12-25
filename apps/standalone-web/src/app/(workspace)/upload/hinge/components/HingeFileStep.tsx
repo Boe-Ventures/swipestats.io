@@ -38,6 +38,7 @@ export function HingeFileStep({
   format,
   names,
   checking,
+  onRetryCheck,
   onFiles,
   onChange,
 }: {
@@ -49,6 +50,8 @@ export function HingeFileStep({
   names: string[];
   /** The export is read and the page is looking up the saved profile. */
   checking: boolean;
+  /** Set when that lookup failed. */
+  onRetryCheck?: () => void;
   onFiles: (files: File[]) => void;
   onChange: () => void;
 }) {
@@ -76,10 +79,21 @@ export function HingeFileStep({
             >
               {cleaningText(format)}
             </Tick>
-            <Tick state={checking ? "run" : "wait"}>
+            <Tick state={checking && !onRetryCheck ? "run" : "wait"}>
               Checking whether this Hinge account is already on SwipeStats
             </Tick>
           </ul>
+          {onRetryCheck && (
+            <>
+              <ReadErrorNotice
+                title="We couldn't reach SwipeStats"
+                hint="Your file is fine. Check your connection and try again."
+              />
+              <Button size="lg" onClick={onRetryCheck}>
+                Try again
+              </Button>
+            </>
+          )}
         </div>
       </FileCard>
     );

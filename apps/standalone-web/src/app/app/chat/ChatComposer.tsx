@@ -1,6 +1,7 @@
 "use client";
 import { ArrowUp, Square } from "lucide-react";
 import { Button, ButtonLink } from "@/components/ui/button";
+import { aiLimitMessage, type AiUsage } from "@/lib/ai/usage";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 
 /** Guests need data to ask about, then a real account, before they can chat. */
@@ -59,7 +60,13 @@ export function UpgradeNotice() {
   );
 }
 
-export function FooterNote({ freeReply = false }: { freeReply?: boolean }) {
+export function FooterNote({
+  freeReply = false,
+  usage,
+}: {
+  freeReply?: boolean;
+  usage?: AiUsage | null;
+}) {
   return (
     <p className="text-muted-foreground mt-2.5 text-center text-xs leading-4">
       {freeReply && (
@@ -67,6 +74,10 @@ export function FooterNote({ freeReply = false }: { freeReply?: boolean }) {
           Your first reply is free.{" "}
         </span>
       )}
+      {usage &&
+        (usage.percentLeft > 0
+          ? `${usage.percentLeft}% of this month's AI left. `
+          : `${aiLimitMessage(usage)} `)}
       AI can make mistakes.
       {!freeReply && " Chats are private to your account."}
     </p>

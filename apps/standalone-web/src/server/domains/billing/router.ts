@@ -3,7 +3,9 @@ import { eq } from "drizzle-orm";
 import { z } from "zod";
 
 import { userTable } from "@/server/db/schema";
+import { getAiUsage } from "@/server/services/ai-usage.service";
 import {
+  canAccessFeature,
   getEffectiveTier,
   getFeatureLimits,
 } from "@/server/services/gating.service";
@@ -18,6 +20,7 @@ import {
 } from "@/lib/validators";
 import { trackServerEvent } from "@/server/services/analytics.service";
 
+import { DomainError } from "../error";
 import { protectedProcedure } from "../procedure";
 
 export const billingRouter = {
@@ -49,6 +52,18 @@ export const billingRouter = {
       }),
     )
     .handler(async ({ context: ctx, input }) => {
+      if (input.billingPeriod === "monthly") {
+        const user = await ctx.db.query.userTable.findFirst({
+          where: eq(userTable.id, ctx.session.user.id),
+          columns: { isLifetime: true },
+        });
+        if (user?.isLifetime)
+          throw new DomainError({
+            code: "CONFLICT",
+            message: "You already have lifetime access.",
+          });
+      }
+
       // Username-only accounts can still have an internal placeholder email.
       const email =
         ctx.session.user.isAnonymous === true ||
@@ -122,6 +137,9 @@ export const billingRouter = {
       currentPeriodEnd: user.subscriptionCurrentPeriodEnd,
       hasActiveSubscription: getEffectiveTier(user) !== "FREE",
       features: getFeatureLimits(user),
+      aiUsage: canAccessFeature(user, "aiRoast")
+        ? await getAiUsage(ctx.db, user)
+        : null,
     };
 
     // If user has a subscription, fetch additional details from LemonSqueezy

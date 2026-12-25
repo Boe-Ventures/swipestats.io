@@ -1,3 +1,4 @@
+import type { AiFeature } from "@/lib/ai/usage";
 import type { AssistantRun } from "@/lib/assistant";
 import type { UIMessage } from "ai";
 import { ageRanges } from "@/lib/love-stories/model";
@@ -45,7 +46,7 @@ import type {
 } from "@/lib/catalog";
 import type { InquiryData, InquiryKind } from "@/lib/inquiries";
 import type {
-  MatchConversationEstimate,
+  AiConversationVerdict,
   RealConversationsStatus,
 } from "@/lib/real-conversations/contract";
 import type { RoastTone } from "@/server/services/roast-tone";
@@ -99,6 +100,31 @@ export const assistantThreadTable = pgTable(
   (t) => [index("assistant_thread_user_updated_idx").on(t.userId, t.updatedAt)],
 );
 
+// One row per model call: our own record of what each account costs, whatever
+// payment provider we use. The monthly AI allowance is a sum of these rows.
+export const aiUsageTable = pgTable(
+  "ai_usage",
+  (t) => ({
+    id: t.uuid().primaryKey().defaultRandom(),
+    userId: t
+      .text()
+      .notNull()
+      .references(() => userTable.id, { onDelete: "cascade" }),
+    feature: t.text().$type<AiFeature>().notNull(),
+    model: t.text().notNull(),
+    /** Every input token, cached ones included. */
+    inputTokens: t.integer().notNull(),
+    outputTokens: t.integer().notNull(),
+    cacheReadTokens: t.integer().notNull(),
+    cacheWriteTokens: t.integer().notNull(),
+    /** Millionths of a dollar, at the price on the day of the call. */
+    costMicros: t.integer().notNull(),
+    createdAt: t.timestamp({ withTimezone: true }).notNull().defaultNow(),
+  }),
+  (t) => [index("ai_usage_user_created_idx").on(t.userId, t.createdAt)],
+);
+
+/** Unused since `ai_usage`. Drop it in a cleanup after the release. */
 export const assistantDailyUsageTable = pgTable(
   "assistant_daily_usage",
   (t) => ({
@@ -833,21 +859,28 @@ export const hingeProfileTable = pgTable(
 export type HingeProfile = typeof hingeProfileTable.$inferSelect;
 export type HingeProfileInsert = typeof hingeProfileTable.$inferInsert;
 
-export const hingeInteractionTable = pgTable("hinge_interaction", (t) => ({
-  id: t.text().primaryKey(),
-  type: hingeInteractionTypeEnum().notNull(),
-  threadOrigin: t.text().$type<HingeThreadOrigin>(),
-  threadState: t.text().$type<HingeThreadState>(),
-  timestamp: t.timestamp().notNull(),
-  timestampRaw: t.text().notNull(),
-  comment: t.text(), // Only for LIKE_SENT
-  hasComment: t.boolean().notNull(),
-  matchId: t.text().references(() => matchTable.id, { onDelete: "set null" }),
-  hingeProfileId: t
-    .text()
-    .notNull()
-    .references(() => hingeProfileTable.hingeId, { onDelete: "cascade" }),
-}));
+export const hingeInteractionTable = pgTable(
+  "hinge_interaction",
+  (t) => ({
+    id: t.text().primaryKey(),
+    type: hingeInteractionTypeEnum().notNull(),
+    threadOrigin: t.text().$type<HingeThreadOrigin>(),
+    threadState: t.text().$type<HingeThreadState>(),
+    timestamp: t.timestamp().notNull(),
+    timestampRaw: t.text().notNull(),
+    comment: t.text(), // Only for LIKE_SENT
+    hasComment: t.boolean().notNull(),
+    matchId: t.text().references(() => matchTable.id, { onDelete: "set null" }),
+    hingeProfileId: t
+      .text()
+      .notNull()
+      .references(() => hingeProfileTable.hingeId, { onDelete: "cascade" }),
+  }),
+  (table) => [
+    index("hinge_interaction_hinge_profile_id_idx").on(table.hingeProfileId),
+    index("hinge_interaction_match_id_idx").on(table.matchId),
+  ],
+);
 
 export type HingeInteraction = typeof hingeInteractionTable.$inferSelect;
 export type HingeInteractionInsert = typeof hingeInteractionTable.$inferInsert;
@@ -964,9 +997,9 @@ export const matchTable = pgTable(
     longestGapHours: t.integer(),
     didMatchReply: t.boolean(),
     lastMessageFrom: t.text(), // 'USER' or 'MATCH'
-    // AI-estimated "real conversation" receipt (server-only; never returned to
-    // public viewers). See src/lib/real-conversations/contract.ts.
-    conversationEstimate: t.jsonb().$type<MatchConversationEstimate>(),
+    // The AI's guess at whether both people took part (server-only; never
+    // returned to public viewers). Each run overwrites it.
+    aiConversationVerdict: t.jsonb().$type<AiConversationVerdict>(),
     // Per-side counts and the match's reply time. Null unless every message in
     // the conversation has a known sender. With known senders,
     // responseTimeMedianSeconds is the uploader's reply time and
@@ -1186,19 +1219,13 @@ export const profileMetaTable = pgTable(
     averageMessagesPerConversation: t.doublePrecision(),
     medianMessagesPerConversation: t.integer(), // Robust to outlier conversations
 
-    // "Real conversations": messaged matches whose outgoing thread shows the
-    // other person took part. AI-estimated because exports omit replies.
-    // Every insert starts PENDING (app-side default, so rows that predate the
-    // column stay NULL until the explicit backfill requests them). Each
+    // "Real conversations": messaged matches where the AI judged that both
+    // people took part. NULL until the owner asks from the insights page. Each
     // profile_meta recompute inserts a fresh row, which resets the estimate.
-    // NULL until the owner asks for an estimate from the insights page.
     realConversationsStatus: t.text().$type<RealConversationsStatus>(),
     realConversationsCount: t.integer(),
     realConversationsUnclearCount: t.integer(),
-    realConversationsAttempts: t.integer().default(0).notNull(),
-    realConversationsClaimedAt: t.timestamp(),
-    realConversationsVersion: t.text(),
-    realConversationsComputedAt: t.timestamp(),
+    realConversationsStartedAt: t.timestamp(),
 
     computedAt: t.timestamp().notNull(),
   }),
@@ -1225,13 +1252,11 @@ export const profileMetaTable = pgTable(
       "profile_meta_conversation_counts",
       sql`${table.conversationCount} >= 0 AND ${table.conversationsWithMessages} >= 0 AND ${table.conversationsWithMessages} <= ${table.conversationCount} AND ${table.ghostedCount} = ${table.conversationCount} - ${table.conversationsWithMessages}`,
     ),
+    // Not compared with conversationsWithMessages: that leaves out Hinge CSV
+    // chats, which the estimate does read.
     check(
       "profile_meta_real_conversations",
-      sql`(${table.realConversationsStatus} IS NULL OR ${table.realConversationsStatus} IN ('PENDING', 'RUNNING', 'READY', 'FAILED')) AND (${table.realConversationsStatus} IS DISTINCT FROM 'READY' OR ${table.realConversationsCount} IS NOT NULL) AND (${table.realConversationsCount} IS NULL OR (${table.realConversationsCount} >= 0 AND coalesce(${table.realConversationsUnclearCount}, 0) >= 0 AND ${table.realConversationsCount} + coalesce(${table.realConversationsUnclearCount}, 0) <= ${table.conversationsWithMessages}))`,
-    ),
-    index("profile_meta_real_conversations_queue_idx").on(
-      table.realConversationsStatus,
-      table.computedAt,
+      sql`(${table.realConversationsStatus} IS NULL OR ${table.realConversationsStatus} IN ('PENDING', 'RUNNING', 'READY', 'FAILED')) AND (${table.realConversationsStatus} IS DISTINCT FROM 'READY' OR ${table.realConversationsCount} IS NOT NULL) AND (${table.realConversationsCount} IS NULL OR (${table.realConversationsCount} >= 0 AND coalesce(${table.realConversationsUnclearCount}, 0) >= 0))`,
     ),
     // Historical imports can contain negative response intervals. Add a check
     // only after those rows and the source calculation have been normalized.

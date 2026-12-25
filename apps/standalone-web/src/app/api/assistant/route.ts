@@ -7,6 +7,8 @@ import {
   createUIMessageStreamResponse,
 } from "ai";
 import { assistantRequestSchema } from "@/lib/assistant";
+import { AI_MODELS } from "@/lib/ai/models";
+import { recordAiUsage } from "@/server/services/ai-usage.service";
 import { env } from "@/env";
 import { createDomainContext } from "@/server/domains/context";
 import { assistantRouter } from "@/server/domains/assistant/router";
@@ -140,7 +142,7 @@ export async function POST(request: Request) {
               sendReasoning: false,
               generateMessageId: () => turnId,
               onError: interrupted,
-              onStepEnd: (step) => {
+              onStepEnd: async (step) => {
                 const add = (
                   previous: number | undefined,
                   next: number | undefined,
@@ -161,6 +163,13 @@ export async function POST(request: Request) {
                   ),
                   finishReason: step.finishReason,
                 };
+                // Per step, so stopped and failed replies are counted too.
+                await recordAiUsage(
+                  ownerId,
+                  "chat",
+                  AI_MODELS.assistant,
+                  step.usage,
+                );
               },
             }),
           );

@@ -359,7 +359,13 @@ async function blurFacesNow(file: File): Promise<BrowserFaceBlurResult> {
 function withTimeout<T>(promise: Promise<T>, timeoutMs: number) {
   return new Promise<T>((resolve, reject) => {
     const timer = setTimeout(
-      () => reject(new Error(`Face blur timed out after ${timeoutMs} ms`)),
+      () =>
+        reject(
+          new DOMException(
+            `Face blur timed out after ${timeoutMs} ms`,
+            "TimeoutError",
+          ),
+        ),
       timeoutMs,
     );
     promise.then(

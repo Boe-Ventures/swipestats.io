@@ -1,26 +1,35 @@
+import { REAL_CONVERSATION_VERDICTS } from "@/lib/real-conversations/contract";
 import type { RealConversationVerdict } from "@/lib/real-conversations/contract";
-import { classifyThreads } from "@/server/services/real-conversations/classifier";
 import {
-  planThreads,
-  summarizeEstimates,
+  buildChatInput,
+  type Chat,
+} from "@/server/services/real-conversations/chat-input";
+import { classifyChat } from "@/server/services/real-conversations/classifier";
+import {
+  loadChats,
+  type RealConversationProvider,
 } from "@/server/services/real-conversations/real-conversations.service";
-import type { ThreadSource } from "@/server/services/real-conversations/thread-input";
 
 /**
- * Small agreement eval for the real-conversation classifier.
+ * Checks the AI's "real chats" verdicts against known answers.
  *
- *   ANTHROPIC_API_KEY=... bun run src/scripts/llm-analysis/eval-real-conversations.ts [--json]
+ *   TYPESAFE_API_KEY=... bun run src/scripts/llm-analysis/eval-real-conversations.ts
+ *   ... eval-real-conversations.ts TINDER <profileId> [limit]
  *
- * Every thread is fictional and hand-labelled before the model runs. Only the
- * uploader's side is written, exactly as in a Tinder or Hinge export.
+ * Without a profile it reads fictional, hand-labelled chats that hold only the
+ * uploader's side. With a profile whose file has both sides, it knows who got a
+ * reply, and tests twice: with the replies shown, and with them hidden as in
+ * an older file. It reads the database, never writes, and prints only counts.
  */
+
+const CHATS_AT_ONCE = 20;
 
 type Step = [minutesAfterPrevious: number, text: string, type?: string];
 type Case = {
   name: string;
   label: RealConversationVerdict;
   steps: Step[];
-  weMet?: string;
+  met?: string;
 };
 
 const HOUR = 60;
@@ -110,7 +119,7 @@ const CASES: Case[] = [
   {
     name: "Hinge we met",
     label: "TWO_WAY",
-    weMet: "Yes",
+    met: "Yes",
     steps: [
       [0, "see you there"],
       [10, "running 5 min late"],
@@ -202,22 +211,17 @@ const CASES: Case[] = [
   },
 ];
 
-function toSource(
-  testCase: Case,
-  index: number,
-): ThreadSource & {
-  stored: null;
-} {
+function toChat(testCase: Case): Chat {
   let at = Date.parse("2026-05-01T18:00:00.000Z");
   return {
-    matchId: `eval_${index}`,
-    weMetAnswer: testCase.weMet ?? null,
-    replied: null,
-    stored: null,
-    messages: testCase.steps.map(([gap, text, type], order) => {
+    matchId: testCase.name,
+    fileHasBothSides: false,
+    met: testCase.met ?? null,
+    messages: testCase.steps.map(([gap, content, type], order) => {
       at += gap * 60_000;
       return {
-        content: text,
+        sender: "unknown",
+        content,
         messageType: type ?? "TEXT",
         sentDate: new Date(at),
         order,
@@ -226,57 +230,84 @@ function toSource(
   };
 }
 
-async function main() {
-  const sources = CASES.map(toSource);
-  const plan = planThreads(sources, new Date());
-  const startedAt = Date.now();
-  const modelEstimates = await classifyThreads({ threads: plan.needsModel });
-  for (const [key, estimate] of modelEstimates) plan.settled.set(key, estimate);
-  const elapsedMs = Date.now() - startedAt;
+type Labelled = { chat: Chat; label: RealConversationVerdict };
 
-  const rows = CASES.map((testCase, index) => {
-    const estimate = plan.settled.get(`eval_${index}`);
-    return {
-      name: testCase.name,
-      label: testCase.label,
-      verdict: estimate?.verdict ?? "MISSING",
-      method: estimate?.method ?? "MISSING",
-      confidence: estimate?.confidence ?? 0,
-      reason: estimate?.reason ?? "",
-    };
-  });
-  const exact = rows.filter((row) => row.verdict === row.label).length;
-  const twoWayAgree = rows.filter(
+async function evaluate(title: string, items: Labelled[], apiKey: string) {
+  const startedAt = Date.now();
+  let inputTokens = 0;
+  const rows: Array<Labelled & { verdict: RealConversationVerdict }> = [];
+  for (let start = 0; start < items.length; start += CHATS_AT_ONCE) {
+    const results = await Promise.all(
+      items.slice(start, start + CHATS_AT_ONCE).map(async (item) => {
+        const result = await classifyChat(buildChatInput(item.chat), apiKey);
+        inputTokens += result.inputTokens;
+        return { ...item, verdict: result.verdict };
+      }),
+    );
+    rows.push(...results);
+  }
+  const twoWay = (key: "label" | "verdict") =>
+    rows.filter((row) => row[key] === "TWO_WAY").length;
+  const agree = rows.filter(
     (row) => (row.verdict === "TWO_WAY") === (row.label === "TWO_WAY"),
   ).length;
-  const report = {
-    threads: rows.length,
-    modelThreads: plan.needsModel.length,
-    elapsedMs,
-    exactAgreement: `${exact}/${rows.length}`,
-    twoWayCountAgreement: `${twoWayAgree}/${rows.length}`,
-    labelledTwoWay: rows.filter((row) => row.label === "TWO_WAY").length,
-    estimate: summarizeEstimates(plan.settled.values()),
-    rows,
-  };
-  if (process.argv.includes("--json")) {
-    console.log(JSON.stringify(report, null, 2));
+  console.log(
+    `${title}: ${agree}/${rows.length} right on real chat or not. Real chats: ${twoWay("label")} known, ${twoWay("verdict")} estimated. ${inputTokens} tokens, ${Date.now() - startedAt} ms.`,
+  );
+  for (const label of REAL_CONVERSATION_VERDICTS) {
+    const counts = REAL_CONVERSATION_VERDICTS.map(
+      (verdict) =>
+        `${verdict} ${rows.filter((row) => row.label === label && row.verdict === verdict).length}`,
+    );
+    console.log(`  known ${label}: ${counts.join(", ")}`);
+  }
+  return rows;
+}
+
+async function main() {
+  const apiKey = process.env.TYPESAFE_API_KEY;
+  if (!apiKey) throw new Error("TYPESAFE_API_KEY is required");
+  const [provider, profileId, limit] = process.argv.slice(2);
+  if (!profileId) {
+    const rows = await evaluate(
+      "Fictional chats",
+      CASES.map((item) => ({ chat: toChat(item), label: item.label })),
+      apiKey,
+    );
+    for (const { chat, label, verdict } of rows)
+      if (label !== verdict)
+        console.log(`  ${chat.matchId}: ${label}, got ${verdict}`);
     return;
   }
-  console.log(
-    `exact ${report.exactAgreement}, two-way vs not ${report.twoWayCountAgreement}, labelled two-way ${report.labelledTwoWay}, estimated two-way ${report.estimate.twoWay}`,
+  const chats = (
+    await loadChats(provider as RealConversationProvider, profileId)
+  ).filter((chat) => chat.messages.every((m) => m.sender !== "unknown"));
+  if (!chats[0]?.fileHasBothSides)
+    throw new Error("This profile's file does not hold both sides.");
+  const items = chats.slice(0, limit ? Number(limit) : undefined).map(
+    (chat): Labelled => ({
+      chat,
+      label: chat.messages.some((m) => m.sender === "match")
+        ? "TWO_WAY"
+        : "ONE_WAY",
+    }),
   );
-  for (const row of rows) {
-    const mark = row.verdict === row.label ? "ok " : "XX ";
-    console.log(
-      `${mark}${row.name.padEnd(28)} label=${row.label.padEnd(8)} got=${row.verdict.padEnd(8)} ${row.method.padEnd(15)} ${row.confidence.toFixed(2)}  ${row.reason}`,
-    );
-  }
+  await evaluate("Both sides shown", items, apiKey);
+  await evaluate(
+    "Replies hidden",
+    items.map(({ chat, label }) => ({
+      label,
+      chat: {
+        ...chat,
+        fileHasBothSides: false,
+        messages: chat.messages.filter((m) => m.sender !== "match"),
+      },
+    })),
+    apiKey,
+  );
 }
 
 if (import.meta.main) {
-  main().catch((error: unknown) => {
-    console.error(error instanceof Error ? error.message : error);
-    process.exitCode = 1;
-  });
+  await main();
+  process.exit(0);
 }

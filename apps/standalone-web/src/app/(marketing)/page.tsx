@@ -59,14 +59,16 @@ function Hero() {
     <section className="pt-16 pb-24 max-[720px]:pb-16 sm:pt-[88px]">
       <div className="mx-auto max-w-[1280px] px-5 md:px-8">
         <div className="mx-auto flex max-w-[980px] flex-col items-center gap-7 text-center">
-          <p className="ss-label ss-label-rose">Your dating data, as charts</p>
+          <p className="ss-label ss-label-rose">
+            Your dating life, by the numbers
+          </p>
           {/* Backup: render <HeroHeadlineRotating /> here for the rotating
               Tinder/Hinge/Bumble typewriter variant (_components/HeroHeadlineRotating). */}
           <h1 className="ss-display">Is it you, or is it the app?</h1>
           <p className="ss-lede max-w-[600px]">
             Upload your <AppName app="tinder" />, <AppName app="hinge" /> or{" "}
-            <AppName app="raya" /> export. See every swipe, match and message as
-            charts, and where you rank among people like you.
+            <AppName app="raya" /> GDPR data. See every swipe, match and message
+            as charts, and where you rank among people like you.
           </p>
           <div className="flex flex-wrap items-center justify-center gap-3">
             <Link
@@ -156,7 +158,7 @@ const steps = [
 const requestGuides = [
   { app: "tinder", name: "Tinder", time: "24 to 48 hours" },
   { app: "hinge", name: "Hinge", time: "24 to 48 hours" },
-  { app: "raya", name: "Raya", time: "By email" },
+  { app: "raya", name: "Raya", time: "About a week" },
   { app: "bumble", name: "Bumble", time: "Up to 30 days" },
 ] as const;
 

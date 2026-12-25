@@ -5,7 +5,7 @@ import {
   identityFromHinge,
 } from "@/server/services/user-identity.service";
 import { hingeCsvUploadMetrics } from "@/lib/hinge/csv-activity";
-import { eq, inArray, or } from "drizzle-orm";
+import { eq, inArray } from "drizzle-orm";
 import type {
   AnonymizedHingeDataJSON,
   PromptEntry,
@@ -558,18 +558,19 @@ export async function updateHingeProfile(data: {
 
     // message.match_id is not cascading. Include historical rows whose direct
     // profile pointer is absent but whose match belongs to this profile.
+    // Two deletes, because one with OR reads the whole message table.
+    await tx
+      .delete(messageTable)
+      .where(eq(messageTable.hingeProfileId, data.hingeId));
     await tx
       .delete(messageTable)
       .where(
-        or(
-          eq(messageTable.hingeProfileId, data.hingeId),
-          inArray(
-            messageTable.matchId,
-            tx
-              .select({ id: matchTable.id })
-              .from(matchTable)
-              .where(eq(matchTable.hingeProfileId, data.hingeId)),
-          ),
+        inArray(
+          messageTable.matchId,
+          tx
+            .select({ id: matchTable.id })
+            .from(matchTable)
+            .where(eq(matchTable.hingeProfileId, data.hingeId)),
         ),
       );
     await tx

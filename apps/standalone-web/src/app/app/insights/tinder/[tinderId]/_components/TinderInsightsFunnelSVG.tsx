@@ -321,9 +321,8 @@ export function TinderInsightsFunnelSVG({
     });
   }
 
-  // Row 4: AI-estimated two-way conversations. Exports contain only
-  // the uploader's messages, so this is inferred, never observed, and is
-  // labelled as an estimate wherever it appears.
+  // Row 4: chats where the AI judged that both people took part. Labelled as
+  // an estimate wherever it appears.
   const realConversationsX = 320;
   const realConversationsWidth = calculateStageWidth(
     realConversations ?? 0,
@@ -336,6 +335,7 @@ export function TinderInsightsFunnelSVG({
       id: "real-conversations",
       value: realConversations,
       label: "real chats",
+      note: "AI estimate",
       labelPosition: "left",
       x: realConversationsX,
       y: row4Y,
@@ -447,7 +447,7 @@ export function TinderInsightsFunnelSVG({
           {globalMeta.conversationsWithMessages.toLocaleString()} matches with
           messages.
           {hasRealConversations
-            ? ` In ${realConversations.toLocaleString()} of them, both of you wrote.`
+            ? ` AI estimates that both of you wrote in ${realConversations.toLocaleString()} of them.`
             : ""}
         </desc>
 

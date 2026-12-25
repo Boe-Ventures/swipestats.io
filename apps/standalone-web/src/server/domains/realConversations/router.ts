@@ -1,12 +1,13 @@
 import { eq } from "drizzle-orm";
 import { z } from "zod";
 
+import { env } from "@/env";
 import { hingeProfileTable, tinderProfileTable } from "@/server/db/schema";
 import { DomainError } from "@/server/domains/error";
+import { assertAiBudgetLeft } from "@/server/services/ai-usage.service";
 import {
   readRealConversationsState,
-  realConversationsAvailable,
-  requestRealConversationEstimate,
+  startRealConversations,
 } from "@/server/services/real-conversations/real-conversations.service";
 import { aiProcedure, protectedProcedure } from "../procedure";
 import type { DomainContext } from "../context";
@@ -58,16 +59,18 @@ export const realConversationsRouter = {
     .input(profileInput)
     .handler(async ({ context: ctx, input }) => {
       await assertOwner(ctx, input);
-      if (!realConversationsAvailable()) {
+      if (!env.TYPESAFE_API_KEY) {
         throw new DomainError({
           code: "PRECONDITION_FAILED",
           message: "Real conversation estimates are not available right now.",
         });
       }
-      const state = await requestRealConversationEstimate(
-        input.provider,
-        input.profileId,
-      );
+      await assertAiBudgetLeft(ctx.db, ctx.user);
+      const state = await startRealConversations({
+        ...input,
+        userId: ctx.user.id,
+        apiKey: env.TYPESAFE_API_KEY,
+      });
       if (!state) {
         throw new DomainError({
           code: "NOT_FOUND",

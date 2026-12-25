@@ -2,6 +2,7 @@
 // late-completion data loss that static checks and mocked route tests miss.
 import "../setup";
 import assert from "node:assert/strict";
+import { createHmac } from "node:crypto";
 import { mock } from "bun:test";
 import postgres from "postgres";
 import { drizzle } from "drizzle-orm/postgres-js";
@@ -11,7 +12,8 @@ import { createToolFactory } from "@orpc/ai-sdk";
 import { validateUIMessages, type InferUITools, type UIMessage } from "ai";
 import * as schema from "@/server/db/schema";
 import type { DomainContext } from "@/server/domains/context";
-import { assistantRequestSchema, ASSISTANT_DAILY_LIMIT } from "@/lib/assistant";
+import { assistantRequestSchema } from "@/lib/assistant";
+import { AI_BUDGET_MICROS } from "@/lib/ai/usage";
 
 const connectionString = process.env.ASSISTANT_TEST_DATABASE_URL;
 assert.ok(connectionString);
@@ -340,10 +342,60 @@ try {
     { id: recoveryId },
     { context: recoveryOwner },
   );
+  // Chat and every other AI feature share one monthly budget.
+  const { getAiUsage, withAiBudget } =
+    await import("@/server/services/ai-usage.service");
+  const lifetime = { id: "owner", isLifetime: true };
+  const spend = (micros: number) =>
+    db.insert(schema.aiUsageTable).values({
+      userId: "owner",
+      feature: "chat",
+      model: "test",
+      inputTokens: 0,
+      outputTokens: 0,
+      cacheReadTokens: 0,
+      cacheWriteTokens: 0,
+      costMicros: micros,
+    });
   await db
-    .update(schema.assistantDailyUsageTable)
-    .set({ turns: ASSISTANT_DAILY_LIMIT })
-    .where(eq(schema.assistantDailyUsageTable.userId, "owner"));
+    .delete(schema.aiUsageTable)
+    .where(eq(schema.aiUsageTable.userId, "owner"));
+  assert.equal((await getAiUsage(db, lifetime)).percentLeft, 100);
+  await spend(AI_BUDGET_MICROS.lifetime - 1);
+  assert.equal((await getAiUsage(db, lifetime)).percentLeft, 1);
+  // The last call may go over. A failed one still counts, because it cost us.
+  await assert.rejects(
+    withAiBudget(lifetime, "stats_roast", async (onUsage) => {
+      await onUsage("claude-sonnet-4-6", {
+        inputTokens: 10_000,
+        inputTokenDetails: {
+          noCacheTokens: 10_000,
+          cacheReadTokens: 0,
+          cacheWriteTokens: 0,
+        },
+        outputTokens: 1000,
+        outputTokenDetails: { textTokens: 1000, reasoningTokens: 0 },
+        totalTokens: 11_000,
+      });
+      throw new Error("Unusable output");
+    }),
+    /Unusable output/,
+  );
+  const [roastUsage] = await db
+    .select()
+    .from(schema.aiUsageTable)
+    .where(eq(schema.aiUsageTable.feature, "stats_roast"));
+  assert.equal(roastUsage?.costMicros, 45_000);
+  assert.equal((await getAiUsage(db, lifetime)).percentLeft, 0);
+  assert.equal(
+    (await getAiUsage(db, { ...lifetime, isLifetime: false })).percentLeft,
+    66,
+    "Monthly Plus has the larger budget",
+  );
+  await denied(
+    () => withAiBudget(lifetime, "compose_profile", () => Promise.resolve()),
+    "TOO_MANY_REQUESTS",
+  );
   await denied(
     () =>
       beginAssistantTurn("owner", { threadId: id, version: 2, retry: true }),
@@ -352,6 +404,13 @@ try {
   assert.equal(
     (await call(assistantRouter.thread, { id }, { context: owner })).version,
     2,
+  );
+  const nextMonth = new Date();
+  nextMonth.setUTCMonth(nextMonth.getUTCMonth() + 1, 1);
+  assert.equal(
+    (await getAiUsage(db, lifetime, nextMonth)).percentLeft,
+    100,
+    "The budget resets with the calendar month",
   );
   const date = new Date("2025-01-01");
   await db.insert(schema.tinderProfileTable).values({
@@ -749,16 +808,6 @@ try {
   );
   assert.equal(gatedThread.messages.at(-1)?.parts[0]?.type, "data-upgrade");
   assert.equal(gatedThread.isRunning, false);
-  assert.equal(
-    (
-      await db
-        .select()
-        .from(schema.assistantDailyUsageTable)
-        .where(eq(schema.assistantDailyUsageTable.userId, "free"))
-    )[0]!.turns,
-    2,
-    "Upsell does not count as an AI call",
-  );
   await call(assistantRouter.delete, { id: freeId }, { context: free });
   const afterDelete = await beginAssistantTurn("free", {
     ...freeRequest,
@@ -866,13 +915,78 @@ try {
     (
       await db
         .select()
-        .from(schema.assistantDailyUsageTable)
-        .where(eq(schema.assistantDailyUsageTable.userId, "owner"))
+        .from(schema.aiUsageTable)
+        .where(eq(schema.aiUsageTable.userId, "owner"))
     ).length,
     0,
   );
+  // Monthly plan events must never replace or end lifetime access.
+  const { POST } = await import("@/app/api/webhooks/lemon-squeezy/route");
+  const later = new Date(Date.now() + 20 * 86_400_000).toISOString();
+  async function monthlyEvent(userId: string, event: string) {
+    const body = JSON.stringify({
+      meta: { event_name: event, custom_data: { user_id: userId } },
+      data: {
+        id: "fictional-subscription",
+        attributes: {
+          variant_id: 624661, // The test-mode $9 plan.
+          renews_at: later,
+          ends_at: event === "subscription_cancelled" ? later : null,
+        },
+      },
+    });
+    const response = await POST(
+      new Request("http://localhost/webhook", {
+        method: "POST",
+        body,
+        headers: {
+          "X-Signature": createHmac(
+            "sha256",
+            process.env.LEMON_SQUEEZY_WEBHOOK_SECRET!,
+          )
+            .update(body)
+            .digest("hex"),
+          "X-Event-Name": event,
+        },
+      }),
+    );
+    assert.equal(response.status, 200);
+    const [user] = await db
+      .select()
+      .from(schema.userTable)
+      .where(eq(schema.userTable.id, userId));
+    assert.ok(user);
+    return user;
+  }
+  await db.insert(schema.userTable).values([
+    {
+      id: "lifetime-buyer",
+      name: "Fictional Lifetime",
+      email: "lifetime@example.invalid",
+      swipestatsTier: "ELITE",
+      isLifetime: true,
+    },
+    {
+      id: "monthly-buyer",
+      name: "Fictional Monthly",
+      email: "monthly@example.invalid",
+    },
+  ]);
+  for (const event of [
+    "subscription_created",
+    "subscription_updated",
+    "subscription_cancelled",
+    "subscription_expired",
+  ]) {
+    const user = await monthlyEvent("lifetime-buyer", event);
+    assert.equal(user.isLifetime, true, event);
+    assert.equal(user.swipestatsTier, "ELITE", event);
+  }
+  const monthly = await monthlyEvent("monthly-buyer", "subscription_created");
+  assert.equal(monthly.swipestatsTier, "PLUS");
+  assert.equal(monthly.subscriptionProviderId, "fictional-subscription");
   console.log(
-    "PASS: assistant ownership, entitlement, forged history, concurrent turns, late completion, interrupted tools, daily limits, free trial isolation and recovery, inline upgrades, event ownership and idempotency, and account deletion",
+    "PASS: assistant ownership, entitlement, forged history, concurrent turns, late completion, interrupted tools, monthly AI allowance, lifetime access kept through monthly plan events, free trial isolation and recovery, inline upgrades, event ownership and idempotency, and account deletion",
   );
 } finally {
   await sql.end();

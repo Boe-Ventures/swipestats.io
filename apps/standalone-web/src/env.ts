@@ -35,7 +35,7 @@ export const env = createEnv({
       process.env.NODE_ENV === "production"
         ? z.string()
         : z.string().optional(),
-    // Optional: Jev screens uploaded photos after the upload when this is set.
+    // Jev reads chats for "Go further with AI" and screens uploaded photos.
     TYPESAFE_API_KEY: z.string().optional(),
     VERCEL_DEPLOY_HOOK_URL: z.string().url().optional(),
     // Slack webhooks
@@ -73,6 +73,10 @@ export const env = createEnv({
     // Amplitude provider no-ops. Dev/staging project key today; swap per
     // environment for a separate prod project later.
     NEXT_PUBLIC_AMPLITUDE_API_KEY: z.string().optional(),
+    // Set in next.config.ts: private when the private Blob store is set up.
+    NEXT_PUBLIC_UPLOAD_DATA_ACCESS: z
+      .enum(["private", "public"])
+      .default("public"),
   },
 
   /**
@@ -118,6 +122,7 @@ export const env = createEnv({
     NEXT_PUBLIC_VERCEL_ENV: process.env.NEXT_PUBLIC_VERCEL_ENV,
     NEXT_PUBLIC_POSTHOG_KEY: process.env.NEXT_PUBLIC_POSTHOG_KEY,
     NEXT_PUBLIC_AMPLITUDE_API_KEY: process.env.NEXT_PUBLIC_AMPLITUDE_API_KEY,
+    NEXT_PUBLIC_UPLOAD_DATA_ACCESS: process.env.NEXT_PUBLIC_UPLOAD_DATA_ACCESS,
     // True production = trust Vercel's VERCEL_ENV
     NEXT_PUBLIC_IS_PRODUCTION: process.env.VERCEL_ENV === "production",
   },

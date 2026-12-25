@@ -87,13 +87,13 @@ export function HingeUploadPage({ isDebug }: { isDebug: boolean }) {
   const {
     data: uploadContext,
     isFetching: contextLoading,
+    isError: contextFailed,
     refetch: refetchContext,
   } = useQuery({
     ...domain.hingeProfile.getUploadContext.queryOptions({
       input: contextInput,
     }),
     enabled: !!hingeId,
-    retry: false,
     staleTime: 60_000,
   });
   useEffect(() => {
@@ -238,7 +238,8 @@ export function HingeUploadPage({ isDebug }: { isDebug: boolean }) {
             ? "Choose to replace your guest data, or create an account first."
             : !consent.terms
               ? "Tick the terms to upload."
-              : blur.blurring > 0
+              : // With the originals, the server blurs what isn't done here.
+                blur.blurring > 0 && !consent.originals
                 ? `Blurring faces, ${blur.done} of ${blur.total}.`
                 : noneBlurred
                   ? "None of your photos could be blurred. Turn on originals, or turn both off."
@@ -348,6 +349,11 @@ export function HingeUploadPage({ isDebug }: { isDebug: boolean }) {
             format={reader.format}
             names={reader.names}
             checking={!!payload}
+            onRetryCheck={
+              contextFailed && !contextLoading
+                ? () => void refetchContext()
+                : undefined
+            }
             onFiles={(files) => {
               setPayload(null);
               void reader.read(files);

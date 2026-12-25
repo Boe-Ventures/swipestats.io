@@ -110,6 +110,11 @@ export function TinderInsightsFunnel({
     isOwner &&
     globalMeta.realConversations === null &&
     meta.conversationsWithMessages > 0;
+  const showsAiStrip =
+    offersAi ||
+    (isOwner &&
+      globalMeta.realConversations !== null &&
+      (estimate.running || estimate.canRunAgain));
 
   return (
     <>
@@ -155,9 +160,10 @@ export function TinderInsightsFunnel({
             }
           />
 
-          {offersAi && (
+          {showsAiStrip && (
             <FunnelAiStrip
               estimate={estimate}
+              done={!offersAi}
               count={`${meta.conversationsWithMessages.toLocaleString("en-US")} messaged ${meta.conversationsWithMessages === 1 ? "match" : "matches"}`}
             />
           )}

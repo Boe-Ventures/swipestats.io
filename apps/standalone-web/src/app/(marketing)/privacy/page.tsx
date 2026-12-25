@@ -531,11 +531,18 @@ export default function PrivacyPage() {
             <tr>
               <td>OpenAI, Typesafe AI</td>
               <td>
-                Message text without account details. Typesafe AI also gets
-                blurred photos
+                Message text, from you and your matches, without account
+                details. Typesafe AI also gets blurred photos
               </td>
-              <td>Finding personal details in messages and blurred photos</td>
-              <td>Used only for anonymization</td>
+              <td>
+                Finding personal details in messages and blurred photos.
+                Typesafe AI also estimates which chats got a reply, when you ask
+                for it
+              </td>
+              <td>
+                OpenAI is used only for anonymization. We replace emails, phone
+                numbers, links and social handles before the reply estimate
+              </td>
             </tr>
             <tr>
               <td>LemonSqueezy (Stripe)</td>

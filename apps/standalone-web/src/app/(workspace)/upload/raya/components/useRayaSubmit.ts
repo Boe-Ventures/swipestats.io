@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { upload } from "@vercel/blob/client";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
+import { env } from "@/env";
 import { useAnalytics } from "@/contexts/AnalyticsProvider";
 import { useDomain } from "@/domain/react";
 import type { SwipestatsRayaProfilePayload } from "@/lib/interfaces/RayaDataJSON";
@@ -103,7 +104,7 @@ export function useRayaSubmit({
           `raya-data/${payload.rayaId}/${date}/data.json`,
           new Blob([JSON.stringify(json)], { type: "application/json" }),
           {
-            access: "public",
+            access: env.NEXT_PUBLIC_UPLOAD_DATA_ACCESS,
             handleUploadUrl: "/api/blob/client-upload",
             clientPayload: JSON.stringify({
               resourceType: "raya_data",

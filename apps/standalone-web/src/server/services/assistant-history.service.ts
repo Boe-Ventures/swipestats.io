@@ -1,19 +1,15 @@
 import type { UIMessage } from "ai";
 import { isRecord } from "@/lib/utils/guards";
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { withAdvisoryLockTransaction } from "@/server/db";
-import {
-  assistantDailyUsageTable,
-  userTable,
-  assistantThreadTable,
-} from "@/server/db/schema";
+import { userTable, assistantThreadTable } from "@/server/db/schema";
 import { AI_MODELS } from "@/lib/ai/models";
 import { db } from "@/server/db";
 import type { AssistantRun } from "@/lib/assistant";
 import { canAccessFeature } from "@/server/services/gating.service";
+import { assertAiBudgetLeft } from "@/server/services/ai-usage.service";
 import { DomainError } from "@/server/domains/error";
 import {
-  ASSISTANT_DAILY_LIMIT,
   ASSISTANT_LEASE_MS,
   ASSISTANT_MAX_MESSAGES,
   type assistantRequestSchema,
@@ -153,28 +149,7 @@ export async function beginAssistantTurn(
         isFreeTrial: false,
       };
     }
-    const day = new Date().toISOString().slice(0, 10);
-    const [usage] = await tx
-      .select()
-      .from(assistantDailyUsageTable)
-      .where(
-        and(
-          eq(assistantDailyUsageTable.userId, userId),
-          eq(assistantDailyUsageTable.day, day),
-        ),
-      );
-    if ((usage?.turns ?? 0) >= ASSISTANT_DAILY_LIMIT)
-      throw new DomainError({
-        code: "TOO_MANY_REQUESTS",
-        message: "You have reached today's 60 replies. Come back tomorrow.",
-      });
-    await tx
-      .insert(assistantDailyUsageTable)
-      .values({ userId, day, turns: 1 })
-      .onConflictDoUpdate({
-        target: [assistantDailyUsageTable.userId, assistantDailyUsageTable.day],
-        set: { turns: sql`${assistantDailyUsageTable.turns} + 1` },
-      });
+    if (paid) await assertAiBudgetLeft(tx, user);
     const startedAt = new Date();
     const run: AssistantRun = {
       turnId,
@@ -325,8 +300,8 @@ export async function finishAssistantTurn(
           eq(assistantThreadTable.activeTurnId, turnId),
         ),
       );
-    // A provider failure should not use someone's only complimentary reply.
-    if (failed && !hasReply && thread.activeAt)
+    // A provider failure should not cost the only free reply.
+    if (failed && !hasReply && thread.activeAt) {
       await tx
         .update(userTable)
         .set({ assistantFreeReplyUsedAt: null })
@@ -336,5 +311,6 @@ export async function finishAssistantTurn(
             eq(userTable.assistantFreeReplyUsedAt, thread.activeAt),
           ),
         );
+    }
   });
 }

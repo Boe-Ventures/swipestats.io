@@ -50,7 +50,7 @@ function EmptyLibrary() {
     }),
   );
   return (
-    <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,3fr)_minmax(300px,2fr)]">
+    <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[minmax(0,3fr)_minmax(300px,2fr)]">
       <div className="bg-card rounded-xl border p-6">
         <PhotoDropZone
           title="Drop photos here"
@@ -76,19 +76,14 @@ function EmptyLibrary() {
         ) : (
           <div className="space-y-3 py-5">
             <div className="space-y-0.5">
-              <p className="text-sm font-semibold">Upload your dating data</p>
+              <p className="text-sm font-semibold">Upload your Tinder data</p>
               <p className="text-muted-foreground text-[13px] leading-5">
                 Your profile photos come with it.
               </p>
             </div>
-            <div className="flex gap-2">
-              <ButtonLink href="/upload/tinder" variant="outline" size="sm">
-                Tinder
-              </ButtonLink>
-              <ButtonLink href="/upload/hinge" variant="outline" size="sm">
-                Hinge
-              </ButtonLink>
-            </div>
+            <ButtonLink href="/upload/tinder" variant="outline" size="sm">
+              Add Tinder
+            </ButtonLink>
           </div>
         )}
         <div className="space-y-0.5 py-5">

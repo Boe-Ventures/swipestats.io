@@ -219,8 +219,14 @@ export function ChatSession({
     !upgradeShown &&
     savedRun &&
     ["failed", "stopped", "running"].includes(savedRun.status);
+  const outOfAi = access.data?.usage?.percentLeft === 0;
   const canRetry =
-    !busy && !syncing && !upgradeShown && messages.length > 0 && !error;
+    !busy &&
+    !syncing &&
+    !upgradeShown &&
+    !outOfAi &&
+    messages.length > 0 &&
+    !error;
   // Saved replies can share an empty id, so the latest one is found by index.
   const lastReply = messages.reduce(
     (last, m, index) => (m.role === "assistant" ? index : last),
@@ -303,6 +309,7 @@ export function ChatSession({
           {!busy &&
             !syncing &&
             !upgradeShown &&
+            !outOfAi &&
             messages.some((m) => m.role === "assistant") &&
             !error &&
             !interrupted && (
@@ -355,14 +362,14 @@ export function ChatSession({
             placeholder="Ask a follow-up..."
             onSend={send}
             busy={busy}
-            disabled={syncing || Boolean(syncError)}
+            disabled={syncing || Boolean(syncError) || outOfAi}
             onStop={() => {
               void stop();
               setStopped(true);
             }}
           />
         )}
-        <FooterNote />
+        <FooterNote usage={access.data?.usage} />
       </div>
     </>
   );

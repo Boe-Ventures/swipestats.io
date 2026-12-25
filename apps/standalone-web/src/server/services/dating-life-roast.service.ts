@@ -1,5 +1,8 @@
 import { z } from "zod";
-import { generateStructured } from "@/lib/ai/generate-structured";
+import {
+  generateStructured,
+  type OnAiUsage,
+} from "@/lib/ai/generate-structured";
 import {
   DEFAULT_PROFILE_ROAST_LENS,
   type ProfileRoastLensKey,
@@ -100,6 +103,7 @@ const datingLifeRoastSchema = z.object({
 export type DatingLifeRoast = z.infer<typeof datingLifeRoastSchema>;
 
 export async function roastDatingLife(input: {
+  onUsage: OnAiUsage;
   profiles: DatingLifeProfile[];
   tone: RoastTone;
   lens?: ProfileRoastLensKey;
@@ -159,6 +163,7 @@ The labels (P1, P2, Profile 1, Profile 2) are for the "photo" and "profile" fiel
       "A roast of someone's whole dating presence across several profiles: a verdict on the person, their strongest photos, their best profile, where the profiles disagree, and fixes.",
     model: ROAST_MODEL,
     temperature: 0.9,
+    onUsage: input.onUsage,
     logTag: "[roast] dating life roast",
     messages: [
       {

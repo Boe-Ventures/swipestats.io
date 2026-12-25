@@ -1,5 +1,6 @@
 "use client";
 
+import { aiErrorMessage } from "@/lib/ai/limit-error";
 import { useState, useEffect, useRef } from "react";
 import Image from "next/image";
 import {
@@ -266,6 +267,7 @@ export function AddContentDialog({
     const queue = [...targets];
     const CONCURRENCY = 5;
     let failed = 0;
+    let lastError: unknown;
 
     const worker = async () => {
       while (queue.length > 0) {
@@ -273,7 +275,8 @@ export function AddContentDialog({
         if (!target) break;
         try {
           await analyzeMutation.mutateAsync({ attachmentId: target.id });
-        } catch {
+        } catch (error) {
+          lastError = error;
           failed++;
         } finally {
           setAnalyzingIds((prev) => {
@@ -294,7 +297,10 @@ export function AddContentDialog({
 
     if (failed > 0) {
       toast.error(
-        `${failed} ${failed === 1 ? "photo" : "photos"} couldn't be analyzed`,
+        aiErrorMessage(
+          lastError,
+          `${failed} ${failed === 1 ? "photo" : "photos"} couldn't be analyzed`,
+        ),
       );
     }
   };

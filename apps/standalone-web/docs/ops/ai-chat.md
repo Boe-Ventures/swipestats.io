@@ -76,7 +76,7 @@ the existing `ANTHROPIC_API_KEY`. The assistant model is configured in
   tool calls, including event writes, and removes unfinished tool inputs. The
   thread's `last_run` records model, status, timing, step/tool counts and reported
   input/output/cache tokens; final metadata is saved with the assistant message.
-  This is lightweight diagnostics, not a dollar-denominated billing ledger.
+  This is lightweight diagnostics; `ai_usage` holds the cost.
   Stream cleanup uses Next.js `after()`; Stop or a disconnected request can abort
   generation while completed steps remain recoverable. Reloaded failed/stopped
   turns show a retry path, and expired leases do not leave the composer stuck.
@@ -84,9 +84,22 @@ the existing `ANTHROPIC_API_KEY`. The assistant model is configured in
   the UI stream without calling a model or increasing model usage. The card
   explains AI costs and opens the existing plan selector. Paid access is checked
   from the current database state before every model turn.
-- Plus and Elite use the existing AI entitlement. Each account can start up
-  to 60 replies per UTC day. A reply has at most six model steps, 2,500 output
-  tokens per step, and a 110-second timeout. Conversations are bounded to
+- Plus and Elite use the existing AI entitlement, with a monthly AI budget
+  (calendar month, UTC): $6 for recurring plans and $2 for lifetime plans, set
+  in `src/lib/ai/usage.ts`. People see a percentage left, never tokens or dollars.
+- Every model call an account makes adds one `ai_usage` row: feature, model,
+  tokens and cost, priced from `src/lib/ai/prices.ts` at the time of the call.
+  This covers chat steps, roasts, photo analysis, compose, prompt
+  suggestions and the real-chats estimate (Jev, one row per run). The table is
+  our own record and does not depend on the payment provider. Internal jobs without a user are not recorded.
+- The budget is checked before a call and the cost is saved after it, so the
+  last call of the month can go slightly over. Failed, retried and stopped
+  replies count for each finished step, because we paid for them. A step cut off
+  halfway reports no usage and is not counted.
+- Requests turn on Anthropic's automatic prompt caching, so later steps and
+  follow-ups within five minutes read the repeated prefix from cache.
+- A reply has at most 12 model steps, 2,500 output tokens per step, and a
+  110-second timeout. Conversations are bounded to
   100 input messages and 160,000 serialized characters before a new turn.
 - User/account deletion cascades to assistant history and usage records.
   The UI also supports deleting an individual conversation.
@@ -99,10 +112,8 @@ the existing `ANTHROPIC_API_KEY`. The assistant model is configured in
   rankings, not success probabilities. Replies lead with a practical
   recommendation and explain the outgoing-activity proxy briefly.
 
-The generated additive migrations are `0026_assistant_threads.sql` and
-`0027_assistant_free_reply_and_run.sql`. They have been applied only to the isolated Draupnir experiment database during this
-work. Production/shared-dev release still needs their normal migration and
-deployment workflow.
+The chat tables are part of the release migration `0026_release_ds_v2.sql`.
+Production needs it before the new code is live.
 
 ## Validation
 

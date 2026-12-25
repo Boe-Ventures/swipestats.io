@@ -5,6 +5,7 @@ import { and, eq, isNull } from "drizzle-orm";
 
 import { aiProcedure } from "../procedure";
 import { attachmentTable } from "@/server/db/schema";
+import { withAiBudget } from "@/server/services/ai-usage.service";
 import { analyzePhoto } from "@/server/services/photo-analysis.service";
 import {
   METADATA_ANALYSIS_KEY,
@@ -58,10 +59,9 @@ export const photoAnalysisRouter = {
         });
       }
 
-      const result = await analyzePhoto({
-        url: attachment.url,
-        steer: input.steer,
-      });
+      const result = await withAiBudget(ctx.user, "photo_analysis", (onUsage) =>
+        analyzePhoto({ url: attachment.url, steer: input.steer, onUsage }),
+      );
 
       const analysis: PhotoAnalysis = {
         ...result,

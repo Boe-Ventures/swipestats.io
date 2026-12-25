@@ -405,6 +405,7 @@ export function ChatWorkspace() {
               freeReplyAvailable={
                 !access.data?.paid && access.data?.freeReplyAvailable
               }
+              usage={access.data?.usage}
               onSend={(text) => void start(text)}
               scope={scope}
               page={page}
