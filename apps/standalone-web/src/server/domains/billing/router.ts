@@ -20,6 +20,7 @@ import {
 } from "@/lib/validators";
 import { trackServerEvent } from "@/server/services/analytics.service";
 
+import { DomainError } from "../error";
 import { protectedProcedure } from "../procedure";
 
 export const billingRouter = {
@@ -51,6 +52,18 @@ export const billingRouter = {
       }),
     )
     .handler(async ({ context: ctx, input }) => {
+      if (input.billingPeriod === "monthly") {
+        const user = await ctx.db.query.userTable.findFirst({
+          where: eq(userTable.id, ctx.session.user.id),
+          columns: { isLifetime: true },
+        });
+        if (user?.isLifetime)
+          throw new DomainError({
+            code: "CONFLICT",
+            message: "You already have lifetime access.",
+          });
+      }
+
       // Username-only accounts can still have an internal placeholder email.
       const email =
         ctx.session.user.isAnonymous === true ||

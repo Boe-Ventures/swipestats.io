@@ -2,6 +2,7 @@
 // late-completion data loss that static checks and mocked route tests miss.
 import "../setup";
 import assert from "node:assert/strict";
+import { createHmac } from "node:crypto";
 import { mock } from "bun:test";
 import postgres from "postgres";
 import { drizzle } from "drizzle-orm/postgres-js";
@@ -901,8 +902,73 @@ try {
     ).length,
     0,
   );
+  // Monthly plan events must never replace or end lifetime access.
+  const { POST } = await import("@/app/api/webhooks/lemon-squeezy/route");
+  const later = new Date(Date.now() + 20 * 86_400_000).toISOString();
+  async function monthlyEvent(userId: string, event: string) {
+    const body = JSON.stringify({
+      meta: { event_name: event, custom_data: { user_id: userId } },
+      data: {
+        id: "fictional-subscription",
+        attributes: {
+          variant_id: 624661, // The test-mode $9 plan.
+          renews_at: later,
+          ends_at: event === "subscription_cancelled" ? later : null,
+        },
+      },
+    });
+    const response = await POST(
+      new Request("http://localhost/webhook", {
+        method: "POST",
+        body,
+        headers: {
+          "X-Signature": createHmac(
+            "sha256",
+            process.env.LEMON_SQUEEZY_WEBHOOK_SECRET!,
+          )
+            .update(body)
+            .digest("hex"),
+          "X-Event-Name": event,
+        },
+      }),
+    );
+    assert.equal(response.status, 200);
+    const [user] = await db
+      .select()
+      .from(schema.userTable)
+      .where(eq(schema.userTable.id, userId));
+    assert.ok(user);
+    return user;
+  }
+  await db.insert(schema.userTable).values([
+    {
+      id: "lifetime-buyer",
+      name: "Fictional Lifetime",
+      email: "lifetime@example.invalid",
+      swipestatsTier: "ELITE",
+      isLifetime: true,
+    },
+    {
+      id: "monthly-buyer",
+      name: "Fictional Monthly",
+      email: "monthly@example.invalid",
+    },
+  ]);
+  for (const event of [
+    "subscription_created",
+    "subscription_updated",
+    "subscription_cancelled",
+    "subscription_expired",
+  ]) {
+    const user = await monthlyEvent("lifetime-buyer", event);
+    assert.equal(user.isLifetime, true, event);
+    assert.equal(user.swipestatsTier, "ELITE", event);
+  }
+  const monthly = await monthlyEvent("monthly-buyer", "subscription_created");
+  assert.equal(monthly.swipestatsTier, "PLUS");
+  assert.equal(monthly.subscriptionProviderId, "fictional-subscription");
   console.log(
-    "PASS: assistant ownership, entitlement, forged history, concurrent turns, late completion, interrupted tools, monthly AI allowance, free trial isolation and recovery, inline upgrades, event ownership and idempotency, and account deletion",
+    "PASS: assistant ownership, entitlement, forged history, concurrent turns, late completion, interrupted tools, monthly AI allowance, lifetime access kept through monthly plan events, free trial isolation and recovery, inline upgrades, event ownership and idempotency, and account deletion",
   );
 } finally {
   await sql.end();
