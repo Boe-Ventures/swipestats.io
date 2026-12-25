@@ -57,20 +57,6 @@ function profileBits(
   ].filter(Boolean);
 }
 
-const and = new Intl.ListFormat("en-GB");
-
-/** The counts the figures above leave out. */
-function activityDetail(summary: HingeUploadSummary) {
-  const { roses, skips, removed } = summary;
-  const bits = [
-    roses > 0 && `sent ${plural(roses, "rose")}`,
-    skips > 0 && `skipped ${plural(skips, "person", "people")}`,
-    removed > 0 &&
-      `removed ${summary.format === "json" ? plural(removed, "match", "matches") : plural(removed, "person", "people")}`,
-  ].filter((bit) => bit !== false);
-  return bits.length > 0 ? `You ${and.format(bits)}` : null;
-}
-
 /** What the file holds, once it is read. */
 export function HingePreview({
   payload,
@@ -102,8 +88,6 @@ export function HingePreview({
     .filter(Boolean)
     .join(", ");
 
-  const activity = activityDetail(summary);
-
   return (
     <>
       <PreviewProfile
@@ -132,7 +116,6 @@ export function HingePreview({
             title: plural(summary.conversations, "conversation"),
             detail: messages,
           },
-          activity ? { title: "Activity", detail: activity } : null,
           {
             title: "Profile",
             detail: profileBits(payload, summary).join(", "),

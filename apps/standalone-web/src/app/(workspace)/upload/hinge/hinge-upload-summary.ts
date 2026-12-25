@@ -19,12 +19,6 @@ export interface HingeUploadSummary {
   firstDay: Date;
   lastDay: Date;
   likes: number;
-  /** CSV only: JSON exports don't tell roses apart from likes. */
-  roses: number;
-  /** People passed on. JSON files only have them as removals before a match. */
-  skips: number;
-  /** JSON: removed matches. CSV files don't say whether it was a match. */
-  removed: number;
   /** JSON only: CSV exports have no match event. */
   matches: number | null;
   conversations: number;
@@ -93,9 +87,6 @@ export function summarizeHingePayload(
       days: dayKeys.length,
       ...dayRange(dayKeys, account.signup_time, account.last_seen),
       likes: csv.counts.LIKE,
-      roses: csv.counts.ROSE,
-      skips: csv.counts.SKIP,
-      removed: csv.counts.BLOCK,
       matches: null,
       conversations: csv.conversations,
       messagesSent: csv.counts.MESSAGE_SENT,
@@ -115,8 +106,6 @@ export function summarizeHingePayload(
   let conversations = 0;
   let messagesSent = 0;
   let voiceNotesSent = 0;
-  let skips = 0;
-  let removed = 0;
   let weMet = 0;
   for (const thread of json.Matches) {
     for (const like of thread.like ?? []) {
@@ -135,10 +124,6 @@ export function summarizeHingePayload(
       voiceNotesSent += 1;
       addDay(days, note.timestamp);
     }
-    if (thread.block?.length) {
-      if (thread.match?.length) removed += 1;
-      else skips += 1;
-    }
     for (const block of thread.block ?? []) addDay(days, block.timestamp);
     for (const met of thread.we_met ?? []) {
       weMet += 1;
@@ -152,9 +137,6 @@ export function summarizeHingePayload(
     days: dayKeys.length,
     ...dayRange(dayKeys, account.signup_time, account.last_seen),
     likes,
-    roses: 0,
-    skips,
-    removed,
     matches,
     conversations,
     messagesSent,
