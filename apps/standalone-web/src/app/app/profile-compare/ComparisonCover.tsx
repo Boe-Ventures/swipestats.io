@@ -18,16 +18,26 @@ const TILES = 4;
 export function ComparisonCover({
   comparison,
   className,
+  fit = false,
 }: {
   comparison: Comparison;
   className?: string;
+  fit?: boolean;
 }) {
   const columns = comparison.columns;
   const shown = columns.slice(0, TILES);
   const hidden = columns.length - shown.length;
+  const tileCount = Math.min(columns.length + 1, TILES);
 
   return (
-    <div className={cn("grid grid-cols-4 gap-1.5", className)}>
+    <div
+      className={cn(
+        "grid gap-1.5",
+        fit ? "auto-cols-fr grid-flow-col" : "grid-cols-4",
+        className,
+      )}
+      style={fit ? { maxWidth: `${tileCount * 11}rem` } : undefined}
+    >
       {shown.map((column, index) => {
         const first = column.content[0];
         const photo = first?.attachment?.url;
@@ -47,7 +57,7 @@ export function ComparisonCover({
                 style={cropStyle(first?.crop)}
               />
             ) : (
-              <span className="text-muted-foreground flex flex-col items-center gap-1.5 px-2 text-center text-xs">
+              <span className="text-muted-foreground flex min-w-0 flex-col items-center gap-1.5 px-1 text-center text-xs wrap-anywhere">
                 <ImageIcon className="size-4" />
                 {getProviderConfig(column.dataProvider).name}
               </span>
@@ -61,8 +71,8 @@ export function ComparisonCover({
         );
       })}
       {columns.length < TILES ? (
-        <span className="border-border text-muted-foreground grid aspect-[4/5] place-items-center rounded-lg border border-dashed text-xs">
-          <span className="flex flex-col items-center gap-1.5 px-2 text-center">
+        <span className="border-border text-muted-foreground grid aspect-[4/5] min-w-0 place-items-center rounded-lg border border-dashed text-xs">
+          <span className="flex min-w-0 flex-col items-center gap-1.5 px-1 text-center wrap-anywhere">
             <Plus className="size-4" />
             Add a profile
           </span>

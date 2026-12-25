@@ -42,12 +42,8 @@ export function ComparisonList() {
   if (isLoading || !data) {
     return (
       <div className="flex flex-col gap-7">
-        <Skeleton className="h-20 w-80" />
-        <div className="grid gap-5 md:grid-cols-2 2xl:grid-cols-3">
-          {[1, 2].map((i) => (
-            <Skeleton key={i} className="h-80 rounded-[18px]" />
-          ))}
-        </div>
+        <Skeleton className="h-20 w-full max-w-80" />
+        <Skeleton className="h-52 w-full rounded-[18px]" />
       </div>
     );
   }
@@ -85,7 +81,7 @@ export function ComparisonList() {
         </Button>
       </header>
 
-      <div className="grid gap-5 md:grid-cols-2 2xl:grid-cols-3">
+      <div className="@container/comparisons flex flex-col gap-5">
         {comparisons.map((comparison) => (
           <ProfileComparisonCard
             key={comparison.id}
