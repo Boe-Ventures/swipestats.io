@@ -1252,9 +1252,11 @@ export const profileMetaTable = pgTable(
       "profile_meta_conversation_counts",
       sql`${table.conversationCount} >= 0 AND ${table.conversationsWithMessages} >= 0 AND ${table.conversationsWithMessages} <= ${table.conversationCount} AND ${table.ghostedCount} = ${table.conversationCount} - ${table.conversationsWithMessages}`,
     ),
+    // Not compared with conversationsWithMessages: that leaves out Hinge CSV
+    // chats, which the estimate does read.
     check(
       "profile_meta_real_conversations",
-      sql`(${table.realConversationsStatus} IS NULL OR ${table.realConversationsStatus} IN ('PENDING', 'RUNNING', 'READY', 'FAILED')) AND (${table.realConversationsStatus} IS DISTINCT FROM 'READY' OR ${table.realConversationsCount} IS NOT NULL) AND (${table.realConversationsCount} IS NULL OR (${table.realConversationsCount} >= 0 AND coalesce(${table.realConversationsUnclearCount}, 0) >= 0 AND ${table.realConversationsCount} + coalesce(${table.realConversationsUnclearCount}, 0) <= ${table.conversationsWithMessages}))`,
+      sql`(${table.realConversationsStatus} IS NULL OR ${table.realConversationsStatus} IN ('PENDING', 'RUNNING', 'READY', 'FAILED')) AND (${table.realConversationsStatus} IS DISTINCT FROM 'READY' OR ${table.realConversationsCount} IS NOT NULL) AND (${table.realConversationsCount} IS NULL OR (${table.realConversationsCount} >= 0 AND coalesce(${table.realConversationsUnclearCount}, 0) >= 0))`,
     ),
     // Historical imports can contain negative response intervals. Add a check
     // only after those rows and the source calculation have been normalized.

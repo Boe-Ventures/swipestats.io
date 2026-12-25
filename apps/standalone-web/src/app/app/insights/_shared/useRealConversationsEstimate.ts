@@ -22,8 +22,8 @@ export type RealConversationsEstimate = {
 };
 
 /**
- * The owner's "real conversations" estimate: start it, wait for it, and refresh
- * the page when it is ready so the funnel picks up the count from
+ * The owner's "real conversations" estimate: start it, wait for it, and reload
+ * the profile when it is ready so the funnel picks up the count from
  * profile_meta. Nothing runs until the owner asks. The run lives on the
  * server, so it survives a reload.
  */
@@ -74,11 +74,16 @@ export function useRealConversationsEstimate({
   useEffect(() => {
     if (status === "READY" && initialStatus !== "READY" && !refreshed.current) {
       refreshed.current = true;
-      router.refresh();
+      // The Tinder page gets its profile from the server, Hinge from a query.
+      if (provider === "TINDER") router.refresh();
+      else
+        void queryClient.invalidateQueries({
+          queryKey: domain.hingeProfile.getWithStats.key(),
+        });
     }
-  }, [status, initialStatus, router]);
+  }, [status, initialStatus, provider, router, queryClient, domain]);
 
-  // Still running until the refreshed page brings the finished chart.
+  // Still running until the reloaded profile brings the finished chart.
   const finishing = status === "READY" && initialStatus !== "READY";
   const running = status === "RUNNING" || finishing || request.isPending;
 
