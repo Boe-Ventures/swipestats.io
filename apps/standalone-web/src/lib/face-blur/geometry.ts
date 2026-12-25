@@ -27,12 +27,14 @@ export interface SoftPatchMaskShape {
   width: number;
   height: number;
   radius: number;
+  /** Solid coverage over the detected face, even at clipped corners. */
+  core: PixelRegion;
   /** Gaussian standard deviation of the feather. */
   stdDeviation: number;
 }
 
 export interface FaceBlurPlan {
-  /** The face box plus margins: everything in it must end up blurred. */
+  /** The detected face plus the soft margins around it. */
   region: PixelRegion;
   /** The region grown by the feather: the area that is blurred and masked. */
   patch: PixelRegion;
@@ -108,43 +110,18 @@ export function faceBlurFeather(region: PixelRegion) {
   return Math.max(8, Math.round(Math.min(region.width, region.height) * 0.18));
 }
 
-/**
- * The opaque shape is the box grown by half the feather, so the whole box
- * stays covered; the feather only fades out beyond it.
- */
-export function softPatchMaskShape(
-  x: number,
-  y: number,
-  boxWidth: number,
-  boxHeight: number,
-  feather: number,
-): SoftPatchMaskShape {
-  const grow = feather / 2;
-  return {
-    x: x - grow,
-    y: y - grow,
-    width: boxWidth + grow * 2,
-    height: boxHeight + grow * 2,
-    radius: Math.min(boxWidth, boxHeight) * 0.3,
-    stdDeviation: feather / 3,
-  };
-}
-
-/**
- * White rounded rectangle on black, feathered with a Gaussian blur. Used as
- * the alpha channel of a blurred face patch on the server.
- */
+/** Render the same rounded fade and solid face coverage as the browser. */
 export function softPatchMaskSvg(
-  width: number,
-  height: number,
-  x: number,
-  y: number,
-  boxWidth: number,
-  boxHeight: number,
-  feather: number,
+  { width, height }: PixelRegion,
+  shape: SoftPatchMaskShape,
 ) {
-  const shape = softPatchMaskShape(x, y, boxWidth, boxHeight, feather);
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}"><defs><filter id="f" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="${shape.stdDeviation}"/></filter></defs><rect width="100%" height="100%" fill="black"/><rect x="${shape.x}" y="${shape.y}" width="${shape.width}" height="${shape.height}" rx="${shape.radius}" fill="white" filter="url(#f)"/></svg>`;
+  const { core } = shape;
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}">
+    <defs><filter id="f" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="${shape.stdDeviation}"/></filter></defs>
+    <rect width="100%" height="100%" fill="black"/>
+    <rect x="${shape.x}" y="${shape.y}" width="${shape.width}" height="${shape.height}" rx="${shape.radius}" fill="white" filter="url(#f)"/>
+    <rect x="${core.left}" y="${core.top}" width="${core.width}" height="${core.height}" fill="white"/>
+  </svg>`;
 }
 
 /** Everything needed to blur one (already normalized) face. */
@@ -157,13 +134,23 @@ export function faceBlurPlan(
   const sigma = faceBlurSigma(region);
   const feather = faceBlurFeather(region);
   const patch = growBox(region, feather, imageWidth, imageHeight);
-  const mask = softPatchMaskShape(
-    region.left - patch.left,
-    region.top - patch.top,
-    region.width,
-    region.height,
-    feather,
-  );
+  const left = Math.floor(face.x);
+  const top = Math.floor(face.y);
+  const mask: SoftPatchMaskShape = {
+    x: region.left - patch.left - feather / 2,
+    y: region.top - patch.top - feather / 2,
+    width: region.width + feather,
+    height: region.height + feather,
+    radius: Math.min(region.width, region.height) * 0.3,
+    stdDeviation: feather / 3,
+    // Round outwards so a fractional detection never leaves a partial pixel.
+    core: {
+      left: left - patch.left,
+      top: top - patch.top,
+      width: Math.ceil(face.x + face.width) - left,
+      height: Math.ceil(face.y + face.height) - top,
+    },
+  };
 
   return { region, patch, sigma, feather, mask };
 }

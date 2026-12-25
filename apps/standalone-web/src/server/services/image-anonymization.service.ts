@@ -223,30 +223,14 @@ export async function anonymizeImageBuffer(
     faces.map(async (face) => {
       // A soft, rounded patch instead of a hard rectangle. The geometry is
       // shared with the browser blur in `@/lib/face-blur/geometry`.
-      const { region, patch, sigma, feather } = faceBlurPlan(
-        face,
-        width,
-        height,
-      );
+      const { patch, sigma, mask: shape } = faceBlurPlan(face, width, height);
       const blurred = await baseImage
         .clone()
         .extract(patch)
         .blur(sigma)
         .raw()
         .toBuffer({ resolveWithObject: true });
-      const mask = await sharp(
-        Buffer.from(
-          softPatchMaskSvg(
-            patch.width,
-            patch.height,
-            region.left - patch.left,
-            region.top - patch.top,
-            region.width,
-            region.height,
-            feather,
-          ),
-        ),
-      )
+      const mask = await sharp(Buffer.from(softPatchMaskSvg(patch, shape)))
         .resize(patch.width, patch.height)
         .extractChannel(0)
         .raw()

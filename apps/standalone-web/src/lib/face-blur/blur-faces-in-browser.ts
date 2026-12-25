@@ -232,10 +232,12 @@ function softPatchMask(
   const canvas = createCanvas(width, height);
   const context = context2d(canvas);
   const offset = width + shape.width + shape.stdDeviation * 6;
+  const { core } = shape;
+  context.fillStyle = "#fff";
+  context.fillRect(core.left, core.top, core.width, core.height);
   context.shadowColor = "#fff";
   context.shadowBlur = shape.stdDeviation * 2;
   context.shadowOffsetX = offset;
-  context.fillStyle = "#fff";
   roundedRectPath(
     context,
     shape.x - offset,
