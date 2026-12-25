@@ -1,3 +1,4 @@
+import { includesPhotos, type PhotoChoice } from "@/lib/interfaces/PhotoChoice";
 import type { SwipestatsRayaProfilePayload } from "@/lib/interfaces/RayaDataJSON";
 
 export const nf = new Intl.NumberFormat("en-US");
@@ -26,7 +27,6 @@ export function missingRayaFiles(paths: string[]): string[] {
 export interface RayaUploadSummary {
   days: number;
   likes: number;
-  passes: number;
   matches: number;
   messagesSent: number;
   photos: number;
@@ -49,7 +49,6 @@ export function summarizeRayaPayload(
   return {
     days: Usage.length,
     likes: Summary.likes,
-    passes: Summary.passes,
     matches: Summary.matches,
     messagesSent: Summary.messagesSent,
     photos: User.photos.length,
@@ -60,26 +59,32 @@ export function summarizeRayaPayload(
   };
 }
 
-export interface RayaConsent {
-  photos: boolean;
+export interface RayaConsent extends PhotoChoice {
   /** The employer's name. The job title is always included. */
   work: boolean;
   terms: boolean;
 }
 
-/** The JSON that is uploaded: consent applied, broken photos dropped. */
+export const DEFAULT_RAYA_CONSENT: RayaConsent = {
+  blurred: true,
+  originals: true,
+  work: true,
+  terms: false,
+};
+
+/** The JSON to upload: consent applied, dead photo links dropped. */
 export function filterRayaPayload(
   payload: SwipestatsRayaProfilePayload,
   consent: RayaConsent,
-  broken: ReadonlySet<string>,
-) {
+  deadPhotos: ReadonlySet<string>,
+): SwipestatsRayaProfilePayload["anonymizedRayaJson"] {
   const json = payload.anonymizedRayaJson;
   return {
     ...json,
     User: {
       ...json.User,
-      photos: consent.photos
-        ? json.User.photos.filter((url) => !broken.has(url))
+      photos: includesPhotos(consent)
+        ? json.User.photos.filter(({ url }) => !deadPhotos.has(url))
         : [],
       company: consent.work ? json.User.company : undefined,
     },

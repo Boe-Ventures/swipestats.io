@@ -1,7 +1,7 @@
 "use client";
 
 import { Group, SwitchRow } from "../../_components/controls";
-import { COMPARE_INFO } from "../../_components/PhotoChoices";
+import { PhotoChoices } from "../../_components/PhotoChoices";
 import {
   plural,
   type RayaConsent,
@@ -20,25 +20,21 @@ export function RayaChoices({
 }) {
   return (
     <>
-      {(summary.photos > 0 || summary.company) && (
+      {summary.photos > 0 && (
+        <PhotoChoices
+          title={plural(summary.photos, "photo")}
+          choice={consent}
+          onChoice={(choice) => onConsent({ ...consent, ...choice })}
+        />
+      )}
+      {summary.company && (
         <Group title="Include">
-          {summary.photos > 0 && (
-            <SwitchRow
-              label="Photos"
-              value={plural(summary.photos, "photo")}
-              info={COMPARE_INFO}
-              checked={consent.photos}
-              onChange={(photos) => onConsent({ ...consent, photos })}
-            />
-          )}
-          {summary.company && (
-            <SwitchRow
-              label="Company"
-              value={summary.company}
-              checked={consent.work}
-              onChange={(work) => onConsent({ ...consent, work })}
-            />
-          )}
+          <SwitchRow
+            label="Company"
+            value={summary.company}
+            checked={consent.work}
+            onChange={(work) => onConsent({ ...consent, work })}
+          />
         </Group>
       )}
     </>

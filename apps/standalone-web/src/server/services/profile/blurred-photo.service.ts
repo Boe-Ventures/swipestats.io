@@ -23,12 +23,15 @@ export const BROWSER_BLUR_MODEL = "browser-mediapipe";
 const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
 const MAX_DIMENSION = 2048;
 
-export type PhotoProvider = "tinder" | "hinge";
+export type PhotoProvider = "tinder" | "hinge" | "raya";
 
 export function photosOf(provider: PhotoProvider, profileId: string) {
-  return provider === "tinder"
-    ? eq(mediaTable.tinderProfileId, profileId)
-    : eq(mediaTable.hingeProfileId, profileId);
+  const column = {
+    tinder: mediaTable.tinderProfileId,
+    hinge: mediaTable.hingeProfileId,
+    raya: mediaTable.rayaProfileId,
+  }[provider];
+  return eq(column, profileId);
 }
 
 const BLURRED_ONLY_PATH = "tinder-photos/blurred-only/";

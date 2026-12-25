@@ -21,6 +21,7 @@ import { authClient } from "@/server/better-auth/client";
 
 import { DevAdminPanel } from "../_components/DevAdminPanel";
 import { useBlurredPhotos } from "../_components/useBlurredPhotos";
+import { photosBlockedReason, photosToSend } from "../_components/photosDetail";
 import { PreviewStep } from "../_components/PreviewStep";
 import { UploadFrame } from "../_components/UploadFrame";
 import { HingeChoices } from "./components/HingeChoices";
@@ -202,14 +203,9 @@ export function HingeUploadPage({ isDebug }: { isDebug: boolean }) {
       })
     : [];
   const blur = useBlurredPhotos(photoSources, consent.blurred);
-  const photos =
-    finalPayload && includesPhotos(consent)
-      ? photoList(finalPayload).filter(
-          (photo) =>
-            consent.originals ||
-            !["failed", undefined].includes(blur.photos.get(photo.url)?.status),
-        )
-      : [];
+  const photos = finalPayload
+    ? photosToSend(photoList(finalPayload), blur, consent)
+    : [];
 
   const submitter = useHingeSubmit({
     payload: finalPayload,
@@ -221,11 +217,6 @@ export function HingeUploadPage({ isDebug }: { isDebug: boolean }) {
     blurredPhotos: blur.uploads,
   });
 
-  const noneBlurred =
-    consent.blurred &&
-    !consent.originals &&
-    !!summary?.photos &&
-    blur.done === 0;
   const blockedReason = contextLoading
     ? "Checking your saved profile."
     : identityMismatch
@@ -238,11 +229,7 @@ export function HingeUploadPage({ isDebug }: { isDebug: boolean }) {
             ? "Choose to replace your guest data, or create an account first."
             : !consent.terms
               ? "Tick the terms to upload."
-              : blur.blurring > 0
-                ? `Blurring faces, ${blur.done} of ${blur.total}.`
-                : noneBlurred
-                  ? "None of your photos could be blurred. Turn on originals, or turn both off."
-                  : null;
+              : photosBlockedReason(blur, consent, !!summary?.photos);
 
   const submitLabel = guestProfileId
     ? "Replace"

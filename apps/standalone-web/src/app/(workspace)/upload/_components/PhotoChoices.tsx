@@ -4,7 +4,7 @@ import type { PhotoChoice } from "@/lib/interfaces/PhotoChoice";
 
 import { Group, SwitchRow } from "./controls";
 
-export const COMPARE_INFO =
+const COMPARE_INFO =
   "You can use these in Profile Compare. Others only see them if you share your comparison.";
 
 /** Which versions of the photos to send: blurred, originals, both or none. */

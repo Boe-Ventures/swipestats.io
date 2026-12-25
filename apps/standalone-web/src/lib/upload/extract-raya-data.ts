@@ -242,7 +242,7 @@ export async function extractRayaData(
       status: user.status || undefined,
       instagram_connected: !!user.instagram_username,
       website_connected: !!user.website,
-      photos: collectPhotos(user),
+      photos: collectPhotos(user).map((url) => ({ url })),
     },
     Usage: usage,
     Summary: {

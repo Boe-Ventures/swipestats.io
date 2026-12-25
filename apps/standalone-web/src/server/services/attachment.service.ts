@@ -4,8 +4,7 @@ import type { AttachmentMetadata, ResourceType } from "../db/schema";
 import { db } from "../db";
 import { attachmentTable } from "../db/schema";
 import type { BlobMetadata, BlobUploadResult } from "./blob.service";
-import { rayaPhotoUrl } from "@/lib/profile-compare/raya-photos";
-import { BlobService } from "./blob.service";
+import { BlobService, isTrustedVercelBlobUrl } from "./blob.service";
 
 // Types
 export interface AttachmentCreateInput {
@@ -232,7 +231,7 @@ export async function deleteAttachment(
     await db.delete(attachmentTable).where(eq(attachmentTable.id, id));
 
     // Delete from blob storage (fire and forget - don't fail if blob deletion fails)
-    if (!rayaPhotoUrl.safeParse(attachment.url).success)
+    if (isTrustedVercelBlobUrl(attachment.url))
       BlobService.delete(attachment.url).catch((error: unknown) => {
         console.error(`⚠️ Failed to delete blob ${attachment.url}:`, error);
       });
@@ -278,7 +277,7 @@ export async function deleteResourceAttachments(
     // its URL remains available for an honest, retryable erasure attempt.
     const blobUrls = userAttachments
       .map((att) => att.url)
-      .filter((url) => !rayaPhotoUrl.safeParse(url).success);
+      .filter(isTrustedVercelBlobUrl);
     await BlobService.deleteBulkOrThrow(blobUrls);
 
     // Hard delete all of this user's attachment rows only after storage has

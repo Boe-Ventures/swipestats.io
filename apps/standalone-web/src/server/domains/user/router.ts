@@ -15,9 +15,11 @@ import {
 } from "@/server/db/schema";
 import { protectedProcedure } from "../procedure";
 
-import { rayaPhotoUrl } from "@/lib/profile-compare/raya-photos";
 import { isBlurredOnlyUrl } from "@/server/services/profile/blurred-photo.service";
-import { BlobService } from "@/server/services/blob.service";
+import {
+  BlobService,
+  isTrustedVercelBlobUrl,
+} from "@/server/services/blob.service";
 import { getContinentFromCountry } from "@/lib/utils/continent";
 import { withTransaction } from "@/server/db";
 import { purgeTinderSwipeRankUserInTx } from "@/server/services/swipe-rank/lifecycle.service";
@@ -195,8 +197,7 @@ export const userRouter = {
         where: eq(attachmentTable.uploadedBy, userId),
         columns: { url: true },
       }),
-      // Blurred copies and originals we stored for the user's Tinder and Hinge
-      // profiles.
+      // Blurred copies and originals we stored for the user's profiles.
       ctx.db
         .select({
           url: mediaTable.url,
@@ -212,10 +213,15 @@ export const userRouter = {
           hingeProfileTable,
           eq(hingeProfileTable.hingeId, mediaTable.hingeProfileId),
         )
+        .leftJoin(
+          rayaProfileTable,
+          eq(rayaProfileTable.rayaId, mediaTable.rayaProfileId),
+        )
         .where(
           or(
             eq(tinderProfileTable.userId, userId),
             eq(hingeProfileTable.userId, userId),
+            eq(rayaProfileTable.userId, userId),
           ),
         ),
     ]);
@@ -234,10 +240,10 @@ export const userRouter = {
             isBlurredOnlyUrl(photo.url) ? photo.url : null,
           ])
           .filter((url): url is string => url !== null),
-        // Only the reference is ours to remove for photos hosted by Raya.
+        // A photo that still has the dating app's own link is not our file.
         ...attachments
           .map((attachment) => attachment.url)
-          .filter((url) => !rayaPhotoUrl.safeParse(url).success),
+          .filter(isTrustedVercelBlobUrl),
       ]),
     ];
     if (blobUrls.length > 0) {

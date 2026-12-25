@@ -9,11 +9,7 @@ import {
   publicProcedure,
 } from "@/server/domains/procedure";
 import { columnProfileFieldsSchema } from "@/lib/profile-compare/profile-fields.schemas";
-import {
-  getRayaProfileSource,
-  registerRayaPhotos,
-} from "@/server/services/raya/profile-source";
-import { rayaPhotoUrls } from "@/lib/profile-compare/raya-photos";
+import { getRayaProfileSource } from "@/server/services/raya/profile-source";
 import { MAX_PROFILE_PHOTOS } from "@/lib/profile-compare/profile-fields";
 import {
   attachmentTable,
@@ -35,25 +31,10 @@ export const profileCompareRouter = {
         name: "getRayaProfileSource",
         access: "read",
         description:
-          "Read only profile fields and ordered photo links retained in your Raya upload. Null if no upload exists. Does not read activity or messages.",
+          "Read only the profile fields retained in your Raya upload. Null if no upload exists. Does not read activity or messages. For its photos, use importUploadPhotos.",
       }),
     )
     .handler(({ context }) => getRayaProfileSource(context.session.user.id)),
-
-  registerRayaPhotos: protectedProcedure
-    .meta(
-      profileTool({
-        name: "registerRayaPhotos",
-        access: "write",
-        idempotent: true,
-        description:
-          "Add Raya photo links from your export or saved source to your gallery. Returns attachment IDs in first-seen order without changing a column. Only include photos approved for saving.",
-      }),
-    )
-    .input(z.object({ urls: rayaPhotoUrls }))
-    .handler(({ context, input }) =>
-      registerRayaPhotos(context.session.user.id, input.urls),
-    ),
 
   listPhotos: protectedProcedure
     .meta(
@@ -204,13 +185,22 @@ export const profileCompareRouter = {
     return ProfileComparisonService.getDemo();
   }),
 
-  // Photos in the user's Tinder and Hinge uploads
+  // Photos in the user's uploads
   listUploadPhotos: protectedProcedure.handler(({ context: ctx }) =>
     ProfileComparisonService.listUploadPhotos(ctx.session.user.id),
   ),
 
   // Adds an upload's photos to the photo library, not to a profile
   importUploadPhotosToLibrary: protectedProcedure
+    .meta(
+      profileTool({
+        name: "importUploadPhotos",
+        access: "write",
+        idempotent: true,
+        description:
+          "Add the photos saved with your Tinder, Hinge or Raya upload to your gallery, without changing a column. Returns their attachment IDs in profile order.",
+      }),
+    )
     .input(z.object({ app: z.enum(UPLOAD_PHOTO_APPS) }))
     .handler(({ context: ctx, input }) =>
       ProfileComparisonService.importUploadPhotosToLibrary({

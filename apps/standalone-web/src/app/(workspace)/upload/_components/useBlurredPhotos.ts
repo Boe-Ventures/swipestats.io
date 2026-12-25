@@ -9,10 +9,21 @@ export interface BlurredPhoto {
   file?: File;
 }
 
-/** The export's own photo file, keyed by the URL the payload holds for it. */
+/**
+ * The export's own photo file, keyed by the URL the payload holds for it. An
+ * export without photo files has only the link, which this browser then opens.
+ */
 export interface PhotoSource {
   key: string;
-  file: File;
+  file?: File;
+}
+
+async function openLink(url: string) {
+  // Skips the copy the preview's <img> cached, which can lack CORS headers.
+  const response = await fetch(url, { cache: "no-store" });
+  if (!response.ok) throw new Error(`Photo link gave ${response.status}`);
+  const blob = await response.blob();
+  return new File([blob], "photo.jpg", { type: blob.type });
 }
 
 /** Loaded on demand: TensorFlow.js and the detector stay out of the bundle. */
@@ -28,7 +39,7 @@ const OFF = {
 };
 
 /**
- * Face-blurs the export's own photo files in this browser, one at a time.
+ * Face-blurs the export's own photos in this browser, one at a time.
  * The blurred copies are what leave the browser as the shareable version.
  * Turned off, it reports nothing but keeps its copies for turning it on again.
  */
@@ -70,7 +81,9 @@ export function useBlurredPhotos(sources: PhotoSource[], enabled = true) {
         if (cancelled) return;
         try {
           const { blurFacesInBrowser } = await loadFaceBlur();
-          const result = await blurFacesInBrowser(source.file);
+          const result = await blurFacesInBrowser(
+            source.file ?? (await openLink(source.key)),
+          );
           const previewUrl = URL.createObjectURL(result.file);
           previews.push(previewUrl);
           set(source.key, {

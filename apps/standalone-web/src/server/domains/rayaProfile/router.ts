@@ -1,8 +1,10 @@
-import { DomainError } from "@/server/domains/error";
-
+import { after } from "next/server";
 import { z } from "zod";
 
+import { DomainError } from "@/server/domains/error";
+
 import { publicProcedure } from "@/server/domains/procedure";
+import { processUploadedPhotos } from "@/server/services/photo-review/photo-review.service";
 import {
   getRayaProfile,
   getRayaProfileForUser,
@@ -16,6 +18,7 @@ export const rayaProfileRouter = {
         rayaId: z.string().length(64),
         blobUrl: z.url(),
         consentPhotos: z.boolean().optional(),
+        consentBlurred: z.boolean().optional(),
         consentWork: z.boolean().optional(),
       }),
     )
@@ -52,6 +55,7 @@ export const rayaProfileRouter = {
         ...input,
         userId,
       });
+      after(() => processUploadedPhotos("raya", result.profile.rayaId));
 
       return {
         rayaId: result.profile.rayaId,

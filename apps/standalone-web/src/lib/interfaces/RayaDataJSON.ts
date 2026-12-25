@@ -6,6 +6,12 @@ export interface RayaDailyUsage {
   messagesSent: number;
 }
 
+export interface RayaPhoto {
+  url: string;
+  /** Our stored copy with faces blurred, when the uploader sends both. */
+  blurredUrl?: string;
+}
+
 export interface AnonymizedRayaDataJSON {
   User: {
     birth_date: string;
@@ -16,7 +22,7 @@ export interface AnonymizedRayaDataJSON {
     status?: string;
     instagram_connected: boolean;
     website_connected: boolean;
-    photos: string[];
+    photos: RayaPhoto[];
   };
   Usage: RayaDailyUsage[];
   Summary: {

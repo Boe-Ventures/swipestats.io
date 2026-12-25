@@ -1,7 +1,18 @@
 import { put } from "@vercel/blob";
 import { userPhotoPath } from "@/lib/blob-paths";
 import { readPrivateBlob } from "@/server/services/blob.service";
-import { and, asc, desc, eq, isNull, inArray, ne, or, sql } from "drizzle-orm";
+import {
+  and,
+  asc,
+  desc,
+  eq,
+  isNull,
+  inArray,
+  ne,
+  or,
+  sql,
+  type SQL,
+} from "drizzle-orm";
 import {
   identityColumns,
   setUserIdentity,
@@ -21,7 +32,6 @@ import {
   type ColumnProfileFields,
 } from "@/lib/profile-compare/profile-fields.schemas";
 
-import { registerRayaPhotos } from "./raya/profile-source";
 import { MAX_PROFILE_PHOTOS } from "@/lib/profile-compare/profile-fields";
 import { DomainError } from "@/server/domains/error";
 import { db, withTransaction, type TransactionClient } from "../db";
@@ -30,12 +40,14 @@ import {
   profileRoastLensFromScope,
   type ProfileRoastLensKey,
 } from "@/lib/ai/profile-roast-lenses";
+import { isOneOf } from "@/lib/utils/guards";
 import { photosOf } from "./profile/blurred-photo.service";
+import { getRayaProfileForUser } from "./raya/raya.service";
 import {
   downloadImage,
   isFetchablePhotoUrl,
 } from "./swipe-rank/image-anonymization.service";
-import { prefillColumn, type Prefill } from "./profile-prefill.service";
+import { prefillColumn } from "./profile-prefill.service";
 import {
   profileComparisonTable,
   comparisonColumnTable,
@@ -53,7 +65,7 @@ import {
 } from "../db/schema";
 
 /** Apps whose upload keeps photos as media rows. */
-export const UPLOAD_PHOTO_APPS = ["TINDER", "HINGE"] as const;
+export const UPLOAD_PHOTO_APPS = ["TINDER", "HINGE", "RAYA"] as const;
 type UploadPhotoApp = (typeof UPLOAD_PHOTO_APPS)[number];
 
 /** The shared profile field names, from the write schema. */
@@ -795,7 +807,7 @@ export async function addColumn(data: {
   const photoAttachmentIds = data.photoAttachmentIds?.length
     ? data.photoAttachmentIds
     : fromUpload || (data.prefill && prefill?.raya)
-      ? await importUploadPhotos(data.userId, data.dataProvider, prefill)
+      ? await importUploadPhotos(data.userId, data.dataProvider)
       : [];
   return withTransaction((tx) =>
     insertColumn(tx, data.userId, comparison.id, order, {
@@ -1533,6 +1545,9 @@ export async function getFeedbackForComparison(comparisonId: string) {
   return allFeedback;
 }
 
+/** Imported Raya photos are not offered to friends through other links. */
+const notFromRaya = sql`coalesce(${attachmentTable.metadata}->>'source', '') not like 'raya%'`;
+
 /**
  * Get comparison + available photos for friend creation
  * Returns comparison metadata and all photos from the comparison owner
@@ -1566,8 +1581,7 @@ export async function getForFriendCreation(shareKey: string) {
     where: and(
       eq(attachmentTable.uploadedBy, comparison.userId),
       eq(attachmentTable.resourceType, "user_photo"),
-      // Imported Raya photos are not offered to friends through other links.
-      sql`${attachmentTable.metadata}->>'source' is distinct from 'raya'`,
+      notFromRaya,
       isNull(attachmentTable.deletedAt),
     ),
     orderBy: (table, { desc }) => [desc(table.createdAt)],
@@ -1641,8 +1655,7 @@ export async function createFriendColumn(data: {
       inArray(attachmentTable.id, data.photoAttachmentIds),
       eq(attachmentTable.uploadedBy, comparison.userId),
       eq(attachmentTable.resourceType, "user_photo"),
-      // Imported Raya photos are not offered to friends through other links.
-      sql`${attachmentTable.metadata}->>'source' is distinct from 'raya'`,
+      notFromRaya,
       isNull(attachmentTable.deletedAt),
     ),
   });
@@ -1933,28 +1946,30 @@ export async function getPhotoSummary(comparisonId: string, userId: string) {
 }
 
 // Service object export
-/** The photos in the user's newest Tinder or Hinge upload. */
+/** The photos in the user's newest upload for an app. */
 async function findUploadPhotos(userId: string, app: UploadPhotoApp) {
-  const newest =
-    app === "TINDER"
-      ? await db.query.tinderProfileTable.findFirst({
-          where: eq(tinderProfileTable.userId, userId),
-          orderBy: [desc(tinderProfileTable.createdAt)],
-          columns: { tinderId: true },
-        })
-      : await db.query.hingeProfileTable.findFirst({
-          where: eq(hingeProfileTable.userId, userId),
-          orderBy: [desc(hingeProfileTable.createdAt)],
-          columns: { hingeId: true },
-        });
-  if (!newest) return [];
+  let photos: SQL | undefined;
+  if (app === "TINDER") {
+    const newest = await db.query.tinderProfileTable.findFirst({
+      where: eq(tinderProfileTable.userId, userId),
+      orderBy: [desc(tinderProfileTable.createdAt)],
+      columns: { tinderId: true },
+    });
+    photos = newest && photosOf("tinder", newest.tinderId);
+  } else if (app === "HINGE") {
+    const newest = await db.query.hingeProfileTable.findFirst({
+      where: eq(hingeProfileTable.userId, userId),
+      orderBy: [desc(hingeProfileTable.createdAt)],
+      columns: { hingeId: true },
+    });
+    photos = newest && photosOf("hinge", newest.hingeId);
+  } else {
+    const profile = await getRayaProfileForUser(userId);
+    photos = profile ? photosOf("raya", profile.rayaId) : undefined;
+  }
+  if (!photos) return [];
   return db.query.mediaTable.findMany({
-    where: and(
-      "tinderId" in newest
-        ? photosOf("tinder", newest.tinderId)
-        : photosOf("hinge", newest.hingeId),
-      ne(mediaTable.type, "video"),
-    ),
+    where: and(photos, ne(mediaTable.type, "video")),
     orderBy: [asc(mediaTable.position)],
     limit: MAX_PROFILE_PHOTOS,
   });
@@ -1983,20 +1998,15 @@ export async function listUploadPhotos(userId: string) {
 async function importUploadPhotos(
   userId: string,
   app: DataProvider,
-  prefill?: Prefill,
 ): Promise<string[]> {
-  if (prefill?.raya?.photoUrls.length) {
-    const photos = await registerRayaPhotos(userId, prefill.raya.photoUrls);
-    return photos.map((photo) => photo.attachmentId);
-  }
-  if (app !== "TINDER" && app !== "HINGE") return [];
+  if (!isOneOf(UPLOAD_PHOTO_APPS, app)) return [];
   const photos = await findUploadPhotos(userId, app);
   if (photos.length === 0) return [];
 
   const urls = await Promise.all(
     photos.map((photo) => copyPhotoToLibrary(userId, photo)),
   );
-  const source = app === "TINDER" ? "tinder" : "hinge";
+  const source = app.toLowerCase();
   await db
     .insert(attachmentTable)
     .values(
@@ -2038,7 +2048,7 @@ export async function importUploadPhotosToLibrary(data: {
       message: "Couldn't find photos in your upload.",
     });
   }
-  return { photoCount: ids.length };
+  return { photoCount: ids.length, attachmentIds: ids };
 }
 
 /**
@@ -2061,11 +2071,7 @@ export async function startFromApps(data: {
         fields: prefill.fields,
         providerDetails: prefill.providerDetails,
         prompts: prefill.prompts,
-        photoAttachmentIds: await importUploadPhotos(
-          data.userId,
-          dataProvider,
-          prefill,
-        ),
+        photoAttachmentIds: await importUploadPhotos(data.userId, dataProvider),
       };
     }),
   );

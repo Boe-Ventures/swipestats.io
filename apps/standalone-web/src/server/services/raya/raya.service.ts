@@ -5,15 +5,25 @@ import { z } from "zod";
 import { mapHingeGender } from "@/lib/utils/gender";
 import { withTransaction, db } from "@/server/db";
 import {
+  mediaTable,
   originalAnonymizedFileTable,
   rayaProfileTable,
   rayaUsageTable,
+  type MediaInsert,
   type RayaProfile,
   type RayaProfileInsert,
   type RayaUsageInsert,
 } from "@/server/db/schema";
 import { createId } from "@/server/db/utils";
 import { fetchBlobJson } from "@/server/services/blob.service";
+import {
+  applyPhotoChoiceInTx,
+  blurredCopyFields,
+  deleteBlurredCopies,
+  deleteMediaRowsInTx,
+  photosOf,
+  planMediaReconciliation,
+} from "@/server/services/profile/blurred-photo.service";
 
 const rayaUsageSchema = z.object({
   date: z.iso.date(),
@@ -33,7 +43,9 @@ const anonymizedRayaDataSchema = z.object({
     status: z.string().max(100).optional(),
     instagram_connected: z.boolean(),
     website_connected: z.boolean(),
-    photos: z.array(z.url()).max(20),
+    photos: z
+      .array(z.object({ url: z.url(), blurredUrl: z.url().optional() }))
+      .max(20),
   }),
   Usage: z.array(rayaUsageSchema).min(1).max(5000),
   Summary: z.object({
@@ -92,7 +104,6 @@ function buildProfileInsert(
     status: json.User.status ?? null,
     instagramConnected: json.User.instagram_connected,
     websiteConnected: json.User.website_connected,
-    photoUrls: json.User.photos,
     firstDayOnApp,
     lastDayOnApp,
     daysInProfilePeriod: differenceInDays(lastDayOnApp, firstDayOnApp) + 1,
@@ -101,29 +112,39 @@ function buildProfileInsert(
 
 /**
  * A later upload adds to the saved history. The newest export describes the
- * person. Photos or an employer missing from it stay as they were, unless the
- * uploader turned them off, which removes them.
+ * person. An employer missing from it stays as it was, unless the uploader
+ * turned it off, which removes it.
  */
 function addToSavedProfile(
   saved: RayaProfile,
   incoming: ReturnType<typeof buildProfileInsert>,
-  consent: { photos: boolean; work: boolean },
+  consentWork: boolean,
 ): ReturnType<typeof buildProfileInsert> {
   const firstDayOnApp = min([saved.firstDayOnApp, incoming.firstDayOnApp]);
   const lastDayOnApp = max([saved.lastDayOnApp, incoming.lastDayOnApp]);
   return {
     ...(incoming.lastDayOnApp < saved.lastDayOnApp ? saved : incoming),
     userId: incoming.userId,
-    company: consent.work ? (incoming.company ?? saved.company) : null,
-    photoUrls: !consent.photos
-      ? []
-      : incoming.photoUrls?.length
-        ? incoming.photoUrls
-        : saved.photoUrls,
+    company: consentWork ? (incoming.company ?? saved.company) : null,
     firstDayOnApp,
     lastDayOnApp,
     daysInProfilePeriod: differenceInDays(lastDayOnApp, firstDayOnApp) + 1,
   };
+}
+
+function buildMediaInserts(
+  photos: AnonymizedRayaData["User"]["photos"],
+  rayaProfileId: string,
+  userId: string,
+): MediaInsert[] {
+  return photos.map((photo, position) => ({
+    id: createId("media"),
+    type: "photo",
+    url: photo.url,
+    position,
+    rayaProfileId,
+    ...blurredCopyFields(photo, userId),
+  }));
 }
 
 function buildUsageInserts(
@@ -172,6 +193,7 @@ export async function saveRayaProfile(data: {
   blobUrl: string;
   userId: string;
   consentPhotos?: boolean;
+  consentBlurred?: boolean;
   consentWork?: boolean;
 }): Promise<{
   profile: RayaProfile;
@@ -193,13 +215,11 @@ export async function saveRayaProfile(data: {
     ? addToSavedProfile(
         existing,
         buildProfileInsert(json, summary, data.rayaId, data.userId),
-        {
-          photos: data.consentPhotos ?? true,
-          work: data.consentWork ?? true,
-        },
+        data.consentWork ?? true,
       )
     : buildProfileInsert(json, summary, data.rayaId, data.userId);
 
+  const orphanedCopies: string[] = [];
   const profile = await withTransaction(async (tx) => {
     await tx.insert(originalAnonymizedFileTable).values({
       id: createId("oaf"),
@@ -241,8 +261,34 @@ export async function saveRayaProfile(data: {
       await tx.insert(rayaUsageTable).values(usageInput);
     }
 
+    const photos = photosOf("raya", data.rayaId);
+    const savedPhotos = await tx.query.mediaTable.findMany({
+      where: photos,
+      columns: { url: true },
+    });
+    const mediaPlan = planMediaReconciliation(
+      savedPhotos.map((photo) => photo.url),
+      buildMediaInserts(json.User.photos, data.rayaId, data.userId),
+      data.consentPhotos ?? true,
+    );
+    if (mediaPlan.removeExisting) {
+      await deleteMediaRowsInTx(tx, photos, orphanedCopies);
+    }
+    if (mediaPlan.rowsToInsert.length > 0) {
+      await tx.insert(mediaTable).values(mediaPlan.rowsToInsert);
+    }
+    await applyPhotoChoiceInTx(
+      tx,
+      "raya",
+      data.rayaId,
+      data.consentBlurred,
+      orphanedCopies,
+      mediaPlan.uploaded,
+    );
+
     return savedProfile;
   });
+  await deleteBlurredCopies(orphanedCopies);
 
   return {
     profile,

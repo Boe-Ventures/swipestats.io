@@ -127,18 +127,39 @@ try {
     read.includes("getProfileComparison") &&
       !read.includes("createProfileComparison"),
   );
-  const urls = ["first", "second"].map(
-    (x) => "https://media.rayatheapp.com/large/" + x + ".jpeg",
-  );
-  const registered = await call("registerRayaPhotos", {
-    urls: [...urls, urls[0]],
+  // An upload with photo consent and no work consent. The links can't be opened,
+  // so the gallery keeps them as they are.
+  await db.insert(schema.rayaProfileTable).values({
+    rayaId: "fixture",
+    userId: "owner",
+    ageAtUpload: 30,
+    birthDate: new Date("1995-01-01"),
+    gender: "OTHER",
+    genderStr: "other",
+    instagramConnected: false,
+    websiteConnected: false,
+    residenceLocation: "Example",
+    firstDayOnApp: new Date(),
+    lastDayOnApp: new Date(),
+    daysInProfilePeriod: 1,
   });
+  await db.insert(schema.mediaTable).values(
+    ["second", "first"].map((name) => ({
+      id: name,
+      type: "photo",
+      url: `https://photos.invalid/${name}.jpeg`,
+      position: name === "first" ? 0 : 1,
+      rayaProfileId: "fixture",
+    })),
+  );
+  const imported = await call("importUploadPhotos", { app: "RAYA" });
   const photos = z
-    .array(z.object({ attachmentId: z.string() }))
-    .parse(registered);
+    .object({ attachmentIds: z.array(z.string()) })
+    .parse(imported)
+    .attachmentIds.map((attachmentId) => ({ attachmentId }));
   assert.equal(photos.length, 2);
-  assert.deepEqual(registered, await call("registerRayaPhotos", { urls }));
-  await assert.rejects(call("registerRayaPhotos", { urls }, "other"));
+  assert.deepEqual(imported, await call("importUploadPhotos", { app: "RAYA" }));
+  await assert.rejects(call("importUploadPhotos", { app: "RAYA" }, "other"));
   const foreignId = id.parse(
     await call("createProfileComparison", { columns: [] }, "other"),
   ).id;
@@ -208,22 +229,7 @@ try {
       .length,
     0,
   );
-  // Existing website flow, with photo consent and no work consent.
-  await db.insert(schema.rayaProfileTable).values({
-    rayaId: "fixture",
-    userId: "owner",
-    ageAtUpload: 30,
-    birthDate: new Date("1995-01-01"),
-    gender: "OTHER",
-    genderStr: "other",
-    instagramConnected: false,
-    websiteConnected: false,
-    photoUrls: urls,
-    residenceLocation: "Example",
-    firstDayOnApp: new Date(),
-    lastDayOnApp: new Date(),
-    daysInProfilePeriod: 1,
-  });
+  // Starting on the website fills in the same details and photos.
   const web = await ProfileComparisonService.startFromApps({
     userId: "owner",
     apps: ["RAYA"],

@@ -896,6 +896,7 @@ export const rayaProfileTable = pgTable(
     status: t.text(),
     instagramConnected: t.boolean().notNull(),
     websiteConnected: t.boolean().notNull(),
+    /** Photos are in `media` now. Emptied by migration 0029, dropped later. */
     photoUrls: t.jsonb().$type<string[]>().default([]).notNull(),
     firstDayOnApp: t.timestamp().notNull(),
     lastDayOnApp: t.timestamp().notNull(),
@@ -1091,10 +1092,14 @@ export const mediaTable = pgTable(
     tinderProfileId: t
       .text()
       .references(() => tinderProfileTable.tinderId, { onDelete: "cascade" }),
+    rayaProfileId: t
+      .text()
+      .references(() => rayaProfileTable.rayaId, { onDelete: "cascade" }),
   }),
   (table) => [
     index("media_tinder_profile_id_idx").on(table.tinderProfileId),
     index("media_hinge_profile_id_idx").on(table.hingeProfileId),
+    index("media_raya_profile_id_idx").on(table.rayaProfileId),
   ],
 );
 
@@ -3148,6 +3153,10 @@ export const mediaRelations = relations(mediaTable, ({ one }) => ({
   hingeProfile: one(hingeProfileTable, {
     fields: [mediaTable.hingeProfileId],
     references: [hingeProfileTable.hingeId],
+  }),
+  rayaProfile: one(rayaProfileTable, {
+    fields: [mediaTable.rayaProfileId],
+    references: [rayaProfileTable.rayaId],
   }),
 }));
 

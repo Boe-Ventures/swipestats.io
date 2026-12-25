@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { upload } from "@vercel/blob/client";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
@@ -8,10 +8,15 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { env } from "@/env";
 import { useAnalytics } from "@/contexts/AnalyticsProvider";
 import { useDomain } from "@/domain/react";
+import { includesPhotos } from "@/lib/interfaces/PhotoChoice";
 import type { SwipestatsRayaProfilePayload } from "@/lib/interfaces/RayaDataJSON";
 import { authClient } from "@/server/better-auth/client";
 
-import { filterRayaPayload, type RayaConsent } from "../raya-upload-summary";
+import {
+  storeBlurredPhotos,
+  type BlurredUpload,
+} from "../../_components/storeBlurredPhotos";
+import type { RayaConsent } from "../raya-upload-summary";
 
 export type SubmitPhase =
   | "idle"
@@ -27,13 +32,17 @@ export type SubmitPhase =
  */
 export function useRayaSubmit({
   payload,
+  photoCount,
   consent,
-  brokenPhotos,
+  blurredPhotos,
 }: {
-  /** Null until a file is read. */
+  /** The choices applied. Null until a file is read. */
   payload: SwipestatsRayaProfilePayload | null;
+  /** How many photos the file holds, before the choices. */
+  photoCount: number;
   consent: RayaConsent;
-  brokenPhotos: ReadonlySet<string>;
+  /** The copies made in this browser, stored before the profile is saved. */
+  blurredPhotos: BlurredUpload[];
 }) {
   const { trackEvent } = useAnalytics();
   const router = useRouter();
@@ -42,6 +51,8 @@ export function useRayaSubmit({
   const { data: session } = authClient.useSession();
   const [phase, setPhase] = useState<SubmitPhase>("idle");
   const [error, setError] = useState<string | null>(null);
+  // Blurred files already stored, so a retry doesn't store them twice.
+  const storedCopies = useRef(new Map<File, string>());
 
   const saveMutation = useMutation(
     domain.rayaProfile.saveProfile.mutationOptions({
@@ -68,14 +79,14 @@ export function useRayaSubmit({
     if (busy || !payload || !consent.terms) return;
     setError(null);
 
-    const user = payload.anonymizedRayaJson.User;
-    const photoCount = user.photos.length;
+    let json = payload.anonymizedRayaJson;
+    const user = json.User;
     trackEvent("upload_submit_clicked", {
       provider: "raya",
       rayaId: payload.rayaId,
-      photoCount: consent.photos ? photoCount : 0,
+      photoCount: includesPhotos(consent) ? photoCount : 0,
       hasPhotos: photoCount > 0,
-      hasPhotosConsent: consent.photos,
+      hasPhotosConsent: includesPhotos(consent),
       hasWork: !!user.occupation || !!user.company,
       hasWorkConsent: consent.work,
       matchCount: payload.anonymizedRayaJson.Summary.matches,
@@ -96,7 +107,17 @@ export function useRayaSubmit({
       }
 
       setPhase("uploading");
-      const json = filterRayaPayload(payload, consent, brokenPhotos);
+      let everyCopyFailed = false;
+      if (consent.blurred) {
+        const photos = await storeBlurredPhotos(
+          user.photos,
+          blurredPhotos,
+          consent.originals,
+          storedCopies.current,
+        );
+        everyCopyFailed = photoCount > 0 && photos.length === 0;
+        json = { ...json, User: { ...user, photos } };
+      }
       const date = new Date().toISOString().slice(0, 10);
       let blobUrl: string;
       try {
@@ -124,7 +145,11 @@ export function useRayaSubmit({
       saveMutation.mutate({
         rayaId: payload.rayaId,
         blobUrl,
-        consentPhotos: consent.photos,
+        // Without originals and without a single copy, nothing is left to share,
+        // and originals from an earlier upload have to go too.
+        consentPhotos: includesPhotos(consent) && !everyCopyFailed,
+        // A file without photos asked nothing about them.
+        consentBlurred: photoCount > 0 ? consent.blurred : undefined,
         consentWork: consent.work,
       });
     } catch (err) {

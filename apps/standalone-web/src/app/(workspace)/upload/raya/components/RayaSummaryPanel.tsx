@@ -9,6 +9,7 @@ import {
   PreviewLines,
   PreviewProfile,
 } from "../../_components/PreviewStep";
+import { photosDetail, type PhotoBlur } from "../../_components/photosDetail";
 import {
   plural,
   type RayaConsent,
@@ -30,11 +31,13 @@ export function RayaPreview({
   payload,
   summary,
   consent,
+  blur,
   hasPhotos,
 }: {
   payload: SwipestatsRayaProfilePayload;
   summary: RayaUploadSummary;
   consent: RayaConsent;
+  blur: PhotoBlur;
   hasPhotos: boolean;
 }) {
   const user = payload.anonymizedRayaJson.User;
@@ -71,14 +74,10 @@ export function RayaPreview({
             title: plural(summary.messagesSent, "message"),
             detail: "From you. Raya leaves out replies",
           },
-          summary.passes > 0 && {
-            title: "Activity",
-            detail: `You passed on ${plural(summary.passes, "person", "people")}`,
-          },
           { title: "Profile", detail: profileBits.join(", ") },
           hasPhotos && {
             title: "Photos",
-            detail: "Only you see them, unless you share them",
+            detail: photosDetail(blur, consent),
           },
           { title: "Removed", detail: REMOVED },
         ]}

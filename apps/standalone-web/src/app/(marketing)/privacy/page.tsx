@@ -214,7 +214,7 @@ export default function PrivacyPage() {
           <li>Birth date, gender, city, job title and Raya status</li>
           <li>Your employer, unless you turn it off when you upload</li>
           <li>Daily counts of likes, passes, matches and messages you sent</li>
-          <li>Links to your photos, unless you turn them off</li>
+          <li>Photos</li>
           <li>
             The text of the messages you sent, and other fields in your export
             that we don&apos;t use yet, such as events, purchases and your

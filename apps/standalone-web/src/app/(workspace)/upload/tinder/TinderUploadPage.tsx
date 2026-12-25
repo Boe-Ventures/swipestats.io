@@ -22,6 +22,7 @@ import { TinderChoices } from "./components/TinderChoices";
 import { ScenarioNotice } from "./components/ScenarioNotice";
 import { TinderFileStep } from "./components/TinderFileStep";
 import { useBlurredPhotos } from "../_components/useBlurredPhotos";
+import { photosBlockedReason, photosToSend } from "../_components/photosDetail";
 import { PreviewStep } from "../_components/PreviewStep";
 import { UploadFrame } from "../_components/UploadFrame";
 import { TinderPreview } from "./components/UploadSummaryPanel";
@@ -158,14 +159,13 @@ export function TinderUploadPage({ isDebug }: { isDebug: boolean }) {
     : [];
   const blur = useBlurredPhotos(photoSources, consent.blurred);
 
-  const photos =
-    finalPayload && includesPhotos(consent)
-      ? photoList(finalPayload.anonymizedTinderJson.Photos).filter(
-          (photo) =>
-            consent.originals ||
-            !["failed", undefined].includes(blur.photos.get(photo.url)?.status),
-        )
-      : [];
+  const photos = finalPayload
+    ? photosToSend(
+        photoList(finalPayload.anonymizedTinderJson.Photos),
+        blur,
+        consent,
+      )
+    : [];
 
   const submitter = useTinderSubmit({
     payload: finalPayload,
@@ -176,11 +176,6 @@ export function TinderUploadPage({ isDebug }: { isDebug: boolean }) {
     blurredPhotos: blur.uploads,
   });
 
-  const noneBlurred =
-    consent.blurred &&
-    !consent.originals &&
-    !!summary?.photos &&
-    blur.done === 0;
   const blockedReason = contextLoading
     ? "Checking your saved profile."
     : identityMismatch
@@ -193,11 +188,7 @@ export function TinderUploadPage({ isDebug }: { isDebug: boolean }) {
             ? "Answer the two questions to upload."
             : !consent.terms
               ? "Tick the terms to upload."
-              : blur.blurring > 0
-                ? `Blurring faces, ${blur.done} of ${blur.total}.`
-                : noneBlurred
-                  ? "None of your photos could be blurred. Turn on originals, or turn both off."
-                  : null;
+              : photosBlockedReason(blur, consent, !!summary?.photos);
 
   const submitLabel =
     scenario === "same_tinderId"

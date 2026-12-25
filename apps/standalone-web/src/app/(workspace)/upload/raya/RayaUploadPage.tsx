@@ -7,8 +7,10 @@ import { useDomain } from "@/domain/react";
 import type { SwipestatsRayaProfilePayload } from "@/lib/interfaces/RayaDataJSON";
 import { authClient } from "@/server/better-auth/client";
 
+import { photosBlockedReason, photosToSend } from "../_components/photosDetail";
 import { PreviewStep } from "../_components/PreviewStep";
 import { UploadFrame } from "../_components/UploadFrame";
+import { useBlurredPhotos } from "../_components/useBlurredPhotos";
 import { RayaChoices } from "./components/RayaChoices";
 import { RayaFileStep } from "./components/RayaFileStep";
 import {
@@ -19,10 +21,14 @@ import { RayaPreview } from "./components/RayaSummaryPanel";
 import { useRayaFileReader } from "./components/useRayaFileReader";
 import { useRayaSubmit } from "./components/useRayaSubmit";
 import {
+  DEFAULT_RAYA_CONSENT,
+  filterRayaPayload,
   rayaDay,
   summarizeRayaPayload,
   type RayaConsent,
 } from "./raya-upload-summary";
+
+const NO_PHOTOS: ReadonlySet<string> = new Set();
 
 export function RayaUploadPage() {
   const domain = useDomain();
@@ -31,11 +37,7 @@ export function RayaUploadPage() {
   const [payload, setPayload] = useState<SwipestatsRayaProfilePayload | null>(
     null,
   );
-  const [consent, setConsent] = useState<RayaConsent>({
-    photos: true,
-    work: true,
-    terms: false,
-  });
+  const [consent, setConsent] = useState<RayaConsent>(DEFAULT_RAYA_CONSENT);
   const [brokenPhotos, setBrokenPhotos] = useState<ReadonlySet<string>>(
     new Set(),
   );
@@ -80,16 +82,23 @@ export function RayaUploadPage() {
             }
           : { kind: "new" };
 
-  const submitter = useRayaSubmit({ payload, consent, brokenPhotos });
+  // Dead links only matter when the originals go up, as on Tinder and Hinge.
+  const deadPhotos = consent.originals ? brokenPhotos : NO_PHOTOS;
+  const json = payload && filterRayaPayload(payload, consent, deadPhotos);
+  // Raya's export holds photo links, not files, so the blurring opens those.
+  const blur = useBlurredPhotos(
+    payload?.anonymizedRayaJson.User.photos.map(({ url }) => ({ key: url })) ??
+      [],
+    consent.blurred,
+  );
+  const photos = json ? photosToSend(json.User.photos, blur, consent) : [];
 
-  // Raya's export holds photo links, not files, and only their owner sees them.
-  // So nothing is blurred: the preview shows the photos as they are kept.
-  const photos =
-    consent.photos && payload
-      ? payload.anonymizedRayaJson.User.photos
-          .filter((url) => !brokenPhotos.has(url))
-          .map((url) => ({ url }))
-      : [];
+  const submitter = useRayaSubmit({
+    payload: payload && json && { ...payload, anonymizedRayaJson: json },
+    photoCount: summary?.photos ?? 0,
+    consent,
+    blurredPhotos: blur.uploads,
+  });
 
   const blockedReason = lookingUp
     ? "Checking your saved profile."
@@ -97,7 +106,7 @@ export function RayaUploadPage() {
       ? "Your account already has a different Raya profile."
       : !consent.terms
         ? "Tick the terms to upload."
-        : null;
+        : photosBlockedReason(blur, consent, !!summary?.photos);
   const submitLabel =
     scenario?.kind === "update" ? "Add to my profile" : "Upload";
 
@@ -118,7 +127,7 @@ export function RayaUploadPage() {
           days={summary.days}
           onChangeFile={startOver}
           photos={photos}
-          blur={null}
+          blur={consent.blurred ? blur : null}
           onBrokenPhoto={(url) =>
             setBrokenPhotos((prev) => new Set(prev).add(url))
           }
@@ -127,6 +136,7 @@ export function RayaUploadPage() {
               payload={payload}
               summary={summary}
               consent={consent}
+              blur={blur}
               hasPhotos={photos.length > 0}
             />
           }

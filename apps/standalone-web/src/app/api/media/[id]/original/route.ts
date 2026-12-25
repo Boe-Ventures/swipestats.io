@@ -19,10 +19,14 @@ export async function GET(
         with: {
           tinderProfile: { columns: { userId: true } },
           hingeProfile: { columns: { userId: true } },
+          rayaProfile: { columns: { userId: true } },
         },
       })
     : undefined;
-  const ownerId = photo?.tinderProfile?.userId ?? photo?.hingeProfile?.userId;
+  const ownerId =
+    photo?.tinderProfile?.userId ??
+    photo?.hingeProfile?.userId ??
+    photo?.rayaProfile?.userId;
   // The same answer for "not yours" and "does not exist".
   if (!photo?.privateOriginalUrl || ownerId !== session?.user.id) {
     return new Response("Not found", { status: 404 });
