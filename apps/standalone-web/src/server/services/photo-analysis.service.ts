@@ -2,7 +2,10 @@ import { z } from "zod";
 
 import { PHOTO_TAGS } from "@/lib/photo-analysis";
 import { AI_MODELS } from "@/lib/ai/models";
-import { generateStructured } from "@/lib/ai/generate-structured";
+import {
+  generateStructured,
+  type OnAiUsage,
+} from "@/lib/ai/generate-structured";
 
 /**
  * Vision-based analysis of a SINGLE gallery photo: a friendly name, a factual
@@ -52,6 +55,7 @@ const photoAnalysisSchema = z.object({
 export type PhotoAnalysisResult = z.infer<typeof photoAnalysisSchema>;
 
 export interface AnalyzePhotoInput {
+  onUsage: OnAiUsage;
   /** Publicly fetchable blob URL passed to the vision model. */
   url: string;
   /**
@@ -102,6 +106,7 @@ Only include tags you can actually see. It's fine to return one tag, several, or
     model: PHOTO_ANALYSIS_MODEL,
     // Tagging should be fairly stable, so run cooler than the roast (0.9).
     temperature: 0.3,
+    onUsage: input.onUsage,
     logTag: "[photo-analyze]",
     messages: [
       {

@@ -1,7 +1,10 @@
 import { z } from "zod";
 import type { PhotoCrop } from "@/lib/photo-crop";
 import { AI_MODELS } from "@/lib/ai/models";
-import { generateStructured } from "@/lib/ai/generate-structured";
+import {
+  generateStructured,
+  type OnAiUsage,
+} from "@/lib/ai/generate-structured";
 import { ROAST_TONES, TONE_PERSONA, type RoastTone } from "./roast-tone";
 import { getProviderMeta } from "./providers";
 import {
@@ -44,6 +47,7 @@ export interface ProfileRoastPrompt {
 }
 
 export interface ProfileRoastInput {
+  onUsage: OnAiUsage;
   /** DataProvider enum value, e.g. "TINDER" - maps to display name + app-specific vibe. */
   providerKey: string;
   tone: RoastTone;
@@ -297,6 +301,7 @@ Reference specific details you can actually see in the photos - that's what make
       "A vision-based roast of a dating profile: an overall verdict + score, per-photo keep/cut calls, prompt rewrites, bio rewrites, and prioritized fixes.",
     model: ROAST_MODEL,
     temperature: 0.9,
+    onUsage: input.onUsage,
     logTag: "[roast] profile roast",
     messages: [
       {
@@ -314,6 +319,7 @@ Reference specific details you can actually see in the photos - that's what make
 }
 
 export interface SinglePhotoRoastInput {
+  onUsage: OnAiUsage;
   /** DataProvider enum value, e.g. "TINDER". */
   providerKey: string;
   tone: RoastTone;
@@ -367,6 +373,7 @@ BE CONCISE - one sharp line beats three soft ones.`;
       "A fresh single-photo verdict (factual caption, zinger title, one-line roast, keep/maybe/cut) after a user correction.",
     model: ROAST_MODEL,
     temperature: 0.9,
+    onUsage: input.onUsage,
     logTag: "[roast] single-photo roast",
     messages: [
       {

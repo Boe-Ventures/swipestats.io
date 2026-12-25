@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useMutation } from "@tanstack/react-query";
+import { ORPCError } from "@orpc/client";
 import { authClient } from "@/server/better-auth/client";
 import { useDomain } from "@/domain/react";
 import { useAnalytics } from "@/contexts/AnalyticsProvider";
@@ -31,7 +32,12 @@ export function PlusCheckoutButton({
   const checkout = useMutation(
     domain.billing.createCheckout.mutationOptions({
       onSuccess: (data) => window.location.assign(data.checkoutUrl),
-      onError: () => setError("Checkout didn't open. Please try again."),
+      onError: (error) =>
+        setError(
+          error instanceof ORPCError && error.code === "CONFLICT"
+            ? error.message
+            : "Checkout didn't open. Please try again.",
+        ),
     }),
   );
 

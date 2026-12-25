@@ -11,6 +11,7 @@ import { DomainError } from "../error";
 import { userRouter } from "../user/router";
 import { ASSISTANT_LEASE_MS } from "@/lib/assistant";
 import { canAccessFeature } from "@/server/services/gating.service";
+import { getAiUsage } from "@/server/services/ai-usage.service";
 import { getOpeningLineAnalysis } from "@/server/services/opening-line-analysis.service";
 
 import { assistantAccountProcedure, assistantToolProcedure } from "./procedure";
@@ -43,9 +44,11 @@ export const assistantRouter = {
   access: assistantAccountProcedure
     .input(z.object({}))
     .handler(async ({ context }) => {
+      const paid = canAccessFeature(context.user, "aiRoast");
       return {
         allowed: true,
-        paid: canAccessFeature(context.user, "aiRoast"),
+        paid,
+        usage: paid ? await getAiUsage(context.db, context.user) : null,
         freeReplyAvailable: !context.user.assistantFreeReplyUsedAt,
       };
     }),

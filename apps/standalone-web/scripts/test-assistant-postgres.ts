@@ -79,9 +79,10 @@ try {
       NEXT_PUBLIC_BASE_URL: "http://localhost:3000",
       BETTER_AUTH_SECRET:
         "fictional-voice-oauth-test-secret-at-least-32-characters",
+      LEMON_SQUEEZY_WEBHOOK_SECRET: "fictional-webhook-secret",
     },
   );
-  console.log(output.trim().split("\n").at(-1));
+  console.log(output.split("\n").find((line) => line.startsWith("PASS")));
 } finally {
   if (started)
     run("pg_ctl", ["-D", dataDirectory, "-m", "immediate", "-w", "stop"]);

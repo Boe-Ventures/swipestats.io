@@ -38,6 +38,7 @@ import {
   ROAST_TONES,
   type RoastTone,
 } from "@/server/services/profile-roast.service";
+import { withAiBudget } from "@/server/services/ai-usage.service";
 import { trackServerEvent } from "@/server/services/analytics.service";
 import { getTinderConversationSides } from "@/server/services/profile/conversation-sides.service";
 import {
@@ -318,14 +319,17 @@ export const roastRouter = {
           ? await getTinderConversationSides(ctx.db, subjectId)
           : null;
 
-      const output = await generateRoast({
-        profileMeta,
-        tone,
-        gender,
-        dataProvider: providerKey,
-        benchmarks,
-        conversationSides,
-      });
+      const output = await withAiBudget(ctx.user, "stats_roast", (onUsage) =>
+        generateRoast({
+          onUsage,
+          profileMeta,
+          tone,
+          gender,
+          dataProvider: providerKey,
+          benchmarks,
+          conversationSides,
+        }),
+      );
 
       const inputSnapshot = {
         dataProvider: providerKey,
@@ -659,23 +663,26 @@ export const roastRouter = {
 
       const effectiveBio = column.bio;
 
-      const roast = await roastProfile({
-        providerKey: column.dataProvider,
-        tone: input.tone,
-        steer: input.steer,
-        lens: input.lens,
-        photos: photoItems.map((p) => ({
-          url: p.url,
-          caption: p.caption,
-          tags: p.tags,
-          crop: p.crop,
-        })),
-        prompts: promptItems.map((p) => ({
-          prompt: p.prompt,
-          answer: p.answer,
-        })),
-        bio: effectiveBio ?? undefined,
-      });
+      const roast = await withAiBudget(ctx.user, "profile_roast", (onUsage) =>
+        roastProfile({
+          onUsage,
+          providerKey: column.dataProvider,
+          tone: input.tone,
+          steer: input.steer,
+          lens: input.lens,
+          photos: photoItems.map((p) => ({
+            url: p.url,
+            caption: p.caption,
+            tags: p.tags,
+            crop: p.crop,
+          })),
+          prompts: promptItems.map((p) => ({
+            prompt: p.prompt,
+            answer: p.answer,
+          })),
+          bio: effectiveBio ?? undefined,
+        }),
+      );
 
       // Persisted result is id-keyed (URLs resolved live on read, never frozen),
       // mapping the model's 1-based indices back to real content IDs.
@@ -817,12 +824,15 @@ export const roastRouter = {
 
       const tone: RoastTone = row.tone ?? "mild";
 
-      const verdict = await roastSinglePhoto({
-        providerKey: column.dataProvider,
-        tone,
-        photo: { url: photoUrl, caption: photoContent.caption ?? undefined },
-        steer: input.steer,
-      });
+      const verdict = await withAiBudget(ctx.user, "photo_roast", (onUsage) =>
+        roastSinglePhoto({
+          onUsage,
+          providerKey: column.dataProvider,
+          tone,
+          photo: { url: photoUrl, caption: photoContent.caption ?? undefined },
+          steer: input.steer,
+        }),
+      );
 
       // Patch just this photo's verdict; everything else stays put.
       const updatedPhotos = result.photos.map((p, i) =>
@@ -1144,21 +1154,27 @@ export const roastRouter = {
       }
 
       const photosByColumn = columns.map(roastablePhotos);
-      const { roast, labels } = await roastDatingLife({
-        tone: input.tone,
-        lens: input.lens,
-        profiles: columns.map((c, i) => ({
-          providerKey: c.dataProvider,
-          name: c.title || getProviderMeta(c.dataProvider).name,
-          photoUrls: photosByColumn[i]!.map((p) => p.url),
-          prompts: c.content.flatMap((x) =>
-            x.type === "prompt"
-              ? [{ prompt: x.prompt ?? "", answer: x.answer ?? "" }]
-              : [],
-          ),
-          bio: c.bio,
-        })),
-      });
+      const { roast, labels } = await withAiBudget(
+        ctx.user,
+        "dating_life_roast",
+        (onUsage) =>
+          roastDatingLife({
+            onUsage,
+            tone: input.tone,
+            lens: input.lens,
+            profiles: columns.map((c, i) => ({
+              providerKey: c.dataProvider,
+              name: c.title || getProviderMeta(c.dataProvider).name,
+              photoUrls: photosByColumn[i]!.map((p) => p.url),
+              prompts: c.content.flatMap((x) =>
+                x.type === "prompt"
+                  ? [{ prompt: x.prompt ?? "", answer: x.answer ?? "" }]
+                  : [],
+              ),
+              bio: c.bio,
+            })),
+          }),
+      );
 
       // Map the model's labels (P1..PN, profile numbers) back to real ids.
       const pickColumn = (pick: { profile: number; why: string } | null) => {

@@ -8,6 +8,7 @@ import {
   CreditCard,
   AlertCircle,
 } from "lucide-react";
+import { aiResetDay } from "@/lib/ai/usage";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useDomain } from "@/domain/react";
@@ -30,7 +31,16 @@ export function SubscriptionCard() {
     return null;
   }
 
-  const { tier, isLifetime, currentPeriodEnd, subscription } = billingStatus;
+  const { tier, isLifetime, currentPeriodEnd, subscription, aiUsage } =
+    billingStatus;
+  const aiLine = aiUsage && (
+    <p className="text-sm">
+      {aiUsage.percentLeft}% of this month&apos;s AI left.{" "}
+      <span className="text-ink-muted-foreground">
+        It resets on {aiResetDay(aiUsage.resetsAt)}.
+      </span>
+    </p>
+  );
   const planName = `SwipeStats ${tier === "ELITE" ? "Elite" : "Plus"}`;
 
   // FREE tier - show upgrade CTA
@@ -64,6 +74,7 @@ export function SubscriptionCard() {
             ]}
           />
         }
+        footer={aiLine}
       />
     );
   }
@@ -106,10 +117,12 @@ export function SubscriptionCard() {
           />
         }
         footer={
-          (subscription.customerPortalUrl ||
+          (aiLine ||
+            subscription.customerPortalUrl ||
             subscription.updatePaymentMethodUrl ||
             isCancelled) && (
             <>
+              {aiLine}
               {isCancelled && (
                 <p className="text-ink-muted-foreground flex items-start gap-2 text-sm">
                   <AlertCircle
@@ -178,6 +191,7 @@ export function SubscriptionCard() {
           />
         )
       }
+      footer={aiLine}
     />
   );
 }

@@ -50,7 +50,6 @@ export const assistantRequestSchema = z
     "Supply a message or retry, not both.",
   );
 
-export const ASSISTANT_DAILY_LIMIT = 60;
 export const ASSISTANT_LEASE_MS = 180_000;
 export const ASSISTANT_MAX_MESSAGES = 100;
 

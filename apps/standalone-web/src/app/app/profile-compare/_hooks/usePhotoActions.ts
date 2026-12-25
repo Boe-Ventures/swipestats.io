@@ -1,5 +1,6 @@
 "use client";
 
+import { aiErrorMessage } from "@/lib/ai/limit-error";
 import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
@@ -80,11 +81,21 @@ export function usePhotoActions() {
 
   // Five at once: enough to be quick without a burst of vision calls.
   const analyze = async (photos: readonly GalleryPhoto[], steer?: string) => {
+    let lastError: unknown;
     const failed = await run(photos, "Analyzing…", 5, async (photo) => {
-      await analyzeOne.mutateAsync({ attachmentId: photo.id, steer });
+      try {
+        await analyzeOne.mutateAsync({ attachmentId: photo.id, steer });
+      } catch (error) {
+        lastError = error;
+        throw error;
+      }
       void refresh();
     });
-    if (failed) toast.error(`${count(failed)} couldn't be analyzed`, onTop);
+    if (failed)
+      toast.error(
+        aiErrorMessage(lastError, `${count(failed)} couldn't be analyzed`),
+        onTop,
+      );
   };
 
   /**
