@@ -9,10 +9,10 @@ import { SwipeRankLanding } from "./SwipeRankLanding";
 export const dynamic = "force-static";
 
 const description = SWIPE_RANK_LIVE
-  ? "See how your Tinder match rate ranks against everyone else's, month by month. Upload your Tinder export to get your SwipeRank."
-  : "Coming soon: see how your Tinder match rate ranks against everyone else's, month by month.";
+  ? "What's a good Tinder match rate? SwipeRank ranks yours against everyone else's on SwipeStats, with a new board every month."
+  : "What's a good Tinder match rate? Coming soon: SwipeRank ranks yours against everyone else's on SwipeStats, with a new board every month.";
 const ogImage = marketingOgImage({
-  title: "Where does your Tinder match rate rank?",
+  title: "Is your Tinder match rate any good?",
   path: "/leaderboard",
   variant: "centered",
 });
