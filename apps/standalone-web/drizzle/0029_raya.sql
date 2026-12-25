@@ -15,4 +15,5 @@ ALTER TABLE "raya_usage" ADD COLUMN "like_times" integer[];--> statement-breakpo
 ALTER TABLE "message" ADD CONSTRAINT "message_raya_profile_id_raya_profile_raya_id_fk" FOREIGN KEY ("raya_profile_id") REFERENCES "public"."raya_profile"("raya_id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "match" ADD CONSTRAINT "match_raya_profile_id_raya_profile_raya_id_fk" FOREIGN KEY ("raya_profile_id") REFERENCES "public"."raya_profile"("raya_id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 CREATE INDEX "match_raya_profile_id_idx" ON "match" USING btree ("raya_profile_id");--> statement-breakpoint
-CREATE INDEX "message_raya_profile_id_idx" ON "message" USING btree ("raya_profile_id");
+CREATE INDEX "message_raya_profile_id_idx" ON "message" USING btree ("raya_profile_id");--> statement-breakpoint
+ALTER TABLE "match" ADD COLUMN "outcome" text;

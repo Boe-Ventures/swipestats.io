@@ -7,16 +7,15 @@ import { useDomain } from "@/domain/react";
 import { formatPercent } from "@/lib/hinge/insights-summary";
 import type { RayaUsage } from "@/server/db/schema";
 
-import { HingeSection } from "../../hinge/[hingeId]/_components/HingeInsightsSummary";
+import { InsightsSection } from "@/app/app/insights/_shared/InsightsSection";
 import {
   ActivityChart,
   type ActivityMetric,
 } from "../../_shared/ActivityChart";
 import { DEFAULT_ACTIVITY_TOOLTIP_LABELS } from "../../_shared/ActivityTooltipContent";
-import { LikeHeatmap } from "../../_shared/LikeHeatmap";
+import { TimeHeatmap } from "../../_shared/TimeHeatmap";
 import { InsightsNextRow } from "../../_shared/InsightsNextRow";
 import { InsightsPageHeader } from "../../_shared/InsightsPageHeader";
-import { RayaMessages, type RayaMessageDay } from "./RayaMessages";
 
 const n = (v: number) => v.toLocaleString("en-US");
 const month = (day: string) => format(new Date(`${day}T00:00:00`), "MMM yyyy");
@@ -33,13 +32,12 @@ const HIDDEN_METRICS: ActivityMetric[] = ["appOpens", "messagesReceived"];
 
 /** The owner's Raya page, in the same layout as Hinge. */
 export function RayaInsights({
+  rayaId,
   usage,
-  messageDays,
   facts,
 }: {
+  rayaId: string;
   usage: RayaUsage[];
-  /** Newest first. */
-  messageDays: RayaMessageDay[];
   facts: [string, string][];
 }) {
   const domain = useDomain();
@@ -88,6 +86,7 @@ export function RayaInsights({
       <InsightsPageHeader
         app="Raya"
         logo="raya"
+        tabs={`/app/insights/raya/${rayaId}`}
         period={first && last ? `${month(first)} to ${month(last)}` : null}
       />
       <div className="ss-cells grid-cols-2 lg:grid-cols-4">
@@ -123,13 +122,15 @@ export function RayaInsights({
       />
 
       <div className="grid items-start gap-6 lg:grid-cols-2">
-        <HingeSection title="Profile">
+        <InsightsSection title="Profile">
           <Facts items={facts} />
-        </HingeSection>
-        <LikeHeatmap likeTimes={usage.flatMap((day) => day.likeTimes ?? [])} />
+        </InsightsSection>
+        <TimeHeatmap
+          title="When you like"
+          verb="like"
+          times={usage.flatMap((day) => day.likeTimes ?? [])}
+        />
       </div>
-
-      <RayaMessages days={messageDays} />
 
       <InsightsNextRow
         app="raya"

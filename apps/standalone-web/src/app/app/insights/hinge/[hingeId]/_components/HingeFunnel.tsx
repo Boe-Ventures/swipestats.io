@@ -6,7 +6,7 @@ import { readyRealConversationsCount } from "@/lib/real-conversations/contract";
 import { FunnelAiStrip } from "../../../_shared/FunnelAiStrip";
 import { useRealConversationsEstimate } from "../../../_shared/useRealConversationsEstimate";
 import { useHingeInsights } from "../HingeInsightsProvider";
-import { HingeSection } from "./HingeInsightsSummary";
+import { InsightsSection } from "@/app/app/insights/_shared/InsightsSection";
 
 const n = (v: number) => v.toLocaleString("en-US");
 
@@ -58,7 +58,7 @@ export function HingeFunnel() {
   const base = steps[0]?.value ?? 1;
 
   return (
-    <HingeSection
+    <InsightsSection
       title="From match to date"
       description={
         <>
@@ -114,6 +114,6 @@ export function HingeFunnel() {
           );
         })}
       </div>
-    </HingeSection>
+    </InsightsSection>
   );
 }

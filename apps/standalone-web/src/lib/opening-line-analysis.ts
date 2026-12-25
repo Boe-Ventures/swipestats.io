@@ -1,4 +1,4 @@
-import { isSustainedConversation } from "./conversation-replay";
+import { isSustainedConversation } from "./message-stats";
 
 export type OpeningConversation = {
   opener: string;

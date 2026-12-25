@@ -5328,6 +5328,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "outcome": {
+          "name": "outcome",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "like": {
           "name": "like",
           "type": "jsonb",

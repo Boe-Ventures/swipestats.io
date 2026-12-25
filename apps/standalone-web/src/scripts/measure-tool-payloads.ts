@@ -181,8 +181,6 @@ const cases: Case[] = [
   { tool: "profile_getWithUsage", input: { tinderIds: [tinderId] } },
   { tool: "profile_getUsage", input: { tinderId } },
   { tool: "profile_getMedia", input: { tinderId } },
-  { tool: "match_listMatches", input: { tinderId } },
-  { tool: "match_getConversationReplay", input: { tinderId } },
   ...(matchId
     ? [
         {

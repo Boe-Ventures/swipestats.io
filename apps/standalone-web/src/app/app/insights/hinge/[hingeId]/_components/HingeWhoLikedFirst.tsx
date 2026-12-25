@@ -1,7 +1,7 @@
 "use client";
 
 import { useHingeInsights } from "../HingeInsightsProvider";
-import { HingeSection } from "./HingeInsightsSummary";
+import { InsightsSection } from "@/app/app/insights/_shared/InsightsSection";
 
 const n = (v: number) => v.toLocaleString("en-US");
 
@@ -27,7 +27,7 @@ export function HingeWhoLikedFirst() {
   const total = parts.reduce((sum, part) => sum + part.value, 0);
 
   return (
-    <HingeSection title="Who liked first" aside={`${n(total)} matches`}>
+    <InsightsSection title="Who liked first" aside={`${n(total)} matches`}>
       <div className="flex h-2.5 gap-0.5 overflow-hidden rounded-full">
         {parts.map((part) => (
           <span
@@ -54,6 +54,6 @@ export function HingeWhoLikedFirst() {
           </div>
         ))}
       </div>
-    </HingeSection>
+    </InsightsSection>
   );
 }

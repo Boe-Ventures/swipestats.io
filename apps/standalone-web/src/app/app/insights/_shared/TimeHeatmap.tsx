@@ -2,7 +2,7 @@
 
 import { useMemo } from "react";
 
-import { HingeSection } from "../hinge/[hingeId]/_components/HingeInsightsSummary";
+import { InsightsSection } from "@/app/app/insights/_shared/InsightsSection";
 
 const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 const DAY_NAMES = [
@@ -15,18 +15,21 @@ const DAY_NAMES = [
   "Sunday",
 ];
 const HOUR_TICKS = [0, 6, 12, 18];
-const LIKES_COLOR = "var(--data-likes)";
 
-/** Likes by weekday and hour, in the viewer's local time. */
-export function LikeHeatmap({
-  likeTimes,
+/** Likes or messages by weekday and hour, in the viewer's local time. */
+export function TimeHeatmap({
+  title,
+  verb,
+  times,
 }: {
-  /** Epoch seconds of each like. */
-  likeTimes: number[] | undefined;
+  title: string;
+  verb: "like" | "write";
+  /** Epoch seconds of each one. */
+  times: number[] | undefined;
 }) {
   const grid = useMemo(() => {
     const cells = Array.from({ length: 7 }, () => Array<number>(24).fill(0));
-    for (const seconds of likeTimes ?? []) {
+    for (const seconds of times ?? []) {
       const date = new Date(seconds * 1000);
       const row = cells[(date.getDay() + 6) % 7];
       if (row) row[date.getHours()] = (row[date.getHours()] ?? 0) + 1;
@@ -42,17 +45,17 @@ export function LikeHeatmap({
       }),
     );
     return { cells, max, peak };
-  }, [likeTimes]);
+  }, [times]);
 
-  if (!likeTimes || likeTimes.length < 20) return null;
+  if (!times || times.length < 20) return null;
 
   const { cells, max, peak } = grid;
   const peakHour = `${String(peak.hour).padStart(2, "0")}:00`;
 
   return (
-    <HingeSection
-      title="When you like"
-      description={`${DAY_NAMES[peak.day]} around ${peakHour} is when you like the most.`}
+    <InsightsSection
+      title={title}
+      description={`${DAY_NAMES[peak.day]} around ${peakHour} is when you ${verb} the most.`}
     >
       <div>
         <div className="grid grid-cols-[2.25rem_repeat(24,minmax(0,1fr))] gap-0.5">
@@ -65,9 +68,10 @@ export function LikeHeatmap({
                 <div
                   key={hour}
                   className="h-5 rounded-[3px]"
-                  title={`${DAYS[day]} ${String(hour).padStart(2, "0")}:00, ${count} likes`}
+                  title={`${DAYS[day]} ${String(hour).padStart(2, "0")}:00, ${count} ${verb === "like" ? "likes" : "messages"}`}
                   style={{
-                    backgroundColor: LIKES_COLOR,
+                    backgroundColor:
+                      verb === "like" ? "var(--data-likes)" : "var(--primary)",
                     opacity: max > 0 ? 0.08 + 0.92 * (count / max) : 0.08,
                   }}
                 />
@@ -87,6 +91,6 @@ export function LikeHeatmap({
           ))}
         </div>
       </div>
-    </HingeSection>
+    </InsightsSection>
   );
 }

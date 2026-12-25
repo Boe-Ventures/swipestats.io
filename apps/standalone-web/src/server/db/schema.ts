@@ -985,6 +985,8 @@ export const matchTable = pgTable(
       .references(() => tinderProfileTable.tinderId, { onDelete: "cascade" }),
     // Hinge evidence, written by hinge-messages.service (null for Tinder).
     weMet: t.jsonb().$type<HingeMatchWeMet>(),
+    /** How it went, as the owner says. Uploads never change it. */
+    outcome: t.text().$type<MatchOutcome>(),
     like: t.jsonb().$type<HingeMatchLike>(),
     match: t.jsonb().$type<HingeMatchEvent>(),
     likedAt: t.timestamp(),
@@ -1007,6 +1009,9 @@ export const matchTable = pgTable(
     index("match_raya_profile_id_idx").on(table.rayaProfileId),
   ],
 );
+
+export const MATCH_OUTCOMES = ["NEVER_MET", "MET", "DATED"] as const;
+export type MatchOutcome = (typeof MATCH_OUTCOMES)[number];
 
 /** First `we_met` follow-up of a Hinge thread. */
 export type HingeMatchWeMet = {
@@ -3138,6 +3143,10 @@ export const matchRelations = relations(matchTable, ({ one, many }) => ({
   hingeProfile: one(hingeProfileTable, {
     fields: [matchTable.hingeProfileId],
     references: [hingeProfileTable.hingeId],
+  }),
+  rayaProfile: one(rayaProfileTable, {
+    fields: [matchTable.rayaProfileId],
+    references: [rayaProfileTable.rayaId],
   }),
   messages: many(messageTable),
 }));

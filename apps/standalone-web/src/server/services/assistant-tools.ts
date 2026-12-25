@@ -38,7 +38,7 @@ const EXCLUDED = [
   // Whole-history page loaders (up to 1.5 MB each). Agents page through
   // assistant.days, assistant.matches and assistant.messages instead.
   /^profile\.(getUsage|getWithUsage)$/,
-  /^match\.(listMatches|getMessages)$/,
+  /^match\.(listChats|getMessages)$/,
   /^hingeProfile\.getWithStats$/,
 ];
 
@@ -96,6 +96,8 @@ const NOTES: Record<string, string> = {
     "One page of a match's messages, oldest first, for a matchId from assistant_matches. Returns total and nextCursor.",
   assistant_openingLines:
     "The user's opening lines (openers, first messages) with how each conversation went. Use for any question about what to say first.",
+  match_setOutcome:
+    "Marks how a match went (never met, met, dated). Only when the user says so.",
   roast_roastProfile:
     "Runs a paid AI roast of one Profile Compare column. Only when the user asks for a new roast.",
   roast_reroastPhoto: "Runs a paid AI re-read of one photo. Only when asked.",

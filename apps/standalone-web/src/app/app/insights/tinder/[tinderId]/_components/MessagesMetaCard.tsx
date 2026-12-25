@@ -87,8 +87,8 @@ export function MessagesMetaCard() {
               onClick={handleAnalyze}
               className="shrink-0"
             >
-              <ArrowRight className="mr-2 h-4 w-4" />
-              Replay
+              All messages
+              <ArrowRight className="size-4" />
             </Button>
           )}
         </div>

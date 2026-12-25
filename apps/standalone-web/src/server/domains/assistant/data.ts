@@ -211,6 +211,12 @@ export const assistantDataProcedures = {
         to: day
           .optional()
           .describe("Conversations that started on or before this day."),
+        number: z
+          .number()
+          .int()
+          .positive()
+          .optional()
+          .describe("The chat number the user sees, as in chat #81."),
         sort: z.enum(["longest", "recent", "oldest"]).default("longest"),
         limit: z.number().int().min(1).max(100).default(20),
         cursor,
@@ -221,6 +227,7 @@ export const assistantDataProcedures = {
       const { owner, started } = matchScope(input.provider, input.profileId);
       const where = and(
         owner,
+        input.number ? eq(matchTable.order, input.number - 1) : undefined,
         input.from ? gte(started, startOf(input.from)) : undefined,
         input.to ? lt(started, addDays(startOf(input.to), 1)) : undefined,
       );
@@ -241,6 +248,8 @@ export const assistantDataProcedures = {
       const rows = await ctx.db
         .select({
           id: matchTable.id,
+          number: sql<number>`${matchTable.order} + 1`.mapWith(Number),
+          outcome: matchTable.outcome,
           started,
           lastMessageAt: matchTable.lastMessageAt,
           messages: matchTable.totalMessageCount,
