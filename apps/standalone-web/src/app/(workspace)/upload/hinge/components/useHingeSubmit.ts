@@ -163,6 +163,7 @@ export function useHingeSubmit({
       // Reuse a transport blob only for the exact consent-filtered payload:
       // switches can change after a failure.
       let sent = payload;
+      let everyCopyFailed = false;
       if (consent.blurred && json.Media) {
         setPhase("uploading");
         const Media = await storeBlurredPhotos(
@@ -171,6 +172,7 @@ export function useHingeSubmit({
           consent.originals,
           storedCopies.current,
         );
+        everyCopyFailed = photoCount > 0 && Media.length === 0;
         sent = { ...payload, anonymizedHingeJson: { ...json, Media } };
       }
       const prepared = prepareHingeTransientUpload(sent, consent);
@@ -222,7 +224,9 @@ export function useHingeSubmit({
         blobUrl,
         timezone,
         country,
-        consentPhotos: includesPhotos(consent),
+        // Without originals and without a single copy, nothing is left to share,
+        // and originals from an earlier upload have to go too.
+        consentPhotos: includesPhotos(consent) && !everyCopyFailed,
         // A file without photos asked nothing about them.
         consentBlurred: photoCount > 0 ? consent.blurred : undefined,
         consentWork: consent.shareWorkInfo,

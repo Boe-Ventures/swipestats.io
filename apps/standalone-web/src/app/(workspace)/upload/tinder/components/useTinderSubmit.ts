@@ -140,6 +140,7 @@ export function useTinderSubmit({
       // Reuse a transport blob only when it holds the exact allowlisted
       // payload shown now: consent and answers can change after a failure.
       const filtered = filterPayloadByConsent(payload, consent);
+      let everyCopyFailed = false;
       if (consent.blurred) {
         setPhase("uploading");
         filtered.anonymizedTinderJson.Photos = await storeBlurredPhotos(
@@ -150,6 +151,8 @@ export function useTinderSubmit({
           consent.originals,
           storedCopies.current,
         );
+        everyCopyFailed =
+          photoCount > 0 && filtered.anonymizedTinderJson.Photos.length === 0;
       }
       const serializedPayload = JSON.stringify(filtered.anonymizedTinderJson);
       const reusable =
@@ -192,7 +195,9 @@ export function useTinderSubmit({
         blobUrl,
         timezone,
         country,
-        consentPhotos: includesPhotos(consent),
+        // Without originals and without a single copy, nothing is left to share,
+        // and originals from an earlier upload have to go too.
+        consentPhotos: includesPhotos(consent) && !everyCopyFailed,
         // A file without photos asked nothing about them.
         consentBlurred: photoCount > 0 ? consent.blurred : undefined,
         consentWork: consent.work,
