@@ -10,13 +10,18 @@ change it also recalculates that profile's chat and profile statistics.
 
 ## When
 
-After the release: migration `0035_message_sender` must be applied and the new
-code must be live. The site stays up, and nothing in the release waits for it.
+After the release: migration `0026_release_ds_v2` must be applied to production
+and the new code must be live. The site stays up, and nothing in the release waits for it.
 Writing to production needs the owner's approval.
 
 ## Steps
 
 Keep the files private. They hold message text.
+
+The test copy needs no migration. It stopped at the release's old `0038`, and
+the squashed files fail there, so do not run `db:migrate` on it. The export only
+reads columns it already has: IDs, text, order, dates, type, senders and
+receipts.
 
 ```bash
 # 1. Read the test copy.
@@ -53,4 +58,5 @@ in the test copy. The output counts every chat:
 Each profile is one transaction, and its undo line is saved before the first
 write. A stopped run can simply be started again, with a new `--undo` path.
 Undo restores the senders, text and receipts exactly and recalculates the
-statistics from them.
+statistics from them. Recalculating clears that profile's real chats estimate,
+as a new upload does, and the owner can run it again.
