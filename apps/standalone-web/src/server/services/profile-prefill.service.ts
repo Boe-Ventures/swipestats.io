@@ -23,6 +23,7 @@ import { getRayaProfileSource } from "./raya/profile-source";
 import { db } from "../db";
 import {
   hingeProfileTable,
+  hingePromptTable,
   tinderProfileTable,
   type DataProvider,
   type EducationLevel,
@@ -356,7 +357,14 @@ export async function prefillColumn(
     db.query.hingeProfileTable.findFirst({
       where: eq(hingeProfileTable.userId, userId),
       orderBy: [desc(hingeProfileTable.createdAt)],
-      with: { prompts: true },
+      with: {
+        // The export holds every prompt ever written. Hinge shows three.
+        prompts: {
+          where: eq(hingePromptTable.type, "text"),
+          orderBy: [desc(hingePromptTable.updatedPromptAt)],
+          limit: 3,
+        },
+      },
     }),
   ]);
 
@@ -384,12 +392,8 @@ export async function prefillColumn(
       displayed ? value : undefined;
     return {
       age: hinge.ageAtUpload,
-      // Voice prompts have no written answer to show.
-      prompts: hinge.prompts.flatMap(
-        ({ prompt, answerText, answerOptions }) => {
-          const answer = answerText ?? answerOptions;
-          return prompt && answer ? [{ prompt, answer }] : [];
-        },
+      prompts: hinge.prompts.flatMap(({ prompt, answerText }) =>
+        prompt && answerText ? [{ prompt, answer: answerText }] : [],
       ),
       fields: {
         heightCm: hinge.heightCentimeters || null,

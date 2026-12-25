@@ -137,7 +137,7 @@ function StartCard() {
                   // The links can be on any host, so a plain img
                   // eslint-disable-next-line @next/next/no-img-element
                   <img
-                    key={url}
+                    key={i}
                     src={url}
                     alt=""
                     className={cn(

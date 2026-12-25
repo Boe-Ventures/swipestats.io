@@ -9,6 +9,7 @@ import {
 } from "./user-identity.service";
 import { isCenteredCrop, type PhotoCrop } from "@/lib/photo-crop";
 import { nanoid } from "nanoid";
+import sharp from "sharp";
 
 import {
   withProviderDetails,
@@ -30,6 +31,10 @@ import {
   type ProfileRoastLensKey,
 } from "@/lib/ai/profile-roast-lenses";
 import { photosOf } from "./profile/blurred-photo.service";
+import {
+  downloadImage,
+  isFetchablePhotoUrl,
+} from "./swipe-rank/image-anonymization.service";
 import { prefillColumn, type Prefill } from "./profile-prefill.service";
 import {
   profileComparisonTable,
@@ -1697,22 +1702,31 @@ export async function createFriendColumn(data: {
 }
 
 /**
- * Boards can be shared and are read by AI features, so a photo the owner picks
- * for one needs a normal file. Returns null when we hold no original.
+ * Copies an uploaded photo to the user's library and returns its link. The copy
+ * outlives the app's own link and a later upload that replaces the photo. When
+ * the photo can't be read, the library keeps the link it came with.
  */
-async function publishOriginalForCompare(
+async function copyPhotoToLibrary(
   userId: string,
-  photo: Pick<Media, "id" | "privateOriginalUrl">,
+  photo: Pick<Media, "id" | "url" | "privateOriginalUrl">,
 ) {
-  if (!photo.privateOriginalUrl) return null;
-  const file = await readPrivateBlob(photo.privateOriginalUrl);
-  if (!file) return null;
+  const original = photo.privateOriginalUrl
+    ? await readPrivateBlob(photo.privateOriginalUrl)
+    : null;
+  let file: ReadableStream | Buffer | undefined = original?.stream;
+  if (!file && isFetchablePhotoUrl(photo.url)) {
+    // Re-encoding makes sure only an image is ever stored.
+    file = await downloadImage(photo.url)
+      .then((image) => sharp(image).rotate().jpeg({ quality: 92 }).toBuffer())
+      .catch(() => undefined);
+  }
+  if (!file) return photo.url;
   // A fixed path, so building a second board reuses the file.
-  const blob = await put(userPhotoPath(userId, photo.id), file.stream, {
+  const blob = await put(userPhotoPath(userId, photo.id), file, {
     access: "public",
     addRandomSuffix: false,
     allowOverwrite: true,
-    contentType: file.contentType,
+    contentType: original?.contentType ?? "image/jpeg",
   });
   return blob.url;
 }
@@ -1962,9 +1976,8 @@ export async function listUploadPhotos(userId: string) {
 
 /**
  * Adds the photos from an upload to the user's photo library and returns their
- * ids in order. Where we hold the original it is copied to a normal file, and
- * otherwise the library points at the photo's own link. The unique index on
- * attachment.url means running it again adds nothing twice.
+ * ids in order. The unique index on attachment.url means running it again adds
+ * nothing twice.
  */
 async function importUploadPhotos(
   userId: string,
@@ -1980,9 +1993,7 @@ async function importUploadPhotos(
   if (photos.length === 0) return [];
 
   const urls = await Promise.all(
-    photos.map(
-      async (m) => (await publishOriginalForCompare(userId, m)) ?? m.url,
-    ),
+    photos.map((photo) => copyPhotoToLibrary(userId, photo)),
   );
   const source = app === "TINDER" ? "tinder" : "hinge";
   await db
