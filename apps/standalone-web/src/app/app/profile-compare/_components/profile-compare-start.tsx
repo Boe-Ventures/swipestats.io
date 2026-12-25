@@ -15,7 +15,7 @@ import type { DataProvider } from "@/server/db/schema";
 import { getProviderConfig } from "../[id]/provider-config";
 import { ProviderIconChip } from "../[id]/provider-icon-chip";
 import { getDefaultComparisonName } from "../_lib/default-name";
-import { useTinderPhotos } from "./tinder-photos-row";
+import { useUploadPhotos } from "./upload-photos-row";
 import { Spinner } from "@/components/ui/spinner";
 
 const APPS: DataProvider[] = ["TINDER", "HINGE", "RAYA", "BUMBLE"];
@@ -47,7 +47,8 @@ function StartCard() {
   const uploads = useQuery(
     domain.user.getUploadedProfiles.queryOptions({ input: undefined }),
   );
-  const tinder = useTinderPhotos();
+  const uploadPhotos = useUploadPhotos();
+  const photoCount = uploadPhotos.reduce((n, { urls }) => n + urls.length, 0);
 
   const uploaded: DataProvider[] = [
     ...(uploads.data?.tinder.length ? (["TINDER"] as const) : []),
@@ -127,30 +128,37 @@ function StartCard() {
         </p>
       )}
       <div className="flex flex-wrap items-center gap-x-4 gap-y-3 border-t pt-[18px]">
-        {tinder.tinderId ? (
+        {photoCount > 0 ? (
           <>
             <span className="flex" aria-hidden="true">
-              {tinder.urls.slice(0, 4).map((url, i) => (
-                // Tinder links can be on any host, so a plain img
-                // eslint-disable-next-line @next/next/no-img-element
-                <img
-                  key={url}
-                  src={url}
-                  alt=""
-                  className={cn(
-                    "border-card h-[38px] w-[30px] rounded-md border-2 object-cover",
-                    i > 0 && "-ml-2",
-                  )}
-                />
-              ))}
+              {uploadPhotos
+                .flatMap(({ urls }) => urls.slice(0, 4 / uploadPhotos.length))
+                .map((url, i) => (
+                  // The links can be on any host, so a plain img
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    key={url}
+                    src={url}
+                    alt=""
+                    className={cn(
+                      "border-card h-[38px] w-[30px] rounded-md border-2 object-cover",
+                      i > 0 && "-ml-2",
+                    )}
+                  />
+                ))}
             </span>
             <div className="flex min-w-[240px] flex-1 flex-col gap-0.5">
               <span className="text-sm leading-5 font-semibold">
-                Your Tinder profile is ready to add
+                Your{" "}
+                {uploadPhotos
+                  .map(({ app }) => getProviderConfig(app).name)
+                  .join(" and ")}{" "}
+                {uploadPhotos.length > 1 ? "profiles are" : "profile is"} ready
+                to add
               </span>
               <span className="text-muted-foreground font-mono text-xs">
-                {tinder.urls.length >= 6 ? "6+" : tinder.urls.length} photos ·
-                from your upload
+                {photoCount} {photoCount === 1 ? "photo" : "photos"} · from your{" "}
+                {uploadPhotos.length > 1 ? "uploads" : "upload"}
               </span>
             </div>
           </>

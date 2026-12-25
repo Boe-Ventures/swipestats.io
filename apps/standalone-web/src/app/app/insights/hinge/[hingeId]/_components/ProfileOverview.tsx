@@ -2,6 +2,7 @@
 
 import { countryDisplayName } from "@/lib/swipe-rank/country";
 import { MapPin, Calendar as CalendarIcon, BadgeCheck } from "lucide-react";
+import { ProfileCompareRow } from "@/app/app/insights/_components/ProfileCompareRow";
 import { useHingeInsights } from "../HingeInsightsProvider";
 import { Card, CardHeader } from "@/components/ui/card";
 import { format, intervalToDuration, formatDuration } from "date-fns";
@@ -18,7 +19,7 @@ function getGenderDisplay(gender: string | null) {
 }
 
 export function ProfileOverview({ className }: { className?: string }) {
-  const { profile, summary } = useHingeInsights();
+  const { profile, summary, isOwner, isAnonymous } = useHingeInsights();
 
   if (!profile) {
     return <div>Loading...</div>;
@@ -72,6 +73,7 @@ export function ProfileOverview({ className }: { className?: string }) {
           )}
         </div>
       </CardHeader>
+      {isOwner && <ProfileCompareRow isAnonymous={isAnonymous} />}
     </Card>
   );
 }

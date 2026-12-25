@@ -1,7 +1,7 @@
 import { put } from "@vercel/blob";
 import { userPhotoPath } from "@/lib/blob-paths";
 import { readPrivateBlob } from "@/server/services/blob.service";
-import { and, desc, eq, isNull, inArray, or, sql } from "drizzle-orm";
+import { and, desc, eq, isNull, inArray, ne, or, sql } from "drizzle-orm";
 import {
   identityColumns,
   setUserIdentity,
@@ -29,13 +29,15 @@ import {
   profileRoastLensFromScope,
   type ProfileRoastLensKey,
 } from "@/lib/ai/profile-roast-lenses";
-import { prefillColumn } from "./profile-prefill.service";
+import { photosOf } from "./profile/blurred-photo.service";
+import { prefillColumn, type Prefill } from "./profile-prefill.service";
 import {
   profileComparisonTable,
   comparisonColumnTable,
   comparisonColumnContentTable,
   profileComparisonFeedbackTable,
   attachmentTable,
+  hingeProfileTable,
   mediaTable,
   tinderProfileTable,
   userTable,
@@ -44,6 +46,10 @@ import {
   type DataProvider,
   type Media,
 } from "../db/schema";
+
+/** Apps whose upload keeps photos as media rows. */
+export const UPLOAD_PHOTO_APPS = ["TINDER", "HINGE"] as const;
+type UploadPhotoApp = (typeof UPLOAD_PHOTO_APPS)[number];
 
 /** The shared profile field names, from the write schema. */
 const PROFILE_FIELD_KEYS = columnProfileFieldsSchema.keyof().options;
@@ -75,6 +81,7 @@ type InitialColumn = {
   bio?: string | null;
   title?: string;
   photoAttachmentIds?: string[];
+  prompts?: { prompt: string; answer: string }[];
   fields?: ColumnProfileFields;
   providerDetails?: ProviderDetails;
 };
@@ -101,16 +108,20 @@ async function insertColumn(
   if (!column) throw new Error("Failed to create column");
   // Imports keep every photo in the gallery; a card holds the first few.
   const ids = (col.photoAttachmentIds ?? []).slice(0, MAX_PROFILE_PHOTOS);
-  if (ids.length) {
-    await assertGalleryOwnership(tx, userId, ids);
-    await tx.insert(comparisonColumnContentTable).values(
-      ids.map((attachmentId, index) => ({
-        columnId: column.id,
-        type: "photo" as const,
-        attachmentId,
-        order: index,
-      })),
-    );
+  if (ids.length) await assertGalleryOwnership(tx, userId, ids);
+  const content = [
+    ...ids.map((attachmentId) => ({ type: "photo" as const, attachmentId })),
+    ...(col.prompts ?? []).map((prompt) => ({
+      type: "prompt" as const,
+      ...prompt,
+    })),
+  ];
+  if (content.length) {
+    await tx
+      .insert(comparisonColumnContentTable)
+      .values(
+        content.map((item, order) => ({ ...item, columnId: column.id, order })),
+      );
   }
   return column;
 }
@@ -770,12 +781,16 @@ export async function addColumn(data: {
     useSource && first && data.dataProvider !== "RAYA"
       ? profileFieldsOf(first)
       : prefill?.fields;
+  // The first profile for an app also gets the photos and prompts from its
+  // upload. A second one is a new version, so those are picked by hand.
+  const fromUpload =
+    useSource &&
+    !comparison.isPublic &&
+    !existingColumns.some((c) => c.dataProvider === data.dataProvider);
   const photoAttachmentIds = data.photoAttachmentIds?.length
     ? data.photoAttachmentIds
-    : data.prefill && prefill?.raya?.photoUrls.length
-      ? (await registerRayaPhotos(data.userId, prefill.raya.photoUrls)).map(
-          (p) => p.attachmentId,
-        )
+    : fromUpload || (data.prefill && prefill?.raya)
+      ? await importUploadPhotos(data.userId, data.dataProvider, prefill)
       : [];
   return withTransaction((tx) =>
     insertColumn(tx, data.userId, comparison.id, order, {
@@ -784,6 +799,7 @@ export async function addColumn(data: {
       bio: data.bio ?? prefill?.fields.bio,
       title: data.title,
       providerDetails: prefill?.providerDetails,
+      prompts: fromUpload ? prefill?.prompts : undefined,
       photoAttachmentIds,
     }),
   );
@@ -1903,67 +1919,89 @@ export async function getPhotoSummary(comparisonId: string, userId: string) {
 }
 
 // Service object export
+/** The photos in the user's newest Tinder or Hinge upload. */
+async function findUploadPhotos(userId: string, app: UploadPhotoApp) {
+  const newest =
+    app === "TINDER"
+      ? await db.query.tinderProfileTable.findFirst({
+          where: eq(tinderProfileTable.userId, userId),
+          orderBy: [desc(tinderProfileTable.createdAt)],
+          columns: { tinderId: true },
+        })
+      : await db.query.hingeProfileTable.findFirst({
+          where: eq(hingeProfileTable.userId, userId),
+          orderBy: [desc(hingeProfileTable.createdAt)],
+          columns: { hingeId: true },
+        });
+  if (!newest) return [];
+  return db.query.mediaTable.findMany({
+    where: and(
+      "tinderId" in newest
+        ? photosOf("tinder", newest.tinderId)
+        : photosOf("hinge", newest.hingeId),
+      ne(mediaTable.type, "video"),
+    ),
+    limit: MAX_PROFILE_PHOTOS,
+  });
+}
+
+/** The uploads with photos to start from, with links only their owner can open. */
+export async function listUploadPhotos(userId: string) {
+  const uploads = await Promise.all(
+    UPLOAD_PHOTO_APPS.map(async (app) => ({
+      app,
+      urls: (await findUploadPhotos(userId, app)).map((photo) =>
+        photo.privateOriginalUrl
+          ? `/api/media/${photo.id}/original`
+          : photo.url,
+      ),
+    })),
+  );
+  return uploads.filter((upload) => upload.urls.length > 0);
+}
+
 /**
- * Bridge a user's already-uploaded Tinder photos (the `media` table) into
- * `attachment` rows (resourceType "user_photo") by pointing at the same public
- * URLs - no blob copy needed. The unique index on attachment.url keeps this
- * idempotent, so it can run repeatedly without piling up duplicate gallery
- * photos. Returns the attachment ids in media order.
+ * Adds the photos from an upload to the user's photo library and returns their
+ * ids in order. Where we hold the original it is copied to a normal file, and
+ * otherwise the library points at the photo's own link. The unique index on
+ * attachment.url means running it again adds nothing twice.
  */
-async function importTinderPhotosAsAttachments(
+async function importUploadPhotos(
   userId: string,
-  tinderId: string,
+  app: DataProvider,
+  prefill?: Prefill,
 ): Promise<string[]> {
-  // 1. The profile must belong to the requesting user
-  const profile = await db.query.tinderProfileTable.findFirst({
-    where: eq(tinderProfileTable.tinderId, tinderId),
-    columns: { tinderId: true, userId: true },
-  });
-
-  if (!profile) {
-    throw new Error("Profile not found");
+  if (prefill?.raya?.photoUrls.length) {
+    const photos = await registerRayaPhotos(userId, prefill.raya.photoUrls);
+    return photos.map((photo) => photo.attachmentId);
   }
-  if (profile.userId !== userId) {
-    throw new Error("You can only build a comparison from your own profile");
-  }
-
-  // 2. Pull the profile's photos. We don't filter on media.type so this stays
-  // consistent with the public getMedia query that powers the CTA preview.
-  const media = await db.query.mediaTable.findMany({
-    where: eq(mediaTable.tinderProfileId, tinderId),
-    limit: 9,
-  });
-  const photos = media.filter((m) => m.url);
-
-  if (photos.length === 0) {
-    throw new Error("This profile has no photos to build a comparison from");
-  }
+  if (app !== "TINDER" && app !== "HINGE") return [];
+  const photos = await findUploadPhotos(userId, app);
+  if (photos.length === 0) return [];
 
   const urls = await Promise.all(
     photos.map(
       async (m) => (await publishOriginalForCompare(userId, m)) ?? m.url,
     ),
   );
-
-  // 3. Mirror each photo into a user_photo attachment (idempotent on url)
+  const source = app === "TINDER" ? "tinder" : "hinge";
   await db
     .insert(attachmentTable)
     .values(
-      photos.map((m, index) => ({
+      urls.map((url, index) => ({
         resourceType: "user_photo" as const,
         resourceId: "gallery",
         uploadedBy: userId,
-        filename: `tinder-${tinderId}-${index}`,
-        originalFilename: `tinder-photo-${index + 1}.jpg`,
+        filename: `${source}-photo-${index + 1}.jpg`,
+        originalFilename: `${source}-photo-${index + 1}.jpg`,
         mimeType: "image/jpeg",
         size: 0,
-        url: urls[index]!,
-        metadata: { source: "tinder_media", tinderId },
+        url,
+        metadata: { source: `${source}_media` },
       })),
     )
     .onConflictDoNothing({ target: attachmentTable.url });
 
-  // 4. Resolve attachment ids for those URLs, preserving the media order
   const attachments = await db.query.attachmentTable.findMany({
     where: and(
       inArray(attachmentTable.url, urls),
@@ -1973,81 +2011,49 @@ async function importTinderPhotosAsAttachments(
     ),
   });
   const idByUrl = new Map(attachments.map((a) => [a.url, a.id]));
-  const photoAttachmentIds = urls
-    .map((url) => idByUrl.get(url))
-    .filter((id): id is string => !!id);
-
-  if (photoAttachmentIds.length === 0) {
-    throw new Error("Failed to import photos");
-  }
-
-  return photoAttachmentIds;
+  return urls.flatMap((url) => idByUrl.get(url) ?? []);
 }
 
-/**
- * Import the user's already-uploaded Tinder photos into their shared photo
- * library (as `user_photo` attachments) without touching any comparison column.
- * This backs the empty-state "Use my uploaded Tinder photos" button - like the
- * adjacent "Upload your photos" action, it only populates the library; the user
- * then curates each profile deliberately rather than getting the same photos
- * auto-dumped into every column.
- */
-export async function importTinderMediaToLibrary(data: {
+/** Adds an upload's photos to the library without touching any profile. */
+export async function importUploadPhotosToLibrary(data: {
   userId: string;
-  tinderId: string;
+  app: UploadPhotoApp;
 }) {
-  // Ownership of the Tinder profile is verified inside the import helper.
-  const photoAttachmentIds = await importTinderPhotosAsAttachments(
-    data.userId,
-    data.tinderId,
-  );
-
-  return { photoCount: photoAttachmentIds.length };
+  const ids = await importUploadPhotos(data.userId, data.app);
+  if (ids.length === 0) {
+    throw new DomainError({
+      code: "NOT_FOUND",
+      message: "Couldn't find photos in your upload.",
+    });
+  }
+  return { photoCount: ids.length };
 }
 
 /**
  * Start a user's first comparison: one column per app they are on, as their
- * profile looks today. Each column is prefilled from the user's uploads
- * (profile fields, and photos for Tinder and Raya); with no upload it starts empty.
+ * profile looks today. Each column is filled from the user's upload for that
+ * app: details, photos and Hinge prompts. With no upload it starts empty.
  */
 export async function startFromApps(data: {
   userId: string;
   apps: DataProvider[];
   name?: string;
 }) {
-  const tinder = await db.query.tinderProfileTable.findFirst({
-    where: eq(tinderProfileTable.userId, data.userId),
-    orderBy: [desc(tinderProfileTable.createdAt)],
-    columns: { tinderId: true, ageAtUpload: true },
-  });
-
-  // A Tinder upload without photos still makes an empty Tinder column.
-  const tinderPhotoIds =
-    tinder && data.apps.includes("TINDER")
-      ? await importTinderPhotosAsAttachments(
-          data.userId,
-          tinder.tinderId,
-        ).catch(() => [])
-      : [];
-
   const columns = await Promise.all(
     data.apps.map(async (dataProvider) => {
       const prefill = await prefillColumn(data.userId, dataProvider);
-      const rayaPhotos = prefill.raya?.photoUrls;
-      const photoAttachmentIds = rayaPhotos?.length
-        ? (await registerRayaPhotos(data.userId, rayaPhotos)).map(
-            (p) => p.attachmentId,
-          )
-        : dataProvider === "TINDER"
-          ? tinderPhotoIds
-          : [];
       return {
         dataProvider,
-        age: prefill.raya?.age,
+        age: prefill.age,
         bio: prefill.fields.bio,
         fields: prefill.fields,
         providerDetails: prefill.providerDetails,
-        photoAttachmentIds,
+        prompts: prefill.prompts,
+        photoAttachmentIds: await importUploadPhotos(
+          data.userId,
+          dataProvider,
+          prefill,
+        ),
       };
     }),
   );
@@ -2055,10 +2061,7 @@ export async function startFromApps(data: {
   return createComparison({
     userId: data.userId,
     name: data.name,
-    age:
-      columns.find((c) => c.age != null)?.age ??
-      tinder?.ageAtUpload ??
-      undefined,
+    age: columns.find((c) => c.age != null)?.age,
     columns,
   });
 }
@@ -2113,7 +2116,8 @@ export async function getDemoComparison() {
 
 export const ProfileComparisonService = {
   create: createComparison,
-  importTinderMediaToLibrary,
+  listUploadPhotos,
+  importUploadPhotosToLibrary,
   startFromApps,
   getDemo: getDemoComparison,
   get: getComparison,

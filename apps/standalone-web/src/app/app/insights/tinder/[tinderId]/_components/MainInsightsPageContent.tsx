@@ -1,5 +1,6 @@
 "use client";
 
+import { ProfileCompareRow } from "@/app/app/insights/_components/ProfileCompareRow";
 import { InsightsChatTrigger } from "@/components/assistant/InsightsChatShell";
 
 import { useTinderProfile } from "../TinderProfileProvider";
@@ -17,11 +18,7 @@ import { SwipeRankCard } from "./SwipeRankCard";
 import { SWIPE_RANK_LIVE } from "@/lib/swipe-rank/launch";
 import { ShareButton } from "@/components/ShareButton";
 import { InsightsSummary } from "./InsightsSummary";
-import {
-  ProfileCompareRow,
-  ProfileFacts,
-  ProfilePhotoGallery,
-} from "./ProfilePhotoGallery";
+import { ProfileFacts, ProfilePhotoGallery } from "./ProfilePhotoGallery";
 
 export function MainInsightsPageContent() {
   const { usageLoading, tinderId, profile, isOwner, isAnonymous } =
@@ -60,7 +57,11 @@ export function MainInsightsPageContent() {
               <ProfileFacts />
             </>
           }
-          footer={isOwner ? <ProfileCompareRow /> : undefined}
+          footer={
+            isOwner ? (
+              <ProfileCompareRow isAnonymous={isAnonymous} />
+            ) : undefined
+          }
         />
       </div>
 

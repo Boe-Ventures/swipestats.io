@@ -87,7 +87,7 @@ export function TinderPreview({
           { title: "Profile", detail: profileBits.join(", ") },
           hasPhotos && {
             title: "Photos",
-            detail: photosDetail(blur, consent, { canShare: true }),
+            detail: photosDetail(blur, consent),
           },
           { title: "Removed", detail: REMOVED },
         ]}

@@ -22,7 +22,10 @@ import {
   userTable,
 } from "@/server/db/schema";
 import { PhotoVerdictService } from "@/server/services/photo-verdict.service";
-import { ProfileComparisonService } from "@/server/services/profile-comparison.service";
+import {
+  ProfileComparisonService,
+  UPLOAD_PHOTO_APPS,
+} from "@/server/services/profile-comparison.service";
 import { trackServerEvent } from "@/server/services/analytics.service";
 
 export const profileCompareRouter = {
@@ -201,16 +204,20 @@ export const profileCompareRouter = {
     return ProfileComparisonService.getDemo();
   }),
 
-  // Import the user's uploaded Tinder photos into their shared photo library
-  // (library only - does not auto-fill comparison columns)
-  importTinderMediaToLibrary: protectedProcedure
-    .input(z.object({ tinderId: z.string().min(1) }))
-    .handler(async ({ context: ctx, input }) => {
-      return ProfileComparisonService.importTinderMediaToLibrary({
+  // Photos in the user's Tinder and Hinge uploads
+  listUploadPhotos: protectedProcedure.handler(({ context: ctx }) =>
+    ProfileComparisonService.listUploadPhotos(ctx.session.user.id),
+  ),
+
+  // Adds an upload's photos to the photo library, not to a profile
+  importUploadPhotosToLibrary: protectedProcedure
+    .input(z.object({ app: z.enum(UPLOAD_PHOTO_APPS) }))
+    .handler(({ context: ctx, input }) =>
+      ProfileComparisonService.importUploadPhotosToLibrary({
         userId: ctx.session.user.id,
-        tinderId: input.tinderId,
-      });
-    }),
+        app: input.app,
+      }),
+    ),
 
   // Update comparison metadata
   update: protectedProcedure
@@ -260,7 +267,7 @@ export const profileCompareRouter = {
         name: "addProfileColumn",
         access: "write",
         description:
-          "Append one editable app profile. Set prefill to false for a blank profile, or true to reuse saved Raya fields and photos in a private comparison. Returns the new column.",
+          "Append one editable app profile. Set prefill to false for a blank profile. Otherwise it is filled from the user's upload for that app, with photos when the comparison is private and has no profile for the app yet. Returns the new column.",
       }),
     )
     .input(

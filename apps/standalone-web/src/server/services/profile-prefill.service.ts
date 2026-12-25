@@ -35,10 +35,12 @@ import {
  * wording onto our shared value lists.
  */
 
-type Prefill = {
+export type Prefill = {
+  age?: number;
   raya?: NonNullable<Awaited<ReturnType<typeof getRayaProfileSource>>>;
   fields: ColumnProfileFields & { bio?: string | null };
   providerDetails: ProviderDetails;
+  prompts?: { prompt: string; answer: string }[];
 };
 
 // ---- Tinder wording → our values --------------------------------------
@@ -327,6 +329,7 @@ export async function prefillColumn(
   if (provider === "RAYA") {
     const raya = await getRayaProfileSource(userId);
     return {
+      age: raya?.age,
       fields: raya?.fields ?? {},
       providerDetails: {},
       raya: raya ?? undefined,
@@ -337,6 +340,7 @@ export async function prefillColumn(
       where: eq(tinderProfileTable.userId, userId),
       orderBy: [desc(tinderProfileTable.createdAt)],
       columns: {
+        ageAtUpload: true,
         bio: true,
         city: true,
         jobTitle: true,
@@ -352,6 +356,7 @@ export async function prefillColumn(
     db.query.hingeProfileTable.findFirst({
       where: eq(hingeProfileTable.userId, userId),
       orderBy: [desc(hingeProfileTable.createdAt)],
+      with: { prompts: true },
     }),
   ]);
 
@@ -359,6 +364,7 @@ export async function prefillColumn(
     if (!tinder) return null;
     const { fields, details } = fromTinderDescriptors(tinder.descriptors ?? []);
     return {
+      age: tinder.ageAtUpload,
       fields: {
         ...fields,
         bio: tinder.bio,
@@ -377,6 +383,14 @@ export async function prefillColumn(
     const shown = <T>(displayed: boolean, value: T) =>
       displayed ? value : undefined;
     return {
+      age: hinge.ageAtUpload,
+      // Voice prompts have no written answer to show.
+      prompts: hinge.prompts.flatMap(
+        ({ prompt, answerText, answerOptions }) => {
+          const answer = answerText ?? answerOptions;
+          return prompt && answer ? [{ prompt, answer }] : [];
+        },
+      ),
       fields: {
         heightCm: hinge.heightCentimeters || null,
         jobTitle: shown(hinge.jobTitleDisplayed, hinge.jobTitle) || null,
@@ -451,12 +465,14 @@ export async function prefillColumn(
       : (fromTinder() ?? fromHinge());
   if (!primary) return { fields: {}, providerDetails: {} };
 
-  // Provider details only carry over from the column's own app.
+  // Provider details and prompts only carry over from the column's own app.
   const ownApp =
     (provider === "TINDER" && tinder) || (provider === "HINGE" && hinge);
   return {
+    age: primary.age,
     fields: primary.fields,
     // Undefined keys drop out when the jsonb is serialized.
     providerDetails: ownApp ? primary.providerDetails : {},
+    prompts: ownApp ? primary.prompts : undefined,
   };
 }

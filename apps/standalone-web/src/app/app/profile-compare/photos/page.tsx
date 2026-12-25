@@ -7,10 +7,11 @@ import { toast } from "@/components/ui/toast";
 import { useDomain } from "@/domain/react";
 import { PhotoDropZone } from "../_components/photo-drop-zone";
 import { PhotoLibrary } from "../_components/photo-library";
+import { getProviderConfig } from "../[id]/provider-config";
 import {
-  TinderPhotosRow,
-  useTinderPhotos,
-} from "../_components/tinder-photos-row";
+  UploadPhotosRow,
+  useUploadPhotos,
+} from "../_components/upload-photos-row";
 import { useGalleryUpload } from "../_hooks/useGalleryUpload";
 
 export default function PhotoGalleryPage() {
@@ -34,9 +35,9 @@ function EmptyLibrary() {
   const domain = useDomain();
   const queryClient = useQueryClient();
   const { uploadFiles, isUploading } = useGalleryUpload();
-  const tinder = useTinderPhotos();
-  const importTinder = useMutation(
-    domain.profileCompare.importTinderMediaToLibrary.mutationOptions({
+  const uploads = useUploadPhotos();
+  const importPhotos = useMutation(
+    domain.profileCompare.importUploadPhotosToLibrary.mutationOptions({
       onSuccess: ({ photoCount }) => {
         toast.success(
           `Imported ${photoCount} ${photoCount === 1 ? "photo" : "photos"}`,
@@ -46,7 +47,7 @@ function EmptyLibrary() {
         );
       },
       onError: (error) =>
-        toast.error(error.message || "Couldn't import your Tinder photos"),
+        toast.error(error.message || "Couldn't import your photos"),
     }),
   );
   return (
@@ -65,24 +66,29 @@ function EmptyLibrary() {
         <p className="text-muted-foreground py-5 font-mono text-[11px] font-medium tracking-[0.08em] uppercase">
           Other ways to get them
         </p>
-        {tinder.tinderId ? (
-          <TinderPhotosRow
+        {uploads.map(({ app, urls }) => (
+          <UploadPhotosRow
+            key={app}
             className="border-t-0 py-5"
-            urls={tinder.urls}
+            appName={getProviderConfig(app).name}
+            urls={urls}
             actionLabel="Import them"
-            busy={importTinder.isPending}
-            onUse={() => importTinder.mutate({ tinderId: tinder.tinderId! })}
+            busy={importPhotos.isPending}
+            onUse={() => importPhotos.mutate({ app })}
           />
-        ) : (
+        ))}
+        {uploads.length === 0 && (
           <div className="space-y-3 py-5">
             <div className="space-y-0.5">
-              <p className="text-sm font-semibold">Upload your Tinder data</p>
+              <p className="text-sm font-semibold">
+                Upload your Tinder or Hinge data
+              </p>
               <p className="text-muted-foreground text-[13px] leading-5">
                 Your profile photos come with it.
               </p>
             </div>
-            <ButtonLink href="/upload/tinder" variant="outline" size="sm">
-              Add Tinder
+            <ButtonLink href="/upload" variant="outline" size="sm">
+              Add your data
             </ButtonLink>
           </div>
         )}

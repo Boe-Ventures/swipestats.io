@@ -7,25 +7,17 @@ import { cn } from "@/components/ui/lib/utils";
 import { useDomain } from "@/domain/react";
 import { Spinner } from "@/components/ui/spinner";
 
-/** The Tinder upload's profile id, when the user has one with photos. */
-export function useTinderPhotos() {
+/** The user's Tinder and Hinge uploads that have photos. */
+export function useUploadPhotos() {
   const domain = useDomain();
-  const profiles = useQuery(
-    domain.user.getUploadedProfiles.queryOptions({ input: undefined }),
+  return (
+    useQuery(domain.profileCompare.listUploadPhotos.queryOptions()).data ?? []
   );
-  const tinderId = profiles.data?.tinder[0]?.tinderId;
-  const media = useQuery(
-    domain.profile.getMedia.queryOptions({
-      input: { tinderId: tinderId ?? "" },
-      enabled: !!tinderId,
-    }),
-  );
-  const urls = (media.data ?? []).flatMap((m) => (m.url ? [m.url] : []));
-  return { tinderId: urls.length > 0 ? tinderId : undefined, urls };
 }
 
 /** "Photos from your Tinder upload" with a few thumbnails and one action. */
-export function TinderPhotosRow({
+export function UploadPhotosRow({
+  appName,
   urls,
   actionLabel,
   busy = false,
@@ -33,6 +25,7 @@ export function TinderPhotosRow({
   className,
 }: {
   className?: string;
+  appName: string;
   urls: string[];
   actionLabel: string;
   busy?: boolean;
@@ -47,7 +40,7 @@ export function TinderPhotosRow({
     >
       <div className="flex items-center gap-3">
         <span className="flex" aria-hidden>
-          {/* Tinder links can be on any host, so a plain img. */}
+          {/* The links can be on any host, so a plain img. */}
           {urls.slice(0, 4).map((url, i) => (
             // eslint-disable-next-line @next/next/no-img-element
             <img
@@ -60,7 +53,7 @@ export function TinderPhotosRow({
           ))}
         </span>
         <span className="text-sm font-semibold">
-          Photos from your Tinder upload
+          Photos from your {appName} upload
         </span>
       </div>
       <Button variant="outline" size="sm" onClick={onUse} disabled={busy}>

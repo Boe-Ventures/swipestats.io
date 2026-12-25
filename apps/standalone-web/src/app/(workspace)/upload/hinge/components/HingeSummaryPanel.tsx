@@ -122,7 +122,7 @@ export function HingePreview({
           },
           hasPhotos && {
             title: "Photos",
-            detail: photosDetail(blur, consent, { canShare: false }),
+            detail: photosDetail(blur, consent),
           },
           summary.subscriptions > 0 && {
             title: "Subscription dates",
