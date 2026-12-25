@@ -9,11 +9,13 @@ export function PhotoChoices({
   title,
   choice,
   onChoice,
+  originalsInfo,
 }: {
   /** What the file holds, for example "9 photos". */
   title: string;
   choice: PhotoChoice;
   onChoice: (choice: PhotoChoice) => void;
+  originalsInfo?: string;
 }) {
   const { blurred, originals } = choice;
   return (
@@ -27,6 +29,7 @@ export function PhotoChoices({
       <SwitchRow
         label="Originals"
         value="Not shown to others"
+        info={originalsInfo}
         checked={originals}
         onChange={(next) => onChoice({ blurred, originals: next })}
       />

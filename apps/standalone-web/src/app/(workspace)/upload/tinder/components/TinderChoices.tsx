@@ -57,14 +57,15 @@ export function TinderChoices({
         <PhotoChoices
           title={plural(summary.photos, "photo")}
           choice={consent}
+          originalsInfo="You can use these in Profile Compare. Others only see them if you share your comparison."
           onChoice={(choice) => onConsent({ ...consent, ...choice })}
         />
       )}
-      {summary.job && (
+      {summary.company && (
         <Group title="Include">
           <SwitchRow
-            label="Work"
-            value={summary.job}
+            label="Company"
+            value={summary.company}
             checked={consent.work}
             onChange={(work) => onConsent({ ...consent, work })}
           />

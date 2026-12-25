@@ -25,7 +25,6 @@ export function HingeChoices({
   onConsent: (consent: HingeConsentState) => void;
 }) {
   const media = mediaLabel(summary);
-  const work = summary.job;
   return (
     <>
       {media && (
@@ -35,11 +34,11 @@ export function HingeChoices({
           onChoice={(choice) => onConsent({ ...consent, ...choice })}
         />
       )}
-      {work && (
+      {summary.company && (
         <Group title="Include">
           <SwitchRow
-            label="Work"
-            value={work}
+            label="Company"
+            value={summary.company}
             checked={consent.shareWorkInfo}
             onChange={(shareWorkInfo) =>
               onConsent({ ...consent, shareWorkInfo })

@@ -45,7 +45,8 @@ interface Detectors {
 
 let detectorsPromise: Promise<Detectors> | undefined;
 
-function loadDetectors() {
+/** Call early, so the models are here when the first photo comes. */
+export function loadDetectors() {
   detectorsPromise ??= (async () => {
     const tf = await import("@tensorflow/tfjs-core");
     await import("@tensorflow/tfjs-backend-webgl");

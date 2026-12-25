@@ -255,8 +255,6 @@ export async function additiveUpdateHingeProfile(data: {
         lastSeenAt: true,
         workplaces: true,
         workplacesDisplayed: true,
-        jobTitle: true,
-        jobTitleDisplayed: true,
       },
     });
     if (!existingProfileState) {
@@ -305,9 +303,7 @@ export async function additiveUpdateHingeProfile(data: {
     const profilePrivacyChanged =
       !archive.policy.shareWorkInfo &&
       ((existingProfileState.workplaces?.length ?? 0) > 0 ||
-        existingProfileState.workplacesDisplayed ||
-        existingProfileState.jobTitle.length > 0 ||
-        existingProfileState.jobTitleDisplayed);
+        existingProfileState.workplacesDisplayed);
     console.log(
       `   ✓ Profile data transformed (${Date.now() - transformStart}ms)`,
     );
@@ -323,8 +319,6 @@ export async function additiveUpdateHingeProfile(data: {
             ? {
                 workplaces: [],
                 workplacesDisplayed: false,
-                jobTitle: "",
-                jobTitleDisplayed: false,
               }
             : {}),
         csvActivity,

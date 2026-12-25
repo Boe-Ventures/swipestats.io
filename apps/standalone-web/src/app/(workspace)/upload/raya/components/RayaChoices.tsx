@@ -19,7 +19,7 @@ export function RayaChoices({
 }) {
   return (
     <>
-      {(summary.photos > 0 || summary.job) && (
+      {(summary.photos > 0 || summary.company) && (
         <Group title="Include">
           {summary.photos > 0 && (
             <SwitchRow
@@ -29,10 +29,10 @@ export function RayaChoices({
               onChange={(photos) => onConsent({ ...consent, photos })}
             />
           )}
-          {summary.job && (
+          {summary.company && (
             <SwitchRow
-              label="Work"
-              value={summary.job}
+              label="Company"
+              value={summary.company}
               checked={consent.work}
               onChange={(work) => onConsent({ ...consent, work })}
             />

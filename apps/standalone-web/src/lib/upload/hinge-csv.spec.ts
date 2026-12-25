@@ -142,7 +142,6 @@ describe("Hinge CSV import integrity", () => {
       shareWorkInfo: false,
     });
     expect(JSON.stringify(filtered)).not.toContain("Private Workplace");
-    expect(JSON.stringify(filtered)).not.toContain("Private Job");
     expect(filtered.Media).toEqual([]);
   });
   // Received messages exist only in CSV exports. Losing their sender, or

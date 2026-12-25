@@ -35,6 +35,9 @@ async function loadPhoto(file: File | string): Promise<File> {
   return new File([blob], "photo", { type: blob.type || "image/jpeg" });
 }
 
+/** Loaded on demand: TensorFlow.js and the detector stay out of the bundle. */
+const loadFaceBlur = () => import("@/lib/face-blur/blur-faces-in-browser");
+
 const OFF = {
   photos: new Map<string, BlurredPhoto>(),
   uploads: [],
@@ -59,6 +62,14 @@ export function useBlurredPhotos(sources: PhotoSource[], enabled = true) {
   );
   const signature = sources.map((s) => s.key).join("|");
 
+  // Fetch the models while the visitor picks a file. A failure here is tried
+  // again, and reported, with the first photo.
+  useEffect(() => {
+    loadFaceBlur()
+      .then(({ loadDetectors }) => loadDetectors())
+      .catch(() => undefined);
+  }, []);
+
   useEffect(() => {
     if (sources.length === 0) {
       setPhotos(new Map());
@@ -78,9 +89,7 @@ export function useBlurredPhotos(sources: PhotoSource[], enabled = true) {
       for (const [i, source] of sources.entries()) {
         if (cancelled) return;
         try {
-          // Loaded on demand: TensorFlow.js and the detector stay out of the bundle.
-          const { blurFacesInBrowser } =
-            await import("@/lib/face-blur/blur-faces-in-browser");
+          const { blurFacesInBrowser } = await loadFaceBlur();
           const result = await blurFacesInBrowser(await loadPhoto(source.file));
           const previewUrl = URL.createObjectURL(result.file);
           previews.push(previewUrl);

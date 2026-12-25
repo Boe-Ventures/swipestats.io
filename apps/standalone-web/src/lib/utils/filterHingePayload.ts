@@ -32,8 +32,6 @@ export function filterHingeJsonByConsent(
         ...filtered.User,
         profile: {
           ...filtered.User.profile,
-          job_title: "",
-          job_title_displayed: false,
           workplaces: "",
           workplaces_displayed: false,
         },

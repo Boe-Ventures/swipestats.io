@@ -2,7 +2,14 @@
 
 import type { ReactNode } from "react";
 
+import { Info } from "lucide-react";
+
 import { cn } from "@/components/ui/lib/utils";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
 import { Switch } from "@/components/ui/switch";
 
 export function Segmented<T extends string>({
@@ -51,11 +58,14 @@ export function Segmented<T extends string>({
 export function SwitchRow({
   label,
   value,
+  info,
   checked,
   onChange,
 }: {
   label: string;
   value: string;
+  /** More about the choice, behind an info icon. */
+  info?: string;
   checked: boolean;
   onChange: (checked: boolean) => void;
 }) {
@@ -66,6 +76,22 @@ export function SwitchRow({
       <span className="text-muted-foreground min-w-0 flex-1 truncate text-right text-[13px]">
         {value}
       </span>
+      {info && (
+        // A popover, because a tooltip does not open on a phone.
+        <Popover>
+          <PopoverTrigger
+            openOnHover
+            delay={100}
+            aria-label={`About ${label.toLowerCase()}`}
+            className="text-muted-foreground hover:text-foreground -m-2 p-2"
+          >
+            <Info className="size-3.5" />
+          </PopoverTrigger>
+          <PopoverContent side="top" className="w-60 p-3 text-[13px]">
+            {info}
+          </PopoverContent>
+        </Popover>
+      )}
     </label>
   );
 }

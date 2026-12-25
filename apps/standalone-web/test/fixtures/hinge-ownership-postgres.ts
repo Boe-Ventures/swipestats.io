@@ -155,7 +155,6 @@ async function retrieve(userId: string, hingeId: string, blobUrl: string) {
 }
 function assertRedacted(json: typeof data) {
   assert.equal(json.Media?.length ?? 0, 0);
-  assert.ok(!JSON.stringify(json).includes("Private role"));
   assert.ok(!JSON.stringify(json).includes("Private employer"));
 }
 
@@ -473,7 +472,7 @@ try {
     where: eq(schema.hingeProfileTable.hingeId, guestId),
   });
   assert.equal(replaced!.csvActivity, null);
-  assert.equal(replaced!.jobTitle, "");
+  assert.deepEqual(replaced!.workplaces, []);
   assert.equal(
     (await db.query.transientUploadTable.findFirst({
       where: eq(schema.transientUploadTable.id, uploadId),
@@ -505,7 +504,7 @@ try {
   const replayed = await db.query.hingeProfileTable.findFirst({
     where: eq(schema.hingeProfileTable.hingeId, guestId),
   });
-  assert.equal(replayed!.jobTitle, "");
+  assert.deepEqual(replayed!.workplaces, []);
   for (const table of [
     "match",
     "message",
@@ -632,7 +631,6 @@ try {
     1,
     "Current photo consent remains granted",
   );
-  assert.ok(!JSON.stringify(currentSource).includes("Private role"));
   assert.ok(!JSON.stringify(currentSource).includes("Private employer"));
 
   const registeredId = plan.rows.find(

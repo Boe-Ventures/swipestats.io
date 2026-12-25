@@ -76,6 +76,7 @@ describe("extractTinderData", () => {
               name: "Acme",
               employee_id: "private",
             },
+            title: { displayed: true, name: "Engineer" },
           },
         ],
       },
@@ -195,8 +196,8 @@ describe("extractTinderData", () => {
       terms: true,
     });
     expect(withoutOptionalConsent.anonymizedTinderJson.Photos).toEqual([]);
-    expect(
-      withoutOptionalConsent.anonymizedTinderJson.User.jobs,
-    ).toBeUndefined();
+    expect(withoutOptionalConsent.anonymizedTinderJson.User.jobs).toEqual([
+      { title: { displayed: true, name: "Engineer" } },
+    ]);
   });
 });

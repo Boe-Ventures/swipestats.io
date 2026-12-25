@@ -151,8 +151,17 @@ export async function POST(request: Request) {
             }),
           );
         },
-        onEnd: ({ messages: completed }) =>
-          saveAssistantReply(userId, threadId, completed, kind === "free"),
+        onEnd: ({ messages: completed, isAborted, finishReason }) => {
+          // A reply that broke off may hold some text, but it was no answer.
+          const failed =
+            !isAborted && (!finishReason || finishReason === "error");
+          return saveAssistantReply(
+            userId,
+            threadId,
+            completed,
+            kind === "free" && !failed,
+          );
+        },
       }),
     });
   } catch (error) {

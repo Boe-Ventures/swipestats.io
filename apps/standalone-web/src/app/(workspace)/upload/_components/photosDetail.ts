@@ -14,6 +14,6 @@ export function photosDetail(blur: PhotoBlur, choice: PhotoChoice) {
   }
   if (!choice.blurred) return "Not shown to others";
   return choice.originals
-    ? "Only you see faces, others see them blurred"
+    ? "Only you see faces, unless you share them"
     : "Faces blurred, for you too";
 }

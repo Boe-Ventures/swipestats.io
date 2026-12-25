@@ -42,6 +42,7 @@ function profileBits(
     location?.country ? "country" : null,
     profile.dating_intention ? "dating intention" : null,
     profile.religions || profile.ethnicities ? "background" : null,
+    summary.jobTitle ? "job title" : null,
     profile.schools ? "school" : null,
     profile.smoking || profile.drinking || profile.marijuana || profile.drugs
       ? "habits"
@@ -101,7 +102,8 @@ export function HingePreview({
       <PreviewProfile
         who={`${genderLabel(user.profile.gender)}, ${user.profile.age}`}
         since={signup ? `Joined ${format(signup, "MMM d, yyyy")}` : undefined}
-        work={consent.shareWorkInfo ? summary.job : null}
+        jobTitle={summary.jobTitle}
+        company={consent.shareWorkInfo ? summary.company : null}
       />
       <PreviewFigures
         items={[

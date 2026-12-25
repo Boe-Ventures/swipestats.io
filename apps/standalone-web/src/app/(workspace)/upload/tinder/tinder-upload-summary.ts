@@ -21,8 +21,9 @@ export interface TinderUploadSummary {
   matchMessages: number;
   conversations: number;
   photos: number;
-  /** "Title at Company" of the job the profile shows, if any. */
-  job: string | null;
+  /** The job the profile shows, if any. */
+  jobTitle: string | null;
+  company: string | null;
   firstDay: Date;
   lastDay: Date;
 }
@@ -48,16 +49,6 @@ export function photoList(
   );
 }
 
-type TinderJob = NonNullable<
-  SwipestatsProfilePayload["anonymizedTinderJson"]["User"]["jobs"]
->[number];
-
-function jobLabel(job: TinderJob | undefined): string | null {
-  return (
-    [job?.title?.name, job?.company?.name].filter(Boolean).join(" at ") || null
-  );
-}
-
 export function summarizeTinderPayload(
   payload: SwipestatsProfilePayload,
 ): TinderUploadSummary {
@@ -79,7 +70,8 @@ export function summarizeTinderPayload(
     matchMessages,
     conversations: json.Messages.filter((m) => m.messages.length > 0).length,
     photos: photoList(json.Photos).length,
-    job: jobLabel(json.User.jobs?.[0]),
+    jobTitle: json.User.jobs?.[0]?.title?.name ?? null,
+    company: json.User.jobs?.[0]?.company?.name ?? null,
     firstDay: range.firstDayOnApp,
     lastDay: range.lastDayOnApp,
   };

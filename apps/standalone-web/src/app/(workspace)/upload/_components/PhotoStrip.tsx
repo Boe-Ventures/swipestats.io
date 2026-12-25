@@ -5,7 +5,7 @@ import { ChevronDown } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { cn } from "@/components/ui/lib/utils";
-import { Skeleton } from "@/components/ui/skeleton";
+import { Spinner } from "@/components/ui/spinner";
 
 import type { BlurredPhoto } from "./useBlurredPhotos";
 
@@ -15,8 +15,9 @@ export interface UploadPhoto {
 }
 
 /**
- * The export's photos with faces blurred, the way other people see them: one
- * row, four wide or three on a phone. The last one carries the count of the
+ * The export's photos with faces blurred, the way other people see them. Each
+ * one shows as it is, only in this browser, until its blurred copy is ready.
+ * One row, four wide or three on a phone. The last one carries the count of the
  * rest and opens them all.
  */
 export function PhotoStrip({
@@ -65,23 +66,37 @@ export function PhotoStrip({
                 !expanded && i === 3 && "hidden @md:block",
               )}
             >
-              {blurring && <Skeleton className="size-full rounded-none" />}
-              {/* While blurring, the original loads unseen: a dead link still
-                  has to be dropped from the upload. */}
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
                 src={copy?.previewUrl ?? photo.url}
                 alt={
                   photo.alt ||
-                  (blurred ? `Photo ${i + 1}, face blurred` : `Photo ${i + 1}`)
+                  (blurred && !blurring
+                    ? `Photo ${i + 1}, face blurred`
+                    : `Photo ${i + 1}`)
                 }
                 className={cn(
                   "size-full object-cover",
-                  blurring && "hidden",
-                  blurred && !copy?.previewUrl && "scale-110 blur-md",
+                  blurred &&
+                    !blurring &&
+                    !copy?.previewUrl &&
+                    "scale-110 blur-md",
                 )}
                 onError={() => onBroken(photo.url)}
               />
+              {blurring && (
+                <div className="absolute inset-0 grid place-items-center bg-black/25 text-white">
+                  <Spinner
+                    aria-label="Blurring faces"
+                    className={cn(
+                      "size-6",
+                      // The count of the rest takes its place.
+                      !expanded && i === 2 && total > 3 && "hidden @md:block",
+                      !expanded && i === 3 && total > 4 && "hidden",
+                    )}
+                  />
+                </div>
+              )}
               {!expanded &&
                 i === 2 &&
                 total > 3 &&

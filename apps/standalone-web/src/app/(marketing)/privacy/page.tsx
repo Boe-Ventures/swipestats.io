@@ -146,7 +146,10 @@ export default function PrivacyPage() {
             Your conversations: the text, time and sender of each message,
             including your matches&apos; replies when the export has them
           </li>
-          <li>Bio, interests, city, job and school</li>
+          <li>
+            Bio, interests, city, job title and school. Your employer too,
+            unless you turn it off when you upload
+          </li>
           <li>Photos</li>
           <li>
             Other fields in your export that we don&apos;t use yet, such as

@@ -217,12 +217,15 @@ export function PreviewStep({
 export function PreviewProfile({
   who,
   since,
-  work,
+  jobTitle,
+  company,
 }: {
   who: string;
   since?: string;
-  work?: string | null;
+  jobTitle?: string | null;
+  company?: string | null;
 }) {
+  const work = [jobTitle, company].filter(Boolean).join(" at ");
   return (
     <div>
       <div className="flex flex-wrap items-baseline justify-between gap-x-3">

@@ -51,6 +51,7 @@ export function TinderPreview({
     user.bio ? "bio" : null,
     "age range",
     user.user_interests?.length ? "interests" : null,
+    summary.jobTitle ? "job title" : null,
     user.schools?.length ? "school" : null,
   ].filter(Boolean);
 
@@ -59,7 +60,8 @@ export function TinderPreview({
       <PreviewProfile
         who={who ? `${who}, ${age}` : `Age ${age}`}
         since={`${user.create_date_inferred ? "Seen since" : "Joined"} ${format(new Date(user.create_date), "MMM d, yyyy")}`}
-        work={consent.work ? summary.job : null}
+        jobTitle={summary.jobTitle}
+        company={consent.work ? summary.company : null}
       />
       <PreviewFigures
         items={[

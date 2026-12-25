@@ -47,6 +47,7 @@ export function RayaPreview({
     "Age",
     "gender",
     user.residence_location ? "city" : null,
+    summary.jobTitle ? "job title" : null,
     user.status ? "Raya status" : null,
     user.instagram_connected ? "Instagram linked" : null,
     user.website_connected ? "website linked" : null,
@@ -57,7 +58,8 @@ export function RayaPreview({
       <PreviewProfile
         who={`${genderLabel(user.gender)}${Number.isFinite(age) ? `, ${age}` : ""}`}
         since={`Active since ${format(summary.firstDay, "MMM d, yyyy")}`}
-        work={consent.work ? summary.job : null}
+        jobTitle={summary.jobTitle}
+        company={consent.work ? summary.company : null}
       />
       <PreviewFigures
         items={[

@@ -37,8 +37,8 @@ export interface HingeUploadSummary {
   photos: number;
   videos: number;
   prompts: number;
-  /** "Title at Workplace", if the export has either. */
-  job: string | null;
+  jobTitle: string | null;
+  company: string | null;
   /** CSV only: subscription periods, as dates. */
   subscriptions: number;
 }
@@ -64,11 +64,9 @@ function dayRange(keys: string[], fallbackFirst: string, fallbackLast: string) {
   };
 }
 
-function jobLabel(title?: string | null, workplaces?: string | null) {
-  const places = workplaces
-    ? (parseHingeStringArray(workplaces) ?? [workplaces]).join(", ")
-    : null;
-  return [title, places].filter(Boolean).join(" at ") || null;
+function companyLabel(workplaces?: string | null) {
+  if (!workplaces) return null;
+  return (parseHingeStringArray(workplaces) ?? [workplaces]).join(", ") || null;
 }
 
 export function summarizeHingePayload(
@@ -81,7 +79,8 @@ export function summarizeHingePayload(
     photos: media.filter((m) => m.type === "photo").length,
     videos: media.filter((m) => m.type === "video").length,
     prompts: json.Prompts?.length ?? 0,
-    job: jobLabel(profile.job_title, profile.workplaces),
+    jobTitle: profile.job_title || null,
+    company: companyLabel(profile.workplaces),
   };
 
   if (json.CsvActivity) {

@@ -1,6 +1,7 @@
 import type { PhotoChoice } from "./PhotoChoice";
 
 export interface TinderConsentState extends PhotoChoice {
+  /** The employer's name. The job title is always included. */
   work: boolean;
   terms: boolean;
 }

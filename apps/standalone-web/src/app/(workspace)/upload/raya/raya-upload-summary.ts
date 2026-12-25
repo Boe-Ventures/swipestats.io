@@ -30,8 +30,8 @@ export interface RayaUploadSummary {
   matches: number;
   messagesSent: number;
   photos: number;
-  /** "Occupation at Company", if the export has either. */
-  job: string | null;
+  jobTitle: string | null;
+  company: string | null;
   firstDay: Date;
   lastDay: Date;
 }
@@ -53,7 +53,8 @@ export function summarizeRayaPayload(
     matches: Summary.matches,
     messagesSent: Summary.messagesSent,
     photos: User.photos.length,
-    job: [User.occupation, User.company].filter(Boolean).join(" at ") || null,
+    jobTitle: User.occupation ?? null,
+    company: User.company ?? null,
     firstDay: rayaDay(Summary.firstActivityAt),
     lastDay: rayaDay(Summary.lastActivityAt),
   };
@@ -61,6 +62,7 @@ export function summarizeRayaPayload(
 
 export interface RayaConsent {
   photos: boolean;
+  /** The employer's name. The job title is always included. */
   work: boolean;
   terms: boolean;
 }
@@ -79,7 +81,6 @@ export function filterRayaPayload(
       photos: consent.photos
         ? json.User.photos.filter((url) => !broken.has(url))
         : [],
-      occupation: consent.work ? json.User.occupation : undefined,
       company: consent.work ? json.User.company : undefined,
     },
   };

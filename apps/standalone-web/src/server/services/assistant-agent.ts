@@ -12,9 +12,12 @@ export function createSwipeStatsAssistant(
 ) {
   return new ToolLoopAgent({
     model: anthropic(AI_MODELS.assistant),
-    maxOutputTokens: 2500,
+    // Thinking counts too: at 2500 it could use everything and leave no answer.
+    maxOutputTokens: 8000,
     // Each step resends the tools, instructions and conversation so far.
-    providerOptions: { anthropic: { cacheControl: { type: "ephemeral" } } },
+    providerOptions: {
+      anthropic: { cacheControl: { type: "ephemeral" }, effort: "low" },
+    },
     stopWhen: isStepCount(12),
     instructions: `You are SwipeStats, a warm, candid dating-data companion. Help the user understand their own Tinder and Hinge exports, improve their dating profiles in Profile Compare, and choose practical next steps.
 ${pageNote(page)}
