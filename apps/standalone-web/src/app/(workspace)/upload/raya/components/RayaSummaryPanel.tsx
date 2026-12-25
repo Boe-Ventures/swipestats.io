@@ -16,7 +16,7 @@ import {
 } from "../raya-upload-summary";
 
 const REMOVED =
-  "Name, email, the text of your messages, contacts, location history, check-ins, Instagram username, website, purchases, events and playlist";
+  "Name, email, contacts, location history, check-ins, Instagram username and website";
 
 function genderLabel(gender: string) {
   const g = gender.toLowerCase();
@@ -69,7 +69,7 @@ export function RayaPreview({
         lines={[
           summary.messagesSent > 0 && {
             title: plural(summary.messagesSent, "message"),
-            detail: "From you, counted per day. Raya leaves out replies",
+            detail: "From you. Raya leaves out replies",
           },
           summary.passes > 0 && {
             title: "Activity",

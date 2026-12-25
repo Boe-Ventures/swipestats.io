@@ -36,7 +36,7 @@ export function RayaFileStep({
                 : "Found your profile, matches, messages and likes"}
             </Tick>
             <Tick state={phase === "opening" ? "wait" : "run"}>
-              Removing your name, email, contacts, locations and message text
+              Removing your name, email, contacts and locations
             </Tick>
           </ul>
         </div>

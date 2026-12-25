@@ -14,12 +14,14 @@ export const extraSchema = z.record(z.string(), z.unknown()).optional();
 const PERSONAL_KEY = new RegExp(
   [
     // Identity, contact details and sign-in data
-    "(^|_)(id|ids|uuid|name|handle|from|ip|contact|contacts)$",
+    "(^|_)(id|ids|uuid|name|handle|from|ip|user|sender|recipient)$",
     "e_?mail|phone|user_?name|full_?name|first_?name|last_?name|birth",
     "auth|token|secret|password|receipt|transaction|advertis|idfa|fbid",
     "facebook|instagram|spotify|social|user_?agent|network|carrier",
+    "contact|web_?site",
     // Places
     "(^|_)(pos|position|lat|lon|lng|city|state|country|region|zip)(_|$)",
+    "check_?in|venue|(^|_)places?(_|$)",
     "address|location|latitude|longitude|coord|postal|zip_?code",
     // Shared only when the uploader chooses to on the upload page
     "photo|image|video|selfie|media|url|filename",

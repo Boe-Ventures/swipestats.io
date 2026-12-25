@@ -98,7 +98,8 @@ export function RayaUploadPage() {
       : !consent.terms
         ? "Tick the terms to upload."
         : null;
-  const submitLabel = scenario?.kind === "update" ? "Update" : "Upload";
+  const submitLabel =
+    scenario?.kind === "update" ? "Add to my profile" : "Upload";
 
   const ready = !!payload && !!summary;
   const startOver = () => {

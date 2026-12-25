@@ -222,7 +222,7 @@ const providers: Provider[] = [
       },
       {
         title: "Upload the ZIP to SwipeStats",
-        desc: "Bring the archive straight to the Raya uploader. SwipeStats removes direct identifiers and unsupported message details in your browser.",
+        desc: "Bring the archive straight to the Raya uploader. SwipeStats removes your name, email, contacts and locations in your browser.",
       },
     ],
     primaryCta: {

@@ -1,5 +1,5 @@
-import { differenceInDays, differenceInYears } from "date-fns";
-import { eq } from "drizzle-orm";
+import { differenceInDays, differenceInYears, max, min } from "date-fns";
+import { and, eq, inArray } from "drizzle-orm";
 import { z } from "zod";
 
 import { mapHingeGender } from "@/lib/utils/gender";
@@ -99,6 +99,29 @@ function buildProfileInsert(
   };
 }
 
+/**
+ * A later upload adds to the saved history. The newest export describes the
+ * person, and photos or an employer left out this time stay as they were.
+ */
+function addToSavedProfile(
+  saved: RayaProfile,
+  incoming: ReturnType<typeof buildProfileInsert>,
+): ReturnType<typeof buildProfileInsert> {
+  const firstDayOnApp = min([saved.firstDayOnApp, incoming.firstDayOnApp]);
+  const lastDayOnApp = max([saved.lastDayOnApp, incoming.lastDayOnApp]);
+  return {
+    ...(incoming.lastDayOnApp < saved.lastDayOnApp ? saved : incoming),
+    userId: incoming.userId,
+    company: incoming.company ?? saved.company,
+    photoUrls: incoming.photoUrls?.length
+      ? incoming.photoUrls
+      : saved.photoUrls,
+    firstDayOnApp,
+    lastDayOnApp,
+    daysInProfilePeriod: differenceInDays(lastDayOnApp, firstDayOnApp) + 1,
+  };
+}
+
 function buildUsageInserts(
   json: AnonymizedRayaData,
   rayaId: string,
@@ -158,14 +181,14 @@ export async function saveRayaProfile(data: {
   const rawJson = await fetchBlobJson(data.blobUrl);
   const json = anonymizedRayaDataSchema.parse(rawJson);
   const summary = summarizeUsage(json);
-  const profileInput = buildProfileInsert(
-    json,
-    summary,
-    data.rayaId,
-    data.userId,
-  );
   const usageInput = buildUsageInserts(json, data.rayaId);
   const existing = await getRayaProfile(data.rayaId);
+  const profileInput = existing
+    ? addToSavedProfile(
+        existing,
+        buildProfileInsert(json, summary, data.rayaId, data.userId),
+      )
+    : buildProfileInsert(json, summary, data.rayaId, data.userId);
 
   const profile = await withTransaction(async (tx) => {
     await tx.insert(originalAnonymizedFileTable).values({
@@ -177,10 +200,17 @@ export async function saveRayaProfile(data: {
       userId: data.userId,
     });
 
+    // Days in this file replace the saved ones. Other saved days stay.
     if (existing) {
-      await tx
-        .delete(rayaUsageTable)
-        .where(eq(rayaUsageTable.rayaProfileId, data.rayaId));
+      await tx.delete(rayaUsageTable).where(
+        and(
+          eq(rayaUsageTable.rayaProfileId, data.rayaId),
+          inArray(
+            rayaUsageTable.dateStampRaw,
+            usageInput.map((day) => day.dateStampRaw),
+          ),
+        ),
+      );
     }
 
     const [savedProfile] = await tx

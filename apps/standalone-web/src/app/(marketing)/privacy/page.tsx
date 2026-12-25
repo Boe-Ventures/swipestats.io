@@ -200,8 +200,7 @@ export default function PrivacyPage() {
           <strong>For Raya uploads, we remove:</strong>
         </p>
         <ul>
-          <li>Name, email, contacts and location history</li>
-          <li>The text of your messages</li>
+          <li>Name, email, contacts, location history and check-ins</li>
           <li>
             Instagram username and website (we only keep a yes/no for whether
             they were added)
@@ -216,6 +215,13 @@ export default function PrivacyPage() {
           <li>Your employer, unless you turn it off when you upload</li>
           <li>Daily counts of likes, passes, matches and messages you sent</li>
           <li>Links to your photos, unless you turn them off</li>
+          <li>
+            The text of the messages you sent, and other fields in your export
+            that we don&apos;t use yet, such as events, purchases and your
+            playlist. They stay in the saved file only. We leave out fields that
+            hold contact details, IDs or locations, and mask emails, phone
+            numbers and links
+          </li>
         </ul>
 
         <p>

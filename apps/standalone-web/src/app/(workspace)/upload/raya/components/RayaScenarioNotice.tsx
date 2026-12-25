@@ -1,10 +1,9 @@
 import Link from "next/link";
-import { format } from "date-fns";
 
 import { HistoryTimeline, Notice, type Range } from "../../_components/Notice";
 
 /**
- * Raya has one profile per account. An upload either creates it or replaces
+ * Raya has one profile per account. An upload either creates it or adds to
  * the saved one, so the scenario comes from the account's saved Raya profile.
  */
 export type RayaScenario =
@@ -19,8 +18,6 @@ export function RayaScenarioNotice({
   scenario: RayaScenario;
   file: Range;
 }) {
-  const when = (d: Date) => format(d, "MMM d, yyyy");
-
   if (scenario.kind === "other_account") {
     return (
       <Notice tone="error" title="This export is from a different Raya account">
@@ -33,19 +30,12 @@ export function RayaScenarioNotice({
   }
 
   if (scenario.kind === "update") {
-    const endsEarlier = file.last < scenario.saved.last;
     return (
-      <Notice tone="tint" title="This updates your Raya profile">
+      <Notice tone="tint" title="This adds to your Raya profile">
         <p className="text-muted-foreground">
-          This export replaces your saved Raya history. Your profile link stays
-          the same.
+          No saved activity is removed and your profile link stays the same.
         </p>
         <HistoryTimeline saved={scenario.saved} file={file} />
-        {endsEarlier && (
-          <p className="text-foreground mt-2.5">
-            {`This file ends ${when(file.last)}, before your saved history does. Days after that would be removed.`}
-          </p>
-        )}
         <Link
           href={`/app/insights/raya/${scenario.rayaId}`}
           className="text-primary mt-2 inline-block font-semibold hover:underline"

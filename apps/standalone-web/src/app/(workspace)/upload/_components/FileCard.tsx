@@ -21,7 +21,7 @@ interface HowTo {
 const REMOVED: Partial<Record<UploadApp, string>> = {
   tinder: "Name, email, phone number and exact location",
   hinge: "Name, email, phone number, IP addresses and exact location",
-  raya: "Name, email, contacts, exact location and message text",
+  raya: "Name, email, contacts and exact location",
 };
 
 const EXTRACTOR_CODE =
