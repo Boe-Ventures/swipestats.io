@@ -433,12 +433,43 @@ try {
     await assert.rejects(transferAnonymousUserData(source, destination));
     assert.deepEqual(await state(), before);
   }
-  const collisionBefore = await state();
-  await assert.rejects(transferAnonymousUserData("old-guest", "registered"));
+  // Signing in to an account that already has the app adds the guest's file to
+  // it, unless it is someone else's.
+  const laterExport = structuredClone(data);
+  laterExport.Usage.app_opens["2025-03-01"] = 7;
+  const friendExport = structuredClone(laterExport);
+  friendExport.User.birth_date = "1970-01-01T00:00:00.000Z";
+  await db.insert(schema.userTable).values([
+    { id: "friend-guest", isAnonymous: true },
+    { id: "returning-guest", isAnonymous: true },
+  ]);
+  for (const [guest, json] of [
+    ["friend-guest", friendExport],
+    ["returning-guest", laterExport],
+  ] as const) {
+    await createTinderProfile({
+      ...(await upload(guest, json)),
+      tinderId: await target(guest, json),
+    });
+  }
+  const beforeRefusal = await state();
+  await assert.rejects(
+    transferAnonymousUserData("friend-guest", "registered"),
+    /looks like someone else/,
+  );
+  assert.deepEqual(await state(), beforeRefusal);
+  await transferAnonymousUserData("returning-guest", "registered");
   assert.deepEqual(
-    await state(),
-    collisionBefore,
-    "Conversion collision must roll back all product and billing rows",
+    [
+      ...(await sql`SELECT tinder_id FROM tinder_profile WHERE user_id IN ('registered', 'returning-guest')`),
+    ],
+    [{ tinder_id: registered.profile.tinderId }],
+  );
+  assert.equal(
+    (
+      await sql`SELECT app_opens FROM tinder_usage WHERE tinder_profile_id = ${registered.profile.tinderId} AND date_stamp_raw = '2025-03-01'`
+    )[0]!.app_opens,
+    7,
   );
 
   const redacted = structuredClone(data);

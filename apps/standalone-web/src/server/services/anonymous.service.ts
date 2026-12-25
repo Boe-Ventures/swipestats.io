@@ -20,6 +20,11 @@ import {
   userTable,
   type User,
 } from "@/server/db/schema";
+import {
+  addGuestUploads,
+  removeAddedGuestProfileInTx,
+} from "./guest-uploads.service";
+import { deleteBlurredCopies } from "./profile/blurred-photo.service";
 import { invalidatePublicSwipeRankCache } from "./swipe-rank/public-cache";
 import { lockHingeProviderOwnershipTransferInTx } from "./hinge/hinge-upload-lock";
 import { lockTinderProviderOwnershipTransferInTx } from "./profile/upload-lock";
@@ -61,13 +66,14 @@ export async function transferAnonymousUserData(
     throw new Error("Guest conversion requires two different accounts.");
   }
 
-  let hadProfile = false;
+  // A profile that arrives after this fails on the one-per-app index below, and
+  // the sign-in can be tried again.
+  const added = await addGuestUploads(fromUserId, toUserId);
+  const orphanedCopies: string[] = [];
+  let hadProfile = added.length > 0;
 
   await withTransaction(async (tx) => {
-    // Serialize with provider uploads before reading/updating ownership. A shared
-    // upload lock is insufficient here: a cross-account merge replaces its
-    // source row and an already-running bulk UPDATE could otherwise miss the
-    // replacement immediately before this transaction deletes fromUserId.
+    // Wait for running uploads before reading or changing who owns a profile.
     await lockHingeProviderOwnershipTransferInTx(tx);
     await lockTinderProviderOwnershipTransferInTx(tx);
 
@@ -106,28 +112,9 @@ export async function transferAnonymousUserData(
       );
     }
 
-    // Do not silently choose which owned profile/history to retain. The unique
-    // constraints also reject a concurrent collision and roll back everything.
-    for (const table of [
-      tinderProfileTable,
-      hingeProfileTable,
-      rayaProfileTable,
-    ]) {
-      const [sourceProfile] = await tx
-        .select({ userId: table.userId })
-        .from(table)
-        .where(eq(table.userId, fromUserId))
-        .limit(1);
-      const [destinationProfile] = await tx
-        .select({ userId: table.userId })
-        .from(table)
-        .where(eq(table.userId, toUserId))
-        .limit(1);
-      if (sourceProfile && destinationProfile) {
-        throw new Error(
-          "Both accounts already have a profile for the same dating app. Contact support to preserve both histories.",
-        );
-      }
+    // Their files are already in the account's own profile.
+    for (const profile of added) {
+      await removeAddedGuestProfileInTx(tx, profile, orphanedCopies);
     }
     // Catalog membership is an access grant, not an ordinary preference. Do
     // not discard it through cascade or implicitly transfer privileged access.
@@ -237,7 +224,7 @@ export async function transferAnonymousUserData(
     );
 
     // Check if user had any profiles
-    hadProfile =
+    hadProfile ||=
       (tinderProfilesUpdated.rowCount ?? 0) > 0 ||
       (hingeProfilesUpdated.rowCount ?? 0) > 0 ||
       (rayaProfilesUpdated.rowCount ?? 0) > 0;
@@ -348,6 +335,7 @@ export async function transferAnonymousUserData(
     console.log("[Anonymous] Deleted transferred anonymous user");
   });
 
+  await deleteBlurredCopies(orphanedCopies);
   invalidatePublicSwipeRankCache();
 
   console.log(
