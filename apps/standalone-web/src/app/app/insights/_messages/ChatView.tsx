@@ -132,7 +132,7 @@ export function ChatView({
           aria-label="Replay"
         />
       ) : (
-        days.length > 1 && (
+        days.length > 2 && (
           <DayBars
             days={days}
             onSelect={(day) => {
@@ -155,7 +155,10 @@ export function ChatView({
         tabIndex={0}
         role="region"
         aria-label="Messages"
-        className="bg-muted/30 relative -mx-4 flex h-80 flex-col gap-4 overflow-y-auto border-y px-4 py-4 sm:-mx-6 sm:h-96 sm:px-6"
+        className={cn(
+          "bg-muted/30 relative -mx-4 flex flex-col gap-4 overflow-y-auto border-y px-4 py-4 sm:-mx-6 sm:px-6",
+          app === "raya" ? "max-h-96" : "h-80 sm:h-96",
+        )}
       >
         {days
           .filter((day) => day.start < visible)

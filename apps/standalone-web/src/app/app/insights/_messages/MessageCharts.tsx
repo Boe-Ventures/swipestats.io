@@ -32,7 +32,10 @@ export function ChatLengths({ chats }: { chats: Chat[] }) {
   if (total === 0) return null;
 
   return (
-    <InsightsSection title="How far your chats go" aside="Your messages">
+    <InsightsSection
+      title="How far your chats go"
+      description="Messages from you in each chat"
+    >
       <div className="flex h-12 gap-0.5" aria-hidden>
         {lengths.map(({ label, count }, index) =>
           count > 0 ? (
