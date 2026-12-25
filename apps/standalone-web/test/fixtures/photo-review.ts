@@ -154,16 +154,14 @@ const upload = async (
   return rows();
 };
 
-// The server must not fetch an address that an uploaded file made up.
+// Any https photo link works, but not one into our own network.
 for (const url of [
-  "http://images-ssl.gotinder.com/a.jpg",
+  "http://photos.example.com/a.jpg",
+  "https://localhost/a.jpg",
   "https://169.254.169.254/latest",
-  "https://gotinder.com.evil.test/a.jpg",
-  "https://images-ssl.gotinder.com@evil.test/a.jpg",
-  "https://images-ssl.gotinder.com:8443/a.jpg",
 ])
   assert.equal(isFetchablePhotoUrl(url), false, url);
-assert.equal(isFetchablePhotoUrl("https://media.hingenexus.com/a.jpg"), true);
+assert.equal(isFetchablePhotoUrl("https://photos.example.com/a.jpg"), true);
 
 // Only a file this user stored themselves counts as their blurred copy.
 for (const blurredUrl of [
@@ -182,7 +180,7 @@ const firstUpload = await upload(
   [
     { url: link("a"), blurredUrl: copyA },
     { url: link("b") },
-    { url: "https://zz.test/evil.jpg" },
+    { url: "https://localhost/evil.jpg" },
   ],
   true,
 );

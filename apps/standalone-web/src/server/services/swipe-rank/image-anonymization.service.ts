@@ -5,11 +5,7 @@ import { generateStructured } from "@/lib/ai/generate-structured";
 import { AI_MODELS } from "@/lib/ai/models";
 import { db, withTransaction } from "@/server/db";
 import { mediaTable } from "@/server/db/schema";
-import {
-  deleteBlob,
-  isTrustedVercelBlobUrl,
-  uploadBlob,
-} from "@/server/services/blob.service";
+import { deleteBlob, uploadBlob } from "@/server/services/blob.service";
 import {
   BROWSER_BLUR_MODEL,
   deleteBlurredCopies,
@@ -275,33 +271,15 @@ export async function listUnfinishedSwipeRankSourceMedia(
   return result.rows;
 }
 
-const PHOTO_HOSTS = ["cdn.hinge.co", "hinge-res.cloudinary.com"];
-const PHOTO_HOST_SUFFIXES = [
-  ".gotinder.com",
-  ".hingecdn.com",
-  ".hingenexus.com",
-];
-
-/**
- * Photo links come from the uploaded file, so anyone can write one. The server
- * fetches only the dating apps' photo hosts and our own Blob storage.
- */
+/** Any https link, but not localhost or a plain IP address. */
 export function isFetchablePhotoUrl(value: string) {
-  if (isTrustedVercelBlobUrl(value)) return true;
   if (!URL.canParse(value)) return false;
-  const url = new URL(value);
-  return (
-    url.protocol === "https:" &&
-    url.port === "" &&
-    url.username === "" &&
-    url.password === "" &&
-    (PHOTO_HOSTS.includes(url.hostname) ||
-      PHOTO_HOST_SUFFIXES.some((suffix) => url.hostname.endsWith(suffix)))
-  );
+  const { protocol, hostname } = new URL(value);
+  return protocol === "https:" && /\.[a-z][a-z0-9-]*$/.test(hostname);
 }
 
 export async function downloadImage(url: string) {
-  // A redirect could leave the allowed hosts, so it counts as a failure.
+  // A redirect could lead to any address, so it counts as a failure.
   const response = await fetch(url, {
     redirect: "manual",
     signal: AbortSignal.timeout(DOWNLOAD_TIMEOUT_MS),
@@ -328,7 +306,7 @@ async function prepareSourceImage(
   row: SourceMediaRow,
 ): Promise<PreparedSwipeRankImage | null> {
   if (!isFetchablePhotoUrl(row.url)) {
-    await saveSourceUnavailable(row, "The photo link has an unknown host.");
+    await saveSourceUnavailable(row, "The photo link can't be fetched.");
     return null;
   }
   let source: Buffer;

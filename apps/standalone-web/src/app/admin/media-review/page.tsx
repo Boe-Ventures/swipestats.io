@@ -204,6 +204,7 @@ export default function AdminMediaReviewPage() {
                             {item.type === "photo" || item.type === "image" ? (
                               <Image
                                 src={item.url}
+                                unoptimized
                                 alt={`Media ${mediaIdx + 1}`}
                                 fill
                                 className="object-cover"
@@ -329,6 +330,7 @@ export default function AdminMediaReviewPage() {
                 lightboxItem.type === "image" ? (
                   <Image
                     src={lightboxItem.url}
+                    unoptimized
                     alt="Selected media"
                     fill
                     className="object-contain"
