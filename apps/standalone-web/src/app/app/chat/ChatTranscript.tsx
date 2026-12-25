@@ -151,33 +151,29 @@ export function Message({
 }
 
 const toolTitles: Record<string, [string, string, LucideIcon]> = {
-  listMyEvents: ["Reading your timeline", "Your timeline events", CalendarDays],
-  addTimelineEvent: [
+  event_list: ["Reading your timeline", "Your timeline events", CalendarDays],
+  event_create: [
     "Adding your event",
     "Event saved to your timeline",
     CalendarDays,
   ],
-  updateTimelineEvent: [
-    "Updating your event",
-    "Timeline event updated",
-    CalendarDays,
-  ],
-  getOpeningLineAnalysis: [
+  event_update: ["Updating your event", "Timeline event updated", CalendarDays],
+  assistant_openingLines: [
     "Comparing your opening lines",
     "Your opening lines",
     MessageCircle,
   ],
-  listMyProfiles: [
+  assistant_profiles: [
     "Finding your connected profiles",
     "Connected profiles",
     Users,
   ],
-  getProfileInsights: [
+  assistant_insights: [
     "Reading your dating stats",
     "Your dating stats",
     BarChart3,
   ],
-  getMonthlyActivity: [
+  assistant_activity: [
     "Looking at your activity over time",
     "Monthly activity",
     Clock,
@@ -196,8 +192,8 @@ function Sources({ parts }: { parts: ActivityPart[] }) {
     (part) =>
       part.state === "output-error" ||
       (part.state === "output-available" &&
-        (toolName(part) === "addTimelineEvent" ||
-          toolName(part) === "updateTimelineEvent")),
+        (toolName(part) === "event_create" ||
+          toolName(part) === "event_update")),
   )?.toolCallId;
   const openId = chosen === undefined ? automatic : chosen;
   const open = parts.find((part) => part.toolCallId === openId);
@@ -265,50 +261,61 @@ function Sources({ parts }: { parts: ActivityPart[] }) {
 
 type Insights = RouterOutputs["assistant"]["insights"];
 type Activity = RouterOutputs["assistant"]["activity"];
+/** Dates arrive as ISO strings, and empty fields are left out. */
+type TimelineEvent = Pick<RouterOutputs["event"]["create"], "id" | "name"> & {
+  startDate: string;
+  endDate?: string;
+};
 type ToolOutputs = {
-  addTimelineEvent: RouterOutputs["assistant"]["addEvent"];
-  updateTimelineEvent: RouterOutputs["assistant"]["addEvent"];
-  listMyEvents: RouterOutputs["assistant"]["events"];
-  getOpeningLineAnalysis: RouterOutputs["assistant"]["openingLines"];
-  listMyProfiles: Profile[];
-  getProfileInsights: Insights;
-  getMonthlyActivity: Activity;
+  event_create: TimelineEvent;
+  event_update: TimelineEvent;
+  event_list: TimelineEvent[];
+  assistant_openingLines: RouterOutputs["assistant"]["openingLines"];
+  assistant_profiles: Profile[];
+  assistant_insights: Insights;
+  assistant_activity: Activity;
 };
 /**
- * The chat transport drops tool output types. Every tool is generated from a
- * registered assistant procedure, so its output was validated against that
- * procedure's schema on the server before it was streamed here.
+ * The chat transport drops tool output types. Every tool is generated from the
+ * procedure it is named after (see assistant-tools.ts), minus empty fields.
  */
 function toolOutput<K extends keyof ToolOutputs>(
   _name: K,
   output: unknown,
 ): ToolOutputs[K] {
-  // Sole cast: see above; the server already enforced this shape.
+  // Sole cast: see above.
   // oxlint-disable-next-line typescript/no-unsafe-type-assertion
   return output as ToolOutputs[K];
 }
+const formatEventDate = (date: string) =>
+  new Date(date).toLocaleDateString("en-US", {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+    timeZone: "UTC",
+  });
 function ToolResult({ name, output }: { name: string; output: unknown }) {
+  // The server sends only the outline of a result that is too long.
+  if (output && typeof output === "object" && "shape" in output)
+    return (
+      <p className="text-muted-foreground text-xs">
+        This is too long to show here.
+      </p>
+    );
   if (
-    (name === "addTimelineEvent" || name === "updateTimelineEvent") &&
+    (name === "event_create" || name === "event_update") &&
     output &&
     typeof output === "object"
   ) {
-    const { event } = toolOutput("addTimelineEvent", output);
-    const formatDate = (date: string) =>
-      new Date(`${date}T00:00:00Z`).toLocaleDateString("en-US", {
-        month: "short",
-        day: "numeric",
-        year: "numeric",
-        timeZone: "UTC",
-      });
+    const event = toolOutput("event_create", output);
     return (
       <div className="flex items-start gap-3">
         <CalendarDays className="text-primary mt-0.5 size-4 shrink-0" />
         <div>
           <p className="text-sm font-medium">{event.name}</p>
           <p className="text-muted-foreground mt-1 text-xs">
-            {formatDate(event.startDate)}
-            {event.endDate ? ` to ${formatDate(event.endDate)}` : ""}
+            {formatEventDate(event.startDate)}
+            {event.endDate ? ` to ${formatEventDate(event.endDate)}` : ""}
           </p>
           <p className="text-muted-foreground mt-2 text-xs">
             Saved. Your chart updates automatically for this date range.
@@ -317,8 +324,8 @@ function ToolResult({ name, output }: { name: string; output: unknown }) {
       </div>
     );
   }
-  if (name === "listMyEvents" && output && typeof output === "object") {
-    const { events } = toolOutput("listMyEvents", output);
+  if (name === "event_list" && Array.isArray(output)) {
+    const events = toolOutput("event_list", output);
     return (
       <div className="space-y-2 text-xs">
         {events.length ? (
@@ -327,8 +334,8 @@ function ToolResult({ name, output }: { name: string; output: unknown }) {
               <span className="font-medium">{event.name}</span>
               <span className="text-muted-foreground">
                 {" "}
-                · {event.startDate}
-                {event.endDate ? ` to ${event.endDate}` : ""}
+                · {formatEventDate(event.startDate)}
+                {event.endDate ? ` to ${formatEventDate(event.endDate)}` : ""}
               </span>
             </p>
           ))
@@ -342,11 +349,11 @@ function ToolResult({ name, output }: { name: string; output: unknown }) {
     );
   }
   if (
-    name === "getOpeningLineAnalysis" &&
+    name === "assistant_openingLines" &&
     output &&
     typeof output === "object"
   ) {
-    const result = toolOutput("getOpeningLineAnalysis", output);
+    const result = toolOutput("assistant_openingLines", output);
     const recurring = result.recurringCandidates.length > 0;
     const candidates = recurring
       ? result.recurringCandidates.slice(0, 3)
@@ -403,10 +410,10 @@ function ToolResult({ name, output }: { name: string; output: unknown }) {
       </div>
     );
   }
-  if (name === "listMyProfiles" && Array.isArray(output))
+  if (name === "assistant_profiles" && Array.isArray(output))
     return (
       <div className="space-y-2">
-        {toolOutput("listMyProfiles", output).map((p) => (
+        {toolOutput("assistant_profiles", output).map((p) => (
           <Link
             key={p.id}
             href={p.href}
@@ -424,8 +431,8 @@ function ToolResult({ name, output }: { name: string; output: unknown }) {
         )}
       </div>
     );
-  if (name === "getProfileInsights" && output && typeof output === "object") {
-    const result = toolOutput("getProfileInsights", output);
+  if (name === "assistant_insights" && output && typeof output === "object") {
+    const result = toolOutput("assistant_insights", output);
     return (
       <div>
         {result.metrics ? (
@@ -468,8 +475,8 @@ function ToolResult({ name, output }: { name: string; output: unknown }) {
       </div>
     );
   }
-  if (name === "getMonthlyActivity" && output && typeof output === "object") {
-    const result = toolOutput("getMonthlyActivity", output);
+  if (name === "assistant_activity" && output && typeof output === "object") {
+    const result = toolOutput("assistant_activity", output);
     const max = Math.max(1, ...result.months.map((m) => m.matches ?? 0));
     return (
       <div className="space-y-3">
@@ -483,7 +490,7 @@ function ToolResult({ name, output }: { name: string; output: unknown }) {
                 {month.month}
               </span>
               <span className="bg-muted h-2 flex-1 overflow-hidden rounded">
-                {month.matches !== null && (
+                {month.matches != null && (
                   <span
                     className="bg-primary/70 block h-full rounded"
                     style={{

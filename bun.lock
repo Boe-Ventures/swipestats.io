@@ -77,7 +77,6 @@
         "@mendable/firecrawl-js": "4.12.0",
         "@modelcontextprotocol/server": "2.0.0",
         "@neondatabase/serverless": "0.10.4",
-        "@orpc/ai-sdk": "2.0.0-beta.44",
         "@orpc/client": "2.0.0-beta.44",
         "@orpc/contract": "2.0.0-beta.44",
         "@orpc/openapi": "2.0.0-beta.44",
@@ -620,8 +619,6 @@
     "@openapi-spec/types": ["@openapi-spec/types@0.3.0", "", {}, "sha512-r9Gufbaw9Cpb/rCiEsFdmdWdj41MzL4/y6dCJjwMQBUvQqj5X76WlbErDSwIHR3UsxCNQI2W20GsQ4eh3YXaMQ=="],
 
     "@opentelemetry/semantic-conventions": ["@opentelemetry/semantic-conventions@1.45.0", "", {}, "sha512-aOP45mbcOKbQVvFWfQmgoOPT8R2iwbbbgl83k4CujGV9BrJhFr3qG55MFpwFs4YLabpuW3HhzUY9eQxPlDqaZw=="],
-
-    "@orpc/ai-sdk": ["@orpc/ai-sdk@2.0.0-beta.44", "", { "dependencies": { "@orpc/client": "2.0.0-beta.44", "@orpc/contract": "2.0.0-beta.44", "@orpc/json-schema": "2.0.0-beta.44", "@orpc/server": "2.0.0-beta.44", "@orpc/shared": "2.0.0-beta.44" }, "peerDependencies": { "ai": ">=7.0.31" } }, "sha512-6coc6/CKYbThhn0Z4+7jLNdAnsjxmdwwt43HEOSANanyzwoee05QrkXjE+vyoG5j/DeyrpqZ3g6AYvx9fiznRw=="],
 
     "@orpc/client": ["@orpc/client@2.0.0-beta.44", "", { "dependencies": { "@orpc/shared": "2.0.0-beta.44", "@standard-server/core": "~0.10.3", "@standard-server/fetch": "~0.10.3", "@standard-server/peer": "~0.10.3" } }, "sha512-x78eWZACv7Xzc6qGyrG6BvbH9/p6zoG+urnmOo8Vr6U63fnk9yLN4AA0B5n3/Ndb2lA6kmW8fNCyYbqj2DzH7A=="],
 

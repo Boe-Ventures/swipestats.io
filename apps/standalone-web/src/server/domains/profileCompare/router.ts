@@ -180,22 +180,6 @@ export const profileCompareRouter = {
       return comparison;
     }),
 
-  // Seed a NEW comparison from the user's already-uploaded Tinder photos
-  createFromTinderMedia: protectedProcedure
-    .input(
-      z.object({
-        tinderId: z.string().min(1),
-        name: z.string().optional(),
-        dataProvider: z.enum(dataProviderEnum.enumValues).optional(),
-      }),
-    )
-    .handler(async ({ context: ctx, input }) => {
-      return ProfileComparisonService.createFromTinderMedia({
-        userId: ctx.session.user.id,
-        ...input,
-      });
-    }),
-
   // Start the first comparison: one column per app, filled from uploads
   startFromApps: protectedProcedure
     .input(
@@ -412,22 +396,6 @@ export const profileCompareRouter = {
       });
     }),
 
-  // Add photo to column (legacy)
-  addPhotoToColumn: protectedProcedure
-    .input(
-      z.object({
-        columnId: z.string(),
-        attachmentId: z.string(),
-        caption: z.string().optional(),
-      }),
-    )
-    .handler(async ({ context: ctx, input }) => {
-      return ProfileComparisonService.addPhotoToColumn({
-        ...input,
-        userId: ctx.session.user.id,
-      });
-    }),
-
   // Bulk-add gallery photos to a column (transactional, order-preserving).
   addPhotosToColumn: protectedProcedure
     .meta(
@@ -486,26 +454,6 @@ export const profileCompareRouter = {
       });
     }),
 
-  // Reorder photos within a column (legacy)
-  reorderPhotos: protectedProcedure
-    .input(
-      z.object({
-        columnId: z.string(),
-        photoOrders: z.array(
-          z.object({
-            id: z.string(),
-            order: z.number(),
-          }),
-        ),
-      }),
-    )
-    .handler(async ({ context: ctx, input }) => {
-      return ProfileComparisonService.reorderPhotos({
-        ...input,
-        userId: ctx.session.user.id,
-      });
-    }),
-
   // Update content (caption, prompt, answer)
   updateContent: protectedProcedure
     .meta(
@@ -555,16 +503,6 @@ export const profileCompareRouter = {
       });
     }),
 
-  // Delete photo from column (legacy)
-  deletePhoto: protectedProcedure
-    .input(z.object({ photoId: z.string() }))
-    .handler(async ({ context: ctx, input }) => {
-      return ProfileComparisonService.deletePhotoFromColumn({
-        photoId: input.photoId,
-        userId: ctx.session.user.id,
-      });
-    }),
-
   // Create feedback on content item or column
   createFeedback: protectedProcedure
     .input(
@@ -592,32 +530,6 @@ export const profileCompareRouter = {
       });
     }),
 
-  // Update feedback
-  updateFeedback: protectedProcedure
-    .input(
-      z.object({
-        feedbackId: z.string(),
-        rating: z.number().optional(),
-        body: z.string().max(2000).optional(),
-      }),
-    )
-    .handler(async ({ context: ctx, input }) => {
-      return ProfileComparisonService.updateFeedback({
-        ...input,
-        userId: ctx.session.user.id,
-      });
-    }),
-
-  // Delete feedback
-  deleteFeedback: protectedProcedure
-    .input(z.object({ feedbackId: z.string() }))
-    .handler(async ({ context: ctx, input }) => {
-      return ProfileComparisonService.deleteFeedback({
-        feedbackId: input.feedbackId,
-        userId: ctx.session.user.id,
-      });
-    }),
-
   // Get feedback (for share page - public)
   getFeedback: publicProcedure
     .input(
@@ -640,15 +552,6 @@ export const profileCompareRouter = {
         );
       }
       throw new Error("Must provide comparisonId, contentId, or columnId");
-    }),
-
-  // Get feedback for attachment across columns
-  getFeedbackForAttachment: publicProcedure
-    .input(z.object({ attachmentId: z.string() }))
-    .handler(async ({ input }) => {
-      return ProfileComparisonService.getFeedbackForAttachment(
-        input.attachmentId,
-      );
     }),
 
   // Update anonymous user's name (only for anonymous users)

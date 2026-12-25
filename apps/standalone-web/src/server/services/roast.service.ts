@@ -17,30 +17,12 @@ export const STATS_ROAST_MODEL = AI_MODELS.sonnet;
 /** The stats-roast output shape (single source of truth: `roast-schemas.ts`). */
 export type RoastOutput = StatsRoastResult;
 
-/**
- * One metric's standing vs the user's cohort. The roast uses these so it knows
- * what's actually good vs bad - otherwise it dunks on elite numbers as if they
- * were failures (e.g. a top-10% match yield read as "a coin flip").
- */
-export interface RoastBenchmark {
-  /** Human metric name, e.g. "Match yield". */
-  label: string;
-  /** Formatted value as shown to the user, e.g. "19.9%". */
-  valueLabel: string;
-  /** Where they land vs cohort, e.g. "top 10%" / "above the median" / "bottom 25%". */
-  bucket: string;
-  /** Who the cohort is, e.g. "men on Tinder". */
-  cohortLabel: string;
-}
-
 export interface RoastInput {
   onUsage: OnAiUsage;
   profileMeta: ProfileMeta;
   tone: RoastTone;
   gender?: string;
   dataProvider?: string;
-  /** Cohort percentile context - when present, the roast is benchmark-aware. */
-  benchmarks?: RoastBenchmark[];
   /** Both sides of the conversations, when the export carried them. */
   conversationSides?: RoastConversationSides | null;
 }
@@ -85,114 +67,12 @@ Both sides of their chats (${sides.conversations} conversations where the export
 - Their typical reply time: ${formatDuration(sides.uploaderReplySecondsMedian)}; their matches' typical reply time: ${formatDuration(sides.matchReplySecondsMedian)}`;
 }
 
-/** Fact-backed distribution subset used by stats-roast prompts. */
-export interface RoastBenchmarkDistribution {
-  matchRateP10: number | null;
-  matchRateP25: number | null;
-  matchRateP50: number | null;
-  matchRateP75: number | null;
-  matchRateP90: number | null;
-  likeRateP10: number | null;
-  likeRateP25: number | null;
-  likeRateP50: number | null;
-  likeRateP75: number | null;
-  likeRateP90: number | null;
-  swipesPerDayP10: number | null;
-  swipesPerDayP25: number | null;
-  swipesPerDayP50: number | null;
-  swipesPerDayP75: number | null;
-  swipesPerDayP90: number | null;
-}
-
-/** Where a value lands in a P10–P90 distribution, as plain English. */
-function percentileBucket(
-  value: number,
-  d: {
-    p10: number | null;
-    p25: number | null;
-    p50: number | null;
-    p75: number | null;
-    p90: number | null;
-  },
-): string | null {
-  if (d.p50 == null) return null; // no usable distribution
-  if (d.p90 != null && value >= d.p90) return "top 10%";
-  if (d.p75 != null && value >= d.p75) return "top 25%";
-  if (value >= d.p50) return "above the median (top half)";
-  if (d.p25 != null && value >= d.p25) return "bottom half";
-  return "bottom 25%";
-}
-
-/**
- * Turn a user's ProfileMeta + their cohort's percentile distribution into the
- * handful of benchmarks the roast cares about (match yield, like rate, activity).
- * Skips any metric the cohort has no distribution for.
- */
-export function buildRoastBenchmarks(
-  profileMeta: ProfileMeta,
-  cohort: RoastBenchmarkDistribution,
-  cohortLabel: string,
-): RoastBenchmark[] {
-  const out: RoastBenchmark[] = [];
-
-  const matchBucket = percentileBucket(profileMeta.matchRate, {
-    p10: cohort.matchRateP10,
-    p25: cohort.matchRateP25,
-    p50: cohort.matchRateP50,
-    p75: cohort.matchRateP75,
-    p90: cohort.matchRateP90,
-  });
-  if (matchBucket) {
-    out.push({
-      label: "Match yield",
-      valueLabel: `${(profileMeta.matchRate * 100).toFixed(1)}%`,
-      bucket: matchBucket,
-      cohortLabel,
-    });
-  }
-
-  const likeBucket = percentileBucket(profileMeta.likeRate, {
-    p10: cohort.likeRateP10,
-    p25: cohort.likeRateP25,
-    p50: cohort.likeRateP50,
-    p75: cohort.likeRateP75,
-    p90: cohort.likeRateP90,
-  });
-  if (likeBucket) {
-    out.push({
-      label: "Like rate (how often they swipe right)",
-      valueLabel: `${(profileMeta.likeRate * 100).toFixed(1)}%`,
-      bucket: likeBucket,
-      cohortLabel,
-    });
-  }
-
-  const activityBucket = percentileBucket(profileMeta.swipesPerDay, {
-    p10: cohort.swipesPerDayP10,
-    p25: cohort.swipesPerDayP25,
-    p50: cohort.swipesPerDayP50,
-    p75: cohort.swipesPerDayP75,
-    p90: cohort.swipesPerDayP90,
-  });
-  if (activityBucket) {
-    out.push({
-      label: "Swipes per active day",
-      valueLabel: profileMeta.swipesPerDay.toFixed(1),
-      bucket: activityBucket,
-      cohortLabel,
-    });
-  }
-
-  return out;
-}
-
 export async function generateRoast(input: RoastInput): Promise<RoastOutput> {
   const {
     profileMeta,
     tone,
     gender,
     dataProvider = "TINDER",
-    benchmarks = [],
     conversationSides,
   } = input;
   const sidesBlock = conversationSidesPromptLines(conversationSides);
@@ -210,16 +90,6 @@ export async function generateRoast(input: RoastInput): Promise<RoastOutput> {
       : "0";
   const totalSwipes =
     profileMeta.swipeLikesTotal + profileMeta.swipePassesTotal;
-
-  const [firstBenchmark] = benchmarks;
-  const benchmarkBlock = firstBenchmark
-    ? `\nHOW THEY RANK vs other ${firstBenchmark.cohortLabel} (this is the truth - respect it):
-${benchmarks
-  .map((b) => `- ${b.label}: ${b.valueLabel} - ${b.bucket} of their cohort`)
-  .join("\n")}
-
-CRITICAL: do NOT roast strong numbers as if they were bad. A top-10%/top-25% stat is genuinely impressive - acknowledge it. The funniest, sharpest roast targets the CONTRADICTIONS (e.g. elite match yield but few matches messaged; tons of matches but barely messages), not the good stats themselves.`
-    : `\n(No cohort benchmark available - judge the numbers on their own merits and avoid assuming a number is "bad" without context.)`;
 
   const prompt = `You are ${TONE_PERSONA[tone]}
 
@@ -239,7 +109,8 @@ Here are their stats:
 - Matches with no exported messages from the uploader: ${profileMeta.ghostedCount} (${notMessagedRatePct}% not messaged)
 - Avg exported messages per messaged record: ${profileMeta.averageMessagesPerConversation?.toFixed(1) ?? "N/A"}
 ${gender ? `- Gender: ${gender}` : ""}${sidesBlock}
-${benchmarkBlock}
+
+(No cohort benchmark available - judge the numbers on their own merits and avoid assuming a number is "bad" without context.)
 
 Roast rules:
 1. Reference specific numbers - that's what makes it land

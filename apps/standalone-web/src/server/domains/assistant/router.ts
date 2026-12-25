@@ -15,11 +15,9 @@ import { getOpeningLineAnalysis } from "@/server/services/opening-line-analysis.
 
 import { assistantAccountProcedure, assistantToolProcedure } from "./procedure";
 
-import { assistantEventProcedures } from "./events";
 import { assistantDataProcedures, profileShape } from "./data";
 
 export const assistantRouter = {
-  ...assistantEventProcedures,
   ...assistantDataProcedures,
   openingLines: assistantToolProcedure
     .input(

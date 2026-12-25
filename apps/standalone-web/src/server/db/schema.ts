@@ -2821,12 +2821,6 @@ export type AiOutputInput =
   | {
       dataProvider: string;
       gender: string | null;
-      benchmarks: {
-        label: string;
-        valueLabel: string;
-        bucket: string;
-        cohortLabel: string;
-      }[];
     }
   | {
       providerKey: string;

@@ -25,8 +25,8 @@ const EXCLUDED = [
   /^newsletter\.(subscribe|requestPreferenceLink|.*ByToken)$/,
   /^user\.delete$/,
   /^post\./,
-  // The chat's own threads, and the trial-gated copies of event tools.
-  /^assistant\.(access|threads|create|thread|delete|events|addEvent|updateEvent)$/,
+  // The chat's own threads.
+  /^assistant\.(access|threads|create|thread|delete)$/,
   // Uploads arrive as files, never as chat text.
   /^blob\.uploadFromBase64$/,
   /^(profile|hingeProfile)\.(create|createProfile|mergeAccounts)$/,

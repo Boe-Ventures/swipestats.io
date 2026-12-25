@@ -29,7 +29,6 @@ import { aiProcedure, protectedProcedure, publicProcedure } from "../procedure";
 import {
   generateRoast,
   STATS_ROAST_MODEL,
-  type RoastBenchmark,
 } from "@/server/services/roast.service";
 import {
   roastProfile,
@@ -43,7 +42,6 @@ import { trackServerEvent } from "@/server/services/analytics.service";
 import { getTinderConversationSides } from "@/server/services/profile/conversation-sides.service";
 import {
   upsertAiOutput,
-  AI_OUTPUT_VERSION,
   aiOutputSubjectEq,
 } from "@/server/services/ai-output.service";
 import {
@@ -62,12 +60,6 @@ import {
   profileRoastLensScope,
   type ProfileRoastLensKey,
 } from "@/lib/ai/profile-roast-lenses";
-
-/** A stored row is outdated when its format predates the current version. The
- * version lives in `ai-output.service` (shared with the upsert writer). */
-function isOutdated(row: AiOutputRow): boolean {
-  return (row.version ?? 1) < AI_OUTPUT_VERSION;
-}
 
 /** Stats roast lives in ai_output keyed by (kind, subjectId, scope=""). Null
  * when the input names neither profile. */
@@ -93,7 +85,6 @@ function mapStatsRoast(row: AiOutputRow) {
     isPublic: row.isPublic,
     tone: row.tone,
     createdAt: row.createdAt,
-    isOutdated: isOutdated(row),
     ...output,
   };
 }
@@ -313,7 +304,6 @@ export const roastRouter = {
         });
       }
 
-      const benchmarks: RoastBenchmark[] = [];
       const conversationSides =
         kind === "tinder_roast"
           ? await getTinderConversationSides(ctx.db, subjectId)
@@ -326,7 +316,6 @@ export const roastRouter = {
           tone,
           gender,
           dataProvider: providerKey,
-          benchmarks,
           conversationSides,
         }),
       );
@@ -334,7 +323,6 @@ export const roastRouter = {
       const inputSnapshot = {
         dataProvider: providerKey,
         gender: gender ?? null,
-        benchmarks,
         conversationSides,
       };
 
@@ -743,8 +731,6 @@ export const roastRouter = {
         lens: input.lens,
         tone: input.tone,
         updatedAt: row.updatedAt,
-        // A freshly generated roast is always the current format.
-        isOutdated: false,
         ...hydrateRoast(result, column.content, effectiveBio),
       };
     }),
@@ -921,8 +907,6 @@ export const roastRouter = {
         lens: profileRoastLensFromScope(row.scope),
         tone: row.tone,
         updatedAt: row.updatedAt,
-        // Older-format roast → UI can nudge a re-roast instead of rendering stale.
-        isOutdated: isOutdated(row),
         ...hydrateRoast(result, column.content, effectiveBio),
       };
     }),
