@@ -70,17 +70,21 @@ function metadata(url: string) {
 await mock.module("@vercel/blob", () => ({
   get: async () => null,
   list: async ({ prefix = "", token }: { prefix?: string; token?: string }) => {
-    assert.equal(token, privateToken);
+    const access = token === privateToken ? ".private." : ".public.";
     return {
       blobs: [...blobs.keys()]
+        .filter((url) => url.includes(access))
         .map(metadata)
         .filter((blob) => blob.pathname.startsWith(prefix)),
       hasMore: false,
     };
   },
   del: async (urls: string | string[], options?: { token?: string }) => {
-    assert.equal(options?.token, privateToken);
-    for (const url of Array.isArray(urls) ? urls : [urls]) blobs.delete(url);
+    for (const url of Array.isArray(urls) ? urls : [urls]) {
+      const token = url.includes(".private.") ? privateToken : undefined;
+      assert.equal(options?.token, token);
+      blobs.delete(url);
+    }
   },
   copy: async () => {
     throw new Error("Unexpected blob copy");
@@ -444,6 +448,14 @@ try {
   assert.equal((await retrieve("guest", guestId, oldSource)).Matches.length, 1);
   await cleanupTransientUploadsBatch({ uploadId });
   assert.ok(blobs.has(binding.blobUrl));
+
+  // Abandoned before its URL was saved, and before the private store existed.
+  const abandoned = await upload("guest", guestId, data);
+  const publicUrl = abandoned.blobUrl.replace(".private.", ".public.");
+  blobs.set(publicUrl, "{}");
+  await sql`UPDATE transient_upload SET blob_url = NULL, status = 'ISSUED', created_at = now() - interval '2 hours', expires_at = now() - interval '1 hour' WHERE id = ${abandoned.id}`;
+  await cleanupTransientUploadsBatch({ uploadId: abandoned.id });
+  assert.ok(!blobs.has(publicUrl) && !blobs.has(abandoned.blobUrl));
   for (const table of [
     "match",
     "message",

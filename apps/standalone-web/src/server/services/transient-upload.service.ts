@@ -289,18 +289,18 @@ async function listTransientLeaseUrls(
 }
 
 async function deleteEveryBlobForLease(lease: TransientUpload): Promise<void> {
-  // A lease that never got its URL has its file in the store in use now.
-  const { token } = lease.blobUrl
-    ? blobStoreFor(lease.blobUrl)
-    : uploadDataStore();
-  const listedUrls = await listTransientLeaseUrls(
-    lease.expectedPathname,
-    token,
-  );
-  const urls = Array.from(
-    new Set([...listedUrls, ...(lease.blobUrl ? [lease.blobUrl] : [])]),
-  );
-  if (urls.length > 0) await del(urls, { token });
+  // A lease that never got its URL can have its file in either store: it may
+  // be from before the private store was set up.
+  const tokens = lease.blobUrl
+    ? [blobStoreFor(lease.blobUrl).token]
+    : new Set([undefined, uploadDataStore().token]);
+  for (const token of tokens) {
+    const urls = new Set(
+      await listTransientLeaseUrls(lease.expectedPathname, token),
+    );
+    if (lease.blobUrl) urls.add(lease.blobUrl);
+    if (urls.size > 0) await del([...urls], { token });
+  }
 }
 
 export interface TransientUploadCleanupSummary {
