@@ -78,11 +78,11 @@ export function TinderUploadPage({ isDebug }: { isDebug: boolean }) {
   const {
     data: uploadContext,
     isFetching: contextLoading,
+    isError: contextFailed,
     refetch: refetchContext,
   } = useQuery({
     ...domain.profile.getUploadContext.queryOptions({ input: contextInput }),
     enabled: !!tinderId,
-    retry: false,
     staleTime: 60_000,
   });
   useEffect(() => {
@@ -303,6 +303,11 @@ export function TinderUploadPage({ isDebug }: { isDebug: boolean }) {
             file={reader.file}
             error={reader.error}
             checking={!!payload}
+            onRetryCheck={
+              contextFailed && !contextLoading
+                ? () => void refetchContext()
+                : undefined
+            }
             onFile={(file) => {
               setPayload(null);
               void reader.read(file);

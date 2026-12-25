@@ -55,7 +55,7 @@ export function PhotoDropZone({
         className,
       )}
     >
-      <div className="flex gap-1.5" aria-hidden>
+      <div className="flex max-w-full gap-1.5" aria-hidden>
         {Array.from({ length: slots }, (_, i) => (
           <span key={i} className="bg-muted aspect-[4/5] w-10 rounded-md" />
         ))}

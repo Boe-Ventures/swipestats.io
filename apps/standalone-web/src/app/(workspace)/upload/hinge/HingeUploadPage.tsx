@@ -87,13 +87,13 @@ export function HingeUploadPage({ isDebug }: { isDebug: boolean }) {
   const {
     data: uploadContext,
     isFetching: contextLoading,
+    isError: contextFailed,
     refetch: refetchContext,
   } = useQuery({
     ...domain.hingeProfile.getUploadContext.queryOptions({
       input: contextInput,
     }),
     enabled: !!hingeId,
-    retry: false,
     staleTime: 60_000,
   });
   useEffect(() => {
@@ -348,6 +348,11 @@ export function HingeUploadPage({ isDebug }: { isDebug: boolean }) {
             format={reader.format}
             names={reader.names}
             checking={!!payload}
+            onRetryCheck={
+              contextFailed && !contextLoading
+                ? () => void refetchContext()
+                : undefined
+            }
             onFiles={(files) => {
               setPayload(null);
               void reader.read(files);

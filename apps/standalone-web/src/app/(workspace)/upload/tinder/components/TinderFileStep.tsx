@@ -1,5 +1,7 @@
 "use client";
 
+import { Button } from "@/components/ui/button";
+
 import { DropZone, ReadErrorNotice } from "../../_components/DropZone";
 import { FileRow } from "../../_components/FileRow";
 import { FileCard } from "../../_components/FileCard";
@@ -16,6 +18,7 @@ export function TinderFileStep({
   file,
   error,
   checking,
+  onRetryCheck,
   onFile,
 }: {
   phase: ReadPhase;
@@ -23,6 +26,8 @@ export function TinderFileStep({
   error: ReadError | null;
   /** The file is read and the page is looking up the saved profile. */
   checking: boolean;
+  /** Set when that lookup failed. */
+  onRetryCheck?: () => void;
   onFile: (file: File) => void;
 }) {
   const reading = phase === "opening" || phase === "cleaning" || checking;
@@ -49,10 +54,21 @@ export function TinderFileStep({
             >
               Removing your name, email, phone and exact location
             </Tick>
-            <Tick state={checking ? "run" : "wait"}>
+            <Tick state={checking && !onRetryCheck ? "run" : "wait"}>
               Checking whether this Tinder account is already on SwipeStats
             </Tick>
           </ul>
+          {onRetryCheck && (
+            <>
+              <ReadErrorNotice
+                title="We couldn't reach SwipeStats"
+                hint="Your file is fine. Check your connection and try again."
+              />
+              <Button size="lg" onClick={onRetryCheck}>
+                Try again
+              </Button>
+            </>
+          )}
         </div>
       </FileCard>
     );
