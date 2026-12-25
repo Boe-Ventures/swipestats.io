@@ -71,10 +71,11 @@ export function HingeFunnel() {
         </>
       }
       footer={
-        real === null &&
-        isOwner && (
+        isOwner &&
+        (real === null || estimate.running || estimate.canRunAgain) && (
           <FunnelAiStrip
             estimate={estimate}
+            done={real !== null}
             count={`${n(summary.conversations)} ${summary.conversations === 1 ? "conversation" : "conversations"}`}
           />
         )

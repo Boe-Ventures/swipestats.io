@@ -18,6 +18,8 @@ export type RealConversationsEstimate = {
   locked: boolean;
   /** The last run stopped before it was done. */
   failed: boolean;
+  /** Has SwipeStats+, so a finished estimate can be run again. */
+  canRunAgain: boolean;
   start: () => void;
 };
 
@@ -70,10 +72,13 @@ export function useRealConversationsEstimate({
 
   const status = statusQuery.data?.status ?? initialStatus;
 
-  const refreshed = useRef(false);
+  // Every run that ends reloads the profile, a second one as well.
+  const ranHere = useRef(false);
   useEffect(() => {
-    if (status === "READY" && initialStatus !== "READY" && !refreshed.current) {
-      refreshed.current = true;
+    if (status === "RUNNING") {
+      ranHere.current = true;
+    } else if (ranHere.current) {
+      ranHere.current = false;
       // The Tinder page gets its profile from the server, Hinge from a query.
       if (provider === "TINDER") router.refresh();
       else
@@ -81,7 +86,7 @@ export function useRealConversationsEstimate({
           queryKey: domain.hingeProfile.getWithStats.key(),
         });
     }
-  }, [status, initialStatus, provider, router, queryClient, domain]);
+  }, [status, provider, router, queryClient, domain]);
 
   // Still running until the reloaded profile brings the finished chart.
   const finishing = status === "READY" && initialStatus !== "READY";
@@ -91,6 +96,7 @@ export function useRealConversationsEstimate({
     running,
     locked,
     failed: status === "FAILED",
+    canRunAgain: isSubscribed,
     start: () =>
       locked ? openUpgradeModal({ feature: "aiRoast" }) : request.mutate(input),
   };
