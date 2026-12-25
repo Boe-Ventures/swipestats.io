@@ -43,7 +43,13 @@ export function HingeFunnel() {
       color: "var(--data-sent)",
     },
     ...(real !== null && real <= summary.conversations
-      ? [{ label: "Real, est.", value: real, color: "var(--data-received)" }]
+      ? [
+          {
+            label: "Real (AI est.)",
+            value: real,
+            color: "var(--data-received)",
+          },
+        ]
       : []),
     ...(dates > 0
       ? [{ label: "Dates", value: dates, color: "var(--data-event)" }]
@@ -60,7 +66,8 @@ export function HingeFunnel() {
             ? `Of ${n(summary.matches)} matches, ${n(summary.conversations)} became a conversation`
             : `${n(summary.conversations)} conversations`}
           {dates > 0 ? ` and ${n(dates)} a date` : ""}.
-          {real !== null && ` In ${n(real)}, both of you wrote.`}
+          {real !== null &&
+            ` AI estimates that both of you wrote in ${n(real)}.`}
         </>
       }
       footer={

@@ -89,9 +89,9 @@ the existing `ANTHROPIC_API_KEY`. The assistant model is configured in
   in `src/lib/ai/usage.ts`. People see a percentage left, never tokens or dollars.
 - Every model call an account makes adds one `ai_usage` row: feature, model,
   tokens and cost, priced from `src/lib/ai/prices.ts` at the time of the call.
-  This covers chat steps, roasts, photo analysis, compose and prompt
-  suggestions. The table is our own record and does not depend on the payment
-  provider. Internal jobs without a user are not recorded.
+  This covers chat steps, roasts, photo analysis, compose, prompt
+  suggestions and the real-chats estimate (Jev, one row per run). The table is
+  our own record and does not depend on the payment provider. Internal jobs without a user are not recorded.
 - The budget is checked before a call and the cost is saved after it, so the
   last call of the month can go slightly over. Failed, retried and stopped
   replies count for each finished step, because we paid for them. A step cut off

@@ -98,9 +98,9 @@ export function MessagesMetaCard() {
           {realConversations !== null && (
             <MetricRow
               icon={MessagesSquare}
-              label="Real conversations"
+              label="Real chats"
               value={realConversations.toLocaleString()}
-              description="Chats where the other person replied"
+              description="AI estimate of chats where they replied"
             />
           )}
           <MetricRow
