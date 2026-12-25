@@ -4,6 +4,7 @@ import type {
   TinderProfile,
   TinderUsage,
 } from "@/server/db/schema";
+import type { PublicTinderUsage } from "@/lib/types/profile";
 import type { TinderInsightsProfile } from "@/app/app/insights/tinder/[tinderId]/TinderProfileProvider";
 
 /**
@@ -121,7 +122,7 @@ export function toDemoJson({ profile, usage, meta, events }: Source) {
 export type DemoJson = ReturnType<typeof toDemoJson>;
 
 export type DemoData = {
-  profile: TinderInsightsProfile & { usage: TinderUsage[] };
+  profile: TinderInsightsProfile & { usage: PublicTinderUsage[] };
   events: Event[];
 };
 
@@ -184,7 +185,6 @@ export function fromDemoJson(json: DemoJson): DemoData {
         ...row,
         dateStamp: new Date(row.dateStampRaw),
         tinderProfileId: DEMO_ID,
-        userAgeThisDay: json.profile.ageAtUpload,
       })),
     },
     events: json.events.map((event, i) => {

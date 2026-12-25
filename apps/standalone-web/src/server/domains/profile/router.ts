@@ -115,6 +115,8 @@ export const profileRouter = {
         },
         with: {
           usage: {
+            // The day the age goes up is the birthday.
+            columns: { userAgeThisDay: false },
             orderBy: (usage, { asc }) => [asc(usage.dateStamp)],
           },
           profileMeta: true,
@@ -196,6 +198,8 @@ export const profileRouter = {
     .handler(async ({ context: ctx, input }) => {
       return ctx.db.query.tinderUsageTable.findMany({
         where: eq(tinderUsageTable.tinderProfileId, input.tinderId),
+        // The day the age goes up is the birthday.
+        columns: { userAgeThisDay: false },
         orderBy: (usage, { asc }) => [asc(usage.dateStamp)],
       });
     }),

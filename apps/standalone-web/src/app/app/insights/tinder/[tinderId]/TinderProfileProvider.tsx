@@ -3,13 +3,8 @@
 import { createContext, useContext, type ReactNode } from "react";
 import { useDomain } from "@/domain/react";
 import { useQuery } from "@tanstack/react-query";
-import type {
-  Event,
-  ProfileMeta,
-  TinderUsage,
-  TinderProfile,
-} from "@/server/db/schema";
-import { getGlobalMeta } from "@/lib/types/profile";
+import type { Event, ProfileMeta, TinderProfile } from "@/server/db/schema";
+import { getGlobalMeta, type PublicTinderUsage } from "@/lib/types/profile";
 
 export type TinderInsightsProfile = Pick<
   TinderProfile,
@@ -55,7 +50,7 @@ export type TinderInsightsProfile = Pick<
 type TinderProfileContextValue = {
   tinderId: string;
   profile: TinderInsightsProfile;
-  usage: TinderUsage[];
+  usage: PublicTinderUsage[];
   meta: ProfileMeta | null;
   events: Event[];
   usageLoading: boolean;
@@ -82,7 +77,7 @@ type Props = {
   children: ReactNode;
   tinderId: string;
   initialProfile: TinderInsightsProfile;
-  initialUsage?: TinderUsage[]; // Optional for demo/showcase mode
+  initialUsage?: PublicTinderUsage[]; // Optional for demo/showcase mode
   initialEvents?: Event[]; // Optional for demo/showcase mode
   readonly?: boolean;
   isOwner?: boolean;
