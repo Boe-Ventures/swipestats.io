@@ -38,6 +38,8 @@ test("research columns flow through while established internal fields stay exclu
     },
   ];
   const result = serializeResearchProfile({
+    provider: "TINDER",
+    conversationCount: 3,
     profile,
     meta,
     usage,
@@ -65,6 +67,8 @@ test("research columns flow through while established internal fields stay exclu
   expect(result.usage[0]?.futureResearchMetric).toBe(42);
   expect(() =>
     serializeResearchProfile({
+      provider: "TINDER",
+      conversationCount: 3,
       profile,
       meta,
       usage: [{ tinderProfileId: "other" }],
@@ -74,6 +78,8 @@ test("research columns flow through while established internal fields stay exclu
   ).toThrow();
   expect(() =>
     serializeResearchProfile({
+      provider: "TINDER",
+      conversationCount: 3,
       profile,
       meta: { ...meta, hingeProfileId: "hinge" },
       usage,
@@ -81,6 +87,58 @@ test("research columns flow through while established internal fields stay exclu
       idSecret: "test-key",
     }),
   ).toThrow();
+});
+// Hinge and Raya name the same private facts differently, so a new column name
+// there could let one through that the Tinder list already covers.
+test("Hinge and Raya rows leave out names, places of work and exact times", () => {
+  const hinge = serializeResearchProfile({
+    provider: "HINGE",
+    profile: {
+      hingeId: "stable-id",
+      userId: "internal",
+      birthDate: "internal",
+      workplaces: ["internal"],
+      schools: ["internal"],
+      hometowns: ["internal"],
+      archiveConsent: { latestSourceId: "internal" },
+      csvActivity: { events: [{ comment: "internal" }] },
+      jobTitle: "Engineer",
+    },
+    meta: { hingeProfileId: "stable-id", matchesTotal: 2 },
+    usage: [{ hingeProfileId: "stable-id", swipeLikes: 4 }],
+    matchCount: 2,
+    conversationCount: 3,
+    idSecret: "test-key",
+  });
+  const raya = serializeResearchProfile({
+    provider: "RAYA",
+    profile: {
+      rayaId: "stable-id",
+      birthDate: "internal",
+      company: "internal",
+      photoUrls: ["internal"],
+      occupation: "Actor at Internal",
+    },
+    meta: null,
+    usage: [
+      { rayaProfileId: "stable-id", swipeLikes: 4, likeTimes: ["internal"] },
+    ],
+    matchCount: 2,
+    conversationCount: 5,
+    idSecret: "test-key",
+  });
+  expect(raya.profile.occupation).toBeNull();
+  for (const row of [hinge, raya]) {
+    expect(JSON.stringify(row)).not.toContain("internal");
+    expect(JSON.stringify(row)).not.toContain("stable-id");
+    expect(row.usage[0]?.swipeLikes).toBe(4);
+  }
+  expect(hinge.profile).toEqual({
+    hingeId: researchRecordId("HINGE", "stable-id", "test-key"),
+    jobTitle: "Engineer",
+  });
+  // One person's rows in two apps can't be matched to each other.
+  expect(hinge.profile.hingeId).not.toBe(raya.profile.rayaId);
 });
 const evidence = {
   valid: true,

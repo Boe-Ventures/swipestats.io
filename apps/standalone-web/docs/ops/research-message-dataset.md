@@ -98,9 +98,10 @@ bun --env-file=.env.research-text.local run privacy:research-text export \
 ```
 
 The result is `dataset-with-messages.jsonl.gz`. The dataset must contain exactly
-the selected cohort with the same match counts. The standard quantitative export
-currently supports Tinder, so this combined export also requires Tinder profiles.
-A future Hinge quantitative format needs an explicit matching contract.
+the selected cohort, from Tinder, Hinge or Raya, with the same number of
+conversations (`conversationCount`, or `matchCount` in files before version 1.1).
+A Raya conversation is one day of messages, because its export does not say who
+a message went to.
 
 `--supplement` explicitly selects the older separate `messages.jsonl.gz` format.
 The standalone converter and direct export share the same serializer. Database

@@ -1,5 +1,4 @@
 import { expect, mock } from "bun:test";
-import { getTableName } from "drizzle-orm";
 import { PgDialect } from "drizzle-orm/pg-core";
 import { gunzipSync } from "node:zlib";
 let state = "PENDING";
@@ -24,7 +23,6 @@ await mock.module("@/server/db", () => ({
       datasetExportTable: {
         findFirst: async () => ({ ...record, status: state }),
       },
-      profileMetaTable: { findFirst: async () => null },
     },
     update: () => ({
       set: (values: { status: string }) => ({
@@ -47,39 +45,24 @@ await mock.module("@/server/db", () => ({
         },
       }),
     }),
-    select: () => ({
-      from: (table: Parameters<typeof getTableName>[0]) => {
-        const name = getTableName(table);
-        const result =
-          name === "tinder_profile"
-            ? [profile]
-            : name === "match"
-              ? [{ profileId: profile.tinderId, count: 2 }]
-              : [];
-        const builder = {
-          where: (condition: Parameters<PgDialect["sqlToQuery"]>[0]) => {
-            if (name === "tinder_profile") {
-              const query = new PgDialect({ casing: "snake_case" }).sqlToQuery(
-                condition,
-              );
-              expect(query.sql).toContain('"computed"');
-              expect(query.params).toContain(false);
-            }
-            return builder;
-          },
-          orderBy: () => builder,
-          groupBy: () => builder,
-          limit: async () => {
-            selected++;
-            return result;
-          },
-          then: (resolve: (r: unknown[]) => void) =>
-            Promise.resolve(result).then(resolve),
-        };
-        return builder;
-      },
-    }),
   },
+}));
+await mock.module("@/server/services/research/dataset-profiles", () => ({
+  countDatasetProfiles: async () => 1,
+  pickDatasetProfiles: async () => {
+    selected++;
+    return [{ provider: "TINDER", id: profile.tinderId }];
+  },
+  loadDatasetProfiles: async () => [
+    {
+      provider: "TINDER",
+      profile,
+      meta: null,
+      usage: [],
+      matchCount: 2,
+      conversationCount: 2,
+    },
+  ],
 }));
 await mock.module("@/server/services/lemonSqueezy.service", () => ({
   DATASET_PRODUCTS: {},

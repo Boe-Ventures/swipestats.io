@@ -1,4 +1,4 @@
-import { and, desc, eq, sql, inArray } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { put } from "@vercel/blob";
 import { createGzip } from "node:zlib";
 import { PassThrough, Readable, Transform } from "node:stream";
@@ -10,13 +10,13 @@ import {
   serializeResearchProfile,
   RESEARCH_DATASET_VERSION,
 } from "@/lib/research/dataset-contract";
+import { datasetExportTable } from "@/server/db/schema";
 import {
-  datasetExportTable,
-  tinderProfileTable,
-  profileMetaTable,
-  tinderUsageTable,
-  matchTable,
-} from "@/server/db/schema";
+  countDatasetProfiles,
+  loadDatasetProfiles,
+  pickDatasetProfiles,
+  type DatasetMember,
+} from "@/server/services/research/dataset-profiles";
 import { createId } from "@/server/db/utils";
 import {
   DATASET_PRODUCTS,
@@ -115,7 +115,7 @@ export async function generateDatasetForExport(
     ownsGeneration = true;
 
     // Get random profiles based on tier and recency
-    const profiles = await getRandomProfiles(
+    const profiles = await pickDatasetProfiles(
       exportRecord.profileCount,
       exportRecord.recency,
     );
@@ -126,7 +126,7 @@ export async function generateDatasetForExport(
       );
     }
 
-    const profileIds = profiles.map((p) => p.tinderId);
+    const profileIds = profiles.map((p) => p.id);
 
     const startTime = Date.now();
     const date = new Date().toISOString().split("T")[0]; // YYYY-MM-DD
@@ -247,7 +247,7 @@ export async function* streamDatasetJsonl({
 }: {
   exportId: string;
   exportRecord: typeof datasetExportTable.$inferSelect;
-  profiles: Awaited<ReturnType<typeof getRandomProfiles>>;
+  profiles: DatasetMember[];
   startTime: number;
 }): AsyncGenerator<string> {
   yield `${JSON.stringify({
@@ -262,58 +262,17 @@ export async function* streamDatasetJsonl({
     recency: exportRecord.recency,
   })}\n`;
 
-  // Three queries per batch instead of three queries per profile. Keep usage
-  // payloads bounded and let the upload stream apply backpressure between batches.
+  // A few queries per batch instead of per profile. Keep usage payloads
+  // bounded and let the upload stream apply backpressure between batches.
   const batchSize = 25;
   for (let i = 0; i < profiles.length; i += batchSize) {
-    const batch = profiles.slice(i, i + batchSize);
-    const ids = batch.map((profile) => profile.tinderId);
-    const [metas, usageRows, counts] = await Promise.all([
-      db
-        .select()
-        .from(profileMetaTable)
-        .where(inArray(profileMetaTable.tinderProfileId, ids)),
-      db
-        .select()
-        .from(tinderUsageTable)
-        .where(inArray(tinderUsageTable.tinderProfileId, ids))
-        .orderBy(tinderUsageTable.dateStamp),
-      db
-        .select({
-          profileId: matchTable.tinderProfileId,
-          count: sql<number>`count(*)::int`,
-        })
-        .from(matchTable)
-        .where(inArray(matchTable.tinderProfileId, ids))
-        .groupBy(matchTable.tinderProfileId),
-    ]);
-    const metaById = new Map(metas.map((meta) => [meta.tinderProfileId, meta]));
-    const countById = new Map(counts.map((row) => [row.profileId, row.count]));
-    const usageById = new Map<string, typeof usageRows>();
-    for (const row of usageRows) {
-      if (!row.tinderProfileId) continue;
-      const rows = usageById.get(row.tinderProfileId) ?? [];
-      rows.push(row);
-      usageById.set(row.tinderProfileId, rows);
-    }
-    const batchLines = batch.map((profile) => {
-      const meta = metaById.get(profile.tinderId);
-      const usage = usageById.get(profile.tinderId) ?? [];
-      const matchCount = countById.get(profile.tinderId) ?? 0;
-
-      return JSON.stringify(
-        serializeResearchProfile({
-          profile,
-          meta: meta ?? null,
-          usage,
-          matchCount,
-          idSecret: env.RESEARCH_ID_SECRET ?? env.BETTER_AUTH_SECRET ?? "",
-        }),
-      );
-    });
-
-    for (const line of batchLines) {
-      yield `${line}\n`;
+    const batch = await loadDatasetProfiles(profiles.slice(i, i + batchSize));
+    for (const profile of batch) {
+      const line = serializeResearchProfile({
+        ...profile,
+        idSecret: env.RESEARCH_ID_SECRET ?? env.BETTER_AUTH_SECRET ?? "",
+      });
+      yield `${JSON.stringify(line)}\n`;
     }
 
     const elapsed = ((Date.now() - startTime) / 1000).toFixed(1);
@@ -333,28 +292,9 @@ export async function* streamDatasetJsonl({
   })}\n`;
 }
 
-/**
- * Get random profiles for dataset export
- */
-async function getRandomProfiles(count: number, recency: "MIXED" | "RECENT") {
-  // RECENT means the newest uploads, however far back that reaches.
-  return db
-    .select()
-    .from(tinderProfileTable)
-    .where(eq(tinderProfileTable.computed, false))
-    .orderBy(
-      recency === "RECENT" ? desc(tinderProfileTable.createdAt) : sql`RANDOM()`,
-    )
-    .limit(count);
-}
-
 export async function assertDatasetAvailability(tier: DatasetTier) {
   const product = DATASET_PRODUCTS[tier];
-  const [row] = await db
-    .select({ count: sql<number>`count(*)::int` })
-    .from(tinderProfileTable)
-    .where(eq(tinderProfileTable.computed, false));
-  if ((row?.count ?? 0) < product.profileCount) {
+  if ((await countDatasetProfiles()) < product.profileCount) {
     throw new Error(
       "This dataset size is currently unavailable. Please choose a smaller package or contact support.",
     );

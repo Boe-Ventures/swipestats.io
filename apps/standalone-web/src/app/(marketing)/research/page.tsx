@@ -196,7 +196,7 @@ const cited: Proof[] = [
 const valueProps = [
   {
     title: "Observed, not claimed",
-    body: "Daily swipe, match, and message counts from users’ Tinder exports, ready for longitudinal analysis.",
+    body: "Daily swipe, match, and message counts from users’ Tinder, Hinge and Raya exports, ready for longitudinal analysis.",
   },
   {
     title: "Anonymized and consent-based",
@@ -414,7 +414,7 @@ function UseCases() {
 const faqs = [
   {
     q: "Where does the data come from?",
-    a: "Users voluntarily upload their Tinder exports. Purchased research downloads include profile fields, calculated statistics, daily usage and match counts. Redacted messages are available on request. Account links, bios, photos, birth dates, employers and schools are excluded.",
+    a: "Users voluntarily upload their Tinder, Hinge and Raya exports. Most profiles are from Tinder, and each one says which app it is from. Purchased research downloads include profile fields, calculated statistics, daily usage and match counts. Redacted messages are available on request. Account links, bios, photos, birth dates, employers and schools are excluded.",
   },
   {
     q: "What format is the data in?",

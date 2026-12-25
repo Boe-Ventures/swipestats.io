@@ -2390,7 +2390,7 @@ export const datasetExportTable = pgTable("dataset_export", (t) => ({
   status: datasetExportStatusEnum().default("PENDING").notNull(),
   profileCount: t.integer().notNull(),
   recency: t.text().$type<"MIXED" | "RECENT">().notNull(),
-  profileIds: t.jsonb().$type<string[]>().default([]), // tinderIds in the export
+  profileIds: t.jsonb().$type<string[]>().default([]), // each app's own profile IDs
   blobUrl: t.text(),
   blobSize: t.integer(),
   downloadCount: t.integer().default(0).notNull(),

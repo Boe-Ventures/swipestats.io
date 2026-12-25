@@ -1,3 +1,4 @@
+import type { ResearchProvider } from "@/lib/research/record-id";
 import { eq, inArray } from "drizzle-orm";
 import type { TransactionClient } from "@/server/db";
 import { matchTable } from "@/server/db/schema";
@@ -7,7 +8,7 @@ import { matchTable } from "@/server/db/schema";
 // The subscription-backed worker processes pending matches outside the request.
 export async function queueTextRedactionInTx(
   tx: TransactionClient,
-  provider: "TINDER" | "HINGE",
+  provider: ResearchProvider,
   profileIds: string[],
 ) {
   const [onlyProfileId, ...otherProfileIds] = profileIds;

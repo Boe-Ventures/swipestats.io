@@ -83,10 +83,12 @@ async function generateDemoDataset() {
     lines.push(
       JSON.stringify(
         serializeResearchProfile({
+          provider: "TINDER",
           profile,
           meta: meta ?? null,
           usage,
           matchCount,
+          conversationCount: Number(matchCount),
           idSecret: env.RESEARCH_ID_SECRET ?? env.BETTER_AUTH_SECRET ?? "",
         }),
       ),
