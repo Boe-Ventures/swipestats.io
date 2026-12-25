@@ -303,6 +303,7 @@ export function ChatSession({
           {!busy &&
             !syncing &&
             !upgradeShown &&
+            access.data?.usage?.left !== 0 &&
             messages.some((m) => m.role === "assistant") &&
             !error &&
             !interrupted && (
@@ -355,14 +356,16 @@ export function ChatSession({
             placeholder="Ask a follow-up..."
             onSend={send}
             busy={busy}
-            disabled={syncing || Boolean(syncError)}
+            disabled={
+              syncing || Boolean(syncError) || access.data?.usage?.left === 0
+            }
             onStop={() => {
               void stop();
               setStopped(true);
             }}
           />
         )}
-        <FooterNote />
+        <FooterNote usage={access.data?.usage} />
       </div>
     </>
   );

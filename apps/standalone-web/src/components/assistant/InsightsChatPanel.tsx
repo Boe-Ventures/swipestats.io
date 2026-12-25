@@ -257,7 +257,7 @@ export function InsightsChatPanel({
                 as="h2"
                 page={page}
                 allowed={allowed}
-                disabled={!canAsk}
+                disabled={!canAsk || access.data?.usage?.left === 0}
                 onAsk={(prompt) => {
                   if (isGuest) setPendingSend(prompt);
                   else void start(prompt);
@@ -287,11 +287,12 @@ export function InsightsChatPanel({
                 <Composer
                   onSend={(text) => void start(text)}
                   busy={false}
-                  disabled={access.isPending}
+                  disabled={access.isPending || access.data?.usage?.left === 0}
                   draft={draft}
                 />
               )}
               <FooterNote
+                usage={access.data?.usage}
                 freeReply={
                   !access.data?.paid && access.data?.freeReplyAvailable
                 }

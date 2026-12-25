@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Image from "next/image";
+import { ORPCError } from "@orpc/client";
 import { Check, Flame, Plus, Sparkles } from "lucide-react";
 import { useAskSwipeStats } from "@/components/assistant/InsightsChatShell";
 import {
@@ -44,6 +45,14 @@ interface FeedbackTabProps {
   /** The profile on screen, or undefined for "all", for the chat. */
   onScope?: (columnId: string | undefined) => void;
 }
+
+/** Out of AI uses needs its own message; any other failure can be retried. */
+const showRoastError = (error: unknown) =>
+  toast.error(
+    error instanceof ORPCError && error.code === "TOO_MANY_REQUESTS"
+      ? error.message
+      : "The roast failed. Try again.",
+  );
 
 const nameOf = (c: Column) => c.title || getProviderConfig(c.dataProvider).name;
 
@@ -144,7 +153,7 @@ export function FeedbackTab({ comparison, onView, onScope }: FeedbackTabProps) {
       client.roast.roastDatingLife({ comparisonId: comparison.id, ...run }),
     onSuccess: (data, run) =>
       queryClient.setQueryData(lifeOptions(run.lens).queryKey, data),
-    onError: () => toast.error("The roast failed. Try again."),
+    onError: showRoastError,
   });
 
   const runRoast = async (
@@ -161,8 +170,8 @@ export function FeedbackTab({ comparison, onView, onScope }: FeedbackTabProps) {
           input: { id: comparison.id },
         }),
       );
-    } catch {
-      toast.error("The roast failed. Try again.");
+    } catch (error) {
+      showRoastError(error);
     } finally {
       setRoasting((prev) => prev.filter((id) => id !== target.id));
     }

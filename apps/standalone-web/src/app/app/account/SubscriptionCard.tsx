@@ -8,6 +8,7 @@ import {
   CreditCard,
   AlertCircle,
 } from "lucide-react";
+import { aiResetDay } from "@/lib/ai/usage";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useDomain } from "@/domain/react";
@@ -30,7 +31,16 @@ export function SubscriptionCard() {
     return null;
   }
 
-  const { tier, isLifetime, currentPeriodEnd, subscription } = billingStatus;
+  const { tier, isLifetime, currentPeriodEnd, subscription, aiUsage } =
+    billingStatus;
+  const aiStats = aiUsage
+    ? [
+        {
+          label: "AI uses left",
+          value: `${aiUsage.left} of ${aiUsage.limit} until ${aiResetDay(aiUsage.resetsAt)}`,
+        },
+      ]
+    : [];
   const planName = `SwipeStats ${tier === "ELITE" ? "Elite" : "Plus"}`;
 
   // FREE tier - show upgrade CTA
@@ -61,6 +71,7 @@ export function SubscriptionCard() {
             stats={[
               { label: "Status", value: "Active for life" },
               { label: "Billing", value: "None recurring" },
+              ...aiStats,
             ]}
           />
         }
@@ -102,6 +113,7 @@ export function SubscriptionCard() {
             stats={[
               { label: "Status", value: subscription.statusFormatted },
               { label: "Billing", value: billing },
+              ...aiStats,
             ]}
           />
         }
@@ -174,6 +186,7 @@ export function SubscriptionCard() {
                   year: "numeric",
                 })}`,
               },
+              ...aiStats,
             ]}
           />
         )

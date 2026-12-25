@@ -11,7 +11,8 @@ import { createToolFactory } from "@orpc/ai-sdk";
 import { validateUIMessages, type InferUITools, type UIMessage } from "ai";
 import * as schema from "@/server/db/schema";
 import type { DomainContext } from "@/server/domains/context";
-import { assistantRequestSchema, ASSISTANT_DAILY_LIMIT } from "@/lib/assistant";
+import { assistantRequestSchema } from "@/lib/assistant";
+import { AI_USES_PER_MONTH } from "@/lib/ai/usage";
 
 const connectionString = process.env.ASSISTANT_TEST_DATABASE_URL;
 assert.ok(connectionString);
@@ -342,7 +343,7 @@ try {
   );
   await db
     .update(schema.assistantDailyUsageTable)
-    .set({ turns: ASSISTANT_DAILY_LIMIT })
+    .set({ turns: AI_USES_PER_MONTH.lifetime })
     .where(eq(schema.assistantDailyUsageTable.userId, "owner"));
   await denied(
     () =>
@@ -352,6 +353,35 @@ try {
   assert.equal(
     (await call(assistantRouter.thread, { id }, { context: owner })).version,
     2,
+  );
+  // Roasts spend the same allowance, once each, even when they race.
+  const { getAiUsage, withAiUse } =
+    await import("@/server/services/ai-usage.service");
+  const lifetime = { id: "owner", isLifetime: true };
+  const roast = () => withAiUse(lifetime, () => Promise.resolve("roast"));
+  await denied(roast, "TOO_MANY_REQUESTS");
+  assert.equal(
+    (await getAiUsage(db, { ...lifetime, isLifetime: false })).left,
+    AI_USES_PER_MONTH.monthly - AI_USES_PER_MONTH.lifetime,
+    "Monthly Plus has the larger allowance",
+  );
+  await db
+    .update(schema.assistantDailyUsageTable)
+    .set({ turns: AI_USES_PER_MONTH.lifetime - 1 })
+    .where(eq(schema.assistantDailyUsageTable.userId, "owner"));
+  await assert.rejects(
+    withAiUse(lifetime, () => Promise.reject(new Error("Provider down"))),
+    /Provider down/,
+  );
+  assert.equal((await getAiUsage(db, lifetime)).left, 1, "Failure is refunded");
+  const roastRace = await Promise.allSettled([roast(), roast()]);
+  assert.equal(roastRace.filter((r) => r.status === "fulfilled").length, 1);
+  const nextMonth = new Date();
+  nextMonth.setUTCMonth(nextMonth.getUTCMonth() + 1, 1);
+  assert.equal(
+    (await getAiUsage(db, lifetime, nextMonth)).left,
+    AI_USES_PER_MONTH.lifetime,
+    "The allowance resets with the calendar month",
   );
   const date = new Date("2025-01-01");
   await db.insert(schema.tinderProfileTable).values({
@@ -756,8 +786,8 @@ try {
         .from(schema.assistantDailyUsageTable)
         .where(eq(schema.assistantDailyUsageTable.userId, "free"))
     )[0]!.turns,
-    2,
-    "Upsell does not count as an AI call",
+    1,
+    "Neither a failed reply nor the upsell counts as an AI use",
   );
   await call(assistantRouter.delete, { id: freeId }, { context: free });
   const afterDelete = await beginAssistantTurn("free", {
@@ -872,7 +902,7 @@ try {
     0,
   );
   console.log(
-    "PASS: assistant ownership, entitlement, forged history, concurrent turns, late completion, interrupted tools, daily limits, free trial isolation and recovery, inline upgrades, event ownership and idempotency, and account deletion",
+    "PASS: assistant ownership, entitlement, forged history, concurrent turns, late completion, interrupted tools, monthly AI allowance, free trial isolation and recovery, inline upgrades, event ownership and idempotency, and account deletion",
   );
 } finally {
   await sql.end();

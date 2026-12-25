@@ -1,5 +1,6 @@
 "use client";
 import { type ReactNode, useState } from "react";
+import type { AiUsage } from "@/lib/ai/usage";
 import type { AssistantPageContext } from "@/lib/assistant";
 import { Composer, FooterNote, UpgradeNotice } from "./ChatComposer";
 import { ChatStart } from "./ChatStart";
@@ -8,6 +9,7 @@ export function Welcome({
   billingLoading,
   onSend,
   freeReplyAvailable,
+  usage,
   scope,
   page,
 }: {
@@ -15,6 +17,7 @@ export function Welcome({
   billingLoading: boolean;
   onSend: (text: string) => void;
   freeReplyAvailable?: boolean;
+  usage?: AiUsage | null;
   scope: ReactNode;
   page?: AssistantPageContext;
 }) {
@@ -27,7 +30,7 @@ export function Welcome({
             as="h1"
             page={page}
             allowed={allowed}
-            disabled={!allowed}
+            disabled={!allowed || usage?.left === 0}
             onAsk={onSend}
             onDraft={(text) => setDraft({ id: crypto.randomUUID(), text })}
           />
@@ -40,12 +43,12 @@ export function Welcome({
           <Composer
             onSend={onSend}
             busy={false}
-            disabled={billingLoading}
+            disabled={billingLoading || usage?.left === 0}
             draft={draft}
             scope={scope}
           />
         )}
-        <FooterNote freeReply={freeReplyAvailable} />
+        <FooterNote freeReply={freeReplyAvailable} usage={usage} />
       </div>
     </div>
   );

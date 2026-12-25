@@ -3,7 +3,9 @@ import { eq } from "drizzle-orm";
 import { z } from "zod";
 
 import { userTable } from "@/server/db/schema";
+import { getAiUsage } from "@/server/services/ai-usage.service";
 import {
+  canAccessFeature,
   getEffectiveTier,
   getFeatureLimits,
 } from "@/server/services/gating.service";
@@ -122,6 +124,9 @@ export const billingRouter = {
       currentPeriodEnd: user.subscriptionCurrentPeriodEnd,
       hasActiveSubscription: getEffectiveTier(user) !== "FREE",
       features: getFeatureLimits(user),
+      aiUsage: canAccessFeature(user, "aiRoast")
+        ? await getAiUsage(ctx.db, user)
+        : null,
     };
 
     // If user has a subscription, fetch additional details from LemonSqueezy

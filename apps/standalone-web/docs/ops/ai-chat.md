@@ -84,9 +84,16 @@ the existing `ANTHROPIC_API_KEY`. The assistant model is configured in
   the UI stream without calling a model or increasing model usage. The card
   explains AI costs and opens the existing plan selector. Paid access is checked
   from the current database state before every model turn.
-- Plus and Elite use the existing AI entitlement. Each account can start up
-  to 60 replies per UTC day. A reply has at most six model steps, 2,500 output
-  tokens per step, and a 110-second timeout. Conversations are bounded to
+- Plus and Elite use the existing AI entitlement. A chat reply or a roast is one
+  AI use. Recurring plans get 100 per calendar month (UTC) and lifetime plans
+  get 30, both set in `src/lib/ai/usage.ts`. Uses are counted in
+  `assistant_daily_usage` and refunded when the model produced nothing. Photo
+  analysis, single-photo corrections, compose and prompt suggestions are not
+  counted.
+- Requests turn on Anthropic's automatic prompt caching, so later steps and
+  follow-ups within five minutes read the repeated prefix from cache.
+- A reply has at most 12 model steps, 2,500 output tokens per step, and a
+  110-second timeout. Conversations are bounded to
   100 input messages and 160,000 serialized characters before a new turn.
 - User/account deletion cascades to assistant history and usage records.
   The UI also supports deleting an individual conversation.
