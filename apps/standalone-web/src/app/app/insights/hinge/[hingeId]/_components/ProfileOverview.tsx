@@ -35,7 +35,7 @@ export function ProfileOverview({ className }: { className?: string }) {
 
   return (
     <Card
-      className={`shadow-lg transition-shadow hover:shadow-xl ${className ?? ""}`}
+      className={`overflow-hidden shadow-lg transition-shadow hover:shadow-xl ${isOwner ? "pb-0" : ""} ${className ?? ""}`}
     >
       <CardHeader className="pb-3">
         <div className="flex items-start justify-between gap-3">
