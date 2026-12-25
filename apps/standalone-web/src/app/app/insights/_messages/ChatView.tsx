@@ -156,8 +156,10 @@ export function ChatView({
         role="region"
         aria-label="Messages"
         className={cn(
-          "bg-muted/30 relative -mx-4 flex flex-col gap-4 overflow-y-auto border-y px-4 py-4 sm:-mx-6 sm:px-6",
-          app === "raya" ? "max-h-96" : "h-80 sm:h-96",
+          "bg-muted/30 relative -mx-4 flex flex-col gap-4 overflow-y-auto border-t px-4 py-4 sm:-mx-6 sm:px-6",
+          app === "raya"
+            ? "-mb-6 max-h-96 rounded-b-xl"
+            : "h-80 border-b sm:h-96",
         )}
       >
         {days

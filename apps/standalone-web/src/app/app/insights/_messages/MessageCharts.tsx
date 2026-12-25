@@ -132,7 +132,7 @@ export function Openers({
             key={kinds[0]?.label}
             className="flex flex-col gap-3 py-4 first:pt-0 last:pb-0"
           >
-            {kinds.map(({ label, used, longer, rate, best }) => (
+            {kinds.map(({ label, used, rate, best }) => (
               <div
                 key={label}
                 className="grid grid-cols-[8.5rem_minmax(0,1fr)_2.75rem] items-center gap-3 text-sm sm:grid-cols-[9.5rem_minmax(0,1fr)_8rem_3rem]"
@@ -148,7 +148,7 @@ export function Openers({
                   />
                 </dd>
                 <dd className="ss-mono text-muted-foreground text-right text-xs max-sm:hidden">
-                  {n(longer)} of {n(used)} chats
+                  {n(used)} chats
                 </dd>
                 <dd className="ss-mono text-right font-semibold">
                   {percent(rate)}
