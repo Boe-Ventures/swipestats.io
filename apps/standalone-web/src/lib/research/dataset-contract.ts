@@ -43,14 +43,26 @@ const EXCLUDED_PROFILE_FIELDS = new Set([
   // Every like with its time and comment. The daily rows count them.
   "csvActivity",
 ]);
+/** Hinge's own answers. Anything else is text the person wrote themselves. */
+const DATING_INTENTIONS = new Set([
+  "",
+  "Life partner",
+  "Long-term relationship",
+  "Long-term relationship, open to short",
+  "Long-term, open to short",
+  "Short-term relationship, open to long",
+  "Short-term relationship",
+  "Figuring out my dating goals",
+  "Prefer Not to Say",
+]);
 /** Daily age changes on the birthday, which gives away the birth date. */
 const EXCLUDED_USAGE_FIELDS = new Set(["userAgeThisDay", "likeTimes"]);
 
 const without = (row: Row, fields: Set<string>): Row =>
   Object.fromEntries(Object.entries(row).filter(([key]) => !fields.has(key)));
 
-/** Some people type their employer as their job title, so it goes too. */
-function withoutEmployer(profile: Row): Row {
+/** Employers typed as a job title and answers in the person's own words go too. */
+function withoutOwnWords(profile: Row): Row {
   const employers = [profile.company, profile.workplaces]
     .flat()
     .filter((name): name is string => typeof name === "string" && name !== "")
@@ -64,6 +76,10 @@ function withoutEmployer(profile: Row): Row {
     ...profile,
     ...("jobTitle" in profile && { jobTitle: safe(profile.jobTitle) }),
     ...("occupation" in profile && { occupation: safe(profile.occupation) }),
+    ...(typeof profile.datingIntention === "string" &&
+      !DATING_INTENTIONS.has(profile.datingIntention) && {
+        datingIntention: null,
+      }),
   };
 }
 
@@ -100,7 +116,7 @@ export function serializeResearchProfile(
     type: "profile" as const,
     provider: input.provider,
     profile: {
-      ...without(withoutEmployer(input.profile), EXCLUDED_PROFILE_FIELDS),
+      ...without(withoutOwnWords(input.profile), EXCLUDED_PROFILE_FIELDS),
       [id]: recordId,
     },
     meta: input.meta && owned(input.meta),

@@ -1,4 +1,4 @@
-import { inArray, sql } from "drizzle-orm";
+import { eq, inArray, sql } from "drizzle-orm";
 import { z } from "zod";
 
 import { buildHingeInsightsSeries } from "@/lib/hinge/daily-usage";
@@ -105,8 +105,14 @@ async function loadTinder(ids: string[]): Promise<ResearchProfileInput[]> {
 }
 
 async function loadHinge(ids: string[]): Promise<ResearchProfileInput[]> {
+  return (await Promise.all(ids.map(loadHingeProfile))).flat();
+}
+
+/** One query each: a single CSV export can be over 20 MB, and the database
+ * driver refuses responses over 64 MB. */
+async function loadHingeProfile(id: string): Promise<ResearchProfileInput[]> {
   const rows = await db.query.hingeProfileTable.findMany({
-    where: inArray(hingeProfileTable.hingeId, ids),
+    where: eq(hingeProfileTable.hingeId, id),
     with: {
       profileMeta: true,
       interactions: {

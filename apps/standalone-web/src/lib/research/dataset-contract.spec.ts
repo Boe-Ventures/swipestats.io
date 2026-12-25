@@ -103,6 +103,7 @@ test("Hinge and Raya rows leave out names, places of work and exact times", () =
       archiveConsent: { latestSourceId: "internal" },
       csvActivity: { events: [{ comment: "internal" }] },
       jobTitle: "Engineer",
+      datingIntention: "internal, my own words",
     },
     meta: { hingeProfileId: "stable-id", matchesTotal: 2 },
     usage: [{ hingeProfileId: "stable-id", swipeLikes: 4 }],
@@ -136,6 +137,7 @@ test("Hinge and Raya rows leave out names, places of work and exact times", () =
   expect(hinge.profile).toEqual({
     hingeId: researchRecordId("HINGE", "stable-id", "test-key"),
     jobTitle: "Engineer",
+    datingIntention: null,
   });
   // One person's rows in two apps can't be matched to each other.
   expect(hinge.profile.hingeId).not.toBe(raya.profile.rayaId);
