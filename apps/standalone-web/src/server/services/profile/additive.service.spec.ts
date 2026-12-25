@@ -249,7 +249,7 @@ describe("planMediaReconciliation", () => {
     ).toEqual({
       removeExisting: true,
       rowsToInsert: [blurred],
-      savedPhotos: [],
+      uploaded: [blurred],
       hasPhotosAfter: true,
     });
   });
@@ -263,7 +263,7 @@ describe("planMediaReconciliation", () => {
     ).toEqual({
       removeExisting: true,
       rowsToInsert: [],
-      savedPhotos: [],
+      uploaded: [],
       hasPhotosAfter: false,
     });
   });

@@ -532,7 +532,7 @@ export async function additiveUpdateHingeProfile(data: {
       data.hingeId,
       data.consentBlurred,
       orphanedCopies,
-      mediaPlan.savedPhotos,
+      mediaPlan.uploaded,
     );
     console.log(
       `   ✓ Media reconciled: ${newMediaInput.length} new, ${removedPhotoCount} removed (${Date.now() - mediaStart}ms)`,
@@ -944,7 +944,7 @@ export async function absorbHingeProfileIntoNew(data: {
       data.newHingeId,
       data.consentBlurred,
       orphanedCopies,
-      mediaPlan.savedPhotos,
+      mediaPlan.uploaded,
     );
 
     // 11. Recompute profile meta with all combined data

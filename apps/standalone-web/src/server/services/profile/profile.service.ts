@@ -217,7 +217,7 @@ export function transformTinderPhotosToMedia(
 ): MediaInsert[] {
   if (!Array.isArray(photos)) return [];
 
-  return photos.map((photo) => {
+  return photos.map((photo, position) => {
     const media: AnonymizedTinderPhoto =
       typeof photo === "string" ? { type: "photo", url: photo } : photo;
     return {
@@ -226,6 +226,7 @@ export function transformTinderPhotosToMedia(
       url: media.url,
       prompt: media.prompt_text || null,
       caption: null,
+      position,
       fromSoMe: null,
       tinderProfileId,
       hingeProfileId: null,

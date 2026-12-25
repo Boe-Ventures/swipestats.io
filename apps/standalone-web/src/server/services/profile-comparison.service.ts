@@ -1,7 +1,7 @@
 import { put } from "@vercel/blob";
 import { userPhotoPath } from "@/lib/blob-paths";
 import { readPrivateBlob } from "@/server/services/blob.service";
-import { and, desc, eq, isNull, inArray, ne, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, isNull, inArray, ne, or, sql } from "drizzle-orm";
 import {
   identityColumns,
   setUserIdentity,
@@ -1955,6 +1955,7 @@ async function findUploadPhotos(userId: string, app: UploadPhotoApp) {
         : photosOf("hinge", newest.hingeId),
       ne(mediaTable.type, "video"),
     ),
+    orderBy: [asc(mediaTable.position)],
     limit: MAX_PROFILE_PHOTOS,
   });
 }

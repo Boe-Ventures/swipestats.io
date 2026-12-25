@@ -147,7 +147,7 @@ const upload = async (
     "O",
     shareBlurred,
     orphans,
-    plan.savedPhotos,
+    plan.uploaded,
   );
   await deleteBlurredCopies(orphans);
   await processUploadedPhotos("tinder", "O");

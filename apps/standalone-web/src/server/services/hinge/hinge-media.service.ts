@@ -15,7 +15,7 @@ export function transformHingeMediaToDb(
 ): MediaInsert[] {
   const seenUrls = new Set<string>();
 
-  return media.flatMap((item) => {
+  return media.flatMap((item, position) => {
     // REVIEW(provider assumption): repeated exact URLs describe the same Hinge
     // media asset. Preserve the first provider-ordered occurrence so an export
     // cannot inflate photo counts while retaining its displayed ordering.
@@ -29,6 +29,7 @@ export function transformHingeMediaToDb(
         url: item.url,
         prompt: item.prompt || null,
         caption: null,
+        position,
         fromSoMe: item.from_social_media ?? null,
         hingeProfileId,
         tinderProfileId: null,

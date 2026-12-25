@@ -2,7 +2,7 @@ import { after } from "next/server";
 import { DomainError } from "@/server/domains/error";
 import { z } from "zod";
 
-import { eq } from "drizzle-orm";
+import { asc, eq } from "drizzle-orm";
 import {
   tinderProfileTable,
   mediaTable,
@@ -148,6 +148,7 @@ export const profileRouter = {
         }),
         ctx.db.query.mediaTable.findMany({
           where: eq(mediaTable.tinderProfileId, input.tinderId),
+          orderBy: [asc(mediaTable.position)],
           columns: {
             id: true,
             type: true,

@@ -840,7 +840,7 @@ export async function absorbProfileIntoNew(data: {
       data.newTinderId,
       data.consentBlurred,
       orphanedCopies,
-      mediaPlan.savedPhotos,
+      mediaPlan.uploaded,
     );
 
     // 10. Recompute profile meta with all combined data
@@ -1075,7 +1075,7 @@ export async function additiveUpdateProfile(data: {
       data.tinderId,
       data.consentBlurred,
       orphanedCopies,
-      mediaPlan.savedPhotos,
+      mediaPlan.uploaded,
     );
 
     // 2. Upsert usage records (newer export always has most complete data)

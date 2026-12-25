@@ -1067,6 +1067,8 @@ export const mediaTable = pgTable(
     type: t.text().notNull(),
     prompt: t.text(),
     caption: t.text(),
+    /** Place on the profile in the newest upload. Null for older uploads. */
+    position: t.integer(),
     url: t.text().notNull(),
     originalUrl: t.text(),
     /** Our copy of the original in the private Blob store, for its owner. */

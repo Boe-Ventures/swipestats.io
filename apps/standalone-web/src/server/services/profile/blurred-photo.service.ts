@@ -68,15 +68,15 @@ export function planMediaReconciliation(
 ): {
   removeExisting: boolean;
   rowsToInsert: MediaInsert[];
-  /** Uploaded photos that already have a row. */
-  savedPhotos: MediaInsert[];
+  /** Every photo in the upload, in its order. */
+  uploaded: MediaInsert[];
   hasPhotosAfter: boolean;
 } {
   if (!consentPhotos) {
     return {
       removeExisting: true,
       rowsToInsert: [],
-      savedPhotos: [],
+      uploaded: [],
       hasPhotosAfter: false,
     };
   }
@@ -91,15 +91,15 @@ export function planMediaReconciliation(
       [...knownUrls].some((url) => isBlurredOnlyUrl(url)));
   if (removeExisting) knownUrls.clear();
   const rowsToInsert: MediaInsert[] = [];
-  const savedPhotos: MediaInsert[] = [];
   for (const photo of incoming) {
-    (knownUrls.has(photo.url) ? savedPhotos : rowsToInsert).push(photo);
+    if (knownUrls.has(photo.url)) continue;
+    rowsToInsert.push(photo);
     knownUrls.add(photo.url);
   }
   return {
     removeExisting,
     rowsToInsert,
-    savedPhotos,
+    uploaded: incoming,
     hasPhotosAfter: knownUrls.size > 0,
   };
 }
@@ -134,11 +134,12 @@ export async function storeBlurredPhoto(userId: string, jpeg: string) {
 }
 
 /**
- * Applies whether others may see blurred copies to all of a profile's photos.
- * Call it after the photo rows are written. Undefined means the uploader was
- * not asked, so earlier choices stand. `savedPhotos` are uploaded photos that
- * already had a row, which gets the new copy if it has none. Copies that are
- * not used go into `orphans`, as below.
+ * Applies whether others may see blurred copies to all of a profile's photos,
+ * and their order on the profile. Call it after the photo rows are written.
+ * Undefined means the uploader was not asked, so earlier choices stand. A later
+ * upload passes its photos in `uploaded`, so rows that were already there get
+ * their new place, and the new copy if they have none. Copies that are not used
+ * go into `orphans`, as below.
  */
 export async function applyPhotoChoiceInTx(
   tx: TransactionClient,
@@ -146,9 +147,19 @@ export async function applyPhotoChoiceInTx(
   profileId: string,
   shareBlurred: boolean | undefined,
   orphans: string[],
-  savedPhotos: MediaInsert[] = [],
+  uploaded: MediaInsert[] = [],
 ) {
   const profile = photosOf(provider, profileId);
+  if (uploaded.length > 0) {
+    // Photos that are no longer on the profile go last.
+    await tx.update(mediaTable).set({ position: null }).where(profile);
+    for (const { url, position } of uploaded) {
+      await tx
+        .update(mediaTable)
+        .set({ position })
+        .where(and(profile, eq(mediaTable.url, url)));
+    }
+  }
   if (shareBlurred) {
     await tx
       .update(mediaTable)
@@ -156,7 +167,7 @@ export async function applyPhotoChoiceInTx(
       .where(
         and(profile, eq(mediaTable.swipeRankImageReviewStatus, "OWNER_ONLY")),
       );
-    for (const photo of savedPhotos) {
+    for (const photo of uploaded) {
       if (!photo.swipeRankAnonymizedUrl) continue;
       await tx
         .update(mediaTable)
