@@ -213,6 +213,7 @@ const anonymizedTinderPhotoSchema = z
   .object({
     type: z.string().optional(),
     url: z.string().min(1),
+    blurredUrl: z.string().min(1).optional(),
     prompt_text: z.string().nullable().optional(),
     extra: extraSchema,
   })

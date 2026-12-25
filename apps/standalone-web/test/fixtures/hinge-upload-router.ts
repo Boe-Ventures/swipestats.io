@@ -49,6 +49,12 @@ await mock.module("@/server/services/blob.service", () => ({
     return blobs.get(url);
   },
 }));
+// There is no Next.js request here to run work after.
+await mock.module("next/server", () => ({ after: () => undefined }));
+await mock.module(
+  "@/server/services/photo-review/photo-review.service",
+  () => ({ processUploadedPhotos: async () => undefined }),
+);
 await mock.module("@/server/services/user/location.service", () => ({
   uploadLocation: () => ({}),
   captureUploadLocation: async () => undefined,

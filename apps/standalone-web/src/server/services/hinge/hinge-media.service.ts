@@ -1,4 +1,4 @@
-import { blurredOnlyFields } from "@/server/services/profile/blurred-photo.service";
+import { blurredCopyFields } from "@/server/services/profile/blurred-photo.service";
 import type { HingeMedia } from "@/lib/interfaces/HingeDataJSON";
 import type { MediaInsert } from "@/server/db/schema";
 import { createId } from "@/server/db/utils";
@@ -32,7 +32,7 @@ export function transformHingeMediaToDb(
         fromSoMe: item.from_social_media ?? null,
         hingeProfileId,
         tinderProfileId: null,
-        ...blurredOnlyFields(item.url, userId),
+        ...blurredCopyFields(item, userId),
       },
     ];
   });

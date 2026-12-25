@@ -65,7 +65,6 @@ import {
   lockTinderProfileUploadInTx,
   lockTinderProviderMutationsInTx,
 } from "./upload-lock";
-import { queueUploadJob } from "@/server/services/upload-jobs/queue";
 import { queueTextRedactionInTx } from "../research/queue";
 import {
   lockTransientUploadForMutationInTx,
@@ -841,8 +840,8 @@ export async function absorbProfileIntoNew(data: {
       data.newTinderId,
       data.consentBlurred,
       orphanedCopies,
+      mediaPlan.savedPhotos,
     );
-    await queueUploadJob(tx, "MESSAGES", "tinder", data.newTinderId);
 
     // 10. Recompute profile meta with all combined data
     const metaStart = Date.now();
@@ -1076,8 +1075,8 @@ export async function additiveUpdateProfile(data: {
       data.tinderId,
       data.consentBlurred,
       orphanedCopies,
+      mediaPlan.savedPhotos,
     );
-    await queueUploadJob(tx, "MESSAGES", "tinder", data.tinderId);
 
     // 2. Upsert usage records (newer export always has most complete data)
     const usageStart = Date.now();

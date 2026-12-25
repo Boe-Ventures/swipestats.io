@@ -1,3 +1,4 @@
+import { after } from "next/server";
 import { DomainError } from "@/server/domains/error";
 import { z } from "zod";
 
@@ -14,10 +15,8 @@ import {
   getTinderProfile,
   replaceTinderProfileRevision,
 } from "@/server/services/profile/profile.service";
-import {
-  saveBrowserBlurredPhoto,
-  storeBlurredOnlyPhoto,
-} from "@/server/services/profile/blurred-photo.service";
+import { storeBlurredPhoto } from "@/server/services/profile/blurred-photo.service";
+import { processUploadedPhotos } from "@/server/services/photo-review/photo-review.service";
 import { resolveTinderUploadTarget } from "@/server/services/profile/tinder-upload-target";
 import {
   absorbProfileIntoNew,
@@ -204,31 +203,12 @@ export const profileRouter = {
       });
     }),
 
-  // One photo the uploader's browser face-blurred, sent after the upload.
-  saveBlurredPhoto: publicProcedure
-    .input(
-      z.object({
-        provider: z.enum(["tinder", "hinge"]),
-        profileId: z.string().min(1),
-        url: z.string().url(),
-        // About 10 MB of JPEG once decoded.
-        jpegBase64: z.string().min(1).max(14_000_000),
-        faceCount: z.number().int().min(0).max(100),
-      }),
-    )
-    .handler(async ({ context: ctx, input }) => {
-      const userId = ctx.session?.user.id;
-      if (!userId) {
-        throw new DomainError({ code: "UNAUTHORIZED", message: "Sign in" });
-      }
-      return saveBrowserBlurredPhoto({ ...input, userId });
-    }),
-
-  /** Stores one blurred photo for an upload that leaves the originals out. */
+  /** Stores one photo the uploader's browser face-blurred, before the upload. */
   storeBlurredPhoto: protectedProcedure
+    // About 10 MB of JPEG once decoded.
     .input(z.object({ jpegBase64: z.string().min(1).max(14_000_000) }))
     .handler(({ context: ctx, input }) =>
-      storeBlurredOnlyPhoto(ctx.session.user.id, input.jpegBase64),
+      storeBlurredPhoto(ctx.session.user.id, input.jpegBase64),
     ),
 
   // Context is advisory. Mutations verify the export before resolving ownership.
@@ -408,6 +388,7 @@ export const profileRouter = {
           consentWork: input.consentWork ?? true,
         });
 
+        after(() => processUploadedPhotos("tinder", result.profile.tinderId));
         await captureUploadLocation(
           ctx.session.user.id,
           detectedLocation,
@@ -533,6 +514,7 @@ export const profileRouter = {
           consentWork: input.consentWork ?? true,
         });
 
+        after(() => processUploadedPhotos("tinder", result.profile.tinderId));
         await captureUploadLocation(
           ctx.session.user.id,
           detectedLocation,
@@ -673,6 +655,7 @@ export const profileRouter = {
             consentPhotos: input.consentPhotos ?? true,
             consentWork: input.consentWork ?? true,
           });
+          after(() => processUploadedPhotos("tinder", result.profile.tinderId));
           await captureUploadLocation(
             ctx.session.user.id,
             detectedLocation,
@@ -741,6 +724,7 @@ export const profileRouter = {
           consentWork: input.consentWork ?? true,
         });
 
+        after(() => processUploadedPhotos("tinder", result.profile.tinderId));
         await captureUploadLocation(
           ctx.session.user.id,
           detectedLocation,
@@ -830,6 +814,7 @@ export const profileRouter = {
         country: detectedLocation.country ?? undefined,
         transientUpload: preparedUpload.binding,
       });
+      after(() => processUploadedPhotos("tinder", result.profile.tinderId));
       await captureUploadLocation(
         ctx.session.user.id,
         detectedLocation,

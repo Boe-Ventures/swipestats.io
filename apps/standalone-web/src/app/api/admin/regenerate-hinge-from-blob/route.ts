@@ -1,4 +1,5 @@
-import { NextResponse } from "next/server";
+import { after, NextResponse } from "next/server";
+import { processUploadedPhotos } from "@/server/services/photo-review/photo-review.service";
 import {
   createHingeProfile,
   getHingeProfile,
@@ -78,6 +79,7 @@ export async function POST(request: Request) {
           country,
         });
 
+    after(() => processUploadedPhotos("hinge", result.profile.hingeId));
     return NextResponse.json({
       success: true,
       action: existing ? "regenerated" : "created",

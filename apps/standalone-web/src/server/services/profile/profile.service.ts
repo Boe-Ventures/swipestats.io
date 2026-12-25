@@ -1,4 +1,3 @@
-import { queueUploadJob } from "@/server/services/upload-jobs/queue";
 import { and, eq } from "drizzle-orm";
 import {
   fillUserIdentity,
@@ -7,13 +6,14 @@ import {
 
 import type {
   AnonymizedTinderDataJSON,
+  AnonymizedTinderPhoto,
   TinderPhotoData,
 } from "@/lib/interfaces/TinderDataJSON";
 import { assertTinderProfileIdMatchesExport } from "@/lib/upload/tinder-profile-id";
 import { withTransaction, db } from "@/server/db";
 import {
   applyPhotoChoiceInTx,
-  blurredOnlyFields,
+  blurredCopyFields,
   deleteBlurredCopies,
   deleteMediaRowsInTx,
 } from "@/server/services/profile/blurred-photo.service";
@@ -218,20 +218,18 @@ export function transformTinderPhotosToMedia(
   if (!Array.isArray(photos)) return [];
 
   return photos.map((photo) => {
-    const { type, url, prompt_text } =
-      typeof photo === "string"
-        ? { type: "photo", url: photo, prompt_text: null }
-        : photo;
+    const media: AnonymizedTinderPhoto =
+      typeof photo === "string" ? { type: "photo", url: photo } : photo;
     return {
       id: createId("media"),
-      type: type || "photo",
-      url,
-      prompt: prompt_text || null,
+      type: media.type || "photo",
+      url: media.url,
+      prompt: media.prompt_text || null,
       caption: null,
       fromSoMe: null,
       tinderProfileId,
       hingeProfileId: null,
-      ...blurredOnlyFields(url, userId),
+      ...blurredCopyFields(media, userId),
     };
   });
 }
@@ -407,7 +405,6 @@ export async function createTinderProfile(data: {
     } else {
       console.log(`   ✓ No photos to insert (user may not have consented)`);
     }
-    await queueUploadJob(tx, "MESSAGES", "tinder", data.tinderId);
 
     // Bulk insert usage in batches (prevents timeout on large datasets)
     if (usageData.length > 0) {
@@ -787,7 +784,6 @@ export async function replaceTinderProfileRevision(data: {
       data.consentBlurred,
       orphanedCopies,
     );
-    await queueUploadJob(tx, "MESSAGES", "tinder", data.tinderId);
 
     const fullProfile = await tx.query.tinderProfileTable.findFirst({
       where: eq(tinderProfileTable.tinderId, data.tinderId),

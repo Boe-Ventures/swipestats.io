@@ -1,5 +1,5 @@
-// Real PostgreSQL catches cross-account access, duplicate-turn billing and
-// late-completion data loss that static checks and mocked route tests miss.
+// Real PostgreSQL catches cross-account access and free-reply mistakes that
+// static checks and mocked route tests miss.
 import "../setup";
 import assert from "node:assert/strict";
 import { createHmac } from "node:crypto";
@@ -41,7 +41,7 @@ await mock.module("@/server/db", () => ({
 }));
 await mock.module("server-only", () => ({}));
 const { assistantRouter } = await import("@/server/domains/assistant/router");
-const { beginAssistantTurn, finishAssistantTurn, checkpointAssistantTurn } =
+const { saveAssistantReply, startAssistantReply } =
   await import("@/server/services/assistant-history.service");
 function context(userId: string | null): DomainContext {
   return {
@@ -115,13 +115,16 @@ try {
     ).length,
     0,
   );
+  const reply = (text: string): UIMessage => ({
+    id: crypto.randomUUID(),
+    role: "assistant",
+    parts: [{ type: "text", text }],
+  });
   const request = {
     threadId: id,
-    version: 0,
-    retry: false,
     message: { id: "question-1", text: "How did my matches change?" },
   };
-  await denied(() => beginAssistantTurn("other", request), "NOT_FOUND");
+  await denied(() => startAssistantReply("other", request), "NOT_FOUND");
   assert.equal(
     assistantRequestSchema.safeParse({
       ...request,
@@ -129,50 +132,27 @@ try {
     }).success,
     false,
   );
-  const race = await Promise.allSettled([
-    beginAssistantTurn("owner", request),
-    beginAssistantTurn("owner", request),
-  ]);
-  assert.equal(race.filter((r) => r.status === "fulfilled").length, 1);
-  const turn = race.find((r) => r.status === "fulfilled");
-  assert.ok(turn?.status === "fulfilled");
-  let saved = await call(assistantRouter.thread, { id }, { context: owner });
-  assert.equal(saved.messages.length, 1);
-  assert.equal(saved.version, 1);
-  await denied(
-    () =>
-      beginAssistantTurn("owner", {
-        ...request,
-        version: 1,
-        message: { id: "question-2", text: "Follow-up" },
-      }),
-    "CONFLICT",
-  );
-  await finishAssistantTurn("other", id, turn.value.turnId, []);
+  const first = await startAssistantReply("owner", request);
+  assert.equal(first.kind, "paid");
+  await saveAssistantReply("other", id, [reply("Foreign answer")]);
   assert.equal(
     (await call(assistantRouter.thread, { id }, { context: owner })).messages
       .length,
-    1,
+    0,
+    "Only the owner's reply is saved",
   );
-  await finishAssistantTurn("owner", id, turn.value.turnId, [
-    ...turn.value.messages,
-    {
-      id: "reply",
-      role: "assistant",
-      parts: [{ type: "text", text: "Fictional answer" }],
-    },
+  await saveAssistantReply("owner", id, [
+    ...first.messages,
+    reply("Fictional answer"),
   ]);
-  const next = await beginAssistantTurn("owner", {
+  const followUp = {
     threadId: id,
-    version: 1,
-    retry: true,
-  });
-  await finishAssistantTurn("owner", id, turn.value.turnId, []);
-  saved = await call(assistantRouter.thread, { id }, { context: owner });
-  assert.equal(saved.activeTurnId, next.turnId);
-  assert.equal(saved.messages.length, 1);
-  await finishAssistantTurn("owner", id, next.turnId, [
-    ...next.messages,
+    message: { id: "question-2", text: "And since then?" },
+  };
+  const second = await startAssistantReply("owner", followUp);
+  assert.equal(second.messages.length, 3);
+  await saveAssistantReply("owner", id, [
+    ...second.messages,
     {
       id: "interrupted",
       role: "assistant",
@@ -186,161 +166,17 @@ try {
       ],
     },
   ]);
-  saved = await call(assistantRouter.thread, { id }, { context: owner });
+  const saved = await call(assistantRouter.thread, { id }, { context: owner });
+  assert.equal(saved.title, "How did my matches change?");
   assert.equal(
     saved.messages.length,
-    1,
+    3,
     "Interrupted tool calls must not poison later model turns",
   );
-  // A process interruption must retain completed writes, usage and a safe retry.
-  const recoveryId = crypto.randomUUID();
-  const recoveryOwner = context("other");
-  await call(
-    assistantRouter.create,
-    { id: recoveryId },
-    { context: recoveryOwner },
-  );
-  const recovery = await beginAssistantTurn("other", {
-    threadId: recoveryId,
-    version: 0,
-    retry: false,
-    message: {
-      id: "recovery-question",
-      text: "Add my fictional trip on January 2, 2025",
-    },
-  });
-  assert.ok(recovery.kind === "model");
-  const checkpoint: UIMessage[] = [
-    ...recovery.messages,
-    {
-      id: "recovery-reply",
-      role: "assistant",
-      parts: [
-        {
-          type: "tool-addTimelineEvent",
-          toolCallId: "saved-event",
-          state: "output-available",
-          input: {
-            name: "Fictional trip",
-            type: "TRIP",
-            startDate: "2025-01-02",
-          },
-          output: {
-            event: {
-              id: "fictional-event",
-              name: "Fictional trip",
-              type: "TRIP",
-              startDate: "2025-01-02",
-              endDate: null,
-            },
-            action: "saved",
-          },
-        },
-      ],
-    },
-  ];
-  const run = {
-    ...recovery.run,
-    steps: 1,
-    toolCalls: 1,
-    inputTokens: 120,
-    outputTokens: 24,
-  };
-  await checkpointAssistantTurn(
-    "other",
-    recoveryId,
-    recovery.turnId,
-    checkpoint,
-    run,
-  );
-  let recovered = await call(
-    assistantRouter.thread,
-    { id: recoveryId },
-    { context: recoveryOwner },
-  );
-  assert.equal(recovered.isRunning, true);
   assert.equal(
-    recovered.messages.at(-1)?.parts[0]?.type,
-    "tool-addTimelineEvent",
-  );
-  assert.equal(recovered.lastRun?.inputTokens, 120);
-  await finishAssistantTurn(
-    "other",
-    recoveryId,
-    recovery.turnId,
-    undefined,
-    true,
-  );
-  recovered = await call(
-    assistantRouter.thread,
-    { id: recoveryId },
-    { context: recoveryOwner },
-  );
-  assert.equal(recovered.lastRun?.status, "failed");
-  assert.equal(recovered.messages.length, 2);
-  const continued = await beginAssistantTurn("other", {
-    threadId: recoveryId,
-    version: 1,
-    retry: true,
-  });
-  assert.ok(continued.kind === "model");
-  assert.equal(
-    continued.messages.at(-1)?.parts[0]?.type,
-    "tool-addTimelineEvent",
-    "Retry preserves the completed write",
-  );
-  await checkpointAssistantTurn("other", recoveryId, recovery.turnId, [], run);
-  recovered = await call(
-    assistantRouter.thread,
-    { id: recoveryId },
-    { context: recoveryOwner },
-  );
-  assert.equal(
-    recovered.lastRun?.turnId,
-    continued.turnId,
-    "Late checkpoint cannot overwrite a newer turn",
-  );
-  assert.equal(recovered.messages.length, 2);
-  await finishAssistantTurn(
-    "other",
-    recoveryId,
-    continued.turnId,
-    [
-      continued.messages[0]!,
-      {
-        ...continued.messages[1]!,
-        parts: [
-          ...continued.messages[1]!.parts,
-          { type: "text", text: "Your trip is saved." },
-        ],
-      },
-    ],
-    false,
-    {
-      ...continued.run,
-      status: "completed",
-      finishedAt: new Date().toISOString(),
-      inputTokens: 80,
-      outputTokens: 12,
-      steps: 1,
-      toolCalls: 0,
-    },
-  );
-  recovered = await call(
-    assistantRouter.thread,
-    { id: recoveryId },
-    { context: recoveryOwner },
-  );
-  assert.equal(recovered.lastRun?.outputTokens, 12);
-  assert.equal(
-    (recovered.messages.at(-1)?.metadata as { run: { status: string } }).run
-      .status,
-    "completed",
-  );
-  await call(
-    assistantRouter.delete,
-    { id: recoveryId },
-    { context: recoveryOwner },
+    (await startAssistantReply("owner", followUp)).messages.length,
+    3,
+    "Trying again replaces the question instead of repeating it",
   );
   // Chat and every other AI feature share one monthly budget.
   const { getAiUsage, withAiBudget } =
@@ -397,13 +233,8 @@ try {
     "TOO_MANY_REQUESTS",
   );
   await denied(
-    () =>
-      beginAssistantTurn("owner", { threadId: id, version: 2, retry: true }),
+    () => startAssistantReply("owner", followUp),
     "TOO_MANY_REQUESTS",
-  );
-  assert.equal(
-    (await call(assistantRouter.thread, { id }, { context: owner })).version,
-    2,
   );
   const nextMonth = new Date();
   nextMonth.setUTCMonth(nextMonth.getUTCMonth() + 1, 1);
@@ -639,36 +470,16 @@ try {
   });
   // A free reply is account-wide and cannot unlock unrelated paid AI APIs.
   const free = context("free");
-  let freeId = crypto.randomUUID();
-  let secondId = crypto.randomUUID();
+  const freeId = crypto.randomUUID();
+  const secondId = crypto.randomUUID();
   await call(assistantRouter.create, { id: freeId }, { context: free });
   await call(assistantRouter.create, { id: secondId }, { context: free });
   const freeRequest = {
     threadId: freeId,
-    version: 0,
-    retry: false,
     message: { id: "free-question", text: "What stands out?" },
   };
-  const freeRace = await Promise.allSettled([
-    beginAssistantTurn("free", freeRequest),
-    beginAssistantTurn("free", { ...freeRequest, threadId: secondId }),
-  ]);
-  assert.equal(
-    freeRace.filter((result) => result.status === "fulfilled").length,
-    1,
-    "Concurrent chats share one free reply",
-  );
-  const winner = freeRace.find((result) => result.status === "fulfilled");
-  assert.ok(winner?.status === "fulfilled");
-  const trialStart = winner.value;
-  if (trialStart.threadId === secondId) [freeId, secondId] = [secondId, freeId];
-  freeRequest.threadId = freeId;
-  assert.equal(trialStart.kind, "model");
-  assert.equal(trialStart.isFreeTrial, true);
-  await denied(
-    () => beginAssistantTurn("free", { ...freeRequest, threadId: secondId }),
-    "CONFLICT",
-  );
+  const trial = await startAssistantReply("free", freeRequest);
+  assert.equal(trial.kind, "free");
   await denied(
     () =>
       call(
@@ -678,16 +489,7 @@ try {
       ),
     "FORBIDDEN",
   );
-  await denied(
-    () =>
-      call(
-        assistantRouter.insights,
-        { provider: "TINDER", profileId: "private-profile" },
-        { context: { ...free, assistantTrialTurnId: crypto.randomUUID() } },
-      ),
-    "FORBIDDEN",
-  );
-  const trialContext = { ...free, assistantTrialTurnId: trialStart.turnId };
+  const trialContext = { ...free, assistantFreeReply: true };
   await denied(
     () =>
       call(
@@ -743,107 +545,44 @@ try {
       .length,
     1,
   );
-  // A provider failure without an answer returns the complimentary reply.
-  await finishAssistantTurn("free", freeId, trialStart.turnId, undefined, true);
+  // A reply that failed without an answer leaves the free one, but a stopped
+  // or finished answer uses it.
+  await saveAssistantReply("free", freeId, trial.messages, true);
   assert.equal(
     (await call(assistantRouter.access, {}, { context: free }))
       .freeReplyAvailable,
     true,
   );
-  await denied(
-    () =>
-      call(
-        assistantRouter.insights,
-        { provider: "TINDER", profileId: "free-profile" },
-        { context: trialContext },
-      ),
-    "FORBIDDEN",
+  await saveAssistantReply(
+    "free",
+    freeId,
+    [...trial.messages, reply("Your fictional stats look promising.")],
+    true,
   );
-  const trialRetry = await beginAssistantTurn("free", {
-    threadId: freeId,
-    version: 1,
-    retry: true,
-  });
-  assert.equal(trialRetry.kind, "model");
-  await finishAssistantTurn("free", freeId, trialStart.turnId, undefined, true);
-  assert.equal(
-    (
-      await db
-        .select()
-        .from(schema.userTable)
-        .where(eq(schema.userTable.id, "free"))
-    )[0]!.assistantFreeReplyUsedAt?.toISOString(),
-    trialRetry.kind === "model" ? trialRetry.run.startedAt : undefined,
-    "A late failure cannot refund a newer free reply",
-  );
-  await finishAssistantTurn("free", freeId, trialRetry.turnId, [
-    ...trialRetry.messages,
-    {
-      id: "free-answer",
-      role: "assistant",
-      parts: [
-        {
-          type: "text",
-          text: "Your fictional stats show a promising pattern.",
-        },
-      ],
-    },
-  ]);
   assert.equal(
     (await call(assistantRouter.access, {}, { context: free }))
       .freeReplyAvailable,
     false,
   );
-  const gated = await beginAssistantTurn("free", {
-    threadId: freeId,
-    version: 2,
-    retry: false,
-    message: { id: "second-free-question", text: "What should I try?" },
-  });
-  assert.equal(gated.kind, "upgrade");
-  const gatedThread = await call(
-    assistantRouter.thread,
-    { id: freeId },
-    { context: free },
-  );
-  assert.equal(gatedThread.messages.at(-1)?.parts[0]?.type, "data-upgrade");
-  assert.equal(gatedThread.isRunning, false);
   await call(assistantRouter.delete, { id: freeId }, { context: free });
-  const afterDelete = await beginAssistantTurn("free", {
-    ...freeRequest,
-    threadId: secondId,
-  });
+  const afterDelete = { ...freeRequest, threadId: secondId };
   assert.equal(
-    afterDelete.kind,
+    (await startAssistantReply("free", afterDelete)).kind,
     "upgrade",
-    "Deleting a chat cannot reset the trial",
+    "Deleting a chat cannot bring the free reply back",
   );
   await db
     .update(schema.userTable)
     .set({ swipestatsTier: "PLUS", isLifetime: true })
     .where(eq(schema.userTable.id, "free"));
-  const upgraded = await beginAssistantTurn("free", {
-    threadId: secondId,
-    version: 1,
-    retry: true,
-  });
-  assert.equal(upgraded.kind, "model");
-  assert.equal(upgraded.isFreeTrial, false);
-  await finishAssistantTurn("free", secondId, upgraded.turnId);
+  assert.equal((await startAssistantReply("free", afterDelete)).kind, "paid");
   await db.delete(schema.userTable).where(eq(schema.userTable.id, "free"));
-  await db.insert(schema.userTable).values([
-    {
-      id: "trial-failure",
-      name: "Fictional retry",
-      email: "retry@example.invalid",
-    },
-    {
-      id: "trial-guest",
-      name: "Fictional guest",
-      email: "guest@example.invalid",
-      isAnonymous: true,
-    },
-  ]);
+  await db.insert(schema.userTable).values({
+    id: "trial-guest",
+    name: "Fictional guest",
+    email: "guest@example.invalid",
+    isAnonymous: true,
+  });
   await denied(
     () =>
       call(
@@ -865,43 +604,6 @@ try {
       call(assistantRouter.delete, { id }, { context: context("trial-guest") }),
   ])
     await denied(operation, "FORBIDDEN");
-  const failureId = crypto.randomUUID();
-  await call(
-    assistantRouter.create,
-    { id: failureId },
-    { context: context("trial-failure") },
-  );
-  for (let attempt = 0; attempt < 3; attempt++) {
-    const failedTurn = await beginAssistantTurn("trial-failure", {
-      threadId: failureId,
-      version: attempt,
-      retry: attempt > 0,
-      ...(attempt === 0
-        ? { message: { id: "retry-question", text: "A fictional question" } }
-        : {}),
-    });
-    assert.equal(failedTurn.kind, "model");
-    await finishAssistantTurn(
-      "trial-failure",
-      failureId,
-      failedTurn.turnId,
-      undefined,
-      true,
-    );
-  }
-  const exhausted = await beginAssistantTurn("trial-failure", {
-    threadId: failureId,
-    version: 3,
-    retry: true,
-  });
-  assert.equal(
-    exhausted.kind,
-    "model",
-    "Provider failures do not consume the complimentary reply",
-  );
-  await db
-    .delete(schema.userTable)
-    .where(eq(schema.userTable.id, "trial-failure"));
   await db
     .delete(schema.userTable)
     .where(eq(schema.userTable.id, "trial-guest"));
@@ -986,7 +688,7 @@ try {
   assert.equal(monthly.swipestatsTier, "PLUS");
   assert.equal(monthly.subscriptionProviderId, "fictional-subscription");
   console.log(
-    "PASS: assistant ownership, entitlement, forged history, concurrent turns, late completion, interrupted tools, monthly AI allowance, lifetime access kept through monthly plan events, free trial isolation and recovery, inline upgrades, event ownership and idempotency, and account deletion",
+    "PASS: assistant ownership, entitlement, forged history, interrupted tools, retry, monthly AI allowance, lifetime access kept through monthly plan events, one free reply, inline upgrades, event ownership and idempotency, and account deletion",
   );
 } finally {
   await sql.end();

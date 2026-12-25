@@ -1,196 +1,71 @@
 import type { UIMessage } from "ai";
-import { isRecord } from "@/lib/utils/guards";
 import { and, eq } from "drizzle-orm";
-import { withAdvisoryLockTransaction } from "@/server/db";
-import { userTable, assistantThreadTable } from "@/server/db/schema";
-import { AI_MODELS } from "@/lib/ai/models";
-import { db } from "@/server/db";
-import type { AssistantRun } from "@/lib/assistant";
-import { canAccessFeature } from "@/server/services/gating.service";
-import { assertAiBudgetLeft } from "@/server/services/ai-usage.service";
-import { DomainError } from "@/server/domains/error";
+import type { z } from "zod";
+
 import {
-  ASSISTANT_LEASE_MS,
   ASSISTANT_MAX_MESSAGES,
   type assistantRequestSchema,
 } from "@/lib/assistant";
-import type { z } from "zod";
+import { db } from "@/server/db";
+import { assistantThreadTable, userTable } from "@/server/db/schema";
+import { DomainError } from "@/server/domains/error";
+import { assertAiBudgetLeft } from "@/server/services/ai-usage.service";
+import { canAccessFeature } from "@/server/services/gating.service";
 
-export async function beginAssistantTurn(
+/**
+ * Loads the saved conversation and adds the new question. Nothing is written
+ * until the reply is done. Sending a question again replaces it and everything
+ * after it, which is how "Try again" works.
+ */
+export async function startAssistantReply(
   userId: string,
-  input: z.infer<typeof assistantRequestSchema>,
+  { threadId, message }: z.infer<typeof assistantRequestSchema>,
 ) {
-  return withAdvisoryLockTransaction(`assistant:${userId}`, async (tx) => {
-    const [thread] = await tx
-      .select()
-      .from(assistantThreadTable)
-      .where(
-        and(
-          eq(assistantThreadTable.id, input.threadId),
-          eq(assistantThreadTable.userId, userId),
-        ),
-      );
-    if (!thread)
-      throw new DomainError({
-        code: "NOT_FOUND",
-        message: "Conversation not found.",
-      });
-    if (thread.version !== input.version)
-      throw new DomainError({
-        code: "CONFLICT",
-        message: "This conversation changed. Reload it before sending again.",
-      });
-    if (
-      thread.activeTurnId &&
-      thread.activeAt &&
-      Date.now() - thread.activeAt.getTime() < ASSISTANT_LEASE_MS
-    )
-      throw new DomainError({
-        code: "CONFLICT",
-        message: "A reply is still being saved. Try again in a moment.",
-      });
-    const messages = [...thread.messages];
-    if (input.retry) {
-      const last = messages.at(-1);
-      if (last?.role === "assistant") {
-        // Keep completed tools so retrying never forgets a successful event write.
-        const tools = last.parts.filter(
-          (part) =>
-            part.type.startsWith("tool-") &&
-            "state" in part &&
-            ["output-available", "output-error", "output-denied"].includes(
-              String(part.state),
-            ),
-        );
-        if (tools.length)
-          messages[messages.length - 1] = { ...last, parts: tools };
-        else messages.pop();
-      }
-      if (!messages.some((message) => message.role === "user"))
-        throw new DomainError({
-          code: "BAD_REQUEST",
-          message: "There is no question to retry.",
-        });
-    } else if (input.message) {
-      if (messages.some((message) => message.id === input.message!.id))
-        throw new DomainError({
-          code: "CONFLICT",
-          message: "This message was already sent. Reload the conversation.",
-        });
-      messages.push({
-        id: input.message.id,
-        role: "user",
-        parts: [{ type: "text", text: input.message.text }],
-      });
-    }
-    if (
-      messages.length > ASSISTANT_MAX_MESSAGES ||
-      JSON.stringify(messages).length > 160_000
-    )
-      throw new DomainError({
-        code: "BAD_REQUEST",
-        message: "This conversation is full. Start a new chat to keep going.",
-      });
-    const [user] = await tx
-      .select()
-      .from(userTable)
-      .where(eq(userTable.id, userId));
-    if (!user || user.isAnonymous)
-      throw new DomainError({
-        code: "FORBIDDEN",
-        message: "Create a free account to try Ask SwipeStats.",
-      });
-    const paid = canAccessFeature(user, "aiRoast");
-    const usedAt = user.assistantFreeReplyUsedAt;
-    if (!paid && usedAt) {
-      const [pending] = await tx
-        .select({ id: assistantThreadTable.id })
-        .from(assistantThreadTable)
-        .where(
-          and(
-            eq(assistantThreadTable.userId, userId),
-            eq(assistantThreadTable.activeAt, usedAt),
-          ),
-        );
-      if (pending && Date.now() - usedAt.getTime() < ASSISTANT_LEASE_MS)
-        throw new DomainError({
-          code: "CONFLICT",
-          message:
-            "Your free reply is still being generated. Return to that conversation in a moment.",
-        });
-    }
-    const turnId = crypto.randomUUID();
-    if (!paid && usedAt) {
-      const upgradeMessage: UIMessage = {
-        id: turnId,
-        role: "assistant",
-        parts: [{ type: "data-upgrade", data: { reason: "free-reply-used" } }],
-      };
-      await tx
-        .update(assistantThreadTable)
-        .set({
-          messages: [...messages, upgradeMessage],
-          title:
-            thread.messages.length === 0
-              ? (input.message?.text.slice(0, 80) ?? thread.title)
-              : thread.title,
-          activeTurnId: null,
-          activeAt: null,
-          lastRun: null,
-          updatedAt: new Date(),
-          version: thread.version + 1,
-        })
-        .where(eq(assistantThreadTable.id, thread.id));
-      return {
-        kind: "upgrade" as const,
-        messages,
-        turnId,
-        threadId: thread.id,
-        isFreeTrial: false,
-      };
-    }
-    if (paid) await assertAiBudgetLeft(tx, user);
-    const startedAt = new Date();
-    const run: AssistantRun = {
-      turnId,
-      model: AI_MODELS.assistant,
-      status: "running",
-      startedAt: startedAt.toISOString(),
-      steps: 0,
-      toolCalls: 0,
-    };
-    if (!paid) {
-      await tx
-        .update(userTable)
-        .set({ assistantFreeReplyUsedAt: startedAt })
-        .where(eq(userTable.id, userId));
-    }
-    await tx
-      .update(assistantThreadTable)
-      .set({
-        messages,
-        title:
-          thread.messages.length === 0
-            ? (input.message?.text.slice(0, 80) ?? thread.title)
-            : thread.title,
-        activeTurnId: turnId,
-        activeAt: startedAt,
-        lastRun: run,
-        updatedAt: new Date(),
-        version: thread.version + 1,
-      })
-      .where(eq(assistantThreadTable.id, thread.id));
-    return {
-      kind: "model" as const,
-      messages,
-      turnId,
-      threadId: thread.id,
-      isFreeTrial: !paid,
-      run,
-    };
+  const thread = await db.query.assistantThreadTable.findFirst({
+    where: and(
+      eq(assistantThreadTable.id, threadId),
+      eq(assistantThreadTable.userId, userId),
+    ),
   });
+  if (!thread)
+    throw new DomainError({
+      code: "NOT_FOUND",
+      message: "Conversation not found.",
+    });
+  const user = await db.query.userTable.findFirst({
+    where: eq(userTable.id, userId),
+  });
+  if (!user || user.isAnonymous)
+    throw new DomainError({
+      code: "FORBIDDEN",
+      message: "Create a free account to try Ask SwipeStats.",
+    });
+  const asked = thread.messages.findIndex(({ id }) => id === message.id);
+  const messages: UIMessage[] = [
+    ...thread.messages.slice(0, asked === -1 ? undefined : asked),
+    {
+      id: message.id,
+      role: "user",
+      parts: [{ type: "text", text: message.text }],
+    },
+  ];
+  if (
+    messages.length > ASSISTANT_MAX_MESSAGES ||
+    JSON.stringify(messages).length > 160_000
+  )
+    throw new DomainError({
+      code: "BAD_REQUEST",
+      message: "This conversation is full. Start a new chat to keep going.",
+    });
+  const paid = canAccessFeature(user, "aiRoast");
+  if (!paid && user.assistantFreeReplyUsedAt)
+    return { kind: "upgrade" as const, messages };
+  // Free accounts too: failed replies leave the free one, but they cost money.
+  await assertAiBudgetLeft(db, user);
+  return { kind: paid ? ("paid" as const) : ("free" as const), messages };
 }
 
+/** Unfinished tool calls would break the next turn. */
 function replayableMessages(messages: UIMessage[]) {
   return messages
     .map((message) => ({
@@ -211,106 +86,39 @@ function replayableMessages(messages: UIMessage[]) {
     .filter((message) => message.parts.length > 0);
 }
 
-export async function checkpointAssistantTurn(
+/**
+ * Saves the conversation once, when its reply has ended. A stopped or failed
+ * reply keeps what arrived. The free reply counts only if there was an answer.
+ */
+export async function saveAssistantReply(
   userId: string,
   threadId: string,
-  turnId: string,
-  messages: UIMessage[],
-  run: AssistantRun,
+  completed: UIMessage[],
+  isFreeReply = false,
 ) {
-  // A checkpoint cannot finish a lease or overwrite a newer turn.
+  const messages = replayableMessages(completed);
+  const question = messages[0]?.parts.find((part) => part.type === "text");
   await db
     .update(assistantThreadTable)
     .set({
-      messages: replayableMessages(messages),
-      lastRun: run,
+      messages,
+      title: question?.text.slice(0, 80),
       updatedAt: new Date(),
     })
     .where(
       and(
         eq(assistantThreadTable.id, threadId),
         eq(assistantThreadTable.userId, userId),
-        eq(assistantThreadTable.activeTurnId, turnId),
       ),
     );
-}
-
-export async function finishAssistantTurn(
-  userId: string,
-  threadId: string,
-  turnId: string,
-  messages?: UIMessage[],
-  failed = false,
-  run?: AssistantRun,
-) {
-  await withAdvisoryLockTransaction(`assistant:${userId}`, async (tx) => {
-    const [thread] = await tx
-      .select()
-      .from(assistantThreadTable)
-      .where(
-        and(
-          eq(assistantThreadTable.id, threadId),
-          eq(assistantThreadTable.userId, userId),
-          eq(assistantThreadTable.activeTurnId, turnId),
-        ),
-      );
-    if (!thread) return;
-    const completedRun: AssistantRun | null =
-      run ??
-      (thread.lastRun
-        ? {
-            ...thread.lastRun,
-            status: failed ? "failed" : "completed",
-            finishedAt: new Date().toISOString(),
-          }
-        : null);
-    const replayable = replayableMessages(messages ?? thread.messages);
-    const lastQuestion = replayable.reduce(
-      (last, message, index) => (message.role === "user" ? index : last),
-      -1,
-    );
-    const hasReply = replayable
-      .slice(lastQuestion + 1)
-      .some(
-        (message) =>
-          message.role === "assistant" &&
-          message.parts.some(
-            (part) => part.type === "text" && part.text.trim(),
-          ),
-      );
-    // Keep usage/status with the saved answer, without another run or event table.
-    const last = replayable.at(-1);
-    if (last?.role === "assistant" && completedRun)
-      last.metadata = {
-        ...(isRecord(last.metadata) ? last.metadata : {}),
-        run: completedRun,
-      };
-    await tx
-      .update(assistantThreadTable)
-      .set({
-        messages: replayable,
-        activeTurnId: null,
-        activeAt: null,
-        lastRun: completedRun,
-        updatedAt: new Date(),
-      })
-      .where(
-        and(
-          eq(assistantThreadTable.id, threadId),
-          eq(assistantThreadTable.activeTurnId, turnId),
-        ),
-      );
-    // A provider failure should not cost the only free reply.
-    if (failed && !hasReply && thread.activeAt) {
-      await tx
-        .update(userTable)
-        .set({ assistantFreeReplyUsedAt: null })
-        .where(
-          and(
-            eq(userTable.id, userId),
-            eq(userTable.assistantFreeReplyUsedAt, thread.activeAt),
-          ),
-        );
-    }
-  });
+  const last = messages.at(-1);
+  if (
+    isFreeReply &&
+    last?.role === "assistant" &&
+    last.parts.some((part) => part.type === "text")
+  )
+    await db
+      .update(userTable)
+      .set({ assistantFreeReplyUsedAt: new Date() })
+      .where(eq(userTable.id, userId));
 }

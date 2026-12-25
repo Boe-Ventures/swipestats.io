@@ -11,7 +11,7 @@ import {
   useState,
 } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { domain, domainClient } from "@/domain/react";
+import { domain } from "@/domain/react";
 import {
   shouldShowMidTurnShimmer,
   shouldShowPendingTurn,
@@ -54,11 +54,7 @@ export function ChatSession({
 }) {
   const queryClient = useQueryClient();
   const access = useQuery(domain.assistant.access.queryOptions({ input: {} }));
-  const version = useRef(thread.version);
-  const [syncing, setSyncing] = useState(thread.isRunning);
-  const [syncError, setSyncError] = useState<string | null>(null);
   const [stopped, setStopped] = useState(false);
-  const [savedRun, setSavedRun] = useState(thread.lastRun);
   const viewport = useRef<HTMLDivElement>(null);
   const bottom = useRef<HTMLDivElement>(null);
   const following = useRef(true);
@@ -67,87 +63,39 @@ export function ChatSession({
     () =>
       new DefaultChatTransport({
         api: "/api/assistant",
-        prepareSendMessagesRequest: ({ messages, trigger }) => ({
-          body: {
-            threadId: thread.id,
-            version: version.current,
-            ...(page ? { page } : {}),
-            ...(trigger === "regenerate-message"
-              ? { retry: true }
-              : {
-                  message: {
-                    id: messages.at(-1)!.id,
-                    text: messages
-                      .at(-1)!
-                      .parts.filter((p) => p.type === "text")
-                      .map((p) => p.text)
-                      .join("\n"),
-                  },
-                }),
-          },
-        }),
+        prepareSendMessagesRequest: ({ messages }) => {
+          const question = messages.at(-1)!;
+          return {
+            body: {
+              threadId: thread.id,
+              ...(page ? { page } : {}),
+              message: {
+                id: question.id,
+                text: question.parts
+                  .filter((p) => p.type === "text")
+                  .map((p) => p.text)
+                  .join("\n"),
+              },
+            },
+          };
+        },
       }),
     [thread.id, page],
   );
-  const sync = useCallback(async () => {
-    setSyncing(true);
-    try {
-      const saved = await domainClient.assistant.thread({ id: thread.id });
-      version.current = saved.version;
-      setSavedRun(saved.lastRun);
-      setSyncError(null);
-      setSyncing(saved.isRunning);
-      void queryClient.invalidateQueries({ queryKey: domain.event.list.key() });
-      onFinish();
-      return saved;
-    } catch {
-      setSyncing(false);
-      setSyncError(
-        "Couldn't refresh this conversation. Reload before sending another message.",
-      );
-      return null;
-    }
-  }, [onFinish, thread.id, queryClient]);
+  const refresh = useCallback(() => {
+    void queryClient.invalidateQueries({ queryKey: domain.event.list.key() });
+    onFinish();
+  }, [onFinish, queryClient]);
   const chat = useChat({
     id: thread.id,
     messages: thread.messages,
     transport,
-    onFinish: () => {
-      void sync().then((saved) => {
-        if (saved && !saved.isRunning) setMessages(saved.messages);
-      });
-    },
-    onError: () => {
-      void sync();
-    },
+    onFinish: refresh,
+    onError: refresh,
   });
-  const {
-    messages,
-    status,
-    error,
-    sendMessage,
-    regenerate,
-    stop,
-    setMessages,
-    clearError,
-  } = chat;
+  const { messages, status, error, sendMessage, regenerate, stop, clearError } =
+    chat;
   const busy = status === "submitted" || status === "streaming";
-  useEffect(() => {
-    if (!syncing || busy) return;
-    let inFlight = false;
-    const timer = window.setInterval(() => {
-      if (inFlight) return;
-      inFlight = true;
-      void sync()
-        .then((saved) => {
-          if (saved && !saved.isRunning) setMessages(saved.messages);
-        })
-        .finally(() => {
-          inFlight = false;
-        });
-    }, 1500);
-    return () => window.clearInterval(timer);
-  }, [syncing, busy, sync, setMessages]);
   const refreshedEvents = useRef(new Set<string>());
   useEffect(() => {
     for (const message of messages)
@@ -182,51 +130,20 @@ export function ChatSession({
   function send(text: string) {
     following.current = true;
     setStopped(false);
-    setSavedRun(null);
     clearError();
     void sendMessage({ text });
   }
-  async function retry() {
-    const lastQuestion = [...messages]
-      .reverse()
-      .find((message) => message.role === "user");
-    const saved = await sync();
-    if (!saved || saved.isRunning) return;
-    clearError();
+  function retry() {
     setStopped(false);
-    setSavedRun(null);
-    setMessages(saved.messages);
-    if (
-      lastQuestion &&
-      !saved.messages.some((message) => message.id === lastQuestion.id)
-    ) {
-      void sendMessage({
-        text: lastQuestion.parts
-          .filter((part) => part.type === "text")
-          .map((part) => part.text)
-          .join("\n"),
-      });
-    } else {
-      void regenerate();
-    }
+    clearError();
+    void regenerate();
   }
   const upgradeShown =
     !access.data?.paid &&
     messages.at(-1)?.parts.some((part) => part.type === "data-upgrade");
-  const interrupted =
-    !busy &&
-    !syncing &&
-    !upgradeShown &&
-    savedRun &&
-    ["failed", "stopped", "running"].includes(savedRun.status);
   const outOfAi = access.data?.usage?.percentLeft === 0;
   const canRetry =
-    !busy &&
-    !syncing &&
-    !upgradeShown &&
-    !outOfAi &&
-    messages.length > 0 &&
-    !error;
+    !busy && !upgradeShown && !outOfAi && messages.length > 0 && !error;
   // Saved replies can share an empty id, so the latest one is found by index.
   const lastReply = messages.reduce(
     (last, m, index) => (m.role === "assistant" ? index : last),
@@ -261,9 +178,7 @@ export function ChatSession({
               message={message}
               compact={compact}
               streaming={busy && message.id === messages.at(-1)?.id}
-              onRetry={
-                canRetry && index === lastReply ? () => void retry() : undefined
-              }
+              onRetry={canRetry && index === lastReply ? retry : undefined}
             />
           ))}
           {(pending || working) && (
@@ -277,42 +192,30 @@ export function ChatSession({
                 : "Connecting the dots..."}
             </div>
           )}
-          {syncing && !busy && (
-            <p role="status" className="text-muted-foreground text-xs">
-              Saving your conversation...
-            </p>
-          )}
-          {stopped && !busy && !interrupted && (
+          {stopped && !busy && (
             <p className="text-muted-foreground text-xs">
               Reply stopped. You can retry or ask a new question.
             </p>
           )}
-          {(error || syncError || interrupted) && (
+          {error && (
             <div
               role="alert"
               className="border-destructive/30 bg-destructive/5 text-destructive rounded-xl border p-4 text-sm"
             >
-              <p>
-                {syncError ??
-                  error?.message ??
-                  "This reply was interrupted. Your question and completed actions are saved. You can retry or ask a new question."}
-              </p>
+              <p>{error.message}</p>
               <button
-                disabled={syncing}
-                onClick={() => void retry()}
-                className="mt-3 inline-flex items-center gap-1.5 text-xs font-semibold disabled:opacity-50"
+                onClick={retry}
+                className="mt-3 inline-flex items-center gap-1.5 text-xs font-semibold"
               >
                 <RotateCcw className="size-3.5" /> Try again
               </button>
             </div>
           )}
           {!busy &&
-            !syncing &&
             !upgradeShown &&
             !outOfAi &&
             messages.some((m) => m.role === "assistant") &&
-            !error &&
-            !interrupted && (
+            !error && (
               <div className="flex flex-wrap gap-2">
                 {FOLLOW_UPS.map(({ label, prompt }) => (
                   <button
@@ -362,7 +265,7 @@ export function ChatSession({
             placeholder="Ask a follow-up..."
             onSend={send}
             busy={busy}
-            disabled={syncing || Boolean(syncError) || outOfAi}
+            disabled={outOfAi}
             onStop={() => {
               void stop();
               setStopped(true);

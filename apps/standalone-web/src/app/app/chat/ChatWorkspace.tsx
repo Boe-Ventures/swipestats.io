@@ -164,7 +164,7 @@ export function ChatWorkspace() {
         id: crypto.randomUUID(),
       });
       setFirstPrompt(prompt);
-      setActive({ ...thread, isRunning: false });
+      setActive(thread);
       url(thread.id, profileContext);
       refresh();
     } catch (e) {

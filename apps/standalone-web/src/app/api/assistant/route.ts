@@ -16,23 +16,20 @@ import { DomainError } from "@/server/domains/error";
 import { createSwipeStatsAssistant } from "@/server/services/assistant-agent";
 import { profileCompareRouter } from "@/server/domains/profileCompare/router";
 import {
-  beginAssistantTurn,
-  checkpointAssistantTurn,
-  finishAssistantTurn,
+  saveAssistantReply,
+  startAssistantReply,
 } from "@/server/services/assistant-history.service";
 
 export const maxDuration = 120;
 
 export async function POST(request: Request) {
-  let turn: Awaited<ReturnType<typeof beginAssistantTurn>> | undefined;
-  let userId: string | undefined;
   try {
     const origin = request.headers.get("origin");
     if (origin && origin !== new URL(request.url).origin)
       return new Response("Request origin does not match.", { status: 403 });
     const context = await createDomainContext({ headers: request.headers });
     const access = await call(assistantRouter.access, {}, { context });
-    userId = context.session!.user.id;
+    const userId = context.session!.user.id;
     if ((access.paid || access.freeReplyAvailable) && !env.ANTHROPIC_API_KEY)
       return new Response(
         "The assistant is not configured yet. Please try again later.",
@@ -83,30 +80,31 @@ export async function POST(request: Request) {
           message: "Profile not found in this comparison.",
         });
     }
-    turn = await beginAssistantTurn(userId, parsed.data);
-    const { threadId, turnId, messages } = turn;
-    const ownerId = userId;
-    if (turn.kind === "upgrade") {
+    const { threadId } = parsed.data;
+    const { kind, messages } = await startAssistantReply(userId, parsed.data);
+    const replyId = crypto.randomUUID();
+    if (kind === "upgrade") {
+      const data = { reason: "free-reply-used" };
+      await saveAssistantReply(userId, threadId, [
+        ...messages,
+        {
+          id: replyId,
+          role: "assistant",
+          parts: [{ type: "data-upgrade", data }],
+        },
+      ]);
       return createUIMessageStreamResponse({
         headers: { "Cache-Control": "no-store" },
         stream: createUIMessageStream({
           execute: ({ writer }) => {
-            writer.write({ type: "start", messageId: turnId });
-            writer.write({
-              type: "data-upgrade",
-              data: { reason: "free-reply-used" },
-            });
+            writer.write({ type: "start", messageId: replyId });
+            writer.write({ type: "data-upgrade", data });
             writer.write({ type: "finish" });
           },
         }),
       });
     }
-    let modelFailed = false;
-    let run = turn.run;
-    const agentContext = {
-      ...context,
-      ...(turn.isFreeTrial ? { assistantTrialTurnId: turnId } : {}),
-    };
+    const agentContext = { ...context, assistantFreeReply: kind === "free" };
     const modelMessages = messages
       .map((message) => ({
         ...message,
@@ -115,12 +113,11 @@ export async function POST(request: Request) {
       .filter((message) => message.parts.length > 0);
     const interrupted = (error: unknown) => {
       console.error("[assistant] reply failed", error);
-      modelFailed = true;
       const detail =
         process.env.NODE_ENV === "development" && error instanceof Error
           ? ` (${error.message})`
           : "";
-      return `The reply was interrupted. Your question is saved. Try again in a moment.${detail}`;
+      return `The reply was interrupted. Try again in a moment.${detail}`;
     };
     return createUIMessageStreamResponse({
       headers: { "Cache-Control": "no-store" },
@@ -130,7 +127,7 @@ export async function POST(request: Request) {
       },
       stream: createUIMessageStream({
         originalMessages: messages,
-        generateId: () => turnId,
+        generateId: () => replyId,
         onError: interrupted,
         execute: async ({ writer }) => {
           writer.merge(
@@ -140,32 +137,12 @@ export async function POST(request: Request) {
               abortSignal: request.signal,
               timeout: 110_000,
               sendReasoning: false,
-              generateMessageId: () => turnId,
+              generateMessageId: () => replyId,
               onError: interrupted,
               onStepEnd: async (step) => {
-                const add = (
-                  previous: number | undefined,
-                  next: number | undefined,
-                ) => (next === undefined ? previous : (previous ?? 0) + next);
-                run = {
-                  ...run,
-                  steps: run.steps + 1,
-                  toolCalls: run.toolCalls + step.toolCalls.length,
-                  inputTokens: add(run.inputTokens, step.usage.inputTokens),
-                  outputTokens: add(run.outputTokens, step.usage.outputTokens),
-                  cacheReadTokens: add(
-                    run.cacheReadTokens,
-                    step.usage.inputTokenDetails.cacheReadTokens,
-                  ),
-                  cacheWriteTokens: add(
-                    run.cacheWriteTokens,
-                    step.usage.inputTokenDetails.cacheWriteTokens,
-                  ),
-                  finishReason: step.finishReason,
-                };
                 // Per step, so stopped and failed replies are counted too.
                 await recordAiUsage(
-                  ownerId,
+                  userId,
                   "chat",
                   AI_MODELS.assistant,
                   step.usage,
@@ -174,45 +151,11 @@ export async function POST(request: Request) {
             }),
           );
         },
-        onStepEnd: async ({ messages: checkpoint }) => {
-          await checkpointAssistantTurn(
-            ownerId,
-            threadId,
-            turnId,
-            checkpoint,
-            run,
-          );
-        },
-        onEnd: async ({ messages: completed, isAborted }) => {
-          const ended = {
-            ...run,
-            status: isAborted
-              ? ("stopped" as const)
-              : modelFailed
-                ? ("failed" as const)
-                : ("completed" as const),
-            finishedAt: new Date().toISOString(),
-          };
-          await finishAssistantTurn(
-            ownerId,
-            threadId,
-            turnId,
-            completed,
-            modelFailed && !isAborted,
-            ended,
-          );
-        },
+        onEnd: ({ messages: completed }) =>
+          saveAssistantReply(userId, threadId, completed, kind === "free"),
       }),
     });
   } catch (error) {
-    if (turn?.kind === "model" && userId)
-      await finishAssistantTurn(
-        userId,
-        turn.threadId,
-        turn.turnId,
-        undefined,
-        true,
-      );
     if (error instanceof DomainError || error instanceof ORPCError) {
       const statuses: Record<string, number> = {
         UNAUTHORIZED: 401,

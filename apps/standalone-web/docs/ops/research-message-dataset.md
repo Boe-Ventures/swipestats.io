@@ -4,40 +4,22 @@ Run the commands below from the standalone web app directory. Store private
 inputs, worker state, model attempts and exports outside the checkout or under
 ignored `temp/`. Only fictional examples belong in Git.
 
-## Redaction after an upload
-
-Every upload queues its profile in `upload_job`. The site never redacts
-messages itself. An operator's Mac works the queue off with the same Jev and
-Codex worker described below, so uploads wait while the Mac is off:
-
-```sh
-bun --env-file=.env.research-text.local run privacy:redact-uploads \
-  --output temp/text-redaction/uploads
-```
-
-It needs `TEXT_REDACTION_DATABASE_URL`, `TYPESAFE_API_KEY` and a Codex login
-with a ChatGPT subscription. It exits when the queue is empty, so it can run on
-a schedule. `--jev-cap` limits the Jev spend of one run and defaults to $30.
-
-A Codex usage limit, an outage or the Jev cap ends the run without counting as
-an attempt, and the next run continues. A profile with a chat that gets no valid
-answer fails after three attempts. That chat keeps no receipt, and the export
-refuses a cohort that contains one. Uploads from before this queue are not in
-it. Process those with the cohort commands below.
-
 ## Processing and export
 
 Uploads invalidate receipts in `src/server/services/research/queue.ts` in
 the same transaction as the source update. An operator runs the worker
 separately. The CLI requires an explicit `TEXT_REDACTION_DATABASE_URL`.
-The web request never invokes a model.
+The web request never invokes a model. A match without a receipt
+(`match.text_redaction` is null) is the only to-do marker.
 
 - `bun run privacy:research-text plan` counts the selection without inference.
 - `bun run privacy:research-text run --write` processes it with Jev and Codex.
 - `bun run privacy:research-text export` validates the fixed cohort and writes
   the requested export. Standard paid datasets continue to omit messages.
 
-Supply `--output` and either `--pending` or `--cohort` for planning and processing.
+Supply `--output` and either `--pending --since YYYY-MM-DD` or `--cohort` for
+planning and processing. `--since` keeps the run to people who uploaded on or
+after that day, so older uploads wait for their own cohort run.
 Only fixed cohorts support cumulative conversation limits and export.
 Use the same output directory to resume a job with its original settings.
 The Jev cap applies to that directory across restarts.

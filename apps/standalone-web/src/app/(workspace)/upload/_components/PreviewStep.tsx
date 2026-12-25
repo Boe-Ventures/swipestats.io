@@ -15,13 +15,7 @@ import { Tick, type TickState } from "./Tick";
 
 const nf = new Intl.NumberFormat("en-US");
 
-const PHASES = [
-  "session",
-  "uploading",
-  "processing",
-  "photos",
-  "opening",
-] as const;
+const PHASES = ["session", "uploading", "processing", "opening"] as const;
 
 export type UploadPhase = "idle" | (typeof PHASES)[number];
 
@@ -32,12 +26,10 @@ const card =
 function Uploading({
   phase,
   days,
-  blurredCount,
   photos,
 }: {
   phase: (typeof PHASES)[number];
   days: number;
-  blurredCount: number;
   photos: ReactNode;
 }) {
   // Closing the tab now can lose the upload.
@@ -69,12 +61,6 @@ function Uploading({
         <Tick state={state("processing")}>
           Processing {nf.format(days)} {days === 1 ? "day" : "days"} of activity
         </Tick>
-        {blurredCount > 0 && (
-          <Tick state={state("photos")}>
-            Saving {blurredCount} face-blurred{" "}
-            {blurredCount === 1 ? "photo" : "photos"}
-          </Tick>
-        )}
         <Tick state={state("opening")}>Opening your insights</Tick>
       </ul>
       <div className="flex flex-col gap-3.5">
@@ -107,7 +93,6 @@ export function PreviewStep({
   onSubmit,
   phase,
   error,
-  blurredCount = 0,
   originalsOnly = false,
 }: {
   fileName: string | undefined;
@@ -129,8 +114,6 @@ export function PreviewStep({
   onSubmit: () => void;
   phase: UploadPhase;
   error: string | null;
-  /** Face-blurred photo copies that go up after the profile is saved. */
-  blurredCount?: number;
   /** No blurred copies go up, so the preview shows the photos as they are. */
   originalsOnly?: boolean;
 }) {
@@ -143,14 +126,7 @@ export function PreviewStep({
   );
 
   if (phase !== "idle") {
-    return (
-      <Uploading
-        phase={phase}
-        days={days}
-        blurredCount={blurredCount}
-        photos={strip}
-      />
-    );
+    return <Uploading phase={phase} days={days} photos={strip} />;
   }
 
   return (

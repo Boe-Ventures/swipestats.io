@@ -278,6 +278,7 @@ function createAnonymizedHingeBlobSchema(mode: ObjectMode) {
 
   const media = object({
     url: z.string().min(1),
+    blurredUrl: z.string().min(1).optional(),
     type: maybeString,
     prompt: maybeString,
     from_social_media: maybeBoolean,

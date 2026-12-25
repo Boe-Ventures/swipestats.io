@@ -17,10 +17,9 @@ import { filterPayloadByConsent } from "@/lib/utils/filterTinderPayload";
 import { authClient } from "@/server/better-auth/client";
 
 import {
-  saveBlurredPhotos,
   storeBlurredPhotos,
   type BlurredUpload,
-} from "../../_components/saveBlurredPhotos";
+} from "../../_components/storeBlurredPhotos";
 
 export type UploadScenario =
   | "new_profile"
@@ -33,7 +32,6 @@ export type SubmitPhase =
   | "session"
   | "uploading"
   | "processing"
-  | "photos"
   | "opening";
 
 interface SubmitOptions {
@@ -43,7 +41,7 @@ interface SubmitOptions {
   scenario: UploadScenario | undefined;
   timezone?: string;
   country?: string;
-  /** Sent after the profile is saved, when photos are included. */
+  /** The copies made in this browser, stored before the profile is saved. */
   blurredPhotos: BlurredUpload[];
 }
 
@@ -78,10 +76,6 @@ export function useTinderSubmit({
 
   const mutationOptions = {
     onSuccess: async (data: { tinderId: string }) => {
-      if (consent.originals && blurredPhotos.length > 0) {
-        setPhase("photos");
-        await saveBlurredPhotos("tinder", data.tinderId, blurredPhotos);
-      }
       setPhase("opening");
       router.push(`/app/insights/tinder/${data.tinderId}`);
     },
@@ -146,22 +140,19 @@ export function useTinderSubmit({
       // Reuse a transport blob only when it holds the exact allowlisted
       // payload shown now: consent and answers can change after a failure.
       const filtered = filterPayloadByConsent(payload, consent);
-      if (consent.blurred && !consent.originals) {
+      let everyCopyFailed = false;
+      if (consent.blurred) {
         setPhase("uploading");
-        try {
-          filtered.anonymizedTinderJson.Photos = await storeBlurredPhotos(
-            filtered.anonymizedTinderJson.Photos.map((photo) =>
-              typeof photo === "string" ? { url: photo } : photo,
-            ),
-            blurredPhotos,
-            storedCopies.current,
-          );
-        } catch (storeError) {
-          console.error("Storing a blurred photo failed:", storeError);
-          setPhase("idle");
-          setError("Uploading your photos failed. Try again.");
-          return;
-        }
+        filtered.anonymizedTinderJson.Photos = await storeBlurredPhotos(
+          filtered.anonymizedTinderJson.Photos.map((photo) =>
+            typeof photo === "string" ? { url: photo } : photo,
+          ),
+          blurredPhotos,
+          consent.originals,
+          storedCopies.current,
+        );
+        everyCopyFailed =
+          photoCount > 0 && filtered.anonymizedTinderJson.Photos.length === 0;
       }
       const serializedPayload = JSON.stringify(filtered.anonymizedTinderJson);
       const reusable =
@@ -204,7 +195,9 @@ export function useTinderSubmit({
         blobUrl,
         timezone,
         country,
-        consentPhotos: includesPhotos(consent),
+        // Without originals and without a single copy, nothing is left to share,
+        // and originals from an earlier upload have to go too.
+        consentPhotos: includesPhotos(consent) && !everyCopyFailed,
         // A file without photos asked nothing about them.
         consentBlurred: photoCount > 0 ? consent.blurred : undefined,
         consentWork: consent.work,

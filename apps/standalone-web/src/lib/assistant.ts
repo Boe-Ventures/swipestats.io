@@ -35,22 +35,13 @@ export const assistantRequestSchema = z
   .object({
     threadId: z.uuid(),
     page: assistantPageContextSchema.optional(),
-    version: z.number().int().nonnegative(),
-    message: z
-      .object({
-        id: z.string().min(1).max(100),
-        text: z.string().trim().min(1).max(8000),
-      })
-      .optional(),
-    retry: z.boolean().default(false),
+    message: z.object({
+      id: z.string().min(1).max(100),
+      text: z.string().trim().min(1).max(8000),
+    }),
   })
-  .strict()
-  .refine(
-    (value) => (value.retry ? !value.message : Boolean(value.message)),
-    "Supply a message or retry, not both.",
-  );
+  .strict();
 
-export const ASSISTANT_LEASE_MS = 180_000;
 export const ASSISTANT_MAX_MESSAGES = 100;
 
 /** The questions a new chat offers, for the page it is opened on. */
@@ -95,18 +86,3 @@ export function assistantStarters(page?: AssistantPageContext | null) {
         },
   ];
 }
-
-export type AssistantRun = {
-  turnId: string;
-  model: string;
-  status: "running" | "completed" | "failed" | "stopped";
-  startedAt: string;
-  finishedAt?: string;
-  steps: number;
-  toolCalls: number;
-  inputTokens?: number;
-  outputTokens?: number;
-  cacheReadTokens?: number;
-  cacheWriteTokens?: number;
-  finishReason?: string;
-};

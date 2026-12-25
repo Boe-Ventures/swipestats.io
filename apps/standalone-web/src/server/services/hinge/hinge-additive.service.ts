@@ -17,7 +17,6 @@ import {
   deleteMediaRowsInTx,
   planMediaReconciliation,
 } from "@/server/services/profile/blurred-photo.service";
-import { queueUploadJob } from "@/server/services/upload-jobs/queue";
 import { queueTextRedactionInTx } from "../research/queue";
 import {
   hingeProfileTable,
@@ -539,8 +538,8 @@ export async function additiveUpdateHingeProfile(data: {
       data.hingeId,
       data.consentBlurred,
       orphanedCopies,
+      mediaPlan.savedPhotos,
     );
-    await queueUploadJob(tx, "MESSAGES", "hinge", data.hingeId);
     console.log(
       `   ✓ Media reconciled: ${newMediaInput.length} new, ${removedPhotoCount} removed (${Date.now() - mediaStart}ms)`,
     );
@@ -951,8 +950,8 @@ export async function absorbHingeProfileIntoNew(data: {
       data.newHingeId,
       data.consentBlurred,
       orphanedCopies,
+      mediaPlan.savedPhotos,
     );
-    await queueUploadJob(tx, "MESSAGES", "hinge", data.newHingeId);
 
     // 11. Recompute profile meta with all combined data
     const metaStart = Date.now();

@@ -1,9 +1,8 @@
-import { and, eq } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import { publicProcedure } from "../procedure";
 import { DomainError } from "../error";
-import { assistantThreadTable, userTable } from "@/server/db/schema";
+import { userTable } from "@/server/db/schema";
 import { canAccessFeature } from "@/server/services/gating.service";
-import { ASSISTANT_LEASE_MS } from "@/lib/assistant";
 
 export const assistantAccountProcedure = publicProcedure.use(
   async ({ context, next }) => {
@@ -26,29 +25,12 @@ export const assistantAccountProcedure = publicProcedure.use(
   },
 );
 
-// The public oRPC context never accepts this capability from headers or input.
-// Only /api/assistant creates it after reserving the single free turn.
+// The public oRPC context never takes this permission from headers or input.
+// Only /api/assistant sets it, after checking that the free reply is unused.
 export const assistantToolProcedure = assistantAccountProcedure.use(
-  async ({ context, next }) => {
-    if (canAccessFeature(context.user, "aiRoast"))
-      return next({ context: { assistantTrialAuthorized: false } });
-    const turnId = context.assistantTrialTurnId;
-    if (turnId) {
-      const thread = await context.db.query.assistantThreadTable.findFirst({
-        where: and(
-          eq(assistantThreadTable.userId, context.user.id),
-          eq(assistantThreadTable.activeTurnId, turnId),
-        ),
-        columns: { activeAt: true },
-      });
-      if (
-        thread?.activeAt &&
-        context.user.assistantFreeReplyUsedAt?.getTime() ===
-          thread.activeAt.getTime() &&
-        Date.now() - thread.activeAt.getTime() < ASSISTANT_LEASE_MS
-      )
-        return next({ context: { assistantTrialAuthorized: true } });
-    }
+  ({ context, next }) => {
+    if (context.assistantFreeReply || canAccessFeature(context.user, "aiRoast"))
+      return next();
     throw new DomainError({
       code: "FORBIDDEN",
       message:

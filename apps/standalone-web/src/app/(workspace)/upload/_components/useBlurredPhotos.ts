@@ -7,7 +7,6 @@ export interface BlurredPhoto {
   /** Object URL of the blurred copy, for the page's preview. */
   previewUrl?: string;
   file?: File;
-  faceCount?: number;
 }
 
 /**
@@ -89,7 +88,6 @@ export function useBlurredPhotos(sources: PhotoSource[], enabled = true) {
             status: "done",
             previewUrl,
             file: result.file,
-            faceCount: result.faceCount,
           });
         } catch (error) {
           console.error("Face blur failed for one photo", error);
@@ -116,11 +114,9 @@ export function useBlurredPhotos(sources: PhotoSource[], enabled = true) {
   const values = [...photos.values()];
   return {
     photos,
-    /** The finished copies, ready for `saveBlurredPhotos`. */
+    /** The finished copies, ready for `storeBlurredPhotos`. */
     uploads: [...photos].flatMap(([url, photo]) =>
-      photo.file
-        ? [{ url, file: photo.file, faceCount: photo.faceCount ?? 0 }]
-        : [],
+      photo.file ? [{ url, file: photo.file }] : [],
     ),
     blurring: values.filter((p) => p.status === "blurring").length,
     done: values.filter((p) => p.status === "done").length,

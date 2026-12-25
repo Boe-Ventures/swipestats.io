@@ -6,6 +6,7 @@ import { os, createRouterClient } from "@orpc/server";
 import type { DomainContext } from "@/server/domains/context";
 import postgres from "postgres";
 import { drizzle } from "drizzle-orm/postgres-js";
+import * as nextServer from "next/server";
 import { eq } from "drizzle-orm";
 import * as schema from "@/server/db/schema";
 import { deriveTinderProfileIdFromExport } from "@/lib/upload/tinder-profile-id";
@@ -79,6 +80,11 @@ const procedure = os.$context<DomainContext>();
 await mock.module("@/server/domains/procedure", () => ({
   publicProcedure: procedure,
   protectedProcedure: procedure,
+}));
+// There is no Next.js request here to run work after.
+await mock.module("next/server", () => ({
+  ...nextServer,
+  after: () => undefined,
 }));
 await mock.module("@/server/services/analytics.service", () => ({
   trackServerEvent: () => undefined,

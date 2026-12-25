@@ -9,7 +9,6 @@ import {
 } from "@/server/db/schema";
 import { DomainError } from "../error";
 import { userRouter } from "../user/router";
-import { ASSISTANT_LEASE_MS } from "@/lib/assistant";
 import { canAccessFeature } from "@/server/services/gating.service";
 import { getAiUsage } from "@/server/services/ai-usage.service";
 import { getOpeningLineAnalysis } from "@/server/services/opening-line-analysis.service";
@@ -32,7 +31,7 @@ export const assistantRouter = {
     .handler(({ context, input }) => {
       if (
         !canAccessFeature(context.user, "messageIntelligence") &&
-        !context.assistantTrialAuthorized
+        !context.assistantFreeReply
       )
         throw new DomainError({
           code: "FORBIDDEN",
@@ -285,14 +284,7 @@ export const assistantRouter = {
           code: "NOT_FOUND",
           message: "Conversation not found.",
         });
-      return {
-        ...thread,
-        isRunning: Boolean(
-          thread.activeTurnId &&
-          thread.activeAt &&
-          Date.now() - thread.activeAt.getTime() < ASSISTANT_LEASE_MS,
-        ),
-      };
+      return thread;
     }),
   delete: assistantAccountProcedure
     .input(z.object({ id: z.uuid() }))

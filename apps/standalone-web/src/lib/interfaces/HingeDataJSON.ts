@@ -328,6 +328,8 @@ export type Conversations = ConversationThread[];
 export type HingeUserFileExport = UserData;
 export interface HingeMedia {
   url: string;
+  /** Our stored face-blurred copy, for a photo sent with its original. */
+  blurredUrl?: string;
   type: string; // e.g., "photo", "video"
   prompt?: string | null; // Caption or prompt text
   from_social_media?: boolean | null;
