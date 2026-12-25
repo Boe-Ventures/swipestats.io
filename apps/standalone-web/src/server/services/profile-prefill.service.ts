@@ -298,17 +298,6 @@ function hingeReligion(values: readonly string[] | null): Religion | undefined {
   return isOneOf(RELIGIONS, first) ? first : undefined;
 }
 
-/** Hinge exports a boolean per habit, shown only when displayed. */
-function hingeHabit<T extends string>(
-  displayed: boolean,
-  value: boolean,
-  yes: T,
-  no: T,
-): T | undefined {
-  if (!displayed) return undefined;
-  return value ? yes : no;
-}
-
 function splitList(value: string): string[] {
   return value
     .split(",")
@@ -431,23 +420,16 @@ export async function prefillColumn(
           hinge.politicsDisplayed,
           HINGE_POLITICS[hinge.politics],
         ),
-        drinking: hingeHabit<Drinking>(
-          hinge.drinkingDisplayed,
-          hinge.drinking,
-          "SOCIALLY",
-          "NO",
+        // Habits are saved as yes or not yes, where "Sometimes" is not yes, so
+        // only a yes is certain.
+        drinking: shown(
+          hinge.drinkingDisplayed && hinge.drinking,
+          "SOCIALLY" as const,
         ),
-        smoking: hingeHabit<Smoking>(
-          hinge.smokingDisplayed,
-          hinge.smoking,
-          "YES",
-          "NO",
-        ),
-        cannabis: hingeHabit<Cannabis>(
-          hinge.marijuanaDisplayed,
-          hinge.marijuana,
-          "YES",
-          "NO",
+        smoking: shown(hinge.smokingDisplayed && hinge.smoking, "YES" as const),
+        cannabis: shown(
+          hinge.marijuanaDisplayed && hinge.marijuana,
+          "YES" as const,
         ),
       },
       providerDetails:
@@ -457,7 +439,7 @@ export async function prefillColumn(
                 hinge.ethnicitiesDisplayed,
                 hinge.ethnicities ?? undefined,
               ),
-              drugs: hingeHabit(hinge.drugsDisplayed, hinge.drugs, "YES", "NO"),
+              drugs: shown(hinge.drugsDisplayed && hinge.drugs, "YES" as const),
             }
           : {},
     };
