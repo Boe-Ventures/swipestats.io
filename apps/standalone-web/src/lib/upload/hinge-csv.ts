@@ -466,13 +466,7 @@ export async function extractHingeCsvData(
     .filter((row) => boolean(row.active) === true)
     .flatMap((row) => {
       const url = row.video_url || row.photo_url;
-      if (!url) return [];
-      const parsed = URL.canParse(url) ? new URL(url) : null;
-      if (
-        parsed?.protocol !== "https:" ||
-        !["media.hingenexus.com", "cdn.hinge.co"].includes(parsed.hostname)
-      )
-        return [];
+      if (!url?.startsWith("https://")) return [];
       return [
         {
           url,
