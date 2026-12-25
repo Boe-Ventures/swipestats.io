@@ -122,7 +122,9 @@ export function buildChatInput(chat: Chat) {
     )
     .slice(0, MAX_MESSAGES);
   return {
-    fileHasBothSides: chat.fileHasBothSides,
+    repliesFromMatch: chat.fileHasBothSides
+      ? chat.messages.filter((message) => message.sender === "match").length
+      : "not in this file",
     ...(chat.met ? { met: chat.met } : {}),
     messages: messages.map((message, index) => {
       const previous = messages[index - 1];
