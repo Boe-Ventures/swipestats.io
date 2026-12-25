@@ -65,8 +65,8 @@ function Hero() {
           <h1 className="ss-display">Is it you, or is it the app?</h1>
           <p className="ss-lede max-w-[600px]">
             Upload your <AppName app="tinder" />, <AppName app="hinge" /> or{" "}
-            <AppName app="raya" /> export. See every swipe, match and message as
-            charts, and where you rank among people like you.
+            <AppName app="raya" /> GDPR data. See every swipe, match and message
+            as charts, and where you rank among people like you.
           </p>
           <div className="flex flex-wrap items-center justify-center gap-3">
             <Link
