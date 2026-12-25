@@ -469,7 +469,9 @@ export default function PrivacyPage() {
           Others have one record per person, with profile details, daily
           activity, calculated statistics, and the messages you sent. Profile
           details include your age, gender, sexual orientation, city, interests,
-          job title, and education level when your export has them.
+          job title, and education level when your export has them. Records
+          include your SwipeStats profile ID. Someone with a shared stats link
+          can use that ID to match the link to a dataset record.
         </p>
 
         <h3>What &quot;anonymized&quot; actually means</h3>

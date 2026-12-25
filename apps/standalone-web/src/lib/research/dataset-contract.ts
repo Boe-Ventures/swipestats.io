@@ -1,15 +1,9 @@
-import { researchRecordId, type ResearchProvider } from "./record-id";
+import { ID_FIELDS, type ResearchProvider } from "./record-id";
 
 /** 1.1 added Hinge and Raya, `provider` and `conversationCount`. */
 export const RESEARCH_DATASET_VERSION = "1.1";
 type Row = Record<string, unknown>;
 
-/** The profile's own ID, and the column other rows point at it with. */
-const ID_FIELDS = {
-  TINDER: { id: "tinderId", owner: "tinderProfileId" },
-  HINGE: { id: "hingeId", owner: "hingeProfileId" },
-  RAYA: { id: "rayaId", owner: "rayaProfileId" },
-};
 const OWNER_FIELDS = Object.values(ID_FIELDS).map(({ owner }) => owner);
 
 /** Every other profile column flows through as the schema evolves. */
@@ -93,9 +87,7 @@ export type ResearchProfileInput = {
   conversationCount: number;
 };
 
-export function serializeResearchProfile(
-  input: ResearchProfileInput & { idSecret: string },
-) {
+export function serializeResearchProfile(input: ResearchProfileInput) {
   const { id, owner } = ID_FIELDS[input.provider];
   const sourceId = input.profile[id];
   if (typeof sourceId !== "string" || !sourceId)
@@ -103,22 +95,18 @@ export function serializeResearchProfile(
   for (const count of [input.matchCount, input.conversationCount])
     if (!Number.isInteger(Number(count)) || Number(count) < 0)
       throw new Error("Invalid match count");
-  const recordId = researchRecordId(input.provider, sourceId, input.idSecret);
   const owned = (row: Row): Row => {
     if (
       row[owner] !== sourceId ||
       OWNER_FIELDS.some((field) => field !== owner && row[field] != null)
     )
       throw new Error("Research row does not belong to the selected profile");
-    return { ...row, [owner]: recordId };
+    return row;
   };
   return {
     type: "profile" as const,
     provider: input.provider,
-    profile: {
-      ...without(withoutOwnWords(input.profile), EXCLUDED_PROFILE_FIELDS),
-      [id]: recordId,
-    },
+    profile: without(withoutOwnWords(input.profile), EXCLUDED_PROFILE_FIELDS),
     meta: input.meta && owned(input.meta),
     usage: input.usage.map((row) => owned(without(row, EXCLUDED_USAGE_FIELDS))),
     matchCount: input.matchCount,

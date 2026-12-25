@@ -7,10 +7,12 @@ import { pipeline } from "node:stream/promises";
 import { createGunzip, createGzip } from "node:zlib";
 import { resolve } from "node:path";
 import { z } from "zod";
-import { RESEARCH_PROVIDERS } from "../record-id";
+import { ID_FIELDS, RESEARCH_PROVIDERS } from "../record-id";
 import { profileHints, unresolved } from "../anonymization/hints";
 
+const provider = z.enum(RESEARCH_PROVIDERS);
 const profileRow = z.looseObject({
+  provider: provider.optional(),
   type: z.literal("profile"),
   profile: z.looseObject({
     tinderId: z.string().min(1).optional(),
@@ -22,12 +24,20 @@ const profileRow = z.looseObject({
     .union([z.number(), z.string()])
     .refine((n) => Number.isInteger(Number(n)) && Number(n) >= 0),
 });
-const recordId = ({ profile }: z.infer<typeof profileRow>) =>
-  profile.tinderId ?? profile.hingeId ?? profile.rayaId;
+// The same stored ID can occur in different apps. Older Tinder files omit provider.
+function profileKey({ provider, profile }: z.infer<typeof profileRow>) {
+  const apps = RESEARCH_PROVIDERS.filter(
+    (app) => profile[ID_FIELDS[app].id] !== undefined,
+  );
+  const [app] = apps;
+  if (!app || apps.length !== 1 || (provider && provider !== app))
+    throw new Error("Expected one profile ID matching the provider");
+  return `${app}:${profile[ID_FIELDS[app].id]}`;
+}
 const conversation = z.object({
   type: z.literal("conversation"),
   profileId: z.string(),
-  provider: z.enum(RESEARCH_PROVIDERS),
+  provider,
   conversationId: z.string(),
   kept: z.array(z.string()).optional(),
   messages: z.array(
@@ -94,8 +104,7 @@ export async function* mergeMessageDataset(
     const row = z.record(z.string(), z.unknown()).parse(value);
     if (row.type === "profile") {
       const parsed = profileRow.parse(row);
-      const id = recordId(parsed);
-      if (!id) throw new Error("Missing research profile ID");
+      const id = profileKey(parsed);
       if (profiles.has(id)) throw new Error("Duplicate dataset profile");
       if ("matches" in row)
         throw new Error("Expected a quantitative dataset without messages");
@@ -115,6 +124,7 @@ export async function* mergeMessageDataset(
   const profileCount = profiles.size;
   for (const row of headers) yield row;
   let current: z.infer<typeof profileRow> | undefined;
+  let currentKey: string | undefined;
   let matches: {
     match: { id: string };
     messages: {
@@ -170,16 +180,17 @@ export async function* mergeMessageDataset(
       if (current) yield finishProfile();
       if (typeof row.profileId !== "string")
         throw new Error("Expected an existing profile ID");
-      current = profiles.get(row.profileId);
+      currentKey = `${provider.parse(row.provider)}:${row.profileId}`;
+      current = profiles.get(currentKey);
       if (!current) throw new Error("Unknown or repeated supplement profile");
-      profiles.delete(row.profileId);
+      profiles.delete(currentKey);
       matches = [];
       matchIds = new Set();
     } else if (row.type === "conversation") {
       const item = conversation.parse(row);
       if (
         !current ||
-        item.profileId !== recordId(current) ||
+        `${item.provider}:${item.profileId}` !== currentKey ||
         matchIds.has(item.conversationId)
       )
         throw new Error(

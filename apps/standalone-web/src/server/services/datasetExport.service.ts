@@ -4,7 +4,6 @@ import { createGzip } from "node:zlib";
 import { PassThrough, Readable, Transform } from "node:stream";
 import { pipeline } from "node:stream/promises";
 
-import { env } from "@/env";
 import { db } from "@/server/db";
 import {
   serializeResearchProfile,
@@ -268,10 +267,7 @@ export async function* streamDatasetJsonl({
   for (let i = 0; i < profiles.length; i += batchSize) {
     const batch = await loadDatasetProfiles(profiles.slice(i, i + batchSize));
     for (const profile of batch) {
-      const line = serializeResearchProfile({
-        ...profile,
-        idSecret: env.RESEARCH_ID_SECRET ?? env.BETTER_AUTH_SECRET ?? "",
-      });
+      const line = serializeResearchProfile(profile);
       yield `${JSON.stringify(line)}\n`;
     }
 

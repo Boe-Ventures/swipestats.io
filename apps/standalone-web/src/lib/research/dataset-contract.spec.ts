@@ -1,6 +1,5 @@
 import { expect, test } from "bun:test";
 import { serializeResearchProfile } from "./dataset-contract";
-import { researchRecordId } from "./record-id";
 import { isResearchLicenseValid, isExportExpired } from "./access-policy";
 test("research columns flow through while established internal fields stay excluded", () => {
   const profile = {
@@ -44,11 +43,9 @@ test("research columns flow through while established internal fields stay exclu
     meta,
     usage,
     matchCount: 3,
-    idSecret: "test-key",
   });
-  const recordId = researchRecordId("TINDER", "stable-id", "test-key");
   expect(result.profile).toEqual({
-    tinderId: recordId,
+    tinderId: profile.tinderId,
     interests: ["music"],
     jobTitle: "Engineer",
     futureResearchMetric: 42,
@@ -57,10 +54,9 @@ test("research columns flow through while established internal fields stay exclu
     swipestatsVersion: "V4",
   });
   expect(result.meta?.id).toBe("meta-id");
-  expect(result.meta?.tinderProfileId).toBe(recordId);
-  expect(result.usage[0]?.tinderProfileId).toBe(recordId);
+  expect(result.meta?.tinderProfileId).toBe(profile.tinderId);
+  expect(result.usage[0]?.tinderProfileId).toBe(profile.tinderId);
   expect(result.usage[0]).not.toHaveProperty("userAgeThisDay");
-  expect(JSON.stringify(result)).not.toContain("stable-id");
   expect(JSON.stringify(result)).not.toContain("secret");
   expect(JSON.stringify(result)).not.toContain("internal");
   expect(result.meta?.futureResearchMetric).toBe(42);
@@ -73,7 +69,6 @@ test("research columns flow through while established internal fields stay exclu
       meta,
       usage: [{ tinderProfileId: "other" }],
       matchCount: 3,
-      idSecret: "test-key",
     }),
   ).toThrow();
   expect(() =>
@@ -84,7 +79,6 @@ test("research columns flow through while established internal fields stay exclu
       meta: { ...meta, hingeProfileId: "hinge" },
       usage,
       matchCount: 3,
-      idSecret: "test-key",
     }),
   ).toThrow();
 });
@@ -109,7 +103,6 @@ test("Hinge and Raya rows leave out names, places of work and exact times", () =
     usage: [{ hingeProfileId: "stable-id", swipeLikes: 4 }],
     matchCount: 2,
     conversationCount: 3,
-    idSecret: "test-key",
   });
   const raya = serializeResearchProfile({
     provider: "RAYA",
@@ -126,21 +119,20 @@ test("Hinge and Raya rows leave out names, places of work and exact times", () =
     ],
     matchCount: 2,
     conversationCount: 5,
-    idSecret: "test-key",
   });
   expect(raya.profile.occupation).toBeNull();
   for (const row of [hinge, raya]) {
     expect(JSON.stringify(row)).not.toContain("internal");
-    expect(JSON.stringify(row)).not.toContain("stable-id");
     expect(row.usage[0]?.swipeLikes).toBe(4);
   }
   expect(hinge.profile).toEqual({
-    hingeId: researchRecordId("HINGE", "stable-id", "test-key"),
+    hingeId: "stable-id",
     jobTitle: "Engineer",
     datingIntention: null,
   });
-  // One person's rows in two apps can't be matched to each other.
-  expect(hinge.profile.hingeId).not.toBe(raya.profile.rayaId);
+  expect(hinge.meta?.hingeProfileId).toBe(hinge.profile.hingeId);
+  expect(raya.profile.rayaId).toBe("stable-id");
+  expect(raya.usage[0]?.rayaProfileId).toBe(raya.profile.rayaId);
 });
 const evidence = {
   valid: true,

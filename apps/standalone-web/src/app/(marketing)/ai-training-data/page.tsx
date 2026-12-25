@@ -320,7 +320,6 @@ function Record() {
 
 const safeguards = [
   "Every record starts as an official data export the person requested and uploaded",
-  "Platform and account IDs are replaced with hashed ones",
   "Message text is on request and redacted before delivery; photos, account links, bios, birth dates, employers and schools are left out",
 ];
 
@@ -411,7 +410,7 @@ const faqs = [
   },
   {
     q: "What personal information is left out?",
-    a: "Photos, account links, bios, birth dates, employers and schools are excluded, and platform and account IDs are replaced with hashed ones.",
+    a: "Photos, account links, bios, birth dates, employers and schools.",
   },
   {
     q: "Can we ask for a particular group or language?",
