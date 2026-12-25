@@ -1054,25 +1054,10 @@ export async function addContentToColumn(data: {
 }
 
 /**
- * Add a photo to a column (legacy wrapper)
- */
-export async function addPhotoToColumn(data: {
-  columnId: string;
-  userId: string;
-  attachmentId: string;
-  caption?: string;
-}) {
-  return addContentToColumn({
-    ...data,
-    type: "photo",
-  });
-}
-
-/**
  * Bulk-add gallery photos to a column in a single transaction, appended in the
  * given array order.
  *
- * Prefer this over calling `addPhotoToColumn` N times in parallel: each of those
+ * Prefer this over calling `addContentToColumn` N times in parallel: each of those
  * reads the column's current max `order` independently, so concurrent calls all
  * see the same value and collide on order (every photo lands at the same index,
  * leaving the final order undefined). Here the max is read once and the inserts
@@ -1273,21 +1258,6 @@ export async function setColumnPhotos(data: {
 }
 
 /**
- * Reorder photos within a column (legacy wrapper)
- */
-export async function reorderPhotos(data: {
-  columnId: string;
-  userId: string;
-  photoOrders: Array<{ id: string; order: number }>;
-}) {
-  return reorderContent({
-    columnId: data.columnId,
-    userId: data.userId,
-    contentOrders: data.photoOrders,
-  });
-}
-
-/**
  * Update content (caption, prompt, answer)
  */
 export async function updateContent(data: {
@@ -1370,19 +1340,6 @@ export async function deleteContentFromColumn(data: {
     .where(eq(comparisonColumnContentTable.id, data.contentId));
 
   return { success: true };
-}
-
-/**
- * Delete a photo from a column (legacy wrapper)
- */
-export async function deletePhotoFromColumn(data: {
-  photoId: string;
-  userId: string;
-}) {
-  return deleteContentFromColumn({
-    contentId: data.photoId,
-    userId: data.userId,
-  });
 }
 
 /**
@@ -1471,110 +1428,6 @@ export async function createFeedback(data: {
 }
 
 /**
- * Update feedback (only author can update)
- */
-export async function updateFeedback(data: {
-  feedbackId: string;
-  userId: string;
-  rating?: number;
-  body?: string;
-}) {
-  const feedback = await db.query.profileComparisonFeedbackTable.findFirst({
-    where: eq(profileComparisonFeedbackTable.id, data.feedbackId),
-  });
-
-  if (!feedback) {
-    throw new Error("Feedback not found");
-  }
-
-  if (feedback.authorId !== data.userId) {
-    throw new Error("Unauthorized: only author can update feedback");
-  }
-
-  // Validate that at least rating or body is provided
-  const newRating = data.rating !== undefined ? data.rating : feedback.rating;
-  const newBody = data.body !== undefined ? data.body : feedback.body;
-  if (newRating === null && !newBody) {
-    throw new Error("Must provide rating or comment body");
-  }
-
-  const [updated] = await db
-    .update(profileComparisonFeedbackTable)
-    .set({
-      rating: data.rating !== undefined ? data.rating : feedback.rating,
-      body: data.body !== undefined ? data.body : feedback.body,
-    })
-    .where(eq(profileComparisonFeedbackTable.id, data.feedbackId))
-    .returning();
-
-  if (!updated) {
-    throw new Error("Failed to update feedback");
-  }
-
-  return updated;
-}
-
-/**
- * Delete feedback (soft delete, only author or comparison owner)
- */
-export async function deleteFeedback(data: {
-  feedbackId: string;
-  userId: string;
-}) {
-  const feedback = await db.query.profileComparisonFeedbackTable.findFirst({
-    where: eq(profileComparisonFeedbackTable.id, data.feedbackId),
-    with: {
-      content: {
-        with: {
-          column: {
-            with: {
-              comparison: true,
-            },
-          },
-        },
-      },
-      column: {
-        with: {
-          comparison: true,
-        },
-      },
-    },
-  });
-
-  if (!feedback) {
-    throw new Error("Feedback not found");
-  }
-
-  // Check if user is author or comparison owner
-  const comparison =
-    feedback.content?.column.comparison ?? feedback.column?.comparison;
-  if (!comparison) {
-    throw new Error("Comparison not found");
-  }
-
-  const isAuthor = feedback.authorId === data.userId;
-  const isOwner = comparison.userId === data.userId;
-
-  if (!isAuthor && !isOwner) {
-    throw new Error("Unauthorized: only author or comparison owner can delete");
-  }
-
-  const [deleted] = await db
-    .update(profileComparisonFeedbackTable)
-    .set({
-      deletedAt: new Date(),
-    })
-    .where(eq(profileComparisonFeedbackTable.id, data.feedbackId))
-    .returning();
-
-  if (!deleted) {
-    throw new Error("Failed to delete feedback");
-  }
-
-  return { success: true };
-}
-
-/**
  * Get feedback for a content item
  */
 export async function getFeedbackForContent(contentId: string) {
@@ -1653,40 +1506,6 @@ export async function getFeedbackForComparison(comparisonId: string) {
         },
       },
       column: true,
-    },
-  });
-
-  return allFeedback;
-}
-
-/**
- * Get feedback for same attachment across columns (aggregate view)
- */
-export async function getFeedbackForAttachment(attachmentId: string) {
-  // Find all content items that use this attachment
-  const contentItems = await db.query.comparisonColumnContentTable.findMany({
-    where: eq(comparisonColumnContentTable.attachmentId, attachmentId),
-  });
-
-  const contentIds = contentItems.map((item) => item.id);
-
-  if (contentIds.length === 0) {
-    return [];
-  }
-
-  const allFeedback = await db.query.profileComparisonFeedbackTable.findMany({
-    where: and(
-      inArray(profileComparisonFeedbackTable.contentId, contentIds),
-      isNull(profileComparisonFeedbackTable.deletedAt),
-    ),
-    orderBy: (table, { desc }) => [desc(table.createdAt)],
-    with: {
-      author: true,
-      content: {
-        with: {
-          column: true,
-        },
-      },
     },
   });
 
@@ -2166,31 +1985,6 @@ async function importTinderPhotosAsAttachments(
 }
 
 /**
- * Seed a brand-new comparison from a user's already-uploaded Tinder photos.
- * Used by the dashboard / insights CTAs where there's no existing comparison.
- */
-export async function createFromTinderMedia(data: {
-  userId: string;
-  tinderId: string;
-  name?: string;
-  /** The app the first profile is for. Defaults to Tinder. */
-  dataProvider?: DataProvider;
-}) {
-  const photoAttachmentIds = await importTinderPhotosAsAttachments(
-    data.userId,
-    data.tinderId,
-  );
-
-  return createComparison({
-    userId: data.userId,
-    name: data.name ?? "My Tinder profile",
-    columns: [
-      { dataProvider: data.dataProvider ?? "TINDER", photoAttachmentIds },
-    ],
-  });
-}
-
-/**
  * Import the user's already-uploaded Tinder photos into their shared photo
  * library (as `user_photo` attachments) without touching any comparison column.
  * This backs the empty-state "Use my uploaded Tinder photos" button - like the
@@ -2319,7 +2113,6 @@ export async function getDemoComparison() {
 
 export const ProfileComparisonService = {
   create: createComparison,
-  createFromTinderMedia,
   importTinderMediaToLibrary,
   startFromApps,
   getDemo: getDemoComparison,
@@ -2334,22 +2127,16 @@ export const ProfileComparisonService = {
   removeColumn,
   duplicateColumn,
   addContentToColumn,
-  addPhotoToColumn, // legacy
   addPhotosToColumn,
   listPhotoUses,
   updateContent,
   setColumnPhotos,
   reorderContent,
-  reorderPhotos, // legacy
   deleteContentFromColumn,
-  deletePhotoFromColumn, // legacy
   createFeedback,
-  updateFeedback,
-  deleteFeedback,
   getFeedbackForContent,
   getFeedbackForColumn,
   getFeedbackForComparison,
-  getFeedbackForAttachment,
   getForFriendCreation,
   createFriendColumn,
   getPhotoSummary,

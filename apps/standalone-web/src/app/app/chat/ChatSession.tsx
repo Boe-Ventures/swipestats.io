@@ -56,7 +56,6 @@ export function ChatSession({
   const access = useQuery(domain.assistant.access.queryOptions({ input: {} }));
   const [stopped, setStopped] = useState(false);
   const viewport = useRef<HTMLDivElement>(null);
-  const bottom = useRef<HTMLDivElement>(null);
   const following = useRef(true);
   const [showJump, setShowJump] = useState(false);
   const transport = useMemo(
@@ -96,25 +95,6 @@ export function ChatSession({
   const { messages, status, error, sendMessage, regenerate, stop, clearError } =
     chat;
   const busy = status === "submitted" || status === "streaming";
-  const refreshedEvents = useRef(new Set<string>());
-  useEffect(() => {
-    for (const message of messages)
-      for (const part of message.parts) {
-        if (
-          (part.type === "tool-addTimelineEvent" ||
-            part.type === "tool-updateTimelineEvent") &&
-          "state" in part &&
-          part.state === "output-available" &&
-          "toolCallId" in part &&
-          !refreshedEvents.current.has(String(part.toolCallId))
-        ) {
-          refreshedEvents.current.add(String(part.toolCallId));
-          void queryClient.invalidateQueries({
-            queryKey: domain.event.list.key(),
-          });
-        }
-      }
-  }, [messages, queryClient]);
   const started = useRef(false);
   useEffect(() => {
     if (firstPrompt && !started.current) {
@@ -229,7 +209,6 @@ export function ChatSession({
                 ))}
               </div>
             )}
-          <div ref={bottom} />
         </div>
       </div>
       <div

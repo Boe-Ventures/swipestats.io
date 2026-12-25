@@ -11,15 +11,6 @@ import {
 } from "@/server/db/schema";
 
 /**
- * Current output-format version for ai_output rows. Bump when a payload SHAPE
- * changes; rows below this are flagged outdated on read so the UI can offer a
- * one-click regenerate instead of rendering a stale-shaped payload. Single
- * source of truth - both the writer (`upsertAiOutput`) and the readers
- * (roastRouter's `isOutdated`) point here.
- */
-export const AI_OUTPUT_VERSION = 1;
-
-/**
  * Map a (kind, subjectId) onto the exclusive-arc FK column the subject lives in.
  * One source of the kind→column mapping, used on write.
  */
@@ -57,7 +48,7 @@ export function aiOutputSubjectEq(kind: AiOutputKind, subjectId: string) {
  * Upsert one ai_output row. There's exactly one artifact per
  * (kind, subject, scope) - regenerating OVERWRITES it in place, preserving the
  * existing id / shareKey / isPublic (never touched here). Owns the conflict
- * target, the `set` keys, and `version`, so the two roast writers can't drift on
+ * target and the `set` keys, so the two roast writers can't drift on
  * which columns get updated. The subject is written to one of the exclusive-arc
  * FK columns. Always returns the row (callers ignore it if unused).
  */
@@ -94,7 +85,6 @@ export async function upsertAiOutput(args: {
       scope,
       tone,
       model,
-      version: AI_OUTPUT_VERSION,
       input,
       output,
     })
@@ -113,7 +103,6 @@ export async function upsertAiOutput(args: {
       set: {
         tone,
         model,
-        version: AI_OUTPUT_VERSION,
         input,
         output,
         updatedAt: new Date(),

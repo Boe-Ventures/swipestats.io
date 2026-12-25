@@ -8,8 +8,7 @@ import postgres from "postgres";
 import { drizzle } from "drizzle-orm/postgres-js";
 import { eq, sql as sqlTag } from "drizzle-orm";
 import { call } from "@orpc/server";
-import { createToolFactory } from "@orpc/ai-sdk";
-import { validateUIMessages, type InferUITools, type UIMessage } from "ai";
+import type { UIMessage } from "ai";
 import * as schema from "@/server/db/schema";
 import type { DomainContext } from "@/server/domains/context";
 import { assistantRequestSchema } from "@/lib/assistant";
@@ -354,120 +353,25 @@ try {
   assert.equal(openers.recurringCandidates[0]?.sustainedConversations, 3);
   assert.equal(openers.excludedOpeners, 1);
   assert.equal(JSON.stringify(openers).includes("PRIVATE LATER BODY"), false);
-  // Chat writes use the same owned event domain and do not duplicate on retry.
-  const eventInput = {
-    name: "Fictional trip",
-    type: "TRIP" as const,
-    startDate: "2025-01-02",
-    endDate: "2025-01-05",
-  };
-  const eventRace = await Promise.all([
-    call(assistantRouter.addEvent, eventInput, { context: owner }),
-    call(assistantRouter.addEvent, eventInput, { context: owner }),
-  ]);
-  assert.equal(eventRace[0].event.id, eventRace[1].event.id);
-  assert.equal(
-    (await call(assistantRouter.events, {}, { context: owner })).events.length,
-    1,
-  );
-  assert.equal(
-    (await call(assistantRouter.events, {}, { context: context("other") }))
-      .events.length,
-    0,
-  );
-  await denied(
-    () =>
-      call(
-        assistantRouter.updateEvent,
-        { id: eventRace[0].event.id, name: "Foreign edit" },
-        { context: context("other") },
-      ),
-    "NOT_FOUND",
-  );
-  await denied(
-    () =>
-      call(
-        assistantRouter.updateEvent,
-        { id: eventRace[0].event.id, startDate: "2025-01-06" },
-        { context: owner },
-      ),
-    "BAD_REQUEST",
-  );
-  await denied(
-    () =>
-      call(
-        assistantRouter.addEvent,
-        { ...eventInput, endDate: "2024-12-31" },
-        { context: owner },
-      ),
-    "BAD_REQUEST",
-  );
-  const changedEvent = await call(
-    assistantRouter.updateEvent,
+  // Timeline events belong to one account.
+  const { eventRouter } = await import("@/server/domains/event/router");
+  const other = { context: context("other") };
+  const event = await call(
+    eventRouter.create,
     {
-      id: eventRace[0].event.id,
-      name: "Fictional move",
-      type: "NEW_LOCATION",
-      startDate: "2025-01-06",
-      endDate: null,
+      name: "Fictional trip",
+      type: "TRIP",
+      startDate: new Date("2025-01-02"),
+      endDate: new Date("2025-01-05"),
     },
     { context: owner },
   );
-  assert.equal(changedEvent.event.name, "Fictional move");
-  assert.equal(changedEvent.event.startDate, "2025-01-06");
-  assert.equal(changedEvent.event.endDate, null);
-  // A transformed Date in a tool input breaks the next turn after JSON storage.
-  // Exercise the real SDK replay validator, not just direct domain calls.
-  const createTool = createToolFactory({ context: owner });
-  const eventTools = {
-    addTimelineEvent: createTool(assistantRouter.addEvent),
-    updateTimelineEvent: createTool(assistantRouter.updateEvent),
-  };
-  const createSchema = eventTools.addTimelineEvent.inputSchema;
-  const updateSchema = eventTools.updateTimelineEvent.inputSchema;
-  assert.ok(typeof createSchema === "object" && "~standard" in createSchema);
-  assert.ok(typeof updateSchema === "object" && "~standard" in updateSchema);
-  const parsedCreate = await createSchema["~standard"].validate(eventInput);
-  const parsedUpdate = await updateSchema["~standard"].validate({
-    id: changedEvent.event.id,
-    startDate: "2025-01-06",
-    endDate: null,
-  });
-  assert.ok(!parsedCreate.issues && !parsedUpdate.issues);
-  type EventMessage = UIMessage<
-    unknown,
-    Record<string, never>,
-    InferUITools<typeof eventTools>
-  >;
-  const replay = await validateUIMessages<EventMessage>({
-    tools: eventTools,
-    messages: [
-      {
-        id: "event-reply",
-        role: "assistant",
-        parts: [
-          {
-            type: "tool-addTimelineEvent",
-            toolCallId: "event-create",
-            state: "output-available",
-            input: JSON.parse(JSON.stringify(parsedCreate.value)) as unknown,
-            output: eventRace[0],
-          },
-          {
-            type: "tool-updateTimelineEvent",
-            toolCallId: "event-update",
-            state: "output-available",
-            input: JSON.parse(JSON.stringify(parsedUpdate.value)) as unknown,
-            output: changedEvent,
-          },
-        ],
-      },
-    ],
-  });
-  await validateUIMessages<EventMessage>({
-    tools: eventTools,
-    messages: JSON.parse(JSON.stringify(replay)) as unknown,
-  });
+  assert.equal((await call(eventRouter.list, undefined, other)).length, 0);
+  await denied(
+    () =>
+      call(eventRouter.update, { id: event.id, name: "Foreign edit" }, other),
+    "NOT_FOUND",
+  );
   // A free reply is account-wide and cannot unlock unrelated paid AI APIs.
   const free = context("free");
   const freeId = crypto.randomUUID();
@@ -528,23 +432,6 @@ try {
     { context: trialContext },
   );
   assert.equal(trialOpeners.eligibleTextOpeners, 0);
-  await denied(
-    () => call(assistantRouter.addEvent, eventInput, { context: free }),
-    "FORBIDDEN",
-  );
-  const previewEvent = await call(assistantRouter.addEvent, eventInput, {
-    context: trialContext,
-  });
-  assert.notEqual(
-    previewEvent.event.id,
-    eventRace[0].event.id,
-    "Idempotent event IDs remain account-scoped",
-  );
-  assert.equal(
-    (await call(assistantRouter.events, {}, { context: trialContext })).events
-      .length,
-    1,
-  );
   // A reply that failed without an answer leaves the free one, but a stopped
   // or finished answer uses it.
   await saveAssistantReply("free", freeId, trial.messages, true);
@@ -688,7 +575,7 @@ try {
   assert.equal(monthly.swipestatsTier, "PLUS");
   assert.equal(monthly.subscriptionProviderId, "fictional-subscription");
   console.log(
-    "PASS: assistant ownership, entitlement, forged history, interrupted tools, retry, monthly AI allowance, lifetime access kept through monthly plan events, one free reply, inline upgrades, event ownership and idempotency, and account deletion",
+    "PASS: assistant ownership, entitlement, forged history, interrupted tools, retry, monthly AI allowance, lifetime access kept through monthly plan events, one free reply, inline upgrades, event ownership, and account deletion",
   );
 } finally {
   await sql.end();
