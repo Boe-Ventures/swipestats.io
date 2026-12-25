@@ -38,7 +38,6 @@ import {
 } from "@/lib/utils/auth";
 import { useUsernameAvailability } from "@/hooks/useUsernameAvailability";
 import { UsernameField } from "@/components/auth/UsernameField";
-import { CollapsibleEmailField } from "@/components/auth/CollapsibleEmailField";
 
 interface ConversionModalProps {
   open: boolean;
@@ -279,7 +278,29 @@ export function ConversionModal({
                 disabled={isLoading}
                 isChecking={checkingUsername}
                 isAvailable={usernameAvailable}
-              />
+                showEmail={showEmailField}
+                onShowEmailChange={setShowEmailField}
+              >
+                <label className="flex items-center gap-2">
+                  <Controller
+                    control={form.control}
+                    name="subscribeNewsletter"
+                    render={({ field }) => (
+                      <Checkbox
+                        checked={field.value}
+                        ref={field.ref}
+                        onBlur={field.onBlur}
+                        onCheckedChange={(checked) =>
+                          field.onChange(checked === true)
+                        }
+                      />
+                    )}
+                  />
+                  <span className="text-muted-foreground text-xs">
+                    Subscribe to SwipeStats newsletter
+                  </span>
+                </label>
+              </UsernameField>
 
               <Field>
                 <FieldLabel htmlFor="password">Password</FieldLabel>
@@ -339,33 +360,6 @@ export function ConversionModal({
                   </span>
                 )}
               </Field>
-
-              <CollapsibleEmailField
-                form={form}
-                showEmailField={showEmailField}
-                onShowEmailFieldChange={setShowEmailField}
-                disabled={isLoading}
-              >
-                <label className="flex items-center gap-2">
-                  <Controller
-                    control={form.control}
-                    name="subscribeNewsletter"
-                    render={({ field }) => (
-                      <Checkbox
-                        checked={field.value}
-                        ref={field.ref}
-                        onBlur={field.onBlur}
-                        onCheckedChange={(checked) =>
-                          field.onChange(checked === true)
-                        }
-                      />
-                    )}
-                  />
-                  <span className="text-muted-foreground text-xs">
-                    Subscribe to SwipeStats newsletter
-                  </span>
-                </label>
-              </CollapsibleEmailField>
 
               <label className="text-muted-foreground flex cursor-pointer items-start gap-2.5 text-[13px] leading-5">
                 <Controller

@@ -21,7 +21,6 @@ import { generateUniqueAnonymousEmail } from "@/lib/utils/auth";
 import { getAuthPageHref, getCallbackURL } from "@/lib/auth-utils";
 import { useUsernameAvailability } from "@/hooks/useUsernameAvailability";
 import { UsernameField } from "@/components/auth/UsernameField";
-import { CollapsibleEmailField } from "@/components/auth/CollapsibleEmailField";
 
 export function SignUpForm() {
   const router = useRouter();
@@ -120,6 +119,8 @@ export function SignUpForm() {
           disabled={isLoading}
           isChecking={checkingUsername}
           isAvailable={usernameAvailable}
+          showEmail={showEmailField}
+          onShowEmailChange={setShowEmailField}
         />
 
         <Field>
@@ -178,13 +179,6 @@ export function SignUpForm() {
             </span>
           )}
         </Field>
-
-        <CollapsibleEmailField
-          form={form}
-          showEmailField={showEmailField}
-          onShowEmailFieldChange={setShowEmailField}
-          disabled={isLoading}
-        />
 
         <label className="border-border has-[:checked]:border-primary flex cursor-pointer items-start gap-3 rounded-lg border p-4">
           <Controller
