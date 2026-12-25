@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { upload } from "@vercel/blob/client";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
+import { env } from "@/env";
 import { useAnalytics } from "@/contexts/AnalyticsProvider";
 import { useDomain } from "@/domain/react";
 import { transientDataBlobPath } from "@/lib/blob-paths";
@@ -176,7 +177,7 @@ export function useTinderSubmit({
             transientDataBlobPath("tinder", filtered.tinderId, uploadId),
             new Blob([serializedPayload], { type: "application/json" }),
             {
-              access: "public",
+              access: env.NEXT_PUBLIC_UPLOAD_DATA_ACCESS,
               handleUploadUrl: "/api/blob/client-upload",
               clientPayload: JSON.stringify({
                 resourceType: "tinder_data",

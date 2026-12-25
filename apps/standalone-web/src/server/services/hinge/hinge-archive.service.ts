@@ -12,7 +12,7 @@ import {
   transientUploadTable,
 } from "@/server/db/schema";
 import { createId } from "@/server/db/utils";
-import { fetchBlobJson } from "@/server/services/blob.service";
+import { blobStoreFor, fetchBlobJson } from "@/server/services/blob.service";
 import type { TransientUploadBinding } from "@/server/services/transient-upload.service";
 
 /**
@@ -27,7 +27,8 @@ async function redactBlob(
   expectedPathname?: string,
 ) {
   if (JSON.stringify(before) === JSON.stringify(after)) return;
-  const metadata = await head(blobUrl);
+  const store = blobStoreFor(blobUrl);
+  const metadata = await head(blobUrl, store);
   if (
     metadata.url !== blobUrl ||
     (expectedPathname &&
@@ -36,7 +37,7 @@ async function redactBlob(
     throw new Error("Hinge archive object does not match its upload.");
   }
   const result = await put(metadata.pathname, JSON.stringify(after), {
-    access: "public",
+    ...store,
     addRandomSuffix: false,
     allowOverwrite: true,
     contentType: "application/json",

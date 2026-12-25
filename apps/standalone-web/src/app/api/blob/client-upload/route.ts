@@ -11,6 +11,7 @@ import {
 import { getSession } from "@/server/better-auth/server";
 import { db } from "@/server/db";
 import { attachmentTable, RESOURCE_TYPES } from "@/server/db/schema";
+import { blobStoreFor, uploadDataStore } from "@/server/services/blob.service";
 import {
   bindTransientUploadFromCallback,
   issueTransientUploadLease,
@@ -51,6 +52,15 @@ function isHandleUploadBody(value: unknown): value is HandleUploadBody {
   return handleUploadBodySchema.safeParse(value).success;
 }
 
+/** Photos for Profile Compare are shown by URL, so only data files are private. */
+function storeForUpload(body: HandleUploadBody) {
+  if (body.type === "blob.upload-completed")
+    return blobStoreFor(body.payload.blob.url);
+  return /^(tinder|hinge|raya)-data\//.test(body.payload.pathname)
+    ? uploadDataStore()
+    : undefined;
+}
+
 /** The JSON we write into `tokenPayload` in `resolveClientUploadPolicy`. */
 const tokenPayloadSchema = z.object({
   userId: z.string().optional(),
@@ -71,6 +81,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     const jsonResponse = await handleUpload({
       body,
       request,
+      token: storeForUpload(body)?.token,
       onBeforeGenerateToken: async (pathname, clientPayload) => {
         // Authenticate user
         const session = await getSession();
