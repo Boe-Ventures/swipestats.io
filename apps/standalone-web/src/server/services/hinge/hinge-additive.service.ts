@@ -3,7 +3,8 @@ import {
   fillUserIdentity,
   identityFromHinge,
 } from "@/server/services/user-identity.service";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
+import { toSnakeCase } from "drizzle-orm/casing";
 import {
   mergeHingeCsvActivity,
   hingeCsvUploadMetrics,
@@ -106,6 +107,20 @@ async function recomputeHingeProfileMetaInTx(
   });
 }
 
+/** For an upsert: sets these columns to the values of the incoming row. */
+function fromIncomingRow(columns: string[]) {
+  return Object.fromEntries(
+    columns.map((column) => [
+      column,
+      sql`excluded.${sql.identifier(toSnakeCase(column))}`,
+    ]),
+  );
+}
+
+/**
+ * Updates rows that are already saved. They go in batches, as upserts on the
+ * id: one query per row took most of the time of a second upload.
+ */
 async function refreshExistingHingeRows(
   tx: TransactionClient,
   matchBackfills: MatchBackfill[],
@@ -117,77 +132,88 @@ async function refreshExistingHingeRows(
   messageCount: number;
   interactionCount: number;
 }> {
-  let matchCount = 0;
-  let messageCount = 0;
-  let interactionCount = 0;
-
-  for (const { id, row: match } of matchBackfills) {
+  for (let i = 0; i < matchBackfills.length; i += 500) {
     await tx
-      .update(matchTable)
-      .set({
-        order: match.order,
-        totalMessageCount: match.totalMessageCount,
-        textCount: match.textCount,
-        gifCount: match.gifCount,
-        gestureCount: match.gestureCount,
-        otherMessageTypeCount: match.otherMessageTypeCount,
-        initialMessageAt: match.initialMessageAt,
-        lastMessageAt: match.lastMessageAt,
-        responseTimeMedianSeconds: match.responseTimeMedianSeconds,
-        conversationDurationDays: match.conversationDurationDays,
-        messageImbalanceRatio: match.messageImbalanceRatio,
-        longestGapHours: match.longestGapHours,
-        didMatchReply: match.didMatchReply,
-        lastMessageFrom: match.lastMessageFrom,
-        userMessageCount: match.userMessageCount,
-        matchMessageCount: match.matchMessageCount,
-        matchResponseTimeMedianSeconds: match.matchResponseTimeMedianSeconds,
-        like: match.like,
-        likedAt: match.likedAt,
-        weMet: match.weMet,
-      })
-      .where(eq(matchTable.id, id));
-    matchCount++;
+      .insert(matchTable)
+      .values(
+        matchBackfills.slice(i, i + 500).map(({ id, row }) => ({ ...row, id })),
+      )
+      .onConflictDoUpdate({
+        target: matchTable.id,
+        set: fromIncomingRow([
+          "order",
+          "totalMessageCount",
+          "textCount",
+          "gifCount",
+          "gestureCount",
+          "otherMessageTypeCount",
+          "initialMessageAt",
+          "lastMessageAt",
+          "responseTimeMedianSeconds",
+          "conversationDurationDays",
+          "messageImbalanceRatio",
+          "longestGapHours",
+          "didMatchReply",
+          "lastMessageFrom",
+          "userMessageCount",
+          "matchMessageCount",
+          "matchResponseTimeMedianSeconds",
+          "like",
+          "likedAt",
+          "weMet",
+        ]),
+      });
   }
 
-  for (const { id, row: message } of messageBackfills) {
+  for (let i = 0; i < messageBackfills.length; i += 1000) {
     await tx
-      .update(messageTable)
-      .set({
-        messageType: message.messageType,
-        to: message.to,
-        sentDateRaw: message.sentDateRaw,
-        content: message.content,
-        charCount: message.charCount,
-        contentRaw: message.contentRaw,
-        type: message.type,
-        gifUrl: message.gifUrl,
-        order: message.order,
-        timeSinceLastMessage: message.timeSinceLastMessage,
-        timeSinceLastMessageRelative: message.timeSinceLastMessageRelative,
-      })
-      .where(eq(messageTable.id, id));
-    messageCount++;
+      .insert(messageTable)
+      .values(
+        messageBackfills
+          .slice(i, i + 1000)
+          .map(({ id, row }) => ({ ...row, id })),
+      )
+      .onConflictDoUpdate({
+        target: messageTable.id,
+        set: fromIncomingRow([
+          "messageType",
+          "to",
+          "sentDateRaw",
+          "content",
+          "charCount",
+          "contentRaw",
+          "type",
+          "gifUrl",
+          "order",
+          "timeSinceLastMessage",
+          "timeSinceLastMessageRelative",
+        ]),
+      });
   }
 
   for (const { id, metrics } of messageSequenceUpdates) {
     await tx.update(messageTable).set(metrics).where(eq(messageTable.id, id));
-    messageCount++;
   }
 
-  for (const { id, row: interaction } of interactionBackfills) {
+  for (let i = 0; i < interactionBackfills.length; i += 1000) {
     await tx
-      .update(hingeInteractionTable)
-      .set({
-        matchId: interaction.matchId ?? null,
-        threadOrigin: interaction.threadOrigin,
-        threadState: interaction.threadState,
-      })
-      .where(eq(hingeInteractionTable.id, id));
-    interactionCount++;
+      .insert(hingeInteractionTable)
+      .values(
+        interactionBackfills
+          .slice(i, i + 1000)
+          .map(({ id, row }) => ({ ...row, id })),
+      )
+      .onConflictDoUpdate({
+        target: hingeInteractionTable.id,
+        set: fromIncomingRow(["matchId", "threadOrigin", "threadState"]),
+      });
   }
 
-  return { matchCount, messageCount, interactionCount };
+  return {
+    matchCount: matchBackfills.length,
+    messageCount: messageBackfills.length + messageSequenceUpdates.length,
+    interactionCount: interactionBackfills.length,
+  };
 }
 
 /**
