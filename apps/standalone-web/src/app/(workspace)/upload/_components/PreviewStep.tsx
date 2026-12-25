@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect } from "react";
 import Link from "next/link";
 import { ArrowRight, CircleAlert, Info } from "lucide-react";
 import type { ReactNode } from "react";
@@ -39,6 +40,12 @@ function Uploading({
   blurredCount: number;
   photos: ReactNode;
 }) {
+  // Closing the tab now can lose the upload.
+  useEffect(() => {
+    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, []);
   const at = PHASES.indexOf(phase);
   const state = (step: (typeof PHASES)[number]): TickState => {
     const own = PHASES.indexOf(step);
