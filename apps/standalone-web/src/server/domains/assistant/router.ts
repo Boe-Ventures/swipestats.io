@@ -248,7 +248,7 @@ export const assistantRouter = {
         })),
         href: `/app/insights/tinder/${input.profileId}`,
         coverage:
-          "Missing months are gaps, not zeros; partially observed months are not complete calendar months. Match rate is observed matches / likes and does not track individual-like conversion. Pass until for months before the latest export.",
+          "Missing months are gaps, not zeros; partially observed months are not complete calendar months. Match rate is observed matches / likes and does not track individual-like conversion.",
       };
     }),
   threads: assistantAccountProcedure.handler(({ context: ctx }) =>

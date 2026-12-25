@@ -486,7 +486,7 @@ function ToolResult({ name, output }: { name: string; output: unknown }) {
         <div className="space-y-2">
           {result.months.map((month) => (
             <div key={month.month} className="flex items-center gap-2 text-xs">
-              <span className="text-muted-foreground w-12 shrink-0">
+              <span className="text-muted-foreground w-14 shrink-0">
                 {month.month}
               </span>
               <span className="bg-muted h-2 flex-1 overflow-hidden rounded">
