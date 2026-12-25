@@ -1,514 +1,226 @@
 import { waitUntil } from "@vercel/functions";
-import { and, asc, eq, inArray, isNotNull, lt, or, sql } from "drizzle-orm";
+import { and, eq, gt, sql } from "drizzle-orm";
 
-import { env } from "@/env";
-import {
-  REAL_CONVERSATION_VERSION,
-  type MatchConversationEstimate,
-  type RealConversationsStatus,
+import { JEV_MODEL } from "@/lib/ai/models";
+import type {
+  AiConversationVerdict,
+  RealConversationsStatus,
 } from "@/lib/real-conversations/contract";
-import { db } from "@/server/db";
+import { db, withTransaction } from "@/server/db";
 import { matchTable, messageTable, profileMetaTable } from "@/server/db/schema";
-import { classifyThreads, type ClassifyBatch } from "./classifier";
-import {
-  buildModelThread,
-  classifyThreadByRule,
-  hashModelThread,
-  type ThreadMessage,
-  type ThreadSource,
-} from "./thread-input";
+import { recordAiUsage } from "@/server/services/ai-usage.service";
+import { buildChatInput, type Chat } from "./chat-input";
+import { classifyChat } from "./classifier";
 
 export type RealConversationProvider = "TINDER" | "HINGE";
 
-/** A RUNNING claim older than this is treated as abandoned. */
-const STALE_CLAIM_MS = 15 * 60_000;
-/** Failed attempts before a profile stops retrying (status FAILED). */
-const MAX_FAILED_ATTEMPTS = 3;
-/** Model threads per persisted step; progress survives a killed function. */
-const THREADS_PER_STEP = 120;
-const ESTIMATE_WRITE_CHUNK = 200;
+/** Longer than a function can live, so an older run has died. */
+const RUN_TIMEOUT_MS = 15 * 60_000;
+const CHATS_AT_ONCE = 20;
+const VERDICT_WRITE_CHUNK = 500;
 
-type MetaRow = {
-  id: string;
-  tinderProfileId: string | null;
-  hingeProfileId: string | null;
-};
-
-export type RealConversationRunResult =
-  | { status: "skipped"; reason: string }
-  | { status: "deferred"; classified: number; remaining: number }
-  | {
-      status: "ready";
-      twoWay: number;
-      oneWay: number;
-      unclear: number;
-      modelThreads: number;
-      reusedThreads: number;
-    }
-  | { status: "failed"; error: string };
-
-function metaProvider(meta: MetaRow): {
-  provider: RealConversationProvider;
-  profileId: string;
-} {
-  if (meta.tinderProfileId) {
-    return { provider: "TINDER", profileId: meta.tinderProfileId };
-  }
-  if (meta.hingeProfileId) {
-    return { provider: "HINGE", profileId: meta.hingeProfileId };
-  }
-  throw new Error(`profile_meta ${meta.id} has no provider profile`);
+function profileMetaEq(provider: RealConversationProvider, profileId: string) {
+  return eq(
+    provider === "TINDER"
+      ? profileMetaTable.tinderProfileId
+      : profileMetaTable.hingeProfileId,
+    profileId,
+  );
 }
 
-/**
- * Load each match the uploader wrote to, with their own messages, whether the
- * match replied, and the stored receipt.
- */
-export async function loadThreadSources(
+/** Every chat the uploader wrote in, with the messages of both people. */
+export async function loadChats(
   provider: RealConversationProvider,
   profileId: string,
-): Promise<Array<ThreadSource & { stored: MatchConversationEstimate | null }>> {
-  const matchProfileColumn =
-    provider === "TINDER"
-      ? matchTable.tinderProfileId
-      : matchTable.hingeProfileId;
+): Promise<Chat[]> {
   const rows = await db
     .select({
       matchId: messageTable.matchId,
+      sender: messageTable.sender,
       content: messageTable.content,
       messageType: messageTable.messageType,
       sentDate: messageTable.sentDate,
       order: messageTable.order,
-      sender: messageTable.sender,
       weMet: matchTable.weMet,
-      stored: matchTable.conversationEstimate,
     })
     .from(messageTable)
     .innerJoin(matchTable, eq(messageTable.matchId, matchTable.id))
-    .where(eq(matchProfileColumn, profileId));
-
-  const byMatch = new Map<
-    string,
-    ThreadSource & { stored: MatchConversationEstimate | null }
-  >();
-  // An export either holds both sides or only the uploader's. With no match
-  // message anywhere, a quiet chat says nothing about replies.
-  const hasBothSides = rows.some((row) => row.sender === "match");
-  const replied = new Set(
-    rows.flatMap((row) => (row.sender === "match" ? [row.matchId] : [])),
-  );
-  const unknown = new Set(
-    rows.flatMap((row) => (row.sender === "unknown" ? [row.matchId] : [])),
-  );
-  for (const row of rows) {
-    if (row.sender === "match") continue;
-    const message: ThreadMessage = {
-      content: row.content,
-      messageType: row.messageType,
-      sentDate: row.sentDate,
-      order: row.order,
-    };
-    const existing = byMatch.get(row.matchId);
-    if (existing) {
-      existing.messages.push(message);
-    } else {
-      byMatch.set(row.matchId, {
-        matchId: row.matchId,
-        messages: [message],
-        replied: replied.has(row.matchId)
-          ? true
-          : hasBothSides && !unknown.has(row.matchId)
-            ? false
-            : null,
-        weMetAnswer: row.weMet?.did_meet_subject ?? null,
-        stored: row.stored,
-      });
-    }
-  }
-  return [...byMatch.values()];
-}
-
-async function writeEstimates(
-  rows: Array<{ matchId: string; estimate: MatchConversationEstimate }>,
-) {
-  for (let start = 0; start < rows.length; start += ESTIMATE_WRITE_CHUNK) {
-    const chunk = rows.slice(start, start + ESTIMATE_WRITE_CHUNK);
-    await db.execute(sql`
-      UPDATE ${matchTable}
-      SET conversation_estimate = v.estimate::jsonb
-      FROM (VALUES ${sql.join(
-        chunk.map(
-          (row) => sql`(${row.matchId}, ${JSON.stringify(row.estimate)})`,
-        ),
-        sql`, `,
-      )}) AS v(id, estimate)
-      WHERE ${matchTable.id} = v.id
-    `);
-  }
-}
-
-/** Plan the work: rule verdicts, reusable receipts and model threads. */
-export function planThreads(
-  sources: Array<ThreadSource & { stored: MatchConversationEstimate | null }>,
-  now: Date,
-) {
-  const settled = new Map<string, MatchConversationEstimate>();
-  const changed: Array<{
-    matchId: string;
-    estimate: MatchConversationEstimate;
-  }> = [];
-  const needsModel: Array<{
-    key: string;
-    thread: ReturnType<typeof buildModelThread>;
-    inputHash: string;
-  }> = [];
-  let reused = 0;
-
-  for (const source of sources) {
-    const thread = buildModelThread(source.messages);
-    const inputHash = hashModelThread(thread);
-    const stored = source.stored;
-    if (
-      stored &&
-      stored.version === REAL_CONVERSATION_VERSION &&
-      stored.inputHash === inputHash &&
-      // A guess gives way once the export shows who replied.
-      (source.replied === null || stored.method === "BOTH_SIDES")
-    ) {
-      settled.set(source.matchId, stored);
-      reused += 1;
-      continue;
-    }
-    const ruled = classifyThreadByRule(source, inputHash, now);
-    if (ruled) {
-      settled.set(source.matchId, ruled);
-      changed.push({ matchId: source.matchId, estimate: ruled });
-      continue;
-    }
-    needsModel.push({ key: source.matchId, thread, inputHash });
-  }
-  return { settled, changed, needsModel, reused };
-}
-
-export function summarizeEstimates(
-  estimates: Iterable<MatchConversationEstimate>,
-) {
-  let twoWay = 0;
-  let oneWay = 0;
-  let unclear = 0;
-  for (const estimate of estimates) {
-    if (estimate.verdict === "TWO_WAY") twoWay += 1;
-    else if (estimate.verdict === "ONE_WAY") oneWay += 1;
-    else unclear += 1;
-  }
-  return { twoWay, oneWay, unclear };
-}
-
-async function claimMeta(metaId: string, now: Date) {
-  const staleBefore = new Date(now.getTime() - STALE_CLAIM_MS);
-  const [claimed] = await db
-    .update(profileMetaTable)
-    .set({
-      realConversationsStatus: "RUNNING",
-      realConversationsClaimedAt: now,
-    })
     .where(
-      and(
-        eq(profileMetaTable.id, metaId),
-        or(
-          eq(profileMetaTable.realConversationsStatus, "PENDING"),
-          and(
-            eq(profileMetaTable.realConversationsStatus, "RUNNING"),
-            lt(profileMetaTable.realConversationsClaimedAt, staleBefore),
-          ),
-        ),
-      ),
-    )
-    .returning({
-      id: profileMetaTable.id,
-      tinderProfileId: profileMetaTable.tinderProfileId,
-      hingeProfileId: profileMetaTable.hingeProfileId,
-      attempts: profileMetaTable.realConversationsAttempts,
-    });
-  return claimed ?? null;
-}
-
-/** Only the holder of this exact claim may write the profile aggregate. */
-function ownsClaim(metaId: string, claimedAt: Date) {
-  return and(
-    eq(profileMetaTable.id, metaId),
-    eq(profileMetaTable.realConversationsStatus, "RUNNING"),
-    eq(profileMetaTable.realConversationsClaimedAt, claimedAt),
-  );
-}
-
-/**
- * Estimate real conversations for one profile_meta row.
- *
- * The aggregate is written only to the row that was claimed. A re-upload
- * replaces profile_meta with a fresh PENDING row, so a job racing an upload
- * can never stamp an estimate computed from old matches onto new totals.
- */
-export async function estimateRealConversationsForMeta(input: {
-  metaId: string;
-  classifyBatch?: ClassifyBatch;
-  /** Stop between steps after this many milliseconds and resume later. */
-  budgetMs?: number;
-  now?: () => Date;
-}): Promise<RealConversationRunResult> {
-  const now = input.now ?? (() => new Date());
-  if (!input.classifyBatch && !env.ANTHROPIC_API_KEY) {
-    return { status: "skipped", reason: "ANTHROPIC_API_KEY is not set" };
-  }
-  const startedAt = now();
-  const claimedAt = new Date(startedAt.getTime());
-  const claimed = await claimMeta(input.metaId, claimedAt);
-  if (!claimed) return { status: "skipped", reason: "not pending" };
-
-  try {
-    const { provider, profileId } = metaProvider(claimed);
-    const sources = await loadThreadSources(provider, profileId);
-    const plan = planThreads(sources, startedAt);
-    await writeEstimates(plan.changed);
-
-    let remaining = plan.needsModel;
-    while (remaining.length > 0) {
-      if (
-        input.budgetMs !== undefined &&
-        now().getTime() - startedAt.getTime() > input.budgetMs
-      ) {
-        // Hand the profile back; persisted receipts are reused next run.
-        await db
-          .update(profileMetaTable)
-          .set({ realConversationsStatus: "PENDING" })
-          .where(ownsClaim(claimed.id, claimedAt));
-        return {
-          status: "deferred",
-          classified: plan.needsModel.length - remaining.length,
-          remaining: remaining.length,
-        };
-      }
-      const step = remaining.slice(0, THREADS_PER_STEP);
-      remaining = remaining.slice(THREADS_PER_STEP);
-      const estimates = await classifyThreads({
-        threads: step,
-        classifyBatch: input.classifyBatch,
-        now: now(),
-      });
-      const rows = [...estimates].map(([matchId, estimate]) => ({
-        matchId,
-        estimate,
-      }));
-      await writeEstimates(rows);
-      for (const row of rows) plan.settled.set(row.matchId, row.estimate);
-    }
-
-    const summary = summarizeEstimates(plan.settled.values());
-    await db
-      .update(profileMetaTable)
-      .set({
-        realConversationsStatus: "READY",
-        realConversationsCount: summary.twoWay,
-        realConversationsUnclearCount: summary.unclear,
-        realConversationsVersion: REAL_CONVERSATION_VERSION,
-        realConversationsComputedAt: now(),
-      })
-      .where(ownsClaim(claimed.id, claimedAt));
-    return {
-      status: "ready",
-      ...summary,
-      modelThreads: plan.needsModel.length,
-      reusedThreads: plan.reused,
-    };
-  } catch (error) {
-    const attempts = claimed.attempts + 1;
-    await db
-      .update(profileMetaTable)
-      .set({
-        realConversationsStatus:
-          attempts >= MAX_FAILED_ATTEMPTS ? "FAILED" : "PENDING",
-        realConversationsAttempts: attempts,
-      })
-      .where(ownsClaim(claimed.id, claimedAt));
-    console.error("[real-conversations] estimate failed", {
-      metaId: claimed.id,
-      attempts,
-      error: error instanceof Error ? error.message : String(error),
-    });
-    return {
-      status: "failed",
-      error: error instanceof Error ? error.message : String(error),
-    };
-  }
-}
-
-async function findMetaId(
-  provider: RealConversationProvider,
-  profileId: string,
-) {
-  const column =
-    provider === "TINDER"
-      ? profileMetaTable.tinderProfileId
-      : profileMetaTable.hingeProfileId;
-  const [row] = await db
-    .select({ id: profileMetaTable.id })
-    .from(profileMetaTable)
-    .where(eq(column, profileId))
-    .limit(1);
-  return row?.id ?? null;
-}
-
-export type RealConversationsState = {
-  status: RealConversationsStatus | null;
-  count: number | null;
-  unclear: number | null;
-  conversationsWithMessages: number;
-  /** Chats with a saved verdict so far, while a run is under way. */
-  read: number | null;
-};
-
-/** The estimate state for one profile, or null when it has no profile_meta. */
-export async function readRealConversationsState(
-  provider: RealConversationProvider,
-  profileId: string,
-): Promise<RealConversationsState | null> {
-  const column =
-    provider === "TINDER"
-      ? profileMetaTable.tinderProfileId
-      : profileMetaTable.hingeProfileId;
-  const [row] = await db
-    .select({
-      status: profileMetaTable.realConversationsStatus,
-      count: profileMetaTable.realConversationsCount,
-      unclear: profileMetaTable.realConversationsUnclearCount,
-      conversationsWithMessages: profileMetaTable.conversationsWithMessages,
-    })
-    .from(profileMetaTable)
-    .where(eq(column, profileId))
-    .limit(1);
-  if (!row) return null;
-  if (row.status !== "PENDING" && row.status !== "RUNNING") {
-    return { ...row, read: null };
-  }
-  // Every step saves its receipts, so they are the progress.
-  const read = await db.$count(
-    matchTable,
-    and(
       eq(
         provider === "TINDER"
           ? matchTable.tinderProfileId
           : matchTable.hingeProfileId,
         profileId,
       ),
-      sql`${matchTable.conversationEstimate}->>'version' = ${REAL_CONVERSATION_VERSION}`,
-    ),
+    );
+
+  const fileHasBothSides = rows.some((row) => row.sender === "match");
+  const chats = new Map<string, Chat>();
+  for (const { matchId, weMet, ...message } of rows) {
+    const chat = chats.get(matchId) ?? {
+      matchId,
+      messages: [],
+      fileHasBothSides,
+      met: weMet?.did_meet_subject ?? null,
+    };
+    chat.messages.push(message);
+    chats.set(matchId, chat);
+  }
+  // The funnel's "messaged" stage counts chats the uploader wrote in.
+  return [...chats.values()].filter((chat) =>
+    chat.messages.some((message) => message.sender !== "match"),
   );
-  return { ...row, read };
 }
 
-export function realConversationsAvailable() {
-  return Boolean(env.ANTHROPIC_API_KEY);
+type Run = {
+  metaId: string;
+  startedAt: Date;
+  userId: string;
+  provider: RealConversationProvider;
+  profileId: string;
+  apiKey: string;
+};
+
+/** A re-upload replaces the profile_meta row, so an old run can't touch it. */
+function isThisRun({ metaId, startedAt }: Run) {
+  return and(
+    eq(profileMetaTable.id, metaId),
+    eq(profileMetaTable.realConversationsStatus, "RUNNING"),
+    eq(profileMetaTable.realConversationsStartedAt, startedAt),
+  );
 }
 
-/**
- * A failed attempt goes back to PENDING. Try again right away instead of
- * leaving the owner waiting for the hourly cron; saved verdicts are reused.
- * The last allowed failure marks the row FAILED, so the next claim is skipped.
- */
-async function runRequestedEstimate(metaId: string) {
-  const deadline = Date.now() + 600_000;
-  let result: RealConversationRunResult;
-  do {
-    result = await estimateRealConversationsForMeta({
-      metaId,
-      budgetMs: Math.max(0, deadline - Date.now()),
+/** Reads every chat, then saves all verdicts and the totals, or nothing. */
+export async function runRealConversations(run: Run) {
+  let inputTokens = 0;
+  try {
+    const chats = await loadChats(run.provider, run.profileId);
+    const verdicts: Array<{ matchId: string } & AiConversationVerdict> = [];
+    for (let start = 0; start < chats.length; start += CHATS_AT_ONCE) {
+      await Promise.all(
+        chats.slice(start, start + CHATS_AT_ONCE).map(async (chat) => {
+          const result = await classifyChat(buildChatInput(chat), run.apiKey);
+          inputTokens += result.inputTokens;
+          verdicts.push({
+            matchId: chat.matchId,
+            verdict: result.verdict,
+            model: JEV_MODEL,
+            completedAt: new Date().toISOString(),
+          });
+        }),
+      );
+    }
+
+    const count = (verdict: AiConversationVerdict["verdict"]) =>
+      verdicts.filter((row) => row.verdict === verdict).length;
+    await withTransaction(async (tx) => {
+      const saved = await tx
+        .update(profileMetaTable)
+        .set({
+          realConversationsStatus: "READY",
+          realConversationsCount: count("TWO_WAY"),
+          realConversationsUnclearCount: count("UNCLEAR"),
+        })
+        .where(isThisRun(run))
+        .returning({ id: profileMetaTable.id });
+      if (saved.length === 0) return;
+      for (let i = 0; i < verdicts.length; i += VERDICT_WRITE_CHUNK) {
+        const rows = verdicts
+          .slice(i, i + VERDICT_WRITE_CHUNK)
+          .map(
+            ({ matchId, ...stamp }) =>
+              sql`(${matchId}, ${JSON.stringify(stamp)})`,
+          );
+        await tx.execute(sql`
+          UPDATE ${matchTable}
+          SET ai_conversation_verdict = v.stamp::jsonb
+          FROM (VALUES ${sql.join(rows, sql`, `)}) AS v(id, stamp)
+          WHERE ${matchTable.id} = v.id
+        `);
+      }
     });
-  } while (result.status === "failed");
-}
-
-/**
- * The owner asked for an estimate: mark it PENDING and run it after the
- * response. Callers must have checked ownership. A READY or in-flight estimate
- * is left alone, so repeated clicks never pay twice. The hourly cron picks up
- * a job that dies before it finishes.
- */
-export async function requestRealConversationEstimate(
-  provider: RealConversationProvider,
-  profileId: string,
-): Promise<RealConversationsState | null> {
-  const metaId = await findMetaId(provider, profileId);
-  if (!metaId) return null;
-  await requestRealConversationEstimates([metaId]);
-  const state = await readRealConversationsState(provider, profileId);
-  if (state?.status === "PENDING") {
-    const job = runRequestedEstimate(metaId).catch((error: unknown) => {
-      console.error("[real-conversations] requested estimate crashed", error);
+  } catch (error) {
+    console.error("[real-conversations] run failed", {
+      metaId: run.metaId,
+      error: error instanceof Error ? error.message : String(error),
     });
-    try {
-      waitUntil(job);
-    } catch {
-      // Outside a Vercel request context the promise simply runs detached.
+    await db
+      .update(profileMetaTable)
+      .set({ realConversationsStatus: "FAILED" })
+      .where(isThisRun(run));
+  } finally {
+    // Paid for, whether or not the run finished.
+    if (inputTokens > 0) {
+      await recordAiUsage(run.userId, "real_conversations", JEV_MODEL, {
+        inputTokens,
+      });
     }
   }
-  return state;
 }
 
-/** Profiles waiting for an estimate, oldest recompute first. */
-export async function listPendingRealConversationMeta(limit: number) {
-  const staleBefore = new Date(Date.now() - STALE_CLAIM_MS);
-  const rows = await db
-    .select({ id: profileMetaTable.id })
+/** The run's state for one profile, or null when it has no profile_meta. */
+export async function readRealConversationsState(
+  provider: RealConversationProvider,
+  profileId: string,
+): Promise<{
+  status: RealConversationsStatus | null;
+  count: number | null;
+  unclear: number | null;
+  conversationsWithMessages: number;
+} | null> {
+  const [row] = await db
+    .select({
+      status: profileMetaTable.realConversationsStatus,
+      startedAt: profileMetaTable.realConversationsStartedAt,
+      count: profileMetaTable.realConversationsCount,
+      unclear: profileMetaTable.realConversationsUnclearCount,
+      conversationsWithMessages: profileMetaTable.conversationsWithMessages,
+    })
     .from(profileMetaTable)
-    .where(
-      or(
-        eq(profileMetaTable.realConversationsStatus, "PENDING"),
-        and(
-          eq(profileMetaTable.realConversationsStatus, "RUNNING"),
-          isNotNull(profileMetaTable.realConversationsClaimedAt),
-          lt(profileMetaTable.realConversationsClaimedAt, staleBefore),
-        ),
-      ),
-    )
-    .orderBy(asc(profileMetaTable.computedAt))
-    .limit(limit);
-  return rows.map((row) => row.id);
+    .where(profileMetaEq(provider, profileId))
+    .limit(1);
+  if (!row) return null;
+  const { startedAt, ...state } = row;
+  const died =
+    state.status === "RUNNING" &&
+    (!startedAt || startedAt.getTime() < Date.now() - RUN_TIMEOUT_MS);
+  return died ? { ...state, status: "FAILED" } : state;
 }
 
-/** Cron entry point: work through pending profiles within a time budget. */
-export async function processPendingRealConversations(input: {
-  limit: number;
-  budgetMs: number;
+/**
+ * Starts a run after the response, replacing any earlier result. A second
+ * click while one is running does nothing. The caller has checked ownership,
+ * plan and AI budget.
+ */
+export async function startRealConversations(input: {
+  provider: RealConversationProvider;
+  profileId: string;
+  userId: string;
+  apiKey: string;
 }) {
-  const startedAt = Date.now();
-  const metaIds = await listPendingRealConversationMeta(input.limit);
-  const counts = { ready: 0, deferred: 0, failed: 0, skipped: 0 };
-  for (const metaId of metaIds) {
-    const left = input.budgetMs - (Date.now() - startedAt);
-    if (left <= 30_000) break;
-    const result = await estimateRealConversationsForMeta({
-      metaId,
-      budgetMs: left - 30_000,
-    });
-    counts[result.status] += 1;
-  }
-  return { requested: metaIds.length, ...counts };
-}
-
-/** Mark rows as requested (unrequested or failed only); used by the owner request and the backfill. */
-export async function requestRealConversationEstimates(metaIds: string[]) {
-  if (metaIds.length === 0) return 0;
-  const updated = await db
+  const startedAt = new Date();
+  const [claimed] = await db
     .update(profileMetaTable)
-    .set({ realConversationsStatus: "PENDING", realConversationsAttempts: 0 })
+    .set({
+      realConversationsStatus: "RUNNING",
+      realConversationsStartedAt: startedAt,
+    })
     .where(
       and(
-        inArray(profileMetaTable.id, metaIds),
-        or(
-          sql`${profileMetaTable.realConversationsStatus} IS NULL`,
-          eq(profileMetaTable.realConversationsStatus, "FAILED"),
-        ),
+        profileMetaEq(input.provider, input.profileId),
+        // Null-safe: a profile that never ran has neither value.
+        sql`(${and(
+          eq(profileMetaTable.realConversationsStatus, "RUNNING"),
+          gt(
+            profileMetaTable.realConversationsStartedAt,
+            new Date(startedAt.getTime() - RUN_TIMEOUT_MS),
+          ),
+        )}) IS NOT TRUE`,
       ),
     )
-    .returning({ id: profileMetaTable.id });
-  return updated.length;
+    .returning({ metaId: profileMetaTable.id });
+  if (claimed) {
+    waitUntil(runRealConversations({ ...input, ...claimed, startedAt }));
+  }
+  return readRealConversationsState(input.provider, input.profileId);
 }

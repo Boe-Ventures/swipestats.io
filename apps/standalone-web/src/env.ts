@@ -35,7 +35,7 @@ export const env = createEnv({
       process.env.NODE_ENV === "production"
         ? z.string()
         : z.string().optional(),
-    // Optional: Jev screens uploaded photos after the upload when this is set.
+    // Jev reads chats for "Go further with AI" and screens uploaded photos.
     TYPESAFE_API_KEY: z.string().optional(),
     VERCEL_DEPLOY_HOOK_URL: z.string().url().optional(),
     // Slack webhooks

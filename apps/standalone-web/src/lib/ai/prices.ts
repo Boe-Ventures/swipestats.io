@@ -1,5 +1,4 @@
-import type { LanguageModelUsage } from "ai";
-import { AI_MODELS, type AiModelId } from "./models";
+import { AI_MODELS, JEV_MODEL, type AiModelId } from "./models";
 
 type Price = {
   input: number;
@@ -9,13 +8,22 @@ type Price = {
   cacheWrite: number;
 };
 
+export type PricedModelId = AiModelId | typeof JEV_MODEL;
+
+/** The part of the AI SDK's usage that costs money. */
+export type BilledUsage = {
+  inputTokens?: number;
+  outputTokens?: number;
+  inputTokenDetails?: { cacheReadTokens?: number; cacheWriteTokens?: number };
+};
+
 /**
  * Dollars per million tokens, from
  * https://platform.claude.com/docs/en/about-claude/pricing (checked 2026-12-25).
  * A model without a price does not compile. Each call saves its cost, so a
  * price change here never rewrites past usage.
  */
-const AI_PRICES: Record<AiModelId, Price> = {
+const AI_PRICES: Record<PricedModelId, Price> = {
   [AI_MODELS.assistant]: {
     input: 2,
     output: 10,
@@ -42,13 +50,15 @@ const AI_PRICES: Record<AiModelId, Price> = {
     cacheRead: 0.01,
     cacheWrite: 0.125,
   },
+  // https://docs.typesafe.ai: answers are free and there is no cache.
+  [JEV_MODEL]: { input: 0.042, output: 0, cacheRead: 0, cacheWrite: 0 },
 };
 
 /** Cost in millionths of a dollar: tokens times dollars per million tokens. */
-export function aiCostMicros(model: AiModelId, usage: LanguageModelUsage) {
+export function aiCostMicros(model: PricedModelId, usage: BilledUsage) {
   const price = AI_PRICES[model];
-  const cacheRead = usage.inputTokenDetails.cacheReadTokens ?? 0;
-  const cacheWrite = usage.inputTokenDetails.cacheWriteTokens ?? 0;
+  const cacheRead = usage.inputTokenDetails?.cacheReadTokens ?? 0;
+  const cacheWrite = usage.inputTokenDetails?.cacheWriteTokens ?? 0;
   // `inputTokens` includes the cached ones.
   const uncached = (usage.inputTokens ?? 0) - cacheRead - cacheWrite;
   return Math.ceil(

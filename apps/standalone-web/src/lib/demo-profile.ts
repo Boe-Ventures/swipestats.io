@@ -177,10 +177,7 @@ export function fromDemoJson(json: DemoJson): DemoData {
           realConversationsStatus: null,
           realConversationsCount: null,
           realConversationsUnclearCount: null,
-          realConversationsAttempts: 0,
-          realConversationsClaimedAt: null,
-          realConversationsVersion: null,
-          realConversationsComputedAt: null,
+          realConversationsStartedAt: null,
         },
       ],
       usage: json.usage.map((row) => ({

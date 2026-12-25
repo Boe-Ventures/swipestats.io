@@ -18,4 +18,10 @@ export const AI_MODELS = {
   haiku5_5: "claude-haiku-5-5",
 } as const;
 
+/**
+ * TypeSafe's yes/no and multiple-choice model. Not an Anthropic model, so it
+ * stays out of `AI_MODELS`.
+ */
+export const JEV_MODEL = "jev-1.16.0";
+
 export type AiModelId = (typeof AI_MODELS)[keyof typeof AI_MODELS];

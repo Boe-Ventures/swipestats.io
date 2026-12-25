@@ -1,8 +1,10 @@
 import { and, eq, gte, sql } from "drizzle-orm";
-import type { LanguageModelUsage } from "ai";
 import type { OnAiUsage } from "@/lib/ai/generate-structured";
-import type { AiModelId } from "@/lib/ai/models";
-import { aiCostMicros } from "@/lib/ai/prices";
+import {
+  aiCostMicros,
+  type BilledUsage,
+  type PricedModelId,
+} from "@/lib/ai/prices";
 import {
   AI_BUDGET_MICROS,
   aiLimitMessage,
@@ -63,8 +65,8 @@ export async function assertAiBudgetLeft(client: Reader, user: Payer) {
 export async function recordAiUsage(
   userId: string,
   feature: AiFeature,
-  model: AiModelId,
-  usage: LanguageModelUsage,
+  model: PricedModelId,
+  usage: BilledUsage,
 ) {
   try {
     await db.insert(aiUsageTable).values({
@@ -73,8 +75,8 @@ export async function recordAiUsage(
       model,
       inputTokens: usage.inputTokens ?? 0,
       outputTokens: usage.outputTokens ?? 0,
-      cacheReadTokens: usage.inputTokenDetails.cacheReadTokens ?? 0,
-      cacheWriteTokens: usage.inputTokenDetails.cacheWriteTokens ?? 0,
+      cacheReadTokens: usage.inputTokenDetails?.cacheReadTokens ?? 0,
+      cacheWriteTokens: usage.inputTokenDetails?.cacheWriteTokens ?? 0,
       costMicros: aiCostMicros(model, usage),
     });
   } catch (error) {

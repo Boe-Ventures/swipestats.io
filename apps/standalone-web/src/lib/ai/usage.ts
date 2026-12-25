@@ -17,7 +17,8 @@ export type AiFeature =
   | "dating_life_roast"
   | "photo_analysis"
   | "compose_profile"
-  | "prompt_suggestions";
+  | "prompt_suggestions"
+  | "real_conversations";
 
 export type AiUsage = { percentLeft: number; resetsAt: string };
 

@@ -288,6 +288,13 @@
       "when": 1798202392548,
       "tag": "0040_ai_usage",
       "breakpoints": true
+    },
+    {
+      "idx": 41,
+      "version": "7",
+      "when": 1798204628795,
+      "tag": "0041_ai_conversation_verdict",
+      "breakpoints": true
     }
   ]
 }
