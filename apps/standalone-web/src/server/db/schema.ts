@@ -833,21 +833,28 @@ export const hingeProfileTable = pgTable(
 export type HingeProfile = typeof hingeProfileTable.$inferSelect;
 export type HingeProfileInsert = typeof hingeProfileTable.$inferInsert;
 
-export const hingeInteractionTable = pgTable("hinge_interaction", (t) => ({
-  id: t.text().primaryKey(),
-  type: hingeInteractionTypeEnum().notNull(),
-  threadOrigin: t.text().$type<HingeThreadOrigin>(),
-  threadState: t.text().$type<HingeThreadState>(),
-  timestamp: t.timestamp().notNull(),
-  timestampRaw: t.text().notNull(),
-  comment: t.text(), // Only for LIKE_SENT
-  hasComment: t.boolean().notNull(),
-  matchId: t.text().references(() => matchTable.id, { onDelete: "set null" }),
-  hingeProfileId: t
-    .text()
-    .notNull()
-    .references(() => hingeProfileTable.hingeId, { onDelete: "cascade" }),
-}));
+export const hingeInteractionTable = pgTable(
+  "hinge_interaction",
+  (t) => ({
+    id: t.text().primaryKey(),
+    type: hingeInteractionTypeEnum().notNull(),
+    threadOrigin: t.text().$type<HingeThreadOrigin>(),
+    threadState: t.text().$type<HingeThreadState>(),
+    timestamp: t.timestamp().notNull(),
+    timestampRaw: t.text().notNull(),
+    comment: t.text(), // Only for LIKE_SENT
+    hasComment: t.boolean().notNull(),
+    matchId: t.text().references(() => matchTable.id, { onDelete: "set null" }),
+    hingeProfileId: t
+      .text()
+      .notNull()
+      .references(() => hingeProfileTable.hingeId, { onDelete: "cascade" }),
+  }),
+  (table) => [
+    index("hinge_interaction_hinge_profile_id_idx").on(table.hingeProfileId),
+    index("hinge_interaction_match_id_idx").on(table.matchId),
+  ],
+);
 
 export type HingeInteraction = typeof hingeInteractionTable.$inferSelect;
 export type HingeInteractionInsert = typeof hingeInteractionTable.$inferInsert;

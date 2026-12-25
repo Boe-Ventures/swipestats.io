@@ -274,6 +274,13 @@
       "when": 1798151151336,
       "tag": "0038_love_stories_age_ranges",
       "breakpoints": true
+    },
+    {
+      "idx": 39,
+      "version": "7",
+      "when": 1798194191765,
+      "tag": "0039_hinge_interaction_indexes",
+      "breakpoints": true
     }
   ]
 }
