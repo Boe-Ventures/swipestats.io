@@ -139,6 +139,18 @@ function compare(
     : "moved";
 }
 
+/** An exact sender already in the database stays marked as exact. */
+function keepExactSources(chat: MovedChat, current: ChatState): MovedChat {
+  if (chat.from) return chat;
+  const messages = chat.to.messages.map((message, index) => {
+    const now = current.messages[index];
+    return now?.senderSource === "export" && now.sender === message.sender
+      ? { ...message, senderSource: now.senderSource }
+      : message;
+  });
+  return { ...chat, to: { ...chat.to, messages } };
+}
+
 /**
  * Applies one profile's chats inside the caller's transaction. Chats that are
  * not the same as in the test copy are left alone and counted. `saveUndo` runs
@@ -168,8 +180,9 @@ export async function applyResults(
   const outcomes: Record<string, number> = {};
   const undo: MovedChat[] = [];
   const senderChanged = new Set<string>();
-  for (const chat of chats) {
-    const now = current.get(chat.id);
+  for (const stored of chats) {
+    const now = current.get(stored.id);
+    const chat = now ? keepExactSources(stored, now.state) : stored;
     const outcome = compare(chat, now);
     outcomes[outcome] = (outcomes[outcome] ?? 0) + 1;
     if (outcome !== "moved" || !now) continue;
