@@ -42,7 +42,7 @@ export function FunnelAiStrip({
         </p>
         <p className="ss-mono text-muted-foreground text-xs">
           {running
-            ? "Takes about a minute. You can leave this page."
+            ? "Usually takes under a minute. You can leave this page."
             : failed
               ? "The last run did not finish. Try again."
               : count}
