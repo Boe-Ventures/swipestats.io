@@ -193,7 +193,8 @@ export function TinderUploadPage({ isDebug }: { isDebug: boolean }) {
             ? "Answer the two questions to upload."
             : !consent.terms
               ? "Tick the terms to upload."
-              : blur.blurring > 0
+              : // With the originals, the server blurs what isn't done here.
+                blur.blurring > 0 && !consent.originals
                 ? `Blurring faces, ${blur.done} of ${blur.total}.`
                 : noneBlurred
                   ? "None of your photos could be blurred. Turn on originals, or turn both off."
