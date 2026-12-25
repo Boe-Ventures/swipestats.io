@@ -103,7 +103,6 @@ export function ProfileOverview({
             />
             <StatItem
               label="Messages Sent"
-              description="Messages sent recorded in Tinder's usage history."
               value={
                 globalMeta?.messagesSentTotal != null
                   ? globalMeta.messagesSentTotal.toLocaleString()

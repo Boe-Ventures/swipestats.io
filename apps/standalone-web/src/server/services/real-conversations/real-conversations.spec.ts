@@ -11,7 +11,7 @@ test("the AI gets both sides of a chat without contact details, ids or dates", (
   const input = buildChatInput({
     matchId: "match_private_7f3a",
     fileHasBothSides: true,
-    met: null,
+    met: false,
     messages: (
       [
         ["user", 0, "Hey Sarah! How was the climbing trip?"],

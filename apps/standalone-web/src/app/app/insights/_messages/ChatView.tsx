@@ -309,7 +309,8 @@ function DayBars({
         <span>Day 1</span>
         {busiest.messages.length > 1 && (
           <span>
-            Day {busiest.day}: {count(busiest.messages.length, "message")}
+            Most on day {busiest.day}:{" "}
+            {count(busiest.messages.length, "message")}
           </span>
         )}
         <span>Day {last}</span>
@@ -351,10 +352,15 @@ function Outcome({ chat }: { chat: Chat }) {
   const queryClient = useQueryClient();
   const save = useMutation(
     domain.match.setOutcome.mutationOptions({
+      // The funnels count the chats marked as met.
       onSuccess: () =>
-        queryClient.invalidateQueries({
-          queryKey: domain.match.listChats.key(),
-        }),
+        Promise.all(
+          [
+            domain.match.listChats.key(),
+            domain.customData.get.key(),
+            domain.hingeProfile.get.key(),
+          ].map((queryKey) => queryClient.invalidateQueries({ queryKey })),
+        ),
       onError: () => toast.error("That didn't save. Try again."),
     }),
   );

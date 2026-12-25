@@ -68,18 +68,7 @@ export function HingeComparisonView({
   return (
     <div className="space-y-6">
       <div className="bg-card rounded-xl border p-5 text-sm">
-        <p>
-          Each profile keeps its actual calendar dates. The chart spans the
-          earliest export start through the latest export end. Gaps outside a
-          profile&apos;s export period mean no coverage, while zero inside it
-          means no recorded events for that bucket.
-        </p>
-        <p className="text-muted-foreground mt-2">
-          Counts describe exported records, which may be incomplete. Match
-          conversion and reply rates are unavailable across these formats.
-          Subscription and other private life events are excluded from
-          comparisons.
-        </p>
+        <p>Each line covers the dates in that profile&apos;s data.</p>
       </div>
       <section className="bg-card rounded-xl border p-5">
         <div className="flex flex-wrap items-end justify-between gap-4">
@@ -301,12 +290,8 @@ export function HingeComparisonView({
                 {timeline.totals[profile.hingeId]?.toLocaleString() ?? "N/A"}
               </strong>
             </p>
-            <p className="text-muted-foreground text-xs">
-              Conversation sizes reflect retained outgoing messages, not full
-              two-sided conversations.
-            </p>
             <p className="text-sm">
-              All-time median recorded messages per messaged conversation:{" "}
+              Messages sent per conversation, median:{" "}
               <strong>
                 {profile.conversationSizes.length
                   ? median(profile.conversationSizes)

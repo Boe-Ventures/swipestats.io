@@ -151,6 +151,7 @@ async function refreshExistingHingeRows(
           "matchResponseTimeMedianSeconds",
           "like",
           "likedAt",
+          "outcome",
           "weMet",
         ]),
       });
@@ -374,6 +375,7 @@ export async function additiveUpdateHingeProfile(data: {
         like: true,
         match: true,
         likedAt: true,
+        outcome: true,
         weMet: true,
       },
       orderBy: (matches, { asc }) => [asc(matches.order)],
@@ -389,6 +391,7 @@ export async function additiveUpdateHingeProfile(data: {
         match: match.match,
         likedAt: match.likedAt,
         matchedAt: match.matchedAt,
+        outcome: match.outcome,
         weMet: match.weMet,
       });
       existingMatchesByMatchedAt.set(key, ids);

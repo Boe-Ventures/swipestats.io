@@ -29,7 +29,6 @@ type Case = {
   name: string;
   label: RealConversationVerdict;
   steps: Step[];
-  met?: string;
 };
 
 const HOUR = 60;
@@ -114,15 +113,6 @@ const CASES: Case[] = [
     steps: [
       [0, "want to grab a drink this week?"],
       [3 * HOUR, "sounds good, wednesday it is"],
-    ],
-  },
-  {
-    name: "Hinge we met",
-    label: "TWO_WAY",
-    met: "Yes",
-    steps: [
-      [0, "see you there"],
-      [10, "running 5 min late"],
     ],
   },
   { name: "lone opener", label: "ONE_WAY", steps: [[0, "hey"]] },
@@ -216,7 +206,7 @@ function toChat(testCase: Case): Chat {
   return {
     matchId: testCase.name,
     fileHasBothSides: false,
-    met: testCase.met ?? null,
+    met: false,
     messages: testCase.steps.map(([gap, content, type], order) => {
       at += gap * 60_000;
       return {

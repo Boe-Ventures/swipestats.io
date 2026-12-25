@@ -231,6 +231,7 @@ export function createHingeMessagesAndMatches(
         // per match, so only the first provider response is retained. If Hinge
         // begins exporting revisions here, this needs an event-grain table.
         const weMetData = thread.we_met?.[0];
+        const met = weMetData?.did_meet_subject.toLowerCase();
         const matchedLike =
           matchEntry && likeEntries.length > 0
             ? findLikeThatLedToMatch(likeEntries, matchEntry.timestamp)
@@ -247,6 +248,7 @@ export function createHingeMessagesAndMatches(
           tinderMatchId: null,
           tinderProfileId: null,
           hingeProfileId,
+          outcome: met === "yes" ? "MET" : met === "no" ? "NEVER_MET" : null,
           weMet: weMetData
             ? {
                 timestamp: weMetData.timestamp,

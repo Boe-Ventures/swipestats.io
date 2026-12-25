@@ -420,7 +420,7 @@ export function AllAppsInsights() {
                 : null,
               note:
                 r.matches === null
-                  ? "Not in the export"
+                  ? ""
                   : `${n(r.likedMatches)} of ${n(r.matchableLikes)} likes`,
             }))}
           />
@@ -434,7 +434,7 @@ export function AllAppsInsights() {
                   : null,
               note:
                 r.matchedConversations === null || r.matches === null
-                  ? "Not in the export"
+                  ? ""
                   : `${n(r.matchedConversations)} of ${n(r.matches)} matches`,
             }))}
           />

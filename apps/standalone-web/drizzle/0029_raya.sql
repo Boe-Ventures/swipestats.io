@@ -16,4 +16,6 @@ ALTER TABLE "message" ADD CONSTRAINT "message_raya_profile_id_raya_profile_raya_
 ALTER TABLE "match" ADD CONSTRAINT "match_raya_profile_id_raya_profile_raya_id_fk" FOREIGN KEY ("raya_profile_id") REFERENCES "public"."raya_profile"("raya_id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 CREATE INDEX "match_raya_profile_id_idx" ON "match" USING btree ("raya_profile_id");--> statement-breakpoint
 CREATE INDEX "message_raya_profile_id_idx" ON "message" USING btree ("raya_profile_id");--> statement-breakpoint
-ALTER TABLE "match" ADD COLUMN "outcome" text;
+ALTER TABLE "match" ADD COLUMN "outcome" text;--> statement-breakpoint
+-- Hinge's own "did you meet?" answers.
+UPDATE "match" SET "outcome" = CASE lower("we_met"->>'did_meet_subject') WHEN 'yes' THEN 'MET' WHEN 'no' THEN 'NEVER_MET' END WHERE "we_met" IS NOT NULL;

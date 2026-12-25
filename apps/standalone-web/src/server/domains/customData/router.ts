@@ -1,10 +1,11 @@
 import { DomainError } from "@/server/domains/error";
 
-import { eq, and, or } from "drizzle-orm";
+import { eq, and, inArray, or } from "drizzle-orm";
 import {
   customDataTable,
   tinderProfileTable,
   hingeProfileTable,
+  matchTable,
 } from "@/server/db/schema";
 import { protectedProcedure } from "../procedure";
 
@@ -44,7 +45,27 @@ export const customDataRouter = {
         ),
       });
 
-      return customData ?? null;
+      const datesMarked = input.tinderProfileId
+        ? await ctx.db.$count(
+            matchTable,
+            and(
+              inArray(matchTable.outcome, ["MET", "DATED"]),
+              inArray(
+                matchTable.tinderProfileId,
+                ctx.db
+                  .select({ id: tinderProfileTable.tinderId })
+                  .from(tinderProfileTable)
+                  .where(
+                    and(
+                      eq(tinderProfileTable.tinderId, input.tinderProfileId),
+                      eq(tinderProfileTable.userId, ctx.session.user.id),
+                    ),
+                  ),
+              ),
+            ),
+          )
+        : 0;
+      return { ...customData, datesMarked };
     }),
 
   // Upsert custom data

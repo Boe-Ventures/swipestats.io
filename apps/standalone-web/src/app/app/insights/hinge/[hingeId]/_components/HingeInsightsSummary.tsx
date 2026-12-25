@@ -41,7 +41,7 @@ export function HingeInsightsSummary({
       value: formatPercent(summary.matchRate),
       note:
         summary.matchRate === null
-          ? "not in this export"
+          ? ""
           : `${n(summary.likedMatches)} of ${n(summary.matchableLikes)} likes`,
       rose: true,
     },

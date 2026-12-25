@@ -85,6 +85,7 @@ function newMatch(id: string, tinderMatchId: string): MatchInsert {
     longestGapHours: null,
     didMatchReply: null,
     lastMessageFrom: null,
+    outcome: null,
     weMet: null,
     like: null,
     match: null,

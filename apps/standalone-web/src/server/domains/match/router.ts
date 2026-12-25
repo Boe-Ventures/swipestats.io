@@ -9,7 +9,6 @@ import {
   messageTable,
   rayaProfileTable,
   tinderProfileTable,
-  type MatchOutcome,
 } from "@/server/db/schema";
 import { DomainError } from "@/server/domains/error";
 import type { DomainContext } from "../context";
@@ -87,7 +86,6 @@ export const matchRouter = {
           id: matchTable.id,
           order: matchTable.order,
           outcome: matchTable.outcome,
-          weMet: matchTable.weMet,
           sentAt: sql<
             number[]
           >`coalesce(json_agg(extract(epoch from ${messageTable.sentDate})::int ${inOrder}) filter (where ${sentByUser}), '[]')`,
@@ -107,23 +105,16 @@ export const matchRouter = {
         .groupBy(matchTable.id)
         .orderBy(asc(matchTable.order));
 
-      return rows.map(
-        ({ order, outcome, weMet, firstSender, firstText, ...row }) => {
-          const opener =
-            firstSender === "match" ? "" : (firstText ?? "").trim();
-          const met = weMet?.did_meet_subject.toLowerCase();
-          const exported: MatchOutcome | null =
-            met === "yes" ? "MET" : met === "no" ? "NEVER_MET" : null;
-          return {
-            ...row,
-            number: order + 1,
-            outcome: outcome ?? exported,
-            opener: opener
-              ? { length: opener.length, question: opener.includes("?") }
-              : null,
-          };
-        },
-      );
+      return rows.map(({ order, firstSender, firstText, ...row }) => {
+        const opener = firstSender === "match" ? "" : (firstText ?? "").trim();
+        return {
+          ...row,
+          number: order + 1,
+          opener: opener
+            ? { length: opener.length, question: opener.includes("?") }
+            : null,
+        };
+      });
     }),
 
   getMessages: protectedProcedure

@@ -81,7 +81,7 @@ export function HingeComparePage() {
             Compare Hinge profiles
           </h1>
           <p className="text-muted-foreground mt-2">
-            See recorded activity on one shared calendar timeline.
+            See everyone&apos;s activity on one timeline.
           </p>
         </div>
         <div className="flex gap-2">

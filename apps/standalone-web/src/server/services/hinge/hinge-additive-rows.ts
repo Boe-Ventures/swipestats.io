@@ -13,7 +13,7 @@ import { deriveHingeMatchConversationMetrics } from "./hinge-conversation-metric
 
 export type ExistingMatchRow = Pick<
   MatchInsert,
-  "id" | "like" | "likedAt" | "match" | "matchedAt" | "weMet"
+  "id" | "like" | "likedAt" | "match" | "matchedAt" | "outcome" | "weMet"
 >;
 export type ExistingMatchByMatchedAt = Map<string | number, ExistingMatchRow[]>;
 export type ExistingMessageRow = Pick<
@@ -289,6 +289,9 @@ export function prepareHingeAdditiveRows(
         like: existingHasLike ? existingMatch.like : match.like,
         likedAt: existingHasLike ? existingMatch.likedAt : match.likedAt,
         weMet: existingMatch.weMet ?? match.weMet,
+        // A new answer from Hinge counts; one seen before may have been undone.
+        outcome:
+          existingMatch.outcome ?? (existingMatch.weMet ? null : match.outcome),
       };
       generatedToDbMatchId.set(match.id, existingMatch.id);
       matchBackfills.push({ id: existingMatch.id, row: mergedMatch });

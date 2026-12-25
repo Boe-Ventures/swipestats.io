@@ -403,8 +403,7 @@ function PaidCohortBenchmarks() {
 
           {data.target.hasQualityAnomaly && (
             <BenchmarkNote>
-              The totals in this month&apos;s export look unusual. They are
-              shown as Tinder reported them.
+              This month&apos;s totals are as Tinder reported them.
             </BenchmarkNote>
           )}
 

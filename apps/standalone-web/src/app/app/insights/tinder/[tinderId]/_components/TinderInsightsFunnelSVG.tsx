@@ -33,16 +33,16 @@ interface GlobalMeta {
   realConversations: number | null;
 }
 
-interface CustomData {
-  dateAttended: number | null;
-  sleptWithEventually: number | null;
-  relationshipsStarted: number | null;
+/** What the owner says came of it. */
+interface Outcomes {
+  dates: number;
+  relationships: number;
+  sexualEncounters: number;
 }
 
 interface TinderInsightsFunnelSVGProps {
   globalMeta: GlobalMeta;
-  customData: CustomData | undefined;
-  hasCustomData: boolean;
+  outcomes: Outcomes;
   variant: FunnelVariant;
   theme: "light" | "dark";
   /** Starts the top bubble; a visitor's page is not about "you". */
@@ -55,8 +55,7 @@ interface TinderInsightsFunnelSVGProps {
 
 export function TinderInsightsFunnelSVG({
   globalMeta,
-  customData,
-  hasCustomData,
+  outcomes: { dates, relationships, sexualEncounters },
   variant,
   theme,
   headline = "You swiped",
@@ -100,10 +99,15 @@ export function TinderInsightsFunnelSVG({
     : 0;
   // Rows sit `stageSpacing` apart, more when there is height to fill.
   const firstRowY = 300;
-  const lastRow = 3 + (hasRealConversations ? 1 : 0) + (hasCustomData ? 2 : 0);
+  const hasLaterOutcomes = dates > 0 && relationships + sexualEncounters > 0;
+  const lastRow =
+    3 +
+    (hasRealConversations ? 1 : 0) +
+    (dates > 0 ? 1 : 0) +
+    (hasLaterOutcomes ? 1 : 0);
   // 40 above the first bubble; the last bubble, its label and a gutter below.
   // Reported outcomes already take the place the pending stage would hang in.
-  const showsPending = !!pendingRealChats && !hasCustomData;
+  const showsPending = !!pendingRealChats && dates === 0;
   const heightFor = (spacing: number) =>
     40 + lastRow * spacing + (showsPending ? 266 : 176);
   const stageSpacing = fillHeight
@@ -160,10 +164,9 @@ export function TinderInsightsFunnelSVG({
     globalMeta.matchesTotal,
     globalMeta.conversationsWithMessages,
     realConversations,
-    hasCustomData,
-    customData?.dateAttended,
-    customData?.sleptWithEventually,
-    customData?.relationshipsStarted,
+    dates,
+    relationships,
+    sexualEncounters,
   ]);
 
   // Calculate viewBox dimensions based on content
@@ -276,7 +279,7 @@ export function TinderInsightsFunnelSVG({
     stages.push({
       id: "no-match-record",
       value: noMatchRecordTotal,
-      label: "no match shown",
+      label: "no match",
       labelPosition: "right",
       x: noMatchRecordX,
       y: row2Y,
@@ -363,18 +366,14 @@ export function TinderInsightsFunnelSVG({
   // Self-reported outcome counts can overlap (for example, a relationship can
   // also be a sexual encounter), so they are displayed without residuals.
   // Next row: reported dates - only if custom data exists
-  if (hasCustomData && customData) {
-    const datesWidth = calculateStageWidth(
-      customData.dateAttended ?? 0,
-      maxValue,
-      maxWidth,
-    );
+  if (dates > 0) {
+    const datesWidth = calculateStageWidth(dates, maxValue, maxWidth);
     const datesX = 300;
     const datesY = rowY(4) + rowShift;
 
     stages.push({
       id: "dates",
-      value: customData.dateAttended ?? 0,
+      value: dates,
       label: "dates",
       labelPosition: "left",
       x: datesX,
@@ -387,35 +386,35 @@ export function TinderInsightsFunnelSVG({
     });
 
     // Row 5: independently reported outcomes
-    const relationshipsValue = customData.relationshipsStarted ?? 0;
-    const sexualEncountersValue = customData.sleptWithEventually ?? 0;
     const relationshipsX = 200;
     const sexualEncountersX = 450;
     const row5Y = rowY(5) + rowShift;
 
-    stages.push({
-      id: "relationships",
-      value: relationshipsValue,
-      label: "relationships",
-      labelPosition: "below",
-      x: relationshipsX,
-      y: row5Y,
-      showPath: true,
-      prevStageX: datesX,
-      prevStageHalfWidth: datesWidth / 2,
-    });
+    if (hasLaterOutcomes) {
+      stages.push({
+        id: "relationships",
+        value: relationships,
+        label: "relationships",
+        labelPosition: "below",
+        x: relationshipsX,
+        y: row5Y,
+        showPath: true,
+        prevStageX: datesX,
+        prevStageHalfWidth: datesWidth / 2,
+      });
 
-    stages.push({
-      id: "sexual-encounters",
-      value: sexualEncountersValue,
-      label: "sexual encounters",
-      labelPosition: "below",
-      x: sexualEncountersX,
-      y: row5Y,
-      showPath: true,
-      prevStageX: datesX,
-      prevStageHalfWidth: datesWidth / 2,
-    });
+      stages.push({
+        id: "sexual-encounters",
+        value: sexualEncounters,
+        label: "sexual encounters",
+        labelPosition: "below",
+        x: sexualEncountersX,
+        y: row5Y,
+        showPath: true,
+        prevStageX: datesX,
+        prevStageHalfWidth: datesWidth / 2,
+      });
+    }
   }
 
   return (
@@ -435,15 +434,15 @@ export function TinderInsightsFunnelSVG({
         viewBox={`0 ${viewBoxStartY} ${viewBoxWidth} ${viewBoxHeight}`}
         className={fillHeight ? "absolute inset-0 size-full" : "h-auto w-full"}
         role="img"
-        aria-label="Observed Tinder activity and reported outcomes"
+        aria-label="Your Tinder swipes, matches, chats and dates"
         style={{
           maxHeight: fillHeight ? undefined : "1200px",
           fontVariantNumeric: "tabular-nums",
         }}
       >
         <desc>
-          Your Tinder export shows {combinedSwipesTotal.toLocaleString()}{" "}
-          swipes, {globalMeta.matchesTotal.toLocaleString()} matches and{" "}
+          {combinedSwipesTotal.toLocaleString()} swipes,{" "}
+          {globalMeta.matchesTotal.toLocaleString()} matches and{" "}
           {globalMeta.conversationsWithMessages.toLocaleString()} matches with
           messages.
           {hasRealConversations

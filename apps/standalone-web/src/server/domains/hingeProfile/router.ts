@@ -8,8 +8,8 @@ import { summarizeHingeCsvActivity } from "@/lib/hinge/csv-activity";
 import { buildHingeInsightsSeries } from "@/lib/hinge/daily-usage";
 import { DomainError } from "@/server/domains/error";
 import { z } from "zod";
-import { eq, isNull } from "drizzle-orm";
-import { hingeProfileTable } from "@/server/db/schema";
+import { and, eq, inArray, isNull } from "drizzle-orm";
+import { hingeProfileTable, matchTable } from "@/server/db/schema";
 import { publicProcedure } from "../procedure";
 
 import {
@@ -124,7 +124,6 @@ export const hingeProfileRouter = {
               id: true,
               matchedAt: true,
               likedAt: true,
-              weMet: true,
             },
             with: {
               messages: { columns: { sentDate: true } },
@@ -155,6 +154,13 @@ export const hingeProfileRouter = {
       const { csvActivity, ...publicProfile } = profile;
       return {
         ...publicProfile,
+        dates: await ctx.db.$count(
+          matchTable,
+          and(
+            eq(matchTable.hingeProfileId, input.hingeId),
+            inArray(matchTable.outcome, ["MET", "DATED"]),
+          ),
+        ),
         csvSummary: csvActivity ? summarizeHingeCsvActivity(csvActivity) : null,
         insights: buildHingeInsightsSeries({
           matches: profile.matches,

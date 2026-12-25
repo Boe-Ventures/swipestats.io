@@ -23,8 +23,8 @@ export type Chat = {
   messages: ChatMessage[];
   /** Whether the file has any message from a match, in this chat or another. */
   fileHasBothSides: boolean;
-  /** Hinge's "did you meet?" answer; null when there is none. */
-  met: string | null;
+  /** The owner says they met, which settles it without the AI. */
+  met: boolean;
 };
 
 const MAX_MESSAGE_CHARS = 280;
@@ -125,7 +125,6 @@ export function buildChatInput(chat: Chat) {
     repliesFromMatch: chat.fileHasBothSides
       ? chat.messages.filter((message) => message.sender === "match").length
       : "not in this file",
-    ...(chat.met ? { met: chat.met } : {}),
     messages: messages.map((message, index) => {
       const previous = messages[index - 1];
       return {

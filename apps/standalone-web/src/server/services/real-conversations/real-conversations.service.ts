@@ -2,6 +2,7 @@ import { waitUntil } from "@vercel/functions";
 import { and, eq, gt, sql } from "drizzle-orm";
 
 import { JEV_MODEL } from "@/lib/ai/models";
+import { hasMet } from "@/lib/message-stats";
 import type {
   AiConversationVerdict,
   RealConversationsStatus,
@@ -41,7 +42,7 @@ export async function loadChats(
       messageType: messageTable.messageType,
       sentDate: messageTable.sentDate,
       order: messageTable.order,
-      weMet: matchTable.weMet,
+      outcome: matchTable.outcome,
     })
     .from(messageTable)
     .innerJoin(matchTable, eq(messageTable.matchId, matchTable.id))
@@ -56,12 +57,12 @@ export async function loadChats(
 
   const fileHasBothSides = rows.some((row) => row.sender === "match");
   const chats = new Map<string, Chat>();
-  for (const { matchId, weMet, ...message } of rows) {
+  for (const { matchId, outcome, ...message } of rows) {
     const chat = chats.get(matchId) ?? {
       matchId,
       messages: [],
       fileHasBothSides,
-      met: weMet?.did_meet_subject ?? null,
+      met: hasMet({ outcome }),
     };
     chat.messages.push(message);
     chats.set(matchId, chat);
@@ -99,12 +100,15 @@ export async function runRealConversations(run: Run) {
     for (let start = 0; start < chats.length; start += CHATS_AT_ONCE) {
       await Promise.all(
         chats.slice(start, start + CHATS_AT_ONCE).map(async (chat) => {
-          const result = await classifyChat(buildChatInput(chat), run.apiKey);
+          // The owner already told us they met.
+          const result = chat.met
+            ? { verdict: "TWO_WAY" as const, inputTokens: 0 }
+            : await classifyChat(buildChatInput(chat), run.apiKey);
           inputTokens += result.inputTokens;
           verdicts.push({
             matchId: chat.matchId,
             verdict: result.verdict,
-            model: JEV_MODEL,
+            model: chat.met ? "owner" : JEV_MODEL,
             completedAt: new Date().toISOString(),
           });
         }),

@@ -1,8 +1,8 @@
 "use client";
 
-import { getWeMetStats } from "@/lib/types/hinge-profile";
 import { formatPercent } from "@/lib/hinge/insights-summary";
 import { readyRealConversationsCount } from "@/lib/real-conversations/contract";
+import { FunnelDatesLink } from "../../../_shared/FunnelDatesLink";
 import { FunnelAiStrip } from "../../../_shared/FunnelAiStrip";
 import { useRealConversationsEstimate } from "../../../_shared/useRealConversationsEstimate";
 import { useHingeInsights } from "../HingeInsightsProvider";
@@ -22,9 +22,11 @@ export function HingeFunnel() {
   // Each step must be a subset of the one before it. Many matches start with
   // their like, so likes cannot head the chain; CSV-only exports have no
   // matches, so the chain then starts at conversations.
-  const dates = getWeMetStats(profile).yes;
+  const dates = profile.dates;
   // The AI estimate of chats where the other person replied, once it is run.
-  const real = readyRealConversationsCount(meta);
+  // Someone they met did chat with them, whatever the AI made of it.
+  const estimated = readyRealConversationsCount(meta);
+  const real = estimated === null ? null : Math.max(estimated, dates);
   const fromMatches =
     summary.matches > 0 && summary.conversations <= summary.matches;
   const steps = [
@@ -45,7 +47,7 @@ export function HingeFunnel() {
     ...(real !== null && real <= summary.conversations
       ? [
           {
-            label: "Real (AI est.)",
+            label: "Real chats",
             value: real,
             color: "var(--data-received)",
           },
@@ -71,13 +73,21 @@ export function HingeFunnel() {
         </>
       }
       footer={
-        isOwner &&
-        (real === null || estimate.running || estimate.canRunAgain) && (
-          <FunnelAiStrip
-            estimate={estimate}
-            done={real !== null}
-            count={`${n(summary.conversations)} ${summary.conversations === 1 ? "conversation" : "conversations"}`}
-          />
+        isOwner && (
+          <>
+            {(real === null || estimate.running || estimate.canRunAgain) && (
+              <FunnelAiStrip
+                estimate={estimate}
+                done={real !== null}
+                count={`${n(summary.conversations)} ${summary.conversations === 1 ? "conversation" : "conversations"}`}
+              />
+            )}
+            {dates === 0 && (
+              <FunnelDatesLink
+                href={`/app/insights/hinge/${hingeId}/messages`}
+              />
+            )}
+          </>
         )
       }
     >

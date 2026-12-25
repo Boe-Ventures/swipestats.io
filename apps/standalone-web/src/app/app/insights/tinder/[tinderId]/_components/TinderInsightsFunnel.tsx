@@ -11,6 +11,7 @@ import { toast } from "@/components/ui/toast";
 import { useTheme } from "@/components/ui/theme";
 import { useTinderProfile } from "../TinderProfileProvider";
 import { FunnelAiStrip } from "@/app/app/insights/_shared/FunnelAiStrip";
+import { FunnelDatesLink } from "@/app/app/insights/_shared/FunnelDatesLink";
 import { useRealConversationsEstimate } from "@/app/app/insights/_shared/useRealConversationsEstimate";
 import { useDomain } from "@/domain/react";
 import { useQuery, useMutation } from "@tanstack/react-query";
@@ -98,14 +99,19 @@ export function TinderInsightsFunnel({
   const combinedSwipesTotal =
     (meta.swipeLikesTotal ?? 0) + (meta.swipePassesTotal ?? 0);
 
+  // A saved total still counts, for people who don't mark every chat.
+  const customData = customDataQuery.data;
+  const datesMarked = customData?.datesMarked ?? 0;
+  const dates = Math.max(customData?.dateAttended ?? 0, datesMarked);
+  const real = readyRealConversationsCount(meta);
+
   const globalMeta = {
     ...meta,
     combinedSwipesTotal,
-    realConversations: readyRealConversationsCount(meta),
+    // Someone they met did chat with them, whatever the AI made of it.
+    realConversations: real === null ? null : Math.max(real, datesMarked),
   };
 
-  const customData = customDataQuery.data;
-  const hasCustomData = customData && (customData.dateAttended ?? 0) > 0;
   const offersAi =
     isOwner &&
     globalMeta.realConversations === null &&
@@ -131,7 +137,7 @@ export function TinderInsightsFunnel({
                   className="shrink-0"
                 >
                   <Edit2 className="mr-2 h-4 w-4" />
-                  {hasCustomData ? "Edit" : "Add"} outcomes
+                  {dates > 0 ? "Edit" : "Add"} outcomes
                 </Button>
                 {/* <Button
                   variant="outline"
@@ -149,8 +155,11 @@ export function TinderInsightsFunnel({
         <CardContent className="flex flex-1 flex-col p-0">
           <TinderInsightsFunnelSVG
             globalMeta={globalMeta}
-            customData={customData ?? undefined}
-            hasCustomData={!!hasCustomData}
+            outcomes={{
+              dates,
+              relationships: customData?.relationshipsStarted ?? 0,
+              sexualEncounters: customData?.sleptWithEventually ?? 0,
+            }}
             variant={variant}
             theme={resolvedTheme}
             headline={readonly ? "Swiped" : undefined}
@@ -167,6 +176,14 @@ export function TinderInsightsFunnel({
               count={`${meta.conversationsWithMessages.toLocaleString("en-US")} messaged ${meta.conversationsWithMessages === 1 ? "match" : "matches"}`}
             />
           )}
+          {isOwner &&
+            customData &&
+            dates === 0 &&
+            meta.conversationsWithMessages > 0 && (
+              <FunnelDatesLink
+                href={`/app/insights/tinder/${tinderId}/messages`}
+              />
+            )}
           {children}
         </CardContent>
       </Card>
@@ -194,7 +211,9 @@ export function TinderInsightsFunnel({
                 }
               />
               <p className="text-muted-foreground text-xs">
-                How many dates from Tinder did you actually go on?
+                {datesMarked > 0
+                  ? `You marked ${datesMarked.toLocaleString("en-US")} in Messages. The funnel shows the higher number.`
+                  : "How many dates from Tinder did you go on?"}
               </p>
             </div>
 
@@ -250,7 +269,7 @@ export function TinderInsightsFunnel({
             <Button type="submit" disabled={upsertMutation.isPending}>
               {upsertMutation.isPending
                 ? "Saving..."
-                : hasCustomData
+                : dates > 0
                   ? "Update"
                   : "Save"}
             </Button>

@@ -18,11 +18,6 @@ export function HingeWhoLikedFirst() {
       value: origins.theirLike,
       color: "var(--data-received)",
     },
-    {
-      label: "Not recorded",
-      value: origins.notRecorded,
-      color: "var(--muted-foreground)",
-    },
   ].filter((part) => part.value > 0);
   const total = parts.reduce((sum, part) => sum + part.value, 0);
 

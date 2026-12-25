@@ -985,7 +985,7 @@ export const matchTable = pgTable(
       .references(() => tinderProfileTable.tinderId, { onDelete: "cascade" }),
     // Hinge evidence, written by hinge-messages.service (null for Tinder).
     weMet: t.jsonb().$type<HingeMatchWeMet>(),
-    /** How it went, as the owner says. Uploads never change it. */
+    /** How it went. Hinge's own answer fills it once; then only the owner changes it. */
     outcome: t.text().$type<MatchOutcome>(),
     like: t.jsonb().$type<HingeMatchLike>(),
     match: t.jsonb().$type<HingeMatchEvent>(),

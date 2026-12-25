@@ -13,6 +13,10 @@ export type Chat = {
   opener: { length: number; question: boolean } | null;
 };
 
+/** The owner says they met this match. */
+export const hasMet = ({ outcome }: Pick<Chat, "outcome">) =>
+  outcome === "MET" || outcome === "DATED";
+
 /** A lasting chat: five messages from the owner, or two separate days. */
 export function isSustainedConversation(chat: {
   messageCount: number;
@@ -30,7 +34,7 @@ export function activeDays(chat: Chat) {
   ).size;
 }
 
-export function isLongerChat(chat: Chat) {
+function isLongerChat(chat: Chat) {
   const days = new Set(
     chat.sentAt.map((at) => new Date(at * 1000).toDateString()),
   ).size;
@@ -44,12 +48,12 @@ export const lastMessageAt = (chat: Chat) =>
   Math.max(chat.sentAt.at(-1) ?? 0, chat.receivedAt.at(-1) ?? 0);
 
 const LENGTHS = [
-  { label: "1", from: 1 },
-  { label: "2 to 4", from: 2 },
-  { label: "5 to 9", from: 5 },
-  { label: "10 to 19", from: 10 },
-  { label: "20 to 49", from: 20 },
-  { label: "50+", from: 50 },
+  { label: "1 message", from: 1 },
+  { label: "2 to 4 messages", from: 2 },
+  { label: "5 to 9 messages", from: 5 },
+  { label: "10 to 19 messages", from: 10 },
+  { label: "20 to 49 messages", from: 20 },
+  { label: "50+ messages", from: 50 },
 ];
 
 /** How many chats got one message from the owner, two to four, and so on. */
@@ -113,8 +117,8 @@ export function openerComparisons(chats: Chat[]) {
   };
   return [
     [
-      kind("Statement", (o) => !o.question),
-      kind("Question", (o) => o.question),
+      kind("No question", (o) => !o.question),
+      kind("Asks a question", (o) => o.question),
     ],
     [
       kind("Under 20 characters", (o) => o.length < 20),

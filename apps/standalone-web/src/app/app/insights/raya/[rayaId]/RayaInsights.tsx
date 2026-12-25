@@ -70,7 +70,11 @@ export function RayaInsights({
       note: `${n(matches)} of ${n(likes)} likes`,
       rose: true,
     },
-    { label: "Messages sent", value: n(sent), note: "Raya leaves out replies" },
+    {
+      label: "Messages sent",
+      value: n(sent),
+      note: `${n(usage.filter((day) => day.messagesSent > 0).length)} days with messages`,
+    },
     {
       label: "Days active",
       value: n(usage.length),

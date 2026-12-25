@@ -65,7 +65,7 @@ export function MessagesPage({
   if (sentAt.length > 0) {
     const from = year(sentAt.reduce((a, b) => Math.min(a, b)));
     const to = year(sentAt.reduce((a, b) => Math.max(a, b)));
-    period = `${n(sentAt.length)} messages ${app === "raya" ? `on ${n(chats.length)} days` : `in ${n(chats.length)} chats`}, ${from === to ? from : `${from} to ${to}`}`;
+    period = `${n(sentAt.length)} messages sent ${app === "raya" ? `on ${n(chats.length)} days` : `in ${n(chats.length)} chats`}, ${from === to ? from : `${from} to ${to}`}`;
   }
 
   return (
@@ -187,16 +187,16 @@ function Messages({
             <Action
               icon={RotateCcw}
               tone="bg-rose-100 text-rose-700 dark:bg-rose-950 dark:text-rose-300"
-              title="Replay a chat"
-              note={`#${longest.number}, your longest`}
+              title="Replay your longest chat"
+              note={`Watch all ${n(longest.sentAt.length + longest.receivedAt.length)} messages play out`}
               onClick={() => select(longest, { play: true, scroll: true })}
             />
             {openers > 0 && (
               <Action
                 icon={Sparkles}
                 tone="bg-violet-100 text-violet-700 dark:bg-violet-950 dark:text-violet-300"
-                title="Review my openers"
-                note={`${n(openers)} first messages`}
+                title="Get tips on your first messages"
+                note={`AI reads all ${n(openers)} of them`}
                 onClick={reviewOpeners}
               />
             )}
@@ -205,7 +205,11 @@ function Messages({
                 icon={Martini}
                 tone="bg-amber-100 text-amber-700 dark:bg-amber-950 dark:text-amber-300"
                 title="Mark who you met"
-                note={`Next: #${unmarked.number}, ${n(unmarked.sentAt.length)} messages`}
+                note={
+                  unmarked === longest
+                    ? "Start with your longest chat. It fills in your dates."
+                    : `Next is chat #${unmarked.number}. It fills in your dates.`
+                }
                 onClick={() => select(unmarked, { scroll: true })}
               />
             )}
@@ -284,9 +288,7 @@ function Action({
       </span>
       <span className="min-w-0">
         <span className="block text-sm font-semibold">{title}</span>
-        <span className="text-muted-foreground block truncate text-sm">
-          {note}
-        </span>
+        <span className="text-muted-foreground block text-sm">{note}</span>
       </span>
     </button>
   );

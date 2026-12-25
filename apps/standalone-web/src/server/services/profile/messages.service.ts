@@ -345,6 +345,7 @@ export function createMessagesAndMatches(
       primaryLanguage: null,
       languages: [],
       engagementScore: null,
+      outcome: null,
       weMet: null,
       like: null,
       match: null,

@@ -17,7 +17,7 @@ import {
 } from "@/components/ui/table";
 import {
   activeDays,
-  isLongerChat,
+  hasMet,
   lastMessageAt,
   type Chat,
 } from "@/lib/message-stats";
@@ -30,15 +30,15 @@ const n = (value: number) => value.toLocaleString("en-US");
 
 const FILTERS = {
   all: { label: "All", test: () => true },
-  longer: { label: "Longer", test: isLongerChat },
+  longer: {
+    label: "5+ messages",
+    test: (chat: Chat) => chat.sentAt.length >= 5,
+  },
   one: {
-    label: "One message",
+    label: "1 message",
     test: (chat: Chat) => chat.sentAt.length === 1,
   },
-  met: {
-    label: "Met",
-    test: (chat: Chat) => chat.outcome === "MET" || chat.outcome === "DATED",
-  },
+  met: { label: "You met", test: hasMet },
 };
 type Filter = keyof typeof FILTERS;
 const FILTER_KEYS: Filter[] = ["all", "longer", "one", "met"];
@@ -83,10 +83,16 @@ export function ChatList({
 
   return (
     <section className="bg-card min-w-0 overflow-hidden rounded-xl border">
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b p-4">
-        {days ? (
-          <h2 className="ss-heading">Your messages by day</h2>
-        ) : (
+      <div className="px-5 pt-5">
+        <h2 className="ss-heading">
+          {days ? "Your messages by day" : "Your chats"}
+        </h2>
+        <p className="text-muted-foreground mt-1 text-sm">
+          Pick a {days ? "day" : "chat"} to read it.
+        </p>
+      </div>
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b px-5 py-4">
+        {!days && (
           <div className="flex flex-wrap gap-1.5">
             {FILTER_KEYS.map((key) => (
               <Chip
@@ -129,9 +135,7 @@ export function ChatList({
               {!days && (
                 <TableHead className="text-right max-sm:hidden">Days</TableHead>
               )}
-              <TableHead className="pr-5 text-right">
-                {days ? "Messages" : "Yours"}
-              </TableHead>
+              <TableHead className="pr-5 text-right">You sent</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -152,7 +156,7 @@ export function ChatList({
                   >
                     {days ? chatTitle(app, chat) : `#${chat.number}`}
                   </button>
-                  {(chat.outcome === "MET" || chat.outcome === "DATED") && (
+                  {hasMet(chat) && (
                     <span className="rounded-chip ml-2 bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-800 dark:bg-amber-950 dark:text-amber-300">
                       {chat.outcome === "MET" ? "Met" : "Dated"}
                     </span>

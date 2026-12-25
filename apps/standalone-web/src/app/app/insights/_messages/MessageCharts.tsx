@@ -32,10 +32,7 @@ export function ChatLengths({ chats }: { chats: Chat[] }) {
   if (total === 0) return null;
 
   return (
-    <InsightsSection
-      title="How far your chats go"
-      description="Messages from you in each chat"
-    >
+    <InsightsSection title="How many messages you send per chat">
       <div className="flex h-12 gap-0.5" aria-hidden>
         {lengths.map(({ label, count }, index) =>
           count > 0 ? (
@@ -47,14 +44,16 @@ export function ChatLengths({ chats }: { chats: Chat[] }) {
           ) : null,
         )}
       </div>
-      <dl className="grid grid-cols-3 gap-x-3 gap-y-4 sm:grid-cols-6">
+      <dl className="grid grid-cols-2 gap-x-3 gap-y-4 sm:grid-cols-3 xl:grid-cols-6">
         {lengths.map(({ label, count }, index) => (
           <div key={label}>
             <dt className="text-muted-foreground flex items-center gap-2 text-sm">
               <span className={cn("size-2.5 rounded-[3px]", SHADES[index])} />
               {label}
             </dt>
-            <dd className="ss-num text-2xl">{n(count)}</dd>
+            <dd className="mt-0.5 font-semibold">
+              {n(count)} {count === 1 ? "chat" : "chats"}
+            </dd>
             <dd className="ss-mono text-muted-foreground text-xs">
               {percent(count / total)}
             </dd>
@@ -68,12 +67,16 @@ export function ChatLengths({ chats }: { chats: Chat[] }) {
 export function MessagesOverTime({ sentAt }: { sentAt: number[] }) {
   const { unit, bars } = useMemo(() => messagesOverTime(sentAt), [sentAt]);
   const most = Math.max(...bars.map(({ count }) => count));
-  if (bars.length < 2) return null;
+  const busiest = bars.find(({ count }) => count === most);
+  if (bars.length < 2 || !busiest) return null;
   // Every label fits up to a year of months; past that, every third.
   const every = bars.length > 14 ? 3 : 1;
 
   return (
-    <InsightsSection title={unit === "year" ? "By year" : "By month"}>
+    <InsightsSection
+      title={`Messages you sent each ${unit}`}
+      description={`${format(busiest.date, unit === "year" ? "yyyy" : "MMMM yyyy")} was your busiest ${unit}, with ${n(most)}.`}
+    >
       <div className="flex min-h-48 flex-1 gap-1 sm:gap-1.5">
         {bars.map(({ date, count }, index) => (
           <div
@@ -120,8 +123,8 @@ export function Openers({
 
   return (
     <InsightsSection
-      title="Openers that led to longer chats"
-      description="Five messages or more from you, or two days or more"
+      title="Which first messages work best"
+      description="Share of chats that went on, with 5 or more messages from you or a second day of writing."
     >
       <div className="divide-y">
         {comparisons.map((kinds) => (
@@ -132,7 +135,7 @@ export function Openers({
             {kinds.map(({ label, used, longer, rate, best }) => (
               <div
                 key={label}
-                className="grid grid-cols-[8.5rem_minmax(0,1fr)_2.75rem] items-center gap-3 text-sm sm:grid-cols-[9.5rem_minmax(0,1fr)_6rem_3rem]"
+                className="grid grid-cols-[8.5rem_minmax(0,1fr)_2.75rem] items-center gap-3 text-sm sm:grid-cols-[9.5rem_minmax(0,1fr)_8rem_3rem]"
               >
                 <dt className="font-medium">{label}</dt>
                 <dd className="bg-muted h-3 overflow-hidden rounded">
@@ -145,7 +148,7 @@ export function Openers({
                   />
                 </dd>
                 <dd className="ss-mono text-muted-foreground text-right text-xs max-sm:hidden">
-                  {n(longer)} of {n(used)}
+                  {n(longer)} of {n(used)} chats
                 </dd>
                 <dd className="ss-mono text-right font-semibold">
                   {percent(rate)}
@@ -156,7 +159,7 @@ export function Openers({
         ))}
       </div>
       <Button variant="outline" size="sm" className="w-fit" onClick={onReview}>
-        Review my openers
+        Get tips on my first messages
       </Button>
     </InsightsSection>
   );
