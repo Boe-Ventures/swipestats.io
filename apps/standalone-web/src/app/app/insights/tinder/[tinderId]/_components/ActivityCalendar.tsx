@@ -1,7 +1,9 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { Upload } from "lucide-react";
 
+import { ButtonLink } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   SelectRoot,
@@ -65,32 +67,43 @@ const SHADE = ["", "25%", "50%", "75%", "100%"];
  * day, the busier it was. "All" weighs the four metrics equally.
  */
 export function ActivityCalendar() {
-  const { usage } = useTinderProfile();
+  const { usage, isOwner, readonly } = useTinderProfile();
+  const today = new Date().toISOString().slice(0, 10);
+  const currentYear = Number(today.slice(0, 4));
+  const todayUtc = Date.parse(today);
 
-  const byYear = useMemo(() => {
-    const map = new Map<number, Map<string, Day>>();
+  const { byYear, years, defaultYear } = useMemo(() => {
+    const byYear = new Map<number, Map<string, Day>>();
+    let latestActivity = 0;
     for (const u of usage) {
       const key = u.dateStampRaw.slice(0, 10);
+      if (key > today) continue;
       const year = Number(key.slice(0, 4));
       const [y, m, d] = key.split("-").map(Number);
-      if (!map.has(year)) map.set(year, new Map());
-      map.get(year)!.set(key, {
+      if (!byYear.has(year)) byYear.set(year, new Map());
+      const day = {
         date: utc(y!, m! - 1, d!),
         swipes: u.swipeLikes + u.swipePasses,
         matches: u.matches,
         messagesSent: u.messagesSent,
         appOpens: u.appOpens,
-      });
+      };
+      byYear.get(year)!.set(key, day);
+      if (METRICS.some(({ key }) => day[key] > 0))
+        latestActivity = Math.max(latestActivity, year);
     }
-    return map;
-  }, [usage]);
-  const years = [...byYear.keys()].sort((a, b) => b - a);
+    const years = [...byYear.keys()].sort((a, b) => b - a);
+    const defaultYear = latestActivity || years[0] || currentYear;
+    if (!byYear.has(currentYear)) years.unshift(currentYear);
+    return { byYear, years, defaultYear };
+  }, [usage, today, currentYear]);
   const [year, setYear] = useState<number | null>(null);
   const [metric, setMetric] = useState<Metric>("all");
-  const activeYear = year ?? years[0];
+  const activeYear = year ?? defaultYear;
+  const empty = !byYear.has(activeYear);
+  const hasFutureDays = utc(activeYear, 11, 31).getTime() > todayUtc;
 
   const view = useMemo(() => {
-    if (activeYear === undefined) return null;
     const days = byYear.get(activeYear) ?? new Map<string, Day>();
     const start = utc(activeYear, 0, 1);
     const end = utc(activeYear, 11, 31);
@@ -157,13 +170,13 @@ export function ActivityCalendar() {
     };
   }, [byYear, activeYear]);
 
-  if (!view || activeYear === undefined) return null;
-
   return (
     <Card>
       <CardHeader>
         <div className="flex items-center justify-between gap-4">
-          <CardTitle>Activity calendar</CardTitle>
+          <CardTitle className="text-lg @sm/card-header:text-2xl">
+            Activity calendar
+          </CardTitle>
           <SelectRoot
             value={String(activeYear)}
             onValueChange={(v) => v !== null && setYear(Number(v))}
@@ -182,37 +195,60 @@ export function ActivityCalendar() {
         </div>
       </CardHeader>
       <CardContent className="flex flex-col gap-5">
-        <div className="flex flex-wrap gap-2">
-          {[{ key: "all" as const, label: "All" }, ...METRICS].map((m) => {
-            const on = metric === m.key;
-            return (
-              <button
-                key={m.key}
-                type="button"
-                onClick={() => setMetric(m.key)}
-                aria-pressed={on}
-                className={cn(
-                  "flex h-8 items-center gap-2 rounded-full px-3.5 text-sm font-medium transition-colors",
-                  on
-                    ? "bg-foreground text-background"
-                    : "bg-muted hover:bg-muted/70",
-                )}
-              >
-                {m.label}
-                {m.key !== "all" && (
-                  <span
-                    className={cn(
-                      "ss-mono text-xs",
-                      on ? "opacity-75" : "text-muted-foreground",
-                    )}
-                  >
-                    {n(view.totals[m.key])}
-                  </span>
-                )}
-              </button>
-            );
-          })}
-        </div>
+        {empty ? (
+          <div
+            className="flex flex-wrap items-center justify-between gap-3"
+            role="status"
+          >
+            {isOwner && !readonly ? (
+              <>
+                <p className="text-muted-foreground text-sm">
+                  Upload newer data to see your {activeYear} activity.
+                </p>
+                <ButtonLink href="/upload/tinder" size="sm">
+                  <Upload className="size-4" />
+                  Upload Tinder data
+                </ButtonLink>
+              </>
+            ) : (
+              <p className="text-muted-foreground text-sm">
+                No activity data available for {activeYear}.
+              </p>
+            )}
+          </div>
+        ) : (
+          <div className="flex flex-wrap gap-2">
+            {[{ key: "all" as const, label: "All" }, ...METRICS].map((m) => {
+              const on = metric === m.key;
+              return (
+                <button
+                  key={m.key}
+                  type="button"
+                  onClick={() => setMetric(m.key)}
+                  aria-pressed={on}
+                  className={cn(
+                    "flex h-8 items-center gap-2 rounded-full px-3.5 text-sm font-medium transition-colors",
+                    on
+                      ? "bg-foreground text-background"
+                      : "bg-muted hover:bg-muted/70",
+                  )}
+                >
+                  {m.label}
+                  {m.key !== "all" && (
+                    <span
+                      className={cn(
+                        "ss-mono text-xs",
+                        on ? "opacity-75" : "text-muted-foreground",
+                      )}
+                    >
+                      {n(view.totals[m.key])}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+        )}
 
         <div className="overflow-x-auto">
           <div className="grid min-w-[720px] grid-cols-[32px_1fr] gap-x-2">
@@ -249,7 +285,14 @@ export function ActivityCalendar() {
             >
               {view.cells.map((c, i) =>
                 c ? (
-                  <DayCell key={i} day={c} metric={metric} level={view.level} />
+                  <DayCell
+                    key={i}
+                    day={c}
+                    metric={metric}
+                    level={view.level}
+                    empty={empty}
+                    future={c.date.getTime() > todayUtc}
+                  />
                 ) : (
                   <span key={i} />
                 ),
@@ -259,39 +302,59 @@ export function ActivityCalendar() {
         </div>
 
         <div className="text-muted-foreground flex flex-wrap items-center justify-between gap-x-6 gap-y-3 border-t pt-4 text-sm">
-          <div className="flex flex-wrap gap-x-6 gap-y-1">
-            {metric === "all" ? (
+          {!empty && (
+            <div className="flex flex-wrap gap-x-6 gap-y-1">
+              {metric === "all" ? (
+                <>
+                  <Stat label="Active days" value={n(view.stats.active)} />
+                  <Stat label="Match days" value={n(view.stats.matchDays)} />
+                  <Stat
+                    label="Message days"
+                    value={n(view.stats.messageDays)}
+                  />
+                </>
+              ) : (
+                <>
+                  <Stat label="Active days" value={n(view.stats.active)} />
+                  <Stat
+                    label="Longest streak"
+                    value={`${n(view.stats.streak)} days`}
+                  />
+                  {view.stats.busiest && view.stats.busiest.swipes > 0 && (
+                    <Stat
+                      label="Busiest day"
+                      value={`${dayLabel.format(view.stats.busiest.date)} · ${n(view.stats.busiest.swipes)}`}
+                    />
+                  )}
+                </>
+              )}
+            </div>
+          )}
+          <div className="flex items-center gap-1.5 text-xs">
+            {hasFutureDays && (
+              <span className="mr-3 flex items-center gap-1.5">
+                <span className="border-border size-2.5 rounded-[3px] border" />
+                Future
+              </span>
+            )}
+            {empty ? (
               <>
-                <Stat label="Active days" value={n(view.stats.active)} />
-                <Stat label="Match days" value={n(view.stats.matchDays)} />
-                <Stat label="Message days" value={n(view.stats.messageDays)} />
+                <span className="bg-muted size-2.5 rounded-[3px]" />
+                No data
               </>
             ) : (
               <>
-                <Stat label="Active days" value={n(view.stats.active)} />
-                <Stat
-                  label="Longest streak"
-                  value={`${n(view.stats.streak)} days`}
-                />
-                {view.stats.busiest && view.stats.busiest.swipes > 0 && (
-                  <Stat
-                    label="Busiest day"
-                    value={`${dayLabel.format(view.stats.busiest.date)} · ${n(view.stats.busiest.swipes)}`}
+                Less
+                {SHADE.map((_, l) => (
+                  <span
+                    key={l}
+                    className="bg-muted size-2.5 rounded-[3px]"
+                    style={shade(l)}
                   />
-                )}
+                ))}
+                More
               </>
             )}
-          </div>
-          <div className="flex items-center gap-1.5 text-xs">
-            Less
-            {SHADE.map((_, l) => (
-              <span
-                key={l}
-                className="bg-muted size-2.5 rounded-[3px]"
-                style={shade(l)}
-              />
-            ))}
-            More
           </div>
         </div>
       </CardContent>
@@ -325,11 +388,25 @@ function DayCell({
   day,
   metric,
   level,
+  empty,
+  future,
 }: {
   day: Day;
+  empty: boolean;
+  future: boolean;
   metric: Metric;
   level: Record<MetricKey, (v: number) => number>;
 }) {
+  if (future || empty)
+    return (
+      <span
+        title={`${dayLabel.format(day.date)}: ${future ? "Future" : "No data"}`}
+        className={cn(
+          "aspect-square rounded-[3px]",
+          future ? "border-border border" : "bg-muted",
+        )}
+      />
+    );
   const shown =
     metric === "all"
       ? Math.ceil(
