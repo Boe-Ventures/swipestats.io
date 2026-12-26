@@ -82,7 +82,7 @@ export function PromptSelector({
       onOpenChange={handleClose}
       size="lg"
     >
-      <div className="space-y-4 py-4">
+      <div className="space-y-4">
         {/* Search Bar */}
         <div className="relative">
           <Search className="text-muted-foreground absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2" />
@@ -158,8 +158,7 @@ export function PromptSelector({
         {/* Footer Help Text */}
         <div className="bg-muted/50 rounded-lg border p-3">
           <p className="text-muted-foreground text-xs">
-            💡 Tip: You can also type a custom prompt manually if you don&apos;t
-            find one here
+            Not listed? Type your own.
           </p>
         </div>
       </div>

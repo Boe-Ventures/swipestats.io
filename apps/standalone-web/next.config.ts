@@ -35,6 +35,14 @@ const agentDiscoveryLinkHeader = [
 ].join(", ");
 
 const config: NextConfig = {
+  // The generated AGENTS.md block breaks our copy rule (bun copy:check).
+  agentRules: false,
+  env: {
+    // The browser names the access of the store its upload token is for.
+    NEXT_PUBLIC_UPLOAD_DATA_ACCESS: process.env.BLOB_PRIVATE_READ_WRITE_TOKEN
+      ? "private"
+      : "public",
+  },
   allowedDevOrigins: [
     ...(process.env.NODE_ENV === "development" && process.env.LOCAL_DEV_ORIGIN
       ? [new URL(process.env.LOCAL_DEV_ORIGIN).hostname]
@@ -56,6 +64,12 @@ const config: NextConfig = {
 
   images: {
     remotePatterns: [
+      {
+        protocol: "https",
+        hostname: "media.rayatheapp.com",
+        pathname: "/large/*",
+        search: "",
+      },
       {
         protocol: "https",
         hostname: "images.unsplash.com",
@@ -142,6 +156,30 @@ const config: NextConfig = {
         source: "/insights/:tinderId",
         destination: "/insights/tinder/:tinderId",
         permanent: true, // 308 redirect for SEO
+      },
+      // Insights live in the app. /insights/tinder/:id and /insights/hinge/:id
+      // are the public pages behind shared links; the old pages under them,
+      // and Raya, are only in the app.
+      {
+        source: "/insights/:provider(tinder|hinge)/:id/:path+",
+        destination: "/app/insights/:provider/:id/:path+",
+        permanent: false,
+      },
+      {
+        source: "/insights/raya/:path*",
+        destination: "/app/insights/raya/:path*",
+        permanent: false,
+      },
+      // The demo is the window on the homepage.
+      { source: "/demo", destination: "/#demo", permanent: false },
+      // Not in this release: the profile directory and the pages that chart
+      // several profiles together. Remove these to bring them back, with their
+      // links in the footer, sidebar, sitemap, llms.txt and ProductCard.
+      { source: "/directory", destination: "/leaderboard", permanent: false },
+      {
+        source: "/app/insights/:provider(tinder|hinge)/:id/compare",
+        destination: "/app/insights/:provider/:id",
+        permanent: false,
       },
       // /app has no index page - redirect to dashboard
       {

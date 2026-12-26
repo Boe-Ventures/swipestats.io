@@ -1,3 +1,4 @@
+import { RESEARCH_PROVIDERS } from "../record-id";
 import { z } from "zod";
 import { hasHints, profileHints, unresolved, type ReviewHints } from "./hints";
 import type { Conversation } from "./conversation";
@@ -116,7 +117,7 @@ export const cohortSchema = z
       sourceId: z.string().min(1),
       // Accepted for old cohort files, but no longer used to transform IDs.
       profileId: z.string().min(1).optional(),
-      provider: z.enum(["TINDER", "HINGE"]),
+      provider: z.enum(RESEARCH_PROVIDERS),
     }),
   )
   .min(1)

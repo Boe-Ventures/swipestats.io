@@ -3,6 +3,7 @@ import { and, eq, isNull } from "drizzle-orm";
 
 import { protectedProcedure } from "@/server/domains/procedure";
 import { attachmentTable, RESOURCE_TYPES } from "@/server/db/schema";
+import { isTrustedVercelBlobUrl } from "@/server/services/blob.service";
 import { AttachmentService } from "@/server/services/attachment.service";
 
 const resourceTypeSchema = z.enum(RESOURCE_TYPES);
@@ -49,7 +50,7 @@ export const blobRouter = {
   createAttachmentFromBlob: protectedProcedure
     .input(
       z.object({
-        url: z.string().url(),
+        url: z.url().refine(isTrustedVercelBlobUrl),
         pathname: z.string(),
         contentType: z.string(),
         size: z.number(),
@@ -92,6 +93,7 @@ export const blobRouter = {
         .values(attachmentValues)
         .onConflictDoUpdate({
           target: attachmentTable.url,
+          setWhere: eq(attachmentTable.uploadedBy, ctx.session.user.id),
           set: {
             resourceType: attachmentValues.resourceType,
             resourceId: attachmentValues.resourceId,
@@ -122,8 +124,12 @@ export const blobRouter = {
         resourceId: z.string(),
       }),
     )
-    .handler(async ({ input }) => {
-      return AttachmentService.getAll(input.resourceType, input.resourceId);
+    .handler(async ({ context, input }) => {
+      return AttachmentService.getAll(
+        input.resourceType,
+        input.resourceId,
+        context.session.user.id,
+      );
     }),
 
   // Delete attachment

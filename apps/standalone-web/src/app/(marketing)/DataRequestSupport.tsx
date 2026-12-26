@@ -203,7 +203,7 @@ export default function DataRequestSupport() {
             to 24 hours. Instructions below:
           </p>
           <a href="#newsletter">
-            <Button className="mt-4">Get a reminder</Button>
+            <Button className="mt-4">Join the newsletter</Button>
           </a>
         </div>
       </div>

@@ -92,7 +92,13 @@ recommendation, not a user-confirmed physical schema decision.
 `ageAtFirstMeeting` is the canonical nullable integer, exact or estimated. Keep
 its original uncertainty in source prose or optional JSON metadata. The age
 anchor is settled; no separate age-observation table or birth date is required.
-A representative computed from a range needs a documented rounding convention.
+`ageRangeAtFirstMeeting` and `myAgeRangeAtFirstMeeting` are nullable structured
+choices: `18_to_20`, then `early_20s` / `mid_to_late_20s` through the 60s.
+They are qualitative recollections, not strict numeric intervals. Never turn a
+range into a representative exact age or automatically bucket an exact age.
+Keep source wording in `ageEstimate` / `myAgeEstimate`; these notes remain
+independent of the selectors. Null means unrecorded. Both UI and MCP accept
+the same choices. Range-only records do not supply numeric age-gap calculations.
 
 Also store `myAgeAtFirstMeeting` directly on Person: the owning user's age at that
 same meeting. This intentional duplication makes age-gap and life-stage queries

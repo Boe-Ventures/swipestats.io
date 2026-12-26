@@ -61,6 +61,10 @@ import {
 import { isAnonymousEmail } from "@/lib/utils/auth";
 import { authClient } from "@/server/better-auth/client";
 import { CookieBanner } from "@/components/analytics/CookieBanner";
+import {
+  CookieSettingsDialog,
+  OpenCookieSettingsContext,
+} from "@/components/analytics/CookieSettingsDialog";
 
 // =====================================================
 // TYPES
@@ -159,6 +163,8 @@ export function AnalyticsProvider({ children }: { children: ReactNode }) {
     null,
   );
   const [showBanner, setShowBanner] = useState(false);
+  const [showCookieSettings, setShowCookieSettings] = useState(false);
+  const openCookieSettings = useCallback(() => setShowCookieSettings(true), []);
   const [eventQueue, setEventQueue] = useState<QueuedEvent[]>([]);
   const [hydrationStatus, setHydrationStatus] =
     useState<ConsentHydrationStatus>("resolving");
@@ -556,11 +562,20 @@ export function AnalyticsProvider({ children }: { children: ReactNode }) {
         reShowConsentBanner,
       }}
     >
-      {children}
+      <OpenCookieSettingsContext.Provider value={openCookieSettings}>
+        {children}
+      </OpenCookieSettingsContext.Provider>
       <CookieBanner
         isOpen={showBanner}
         onAcceptAll={acceptAll}
         onRejectAll={rejectNonEssential}
+        onOpenSettings={openCookieSettings}
+      />
+      <CookieSettingsDialog
+        open={showCookieSettings}
+        onOpenChange={setShowCookieSettings}
+        preferences={preferences}
+        onSave={setConsent}
       />
     </AnalyticsContext.Provider>
   );

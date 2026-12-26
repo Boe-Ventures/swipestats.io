@@ -58,74 +58,40 @@ export function FeatureGrid({
   features,
   variant = "default",
 }: FeatureGridProps) {
-  if (variant === "showcase") {
-    // Tiptap-style showcase cards with images
-    return (
-      <div className="my-8 grid gap-6 sm:grid-cols-2">
-        {features.map((feature, index) => (
+  const cols = features.length % 3 === 0 ? "sm:grid-cols-3" : "sm:grid-cols-2";
+
+  return (
+    <div className={`grid gap-4 ${cols}`}>
+      {features.map((feature, index) => {
+        const IconComponent = feature.icon ? iconMap[feature.icon] : null;
+        return (
           <div
             key={index}
-            className="group dark:border-border dark:bg-card relative overflow-hidden rounded-lg border border-slate-200 bg-white shadow-sm transition-all duration-200 hover:shadow-md"
+            className="border-border flex flex-col overflow-hidden rounded-[18px] border"
           >
-            {/* Image section */}
-            {feature.image && (
-              <div className="dark:bg-background relative aspect-video w-full overflow-hidden bg-slate-50">
+            {variant === "showcase" && feature.image && (
+              <div className="bg-muted relative aspect-video w-full">
                 <Image
                   src={feature.image}
                   alt={feature.imageAlt || feature.title}
                   fill
-                  className="object-cover transition-transform duration-200 group-hover:scale-105"
+                  className="object-cover"
                 />
               </div>
             )}
-            {/* Content section */}
-            <div className="p-6">
-              {feature.icon && iconMap[feature.icon] && (
-                <div className="mb-4 inline-flex h-12 w-12 items-center justify-center rounded-lg bg-rose-100 dark:bg-rose-950/40">
-                  {(() => {
-                    const IconComponent = iconMap[feature.icon];
-                    if (!IconComponent) return null;
-                    return (
-                      <IconComponent className="h-6 w-6 text-rose-600 dark:text-rose-400" />
-                    );
-                  })()}
-                </div>
+            <div className="flex flex-col gap-2.5 p-5">
+              {IconComponent && (
+                <span className="bg-muted text-primary grid size-8 place-items-center rounded-[10px]">
+                  <IconComponent className="size-4" />
+                </span>
               )}
-              <h3 className="dark:text-foreground mb-2 text-xl font-semibold text-slate-900">
+              <p className="mt-1 text-[17px] font-[750] tracking-[-0.02em]">
                 {feature.title}
-              </h3>
-              <p className="dark:text-muted-foreground text-sm leading-relaxed text-slate-600">
+              </p>
+              <p className="text-muted-foreground text-[15px] leading-[1.55]">
                 {feature.description}
               </p>
             </div>
-          </div>
-        ))}
-      </div>
-    );
-  }
-
-  // Default variant (backward compatible)
-  return (
-    <div className="my-8 grid gap-6 sm:grid-cols-2">
-      {features.map((feature, index) => {
-        const IconComponent = feature.icon ? iconMap[feature.icon] : null;
-
-        return (
-          <div
-            key={index}
-            className="dark:border-border rounded-lg border border-gray-200 p-6"
-          >
-            {IconComponent && (
-              <div className="mb-4 inline-flex h-12 w-12 items-center justify-center rounded-lg bg-rose-100 dark:bg-rose-950/40">
-                <IconComponent className="h-6 w-6 text-rose-600 dark:text-rose-400" />
-              </div>
-            )}
-            <h3 className="dark:text-foreground mb-2 text-lg font-semibold text-gray-900">
-              {feature.title}
-            </h3>
-            <p className="dark:text-muted-foreground text-gray-600">
-              {feature.description}
-            </p>
           </div>
         );
       })}

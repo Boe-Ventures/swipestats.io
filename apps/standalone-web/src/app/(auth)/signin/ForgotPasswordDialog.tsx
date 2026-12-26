@@ -83,7 +83,7 @@ export function ForgotPasswordDialog({
       description="Enter your email address and we'll send you a link to reset your password"
       size="sm"
     >
-      <div className="space-y-4 py-2">
+      <div className="space-y-4">
         {error && (
           <Alert variant="destructive">
             <AlertDescription>{error}</AlertDescription>

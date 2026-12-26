@@ -192,6 +192,7 @@ export async function identifyUser(params: {
   distinctId: string;
   properties: Record<string, unknown>;
 }): Promise<void> {
+  if (!isPostHogConfigured) return;
   const client = requirePostHog();
   client.identify({
     distinctId: params.distinctId,

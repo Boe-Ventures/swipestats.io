@@ -23,12 +23,17 @@ export const env = createEnv({
     LEMON_SQUEEZY_WEBHOOK_SECRET: z.string(),
     ADMIN_TOKEN: z.string().min(32), // Require strong token (32+ chars)
     BLOB_READ_WRITE_TOKEN: z.string().optional(), // Optional for dev without Vercel Blob
+    // Token of a second, private Blob store. Original photos are kept only when
+    // this is set; until then their provider links are all there is.
+    BLOB_PRIVATE_READ_WRITE_TOKEN: z.string().optional(),
     // Required in production: the AI Roast / prompt-suggest features call
     // Anthropic and will 500 at runtime if this is unset.
     ANTHROPIC_API_KEY:
       process.env.NODE_ENV === "production"
         ? z.string()
         : z.string().optional(),
+    // Jev reads chats for "Go further with AI" and screens uploaded photos.
+    TYPESAFE_API_KEY: z.string().optional(),
     VERCEL_DEPLOY_HOOK_URL: z.string().url().optional(),
     // Slack webhooks
     SLACK_WEBHOOK_BOT_MESSAGES: z.string().url(),
@@ -70,6 +75,10 @@ export const env = createEnv({
     // Amplitude provider no-ops. Dev/staging project key today; swap per
     // environment for a separate prod project later.
     NEXT_PUBLIC_AMPLITUDE_API_KEY: z.string().optional(),
+    // Set in next.config.ts: private when the private Blob store is set up.
+    NEXT_PUBLIC_UPLOAD_DATA_ACCESS: z
+      .enum(["private", "public"])
+      .default("public"),
   },
 
   /**
@@ -86,7 +95,9 @@ export const env = createEnv({
     LEMON_SQUEEZY_WEBHOOK_SECRET: process.env.LEMON_SQUEEZY_WEBHOOK_SECRET,
     ADMIN_TOKEN: process.env.ADMIN_TOKEN,
     BLOB_READ_WRITE_TOKEN: process.env.BLOB_READ_WRITE_TOKEN,
+    BLOB_PRIVATE_READ_WRITE_TOKEN: process.env.BLOB_PRIVATE_READ_WRITE_TOKEN,
     ANTHROPIC_API_KEY: process.env.ANTHROPIC_API_KEY,
+    TYPESAFE_API_KEY: process.env.TYPESAFE_API_KEY,
     // Slack webhooks
     VERCEL_DEPLOY_HOOK_URL: process.env.VERCEL_DEPLOY_HOOK_URL,
     SLACK_WEBHOOK_BOT_MESSAGES: process.env.SLACK_WEBHOOK_BOT_MESSAGES,
@@ -116,6 +127,7 @@ export const env = createEnv({
     NEXT_PUBLIC_VERCEL_ENV: process.env.NEXT_PUBLIC_VERCEL_ENV,
     NEXT_PUBLIC_POSTHOG_KEY: process.env.NEXT_PUBLIC_POSTHOG_KEY,
     NEXT_PUBLIC_AMPLITUDE_API_KEY: process.env.NEXT_PUBLIC_AMPLITUDE_API_KEY,
+    NEXT_PUBLIC_UPLOAD_DATA_ACCESS: process.env.NEXT_PUBLIC_UPLOAD_DATA_ACCESS,
     // True production = trust Vercel's VERCEL_ENV
     NEXT_PUBLIC_IS_PRODUCTION: process.env.VERCEL_ENV === "production",
   },

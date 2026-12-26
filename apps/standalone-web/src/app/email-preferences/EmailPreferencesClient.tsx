@@ -53,6 +53,10 @@ const TOPIC_INFO: Record<TopicKey, { name: string; description: string }> = {
     name: "Directory profiles",
     description: "Launch updates for directory profile features.",
   },
+  "waitlist-love-stories": {
+    name: "Love Stories",
+    description: "Launch updates for the Love Stories journal.",
+  },
 };
 
 const VISIBLE_TOPICS = keysOf(TOPIC_INFO);

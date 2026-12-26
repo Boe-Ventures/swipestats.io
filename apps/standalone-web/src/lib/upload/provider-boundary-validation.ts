@@ -1,3 +1,5 @@
+import type { z } from "zod";
+
 const MAX_PROVIDER_CLOCK_SKEW_MS = 48 * 60 * 60 * 1000;
 
 const ISO_TIMESTAMP_PATTERN =
@@ -207,4 +209,48 @@ export function isJsonEncodedStringArray(value: string): boolean {
   } catch {
     return false;
   }
+}
+
+/**
+ * Parse an export, leaving out optional fields that hold a value we do not
+ * understand instead of rejecting the whole upload. `optionalField` returns
+ * the path of the field to leave out, or null when the problem must reject.
+ */
+export function parseWithoutOddFields<Schema extends z.ZodType>(
+  schema: Schema,
+  input: unknown,
+  optionalField: (path: PropertyKey[]) => PropertyKey[] | null,
+): z.output<Schema> {
+  let result = schema.safeParse(input);
+  if (result.success) return result.data;
+  const copy: unknown = structuredClone(input);
+  while (!result.success) {
+    const fields = result.error.issues.map((issue) =>
+      optionalField(issue.path),
+    );
+    if (
+      !fields.every((field) => field !== null) ||
+      !fields.map((field) => deleteAt(copy, field)).some(Boolean)
+    )
+      throw result.error;
+    result = schema.safeParse(copy);
+  }
+  return result.data;
+}
+
+function deleteAt(root: unknown, path: PropertyKey[]): boolean {
+  const key = path.at(-1);
+  let parent = root;
+  for (const step of path.slice(0, -1)) {
+    if (typeof parent !== "object" || parent === null) return false;
+    parent = Reflect.get(parent, step);
+  }
+  if (
+    key === undefined ||
+    typeof parent !== "object" ||
+    parent === null ||
+    !Object.hasOwn(parent, key)
+  )
+    return false;
+  return Reflect.deleteProperty(parent, key);
 }

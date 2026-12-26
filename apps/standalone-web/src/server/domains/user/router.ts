@@ -3,7 +3,7 @@ import { z } from "zod";
 import { geolocation } from "@vercel/functions";
 import { headers } from "next/headers";
 
-import { eq, desc } from "drizzle-orm";
+import { desc, eq, or, sql } from "drizzle-orm";
 import {
   userTable,
   tinderProfileTable,
@@ -11,10 +11,15 @@ import {
   rayaProfileTable,
   originalAnonymizedFileTable,
   attachmentTable,
+  mediaTable,
 } from "@/server/db/schema";
 import { protectedProcedure } from "../procedure";
 
-import { BlobService } from "@/server/services/blob.service";
+import { isBlurredOnlyUrl } from "@/server/services/profile/blurred-photo.service";
+import {
+  BlobService,
+  isTrustedVercelBlobUrl,
+} from "@/server/services/blob.service";
 import { getContinentFromCountry } from "@/lib/utils/continent";
 import { withTransaction } from "@/server/db";
 import { purgeTinderSwipeRankUserInTx } from "@/server/services/swipe-rank/lifecycle.service";
@@ -183,7 +188,7 @@ export const userRouter = {
     }
 
     // Resolve every user-owned blob before deleting the rows that reference it.
-    const [allFiles, attachments] = await Promise.all([
+    const [allFiles, attachments, blurredPhotos] = await Promise.all([
       ctx.db.query.originalAnonymizedFileTable.findMany({
         where: eq(originalAnonymizedFileTable.userId, userId),
         columns: { blobUrl: true },
@@ -192,6 +197,33 @@ export const userRouter = {
         where: eq(attachmentTable.uploadedBy, userId),
         columns: { url: true },
       }),
+      // Blurred copies and originals we stored for the user's profiles.
+      ctx.db
+        .select({
+          url: mediaTable.url,
+          copyUrl: mediaTable.swipeRankAnonymizedUrl,
+          originalUrl: mediaTable.privateOriginalUrl,
+        })
+        .from(mediaTable)
+        .leftJoin(
+          tinderProfileTable,
+          eq(tinderProfileTable.tinderId, mediaTable.tinderProfileId),
+        )
+        .leftJoin(
+          hingeProfileTable,
+          eq(hingeProfileTable.hingeId, mediaTable.hingeProfileId),
+        )
+        .leftJoin(
+          rayaProfileTable,
+          eq(rayaProfileTable.rayaId, mediaTable.rayaProfileId),
+        )
+        .where(
+          or(
+            eq(tinderProfileTable.userId, userId),
+            eq(hingeProfileTable.userId, userId),
+            eq(rayaProfileTable.userId, userId),
+          ),
+        ),
     ]);
 
     // Delete all user's blobs from Vercel storage
@@ -200,7 +232,18 @@ export const userRouter = {
         ...allFiles
           .map((file) => file.blobUrl)
           .filter((url): url is string => url !== null),
-        ...attachments.map((attachment) => attachment.url),
+        ...blurredPhotos
+          .flatMap((photo) => [
+            photo.copyUrl,
+            photo.originalUrl,
+            // Saved without its original: the photo itself is our file.
+            isBlurredOnlyUrl(photo.url) ? photo.url : null,
+          ])
+          .filter((url): url is string => url !== null),
+        // A photo that still has the dating app's own link is not our file.
+        ...attachments
+          .map((attachment) => attachment.url)
+          .filter(isTrustedVercelBlobUrl),
       ]),
     ];
     if (blobUrls.length > 0) {
@@ -271,6 +314,7 @@ export const userRouter = {
               messagesSentTotal: true,
               messagesReceivedTotal: true,
               matchRate: true,
+              conversationsWithMessages: true,
             },
             limit: 1,
             orderBy: (profileMeta) => [desc(profileMeta.to)],
@@ -289,9 +333,44 @@ export const userRouter = {
           country: true,
           createDate: true,
         },
+        extras: {
+          // Null without a CSV, which profile meta leaves out. As on the Hinge
+          // page, the CSV counts for its own days and the JSON for the rest.
+          mergedMessagesSent: sql<number | null>`CASE
+            WHEN ${hingeProfileTable.csvActivity} IS NOT NULL THEN (
+              WITH csv AS (
+                SELECT
+                  count(*) FILTER (
+                    WHERE event->>'kind' IN ('MESSAGE_SENT', 'VOICE_NOTE_SENT')
+                  ) AS sent,
+                  min(left(event->>'timestamp', 10)) AS first_day,
+                  max(left(event->>'timestamp', 10)) AS last_day
+                FROM jsonb_array_elements(
+                  ${hingeProfileTable.csvActivity}->'events'
+                ) AS event
+              )
+              SELECT csv.sent + (
+                SELECT count(*)
+                FROM message AS sent_message
+                JOIN match AS source_match
+                  ON source_match.id = sent_message.match_id
+                WHERE source_match.hinge_profile_id = ${hingeProfileTable.hingeId}
+                  AND source_match.hinge_conversation_id IS NULL
+                  AND (
+                    csv.first_day IS NULL
+                    OR to_char(sent_message.sent_date, 'YYYY-MM-DD')
+                      NOT BETWEEN csv.first_day AND csv.last_day
+                  )
+              )
+              FROM csv
+            )::int
+          END`.as("merged_messages_sent"),
+        },
         with: {
           profileMeta: {
             columns: {
+              from: true,
+              to: true,
               matchesTotal: true,
               swipeLikesTotal: true,
               swipePassesTotal: true,
@@ -308,6 +387,7 @@ export const userRouter = {
         where: eq(rayaProfileTable.userId, userId),
         columns: {
           rayaId: true,
+          birthDate: true,
           createdAt: true,
           updatedAt: true,
           ageAtUpload: true,
@@ -320,6 +400,7 @@ export const userRouter = {
         with: {
           usage: {
             columns: {
+              dateStampRaw: true,
               swipeLikes: true,
               swipePasses: true,
               matches: true,
@@ -337,11 +418,22 @@ export const userRouter = {
         type: "tinder" as const,
         stats: profile.profileMeta?.[0] ?? null,
       })),
-      hinge: hingeProfiles.map((profile) => ({
-        ...profile,
-        type: "hinge" as const,
-        stats: profile.profileMeta?.[0] ?? null,
-      })),
+      hinge: hingeProfiles.map(({ mergedMessagesSent, ...profile }) => {
+        const meta = profile.profileMeta?.[0] ?? null;
+        if (mergedMessagesSent === null)
+          return { ...profile, type: "hinge" as const, stats: meta };
+        // A CSV records messages but no matches, so with nothing from the JSON
+        // export the match total is unknown rather than zero.
+        const hasJson = !!meta?.matchesTotal || !!meta?.messagesSentTotal;
+        return {
+          ...profile,
+          type: "hinge" as const,
+          stats: {
+            matchesTotal: hasJson ? meta.matchesTotal : null,
+            messagesSentTotal: mergedMessagesSent,
+          },
+        };
+      }),
       raya: rayaProfiles.map((profile) => {
         const stats = profile.usage.reduce(
           (total, day) => ({

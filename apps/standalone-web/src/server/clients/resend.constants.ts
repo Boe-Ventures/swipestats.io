@@ -13,6 +13,7 @@ export const NEWSLETTER_TOPICS = [
   "waitlist-bumble",
   "waitlist-message-analysis",
   "waitlist-directory-profiles",
+  "waitlist-love-stories",
 ] as const;
 
 /**
@@ -36,6 +37,7 @@ export const NEWSLETTER_SOURCES = [
   "blog_newsletter_card",
   "feature_waitlist",
   "bumble_waitlist",
+  "love_stories_waitlist",
   "account_conversion",
   "design_system",
 ] as const;

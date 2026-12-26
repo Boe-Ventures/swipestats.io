@@ -434,7 +434,9 @@ export async function POST(request: Request) {
           payload.data.attributes.renews_at ?? payload.data.attributes.ends_at;
 
         if (variantInfo) {
-          await db
+          // Lifetime wins: a monthly plan bought before or after it still
+          // sends these events, and must not replace lifetime access.
+          const [updated] = await db
             .update(userTable)
             .set({
               swipestatsTier: variantInfo.tier,
@@ -442,9 +444,19 @@ export async function POST(request: Request) {
               subscriptionCurrentPeriodEnd: periodEnd
                 ? new Date(periodEnd)
                 : null,
-              isLifetime: false,
             })
-            .where(eq(userTable.id, userId));
+            .where(
+              and(eq(userTable.id, userId), eq(userTable.isLifetime, false)),
+            )
+            .returning({ id: userTable.id });
+
+          if (!updated) {
+            action = "skipped";
+            const reason = "lifetime_access_kept_or_no_account";
+            details = { reason };
+            logWebhookEvent(eventName, userId, { action, reason, testMode });
+            break;
+          }
 
           logWebhookEvent(eventName, userId, {
             action:

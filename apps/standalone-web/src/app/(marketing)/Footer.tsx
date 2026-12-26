@@ -1,119 +1,146 @@
-import type { JSX, SVGProps } from "react";
 import Link from "next/link";
 
-const footerNavigation = {
-  directory: [
-    { name: "Profile Compare", href: "/profile-compare" },
-    { name: "Research", href: "/research" },
-    { name: "Blog", href: "/blog" },
-    { name: "Dating services", href: "/dating-services" },
-    { name: "Pricing", href: "/#pricing" },
-  ],
-  main: [
-    { name: "About", href: "/#about" },
-    { name: "Privacy", href: "/privacy" },
-    { name: "Terms of Service", href: "/tos" },
-    { name: "Cookie preferences", href: "/cookies" },
-  ],
-  social: [
-    {
-      name: "Instagram",
-      href: "https://instagram.com/swipestats_io",
-      icon: (props: JSX.IntrinsicAttributes & SVGProps<SVGSVGElement>) => (
-        <svg fill="currentColor" viewBox="0 0 24 24" {...props}>
-          <path
-            fillRule="evenodd"
-            d="M12.315 2c2.43 0 2.784.013 3.808.06 1.064.049 1.791.218 2.427.465a4.902 4.902 0 011.772 1.153 4.902 4.902 0 011.153 1.772c.247.636.416 1.363.465 2.427.048 1.067.06 1.407.06 4.123v.08c0 2.643-.012 2.987-.06 4.043-.049 1.064-.218 1.791-.465 2.427a4.902 4.902 0 01-1.153 1.772 4.902 4.902 0 01-1.772 1.153c-.636.247-1.363.416-2.427.465-1.067.048-1.407.06-4.123.06h-.08c-2.643 0-2.987-.012-4.043-.06-1.064-.049-1.791-.218-2.427-.465a4.902 4.902 0 01-1.772-1.153 4.902 4.902 0 01-1.153-1.772c-.247-.636-.416-1.363-.465-2.427-.047-1.024-.06-1.379-.06-3.808v-.63c0-2.43.013-2.784.06-3.808.049-1.064.218-1.791.465-2.427a4.902 4.902 0 011.153-1.772A4.902 4.902 0 015.45 2.525c.636-.247 1.363-.416 2.427-.465C8.901 2.013 9.256 2 11.685 2h.63zm-.081 1.802h-.468c-2.456 0-2.784.011-3.807.058-.975.045-1.504.207-1.857.344-.467.182-.8.398-1.15.748-.35.35-.566.683-.748 1.15-.137.353-.3.882-.344 1.857-.047 1.023-.058 1.351-.058 3.807v.468c0 2.456.011 2.784.058 3.807.045.975.207 1.504.344 1.857.182.466.399.8.748 1.15.35.35.683.566 1.15.748.353.137.882.3 1.857.344 1.054.048 1.37.058 4.041.058h.08c2.597 0 2.917-.01 3.96-.058.976-.045 1.505-.207 1.858-.344.466-.182.8-.398 1.15-.748.35-.35.566-.683.748-1.15.137-.353.3-.882.344-1.857.048-1.055.058-1.37.058-4.041v-.08c0-2.597-.01-2.917-.058-3.96-.045-.976-.207-1.505-.344-1.858a3.097 3.097 0 00-.748-1.15 3.098 3.098 0 00-1.15-.748c-.353-.137-.882-.3-1.857-.344-1.023-.047-1.351-.058-3.807-.058zM12 6.865a5.135 5.135 0 110 10.27 5.135 5.135 0 010-10.27zm0 1.802a3.333 3.333 0 100 6.666 3.333 3.333 0 000-6.666zm5.338-3.205a1.2 1.2 0 110 2.4 1.2 1.2 0 010-2.4z"
-            clipRule="evenodd"
-          />
-        </svg>
-      ),
-    },
-    {
-      name: "X",
-      href: "https://x.com/swipestats_io",
-      icon: (props: JSX.IntrinsicAttributes & SVGProps<SVGSVGElement>) => (
-        <svg fill="currentColor" viewBox="0 0 24 24" {...props}>
-          <path d="M13.6823 10.6218L20.2391 3H18.6854L12.9921 9.61788L8.44486 3H3.2002L10.0765 13.0074L3.2002 21H4.75404L10.7663 14.0113L15.5685 21H20.8131L13.6819 10.6218H13.6823ZM11.5541 13.0956L10.8574 12.0991L5.31391 4.16971H7.70053L12.1742 10.5689L12.8709 11.5655L18.6861 19.8835H16.2995L11.5541 13.096V13.0956Z" />
-        </svg>
-      ),
-    },
-    {
-      name: "GitHub",
-      href: "https://github.com/Boe-Ventures/swipestats.io",
-      icon: (props: JSX.IntrinsicAttributes & SVGProps<SVGSVGElement>) => (
-        <svg fill="currentColor" viewBox="0 0 24 24" {...props}>
-          <path
-            fillRule="evenodd"
-            d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.531 1.032 1.531 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0112 6.844c.85.004 1.705.115 2.504.337 1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.019 10.019 0 0022 12.017C22 6.484 17.522 2 12 2z"
-            clipRule="evenodd"
-          />
-        </svg>
-      ),
-    },
-  ],
-};
+import { CookiePreferencesLink } from "@/components/analytics/CookieBanner";
+import { SwipeStatsMark } from "@/components/ui/SwipeStatsMark";
+
+import { ExportNewsletter } from "./_components/NewsletterSignup";
+
+const COLUMNS = [
+  {
+    label: "Product",
+    links: [
+      { name: "Upload your data", href: "/upload" },
+      { name: "How to request your data", href: "/how-to-request-your-data" },
+      { name: "Profile Compare", href: "/profile-compare" },
+      { name: "SwipeRank", href: "/leaderboard" },
+    ],
+  },
+  {
+    label: "Research",
+    links: [
+      { name: "Datasets", href: "/research" },
+      { name: "Pricing", href: "/research#pricing" },
+      { name: "AI training data", href: "/ai-training-data" },
+      { name: "Download a dataset", href: "/research/download" },
+    ],
+  },
+  {
+    label: "Resources",
+    links: [
+      { name: "Blog", href: "/blog" },
+      { name: "Dating services", href: "/dating-services" },
+      { name: "FAQ", href: "/#faq" },
+      { name: "Contact", href: "/contact" },
+    ],
+  },
+  {
+    label: "Legal",
+    links: [
+      { name: "Privacy policy", href: "/privacy" },
+      { name: "Terms of service", href: "/tos" },
+      { name: "Cookie settings", href: "/cookies" },
+    ],
+  },
+];
+
+const SOCIAL = [
+  { name: "Instagram", href: "https://instagram.com/swipestats_io" },
+  { name: "X", href: "https://x.com/swipestats_io" },
+  { name: "GitHub", href: "https://github.com/Boe-Ventures/swipestats.io" },
+];
+
+const linkClass =
+  "text-ink-muted-foreground hover:text-ink-foreground text-sm transition-colors";
 
 export default function Footer() {
   return (
-    <footer>
-      <div className="mx-auto max-w-6xl overflow-hidden px-6 py-20 sm:py-24 lg:px-8">
-        <nav
-          aria-label="Footer"
-          className="-mb-6 flex flex-wrap justify-center gap-x-12 gap-y-3 text-sm/6"
-        >
-          {footerNavigation.directory.map((item) => (
-            <Link
-              key={item.name}
-              href={item.href}
-              className="dark:text-muted-foreground dark:hover:text-foreground text-gray-600 hover:text-gray-900"
-            >
-              {item.name}
+    // On tall desktop screens the page scrolls up off the footer, which
+    // waits underneath (`.ss-footer-reveal`, with `main` above it).
+    <footer className="ss-ink ss-footer-reveal isolate overflow-hidden pt-20 max-[720px]:pt-14">
+      <div
+        aria-hidden
+        className="pointer-events-none absolute -top-[320px] -right-[200px] -z-10 size-[680px] rounded-full opacity-70 blur-[10px] [background:radial-gradient(circle,color-mix(in_oklch,var(--brand-500)_36%,transparent),transparent_65%)] max-[720px]:size-[420px] max-[720px]:opacity-50"
+      />
+      <div className="ss-wrap flex flex-col gap-14">
+        <div className="flex flex-wrap justify-between gap-12">
+          <div className="flex max-w-[360px] flex-[1_1_280px] flex-col gap-4">
+            <Link href="/" className="flex items-center gap-2.5">
+              <SwipeStatsMark tile className="size-[30px]" />
+              <span className="text-[19px] font-extrabold tracking-[-0.03em]">
+                SwipeStats
+              </span>
             </Link>
-          ))}
-          {footerNavigation.main.map((item) => (
-            <Link
-              key={item.name}
-              href={item.href}
-              className="dark:text-muted-foreground dark:hover:text-foreground text-gray-600 hover:text-gray-900"
-            >
-              {item.name}
-            </Link>
-          ))}
-          <Link
-            href="mailto:kris@swipestats.io"
-            className="dark:text-muted-foreground dark:hover:text-foreground cursor-pointer text-gray-600 hover:text-gray-900"
+            <p className="ss-body">
+              Your Tinder, Hinge and Raya exports, turned into charts. Free,
+              anonymous and open source.
+            </p>
+            <ExportNewsletter />
+          </div>
+          <nav
+            aria-label="Footer"
+            className="grid flex-[3_1_560px] grid-cols-2 gap-8 sm:grid-cols-4"
           >
-            Contact
-          </Link>
-        </nav>
-        <div className="mt-16 flex justify-center gap-x-10">
-          {footerNavigation.social.map((item) => (
-            <a
-              key={item.name}
-              href={item.href}
-              className="dark:text-muted-foreground dark:hover:text-foreground text-gray-600 hover:text-gray-800"
+            {COLUMNS.map((column) => (
+              <div key={column.label} className="flex flex-col gap-3">
+                <p className="ss-label">{column.label}</p>
+                {column.links.map((link) =>
+                  link.href === "/cookies" ? (
+                    <CookiePreferencesLink
+                      key={link.name}
+                      className={linkClass}
+                    >
+                      {link.name}
+                    </CookiePreferencesLink>
+                  ) : (
+                    <Link
+                      key={link.name}
+                      href={link.href}
+                      className={linkClass}
+                    >
+                      {link.name}
+                    </Link>
+                  ),
+                )}
+              </div>
+            ))}
+          </nav>
+        </div>
+        <hr className="ss-rule" />
+        <div className="flex flex-wrap items-center justify-between gap-x-8 gap-y-4">
+          <p className="ss-mono text-ink-muted-foreground m-0 text-[13px]">
+            © 2026 Boe Ventures AS · Made with 🔥 in Norway by{" "}
+            <Link
+              href="https://instagram.com/kristianeboe"
               target="_blank"
               rel="noopener noreferrer"
+              className="hover:text-ink-foreground"
             >
-              <span className="sr-only">{item.name}</span>
-              <item.icon aria-hidden="true" className="size-6" />
-            </a>
-          ))}
+              @kristianeboe
+            </Link>
+          </p>
+          <div className="flex flex-wrap gap-6">
+            {SOCIAL.map((item) => (
+              <a
+                key={item.name}
+                href={item.href}
+                target="_blank"
+                rel="noopener noreferrer"
+                className={linkClass}
+              >
+                {item.name}
+              </a>
+            ))}
+          </div>
         </div>
-        <p className="dark:text-muted-foreground mt-10 text-center text-sm/6 text-gray-600">
-          Made with 🔥 in Norway by{" "}
-          <Link
-            href="https://instagram.com/kristianeboe"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="dark:hover:text-foreground hover:text-gray-900"
-          >
-            @kristianeboe
-          </Link>
-        </p>
-        <p className="dark:text-muted-foreground mt-3 text-center text-sm/6 text-gray-600">
-          &copy; 2026 Boe Ventures AS. All rights reserved.
+        <p
+          aria-hidden
+          className="m-0 -mt-2 pb-12 text-center text-[clamp(64px,16.6vw,226px)] leading-[0.9] font-extrabold tracking-[-0.055em] whitespace-nowrap select-none max-[720px]:pb-8"
+        >
+          {/* px widens the painted box so the tight tracking keeps the last
+              glyph inside it (bg-clip-text) */}
+          <span className="from-ink-foreground/90 via-ink-foreground/45 to-ink-foreground/15 bg-linear-to-b bg-clip-text px-[0.08em] text-transparent">
+            SwipeStats
+          </span>
         </p>
       </div>
     </footer>

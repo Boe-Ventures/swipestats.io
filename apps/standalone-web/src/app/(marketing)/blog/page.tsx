@@ -1,14 +1,19 @@
+import Image from "next/image";
+import Link from "next/link";
 import { Suspense } from "react";
+import { ArrowDown, ArrowUpRight } from "lucide-react";
 
 import { env } from "@/env";
+import { cn } from "@/components/ui/lib/utils";
+import { marketingButton } from "../_components/marketing-ui";
 
 import { posts as allPosts } from "@velite";
-import { BlogPageContent } from "./BlogPageContent";
-import { BlogPageLoading } from "./BlogPageLoading";
+import { UploadCtaBand } from "@/app/(marketing)/_components/UploadCtaBand";
+import { BlogIndex } from "./_components/BlogIndex";
+import { postMetaLine, toCardData } from "./_components/post-card";
 
 const ogImageUrl = `${env.NEXT_PUBLIC_BASE_URL}/api/og?title=${encodeURIComponent("Dating Advice, Tested Against the Data")}&subtitle=${encodeURIComponent("Statistics, app reviews, prompts, and practical guides from SwipeStats.")}&path=%2Fblog&variant=hero&screenshot=${encodeURIComponent("/images/blog/thumbnails/tinder-statistics.jpg")}`;
 
-const pageTitle = "Dating advice, tested against the data";
 const pageDescription =
   "Statistics, app reviews, prompts, and practical guides grounded in what people actually do.";
 
@@ -93,31 +98,126 @@ export default function BlogPage() {
     })),
   };
 
+  const featured = FEATURED_SLUGS.map((slug) =>
+    sortedPosts.find((post) => post.slug === slug),
+  )
+    .filter((post): post is NonNullable<typeof post> => post !== undefined)
+    .map(toCardData);
+
   return (
     <>
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(blogJsonLd) }}
       />
-      <div className="mx-auto max-w-7xl px-4 pt-6 sm:px-6 sm:pt-12 lg:px-8">
-        <div className="space-y-2">
-          <h1 className="text-3xl font-bold tracking-tight sm:text-4xl lg:text-5xl">
-            {pageTitle}
-          </h1>
-          <p className="text-muted-foreground text-base sm:text-lg">
-            {pageDescription}
-          </p>
+
+      <section className="ss-hero-top">
+        <div className="ss-wrap flex flex-col gap-14">
+          <div className="flex flex-wrap items-end justify-between gap-x-16 gap-y-6">
+            <div className="flex max-w-[760px] flex-col gap-7">
+              <p className="ss-label ss-label-rose">The SwipeStats blog</p>
+              <h1 className="ss-display text-[clamp(44px,5.4vw,80px)]">
+                Dating advice, tested against the data.
+              </h1>
+              <p className="ss-lede">
+                Statistics, app reviews, prompts and practical guides, written
+                from 12,000+ real Tinder profiles and nearly half a billion
+                swipes.
+              </p>
+            </div>
+            <a
+              href="#all-posts"
+              className="text-foreground inline-flex items-center gap-2 text-[15px] font-semibold hover:underline hover:underline-offset-4"
+            >
+              Browse all {sortedPosts.length} posts
+              <ArrowDown className="size-4" aria-hidden />
+            </a>
+          </div>
+          <div className="grid gap-8 md:grid-cols-3">
+            {featured.map((post, i) => (
+              <Link
+                key={post.slug}
+                href={`/blog/${post.slug}`}
+                className="group flex min-w-0 flex-col gap-[18px]"
+              >
+                <div className="bg-muted relative aspect-[4/5] overflow-hidden rounded-3xl max-md:aspect-[16/10]">
+                  {post.thumbnail && (
+                    <Image
+                      src={post.thumbnail}
+                      alt=""
+                      fill
+                      priority={i === 0}
+                      sizes="(min-width: 768px) 33vw, 100vw"
+                      className="object-cover transition-transform duration-400 ease-[cubic-bezier(.2,.7,.2,1)] group-hover:scale-[1.03]"
+                    />
+                  )}
+                  {post.category && (
+                    <span className="ss-mono absolute top-4 left-4 rounded-full bg-[oklch(0.15_0.02_286/0.55)] px-3 py-1.5 text-xs tracking-[0.04em] text-white backdrop-blur-md">
+                      {post.category}
+                    </span>
+                  )}
+                  <span className="absolute right-4 bottom-4 grid size-11 place-items-center rounded-full bg-white text-[oklch(0.2_0.02_286)] shadow-[0_6px_18px_oklch(0_0_0/0.25)]">
+                    <ArrowUpRight className="size-[18px]" aria-hidden />
+                  </span>
+                </div>
+                <div className="flex flex-col gap-2.5">
+                  <h3 className="text-foreground text-[23px] leading-[1.25] font-[650] tracking-[-0.02em] text-balance group-hover:underline group-hover:decoration-1 group-hover:underline-offset-4">
+                    {post.title}
+                  </h3>
+                  <p className="text-muted-foreground line-clamp-2 text-[15px] leading-[1.55]">
+                    {post.sub}
+                  </p>
+                  <p className="ss-mono text-muted-foreground text-xs tracking-[0.04em]">
+                    {postMetaLine(post)}
+                  </p>
+                </div>
+              </Link>
+            ))}
+          </div>
         </div>
-      </div>
-      <Suspense fallback={<BlogPageLoading />}>
-        <BlogPageContent
-          allPosts={sortedPosts}
-          featuredSlugs={FEATURED_SLUGS}
-          title={pageTitle}
-          description={pageDescription}
-          showHeader={false}
-        />
+      </section>
+
+      <Suspense fallback={<div className="min-h-[60vh]" />}>
+        <BlogIndex posts={sortedPosts.map(toCardData)} />
       </Suspense>
+
+      <section className="pb-6">
+        <div className="ss-wrap">
+          <div className="flex flex-wrap items-center justify-between gap-x-16 gap-y-6 rounded-[28px] bg-[linear-gradient(120deg,oklch(0.74_0.17_5/0.14),oklch(0.7_0.14_285/0.16))] p-[clamp(32px,4vw,56px)]">
+            <div className="flex max-w-[640px] flex-col gap-3">
+              <h2 className="ss-heading text-[30px] leading-[1.15]">
+                Every chart on this blog started as someone&apos;s data export.
+              </h2>
+              <p className="ss-body">
+                Upload yours and see your own swipes, matches and conversations
+                next to the averages.
+              </p>
+            </div>
+            <div className="flex flex-wrap gap-3">
+              <Link href="/upload" className={marketingButton({ size: "lg" })}>
+                Upload your data
+              </Link>
+              <Link
+                href="/how-to-request-your-data"
+                className={cn(
+                  marketingButton({ variant: "ghost", size: "lg" }),
+                )}
+              >
+                How to get your data
+              </Link>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <UploadCtaBand
+        className="pt-6"
+        label="Free · about a minute"
+        title="That was everyone else. Now it's you."
+        medium="blog_footer_cta"
+        campaign="blog_conversion"
+      />
+      <div className="pb-28" />
     </>
   );
 }

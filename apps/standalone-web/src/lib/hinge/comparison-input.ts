@@ -10,9 +10,10 @@ export function parseHingeComparisonInput(value: string): string | null {
       )
     )
       return null;
-    const id = /^\/insights\/hinge\/([a-f0-9]{64})(?:\/compare)?\/?$/.exec(
-      url.pathname,
-    )?.[1];
+    const id =
+      /^(?:\/app)?\/insights\/hinge\/([a-f0-9]{64})(?:\/compare)?\/?$/.exec(
+        url.pathname,
+      )?.[1];
     return id ?? null;
   } catch {
     return null;

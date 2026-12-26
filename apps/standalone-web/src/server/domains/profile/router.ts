@@ -1,24 +1,26 @@
+import { after } from "next/server";
 import { DomainError } from "@/server/domains/error";
 import { z } from "zod";
 
-import { eq } from "drizzle-orm";
+import { asc, eq } from "drizzle-orm";
 import {
   tinderProfileTable,
   mediaTable,
   tinderUsageTable,
 } from "@/server/db/schema";
-import { publicProcedure } from "../procedure";
+import { protectedProcedure, publicProcedure } from "../procedure";
 
 import {
   createTinderProfile,
   getTinderProfile,
   replaceTinderProfileRevision,
 } from "@/server/services/profile/profile.service";
+import { storeBlurredPhoto } from "@/server/services/profile/blurred-photo.service";
+import { processUploadedPhotos } from "@/server/services/photo-review/photo-review.service";
 import { resolveTinderUploadTarget } from "@/server/services/profile/tinder-upload-target";
-import { absorbProfileIntoNew } from "@/server/services/profile/additive.service";
+import { additiveUpdateProfile } from "@/server/services/profile/additive.service";
 import { trackServerEvent } from "@/server/services/analytics.service";
 import { captureException } from "@/server/clients/posthog.client";
-import { getTinderObservedUsageRange } from "@/lib/profile.utils";
 import { summarizeUploadError } from "@/server/services/upload-error.service";
 import {
   uploadLocation,
@@ -113,6 +115,8 @@ export const profileRouter = {
         },
         with: {
           usage: {
+            // The day the age goes up is the birthday.
+            columns: { userAgeThisDay: false },
             orderBy: (usage, { asc }) => [asc(usage.dateStamp)],
           },
           profileMeta: true,
@@ -135,9 +139,52 @@ export const profileRouter = {
       }),
     )
     .handler(async ({ context: ctx, input }) => {
-      return ctx.db.query.mediaTable.findMany({
-        where: eq(mediaTable.tinderProfileId, input.tinderId),
-        limit: 6,
+      const [owner, media] = await Promise.all([
+        ctx.db.query.tinderProfileTable.findFirst({
+          where: eq(tinderProfileTable.tinderId, input.tinderId),
+          columns: { userId: true },
+        }),
+        ctx.db.query.mediaTable.findMany({
+          where: eq(mediaTable.tinderProfileId, input.tinderId),
+          orderBy: [asc(mediaTable.position)],
+          columns: {
+            id: true,
+            type: true,
+            url: true,
+            prompt: true,
+            caption: true,
+            swipeRankAnonymizedUrl: true,
+            swipeRankImageReviewStatus: true,
+            privateOriginalUrl: true,
+          },
+          limit: 6,
+        }),
+      ]);
+      const isOwner =
+        !!ctx.session?.user.id && owner?.userId === ctx.session.user.id;
+      // Public route. Visitors get only the face-blurred copy, once review
+      // approved it; the original URL goes to the profile's owner alone.
+      // Review fields stay private.
+      return media.flatMap((m) => {
+        const blurredUrl =
+          m.swipeRankImageReviewStatus === "APPROVED"
+            ? m.swipeRankAnonymizedUrl
+            : null;
+        const original = m.privateOriginalUrl
+          ? `/api/media/${m.id}/original`
+          : m.url;
+        const url = isOwner ? original : null;
+        if (!url && !blurredUrl) return [];
+        return [
+          {
+            id: m.id,
+            type: m.type,
+            url,
+            prompt: m.prompt,
+            caption: m.caption,
+            blurredUrl,
+          },
+        ];
       });
     }),
 
@@ -151,9 +198,19 @@ export const profileRouter = {
     .handler(async ({ context: ctx, input }) => {
       return ctx.db.query.tinderUsageTable.findMany({
         where: eq(tinderUsageTable.tinderProfileId, input.tinderId),
+        // The day the age goes up is the birthday.
+        columns: { userAgeThisDay: false },
         orderBy: (usage, { asc }) => [asc(usage.dateStamp)],
       });
     }),
+
+  /** Stores one photo the uploader's browser face-blurred, before the upload. */
+  storeBlurredPhoto: protectedProcedure
+    // About 10 MB of JPEG once decoded.
+    .input(z.object({ jpegBase64: z.string().min(1).max(14_000_000) }))
+    .handler(({ context: ctx, input }) =>
+      storeBlurredPhoto(ctx.session.user.id, input.jpegBase64),
+    ),
 
   // Context is advisory. Mutations verify the export before resolving ownership.
   getUploadContext: publicProcedure
@@ -170,7 +227,6 @@ export const profileRouter = {
       if (!ctx.session?.user?.id) {
         return {
           userProfile: null,
-          targetProfile: null,
           scenario: "new_user" as const,
           identityMismatch: false,
         };
@@ -200,10 +256,6 @@ export const profileRouter = {
             : ("different_tinderId" as const);
       return {
         userProfile,
-        targetProfile:
-          sameAccount && userProfile
-            ? { tinderId: userProfile.tinderId }
-            : null,
         scenario,
         identityMismatch:
           !!userProfile &&
@@ -212,8 +264,12 @@ export const profileRouter = {
       };
     }),
 
-  // Create an independent profile for the authenticated owner.
-  createProfile: publicProcedure
+  /**
+   * Saves an upload. A person has one Tinder profile, and its ID never
+   * changes: the first file creates it and later files add to it, also when
+   * they come from another Tinder account of theirs.
+   */
+  saveProfile: publicProcedure
     .input(
       z.object({
         tinderId: z.string().min(1),
@@ -222,7 +278,10 @@ export const profileRouter = {
         timezone: z.string().optional(),
         country: z.string().optional(),
         consentPhotos: z.boolean().optional(),
+        consentBlurred: z.boolean().optional(),
         consentWork: z.boolean().optional(),
+        /** Replace what is saved with only this file. */
+        startOver: z.boolean().optional(),
       }),
     )
     .handler(async ({ context: ctx, input }) => {
@@ -233,7 +292,7 @@ export const profileRouter = {
           message: "Session required. Please sign in to upload your profile.",
         });
       }
-
+      const userId = ctx.session.user.id;
       const detectedLocation = uploadLocation(ctx.headers, input);
 
       try {
@@ -241,28 +300,22 @@ export const profileRouter = {
           uploadId: input.uploadId,
           blobUrl: input.blobUrl,
           tinderId: input.tinderId,
-          userId: ctx.session.user.id,
+          userId,
           sessionId: ctx.session.session.id,
         });
         if (preparedUpload.committedProfile) {
           await captureUploadLocation(
-            ctx.session.user.id,
+            userId,
             detectedLocation,
             preparedUpload.committedProfile,
           );
-          return preparedUpload.committedProfile;
+          return { tinderId: preparedUpload.committedProfile.tinderId };
         }
 
-        const existing = await ctx.db.query.tinderProfileTable.findFirst({
-          where: eq(tinderProfileTable.userId, ctx.session.user.id),
+        const saved = await ctx.db.query.tinderProfileTable.findFirst({
+          where: eq(tinderProfileTable.userId, userId),
+          columns: { tinderId: true, birthDate: true },
         });
-        if (existing) {
-          throw new DomainError({
-            code: "CONFLICT",
-            message:
-              "Your Tinder profile changed. Refresh the upload step before continuing.",
-          });
-        }
         const verifiedTinderJson = await loadVerifiedAnonymizedTinderData(
           input.blobUrl,
           input.tinderId,
@@ -271,483 +324,103 @@ export const profileRouter = {
             work: input.consentWork ?? true,
           },
         );
-        const target = await resolveTinderUploadTarget({
-          userId: ctx.session.user.id,
-          birthDate: verifiedTinderJson.User.birth_date,
-          createDate: verifiedTinderJson.User.create_date,
-        });
-        // Legacy IDs identify a candidate guest. A complete validated export
-        // is required, and registered ownership is never transferred here.
-        const candidate =
-          ctx.session.user.isAnonymous === false
-            ? await ctx.db.query.tinderProfileTable.findFirst({
-                where: eq(tinderProfileTable.tinderId, input.tinderId),
-                with: { user: true },
-              })
-            : null;
-        const reclaimFromGuestId =
-          candidate?.user?.isAnonymous === true
-            ? (candidate.userId ?? undefined)
-            : undefined;
-        const result = reclaimFromGuestId
-          ? await replaceTinderProfileRevision({
-              tinderId: input.tinderId,
-              reclaimFromGuestId,
-              verifiedTinderId: input.tinderId,
-              verifiedTinderJson,
-              blobUrl: input.blobUrl,
-              userId: ctx.session.user.id,
-              timezone: detectedLocation.timeZone ?? undefined,
-              country: detectedLocation.country ?? undefined,
-              consentPhotos: input.consentPhotos,
-              consentWork: input.consentWork,
-              transientUpload: preparedUpload.binding,
-            })
-          : await createTinderProfile({
-              tinderId: target.tinderId,
-              verifiedTinderId: input.tinderId,
-              verifiedTinderJson,
-              blobUrl: input.blobUrl,
-              userId: ctx.session.user.id,
-              timezone: detectedLocation.timeZone ?? undefined,
-              country: detectedLocation.country ?? undefined,
-              consentPhotos: input.consentPhotos,
-              consentWork: input.consentWork,
-              transientUpload: preparedUpload.binding,
-            });
-
-        trackServerEvent(ctx.session.user.id, "tinder_profile_created", {
-          tinderId: result.profile.tinderId,
-          matchCount: result.metrics.matchCount,
-          messageCount: result.metrics.messageCount,
-          photoCount: result.metrics.photoCount,
-          usageDays: result.metrics.usageDays,
-          hasPhotos: result.metrics.hasPhotos,
-          processingTimeMs: result.metrics.processingTimeMs,
-          jsonSizeMB: result.metrics.jsonSizeMB,
-          consentPhotos: input.consentPhotos ?? true,
-          consentWork: input.consentWork ?? true,
-        });
-
-        await captureUploadLocation(
-          ctx.session.user.id,
-          detectedLocation,
-          result.profile,
-        );
-        return result.profile;
-      } catch (error) {
-        if (error instanceof Error) {
-          await captureException(error, ctx.session.user.id);
-        }
-        const uploadError = summarizeUploadError(error);
-        trackServerEvent(ctx.session.user.id, "tinder_profile_upload_failed", {
-          tinderId: input.tinderId,
-          ...uploadError,
-        });
-        throw error;
-      }
-    }),
-
-  // Replace the current projection from a verified repeat export.
-  updateProfile: publicProcedure
-    .input(
-      z.object({
-        tinderId: z.string().min(1),
-        uploadId: z.string().uuid(),
-        blobUrl: z.string().url(),
-        timezone: z.string().optional(),
-        country: z.string().optional(),
-        consentPhotos: z.boolean().optional(),
-        consentWork: z.boolean().optional(),
-      }),
-    )
-    .handler(async ({ context: ctx, input }) => {
-      // Require authenticated session
-      if (!ctx.session?.user?.id) {
-        throw new DomainError({
-          code: "UNAUTHORIZED",
-          message: "Session required. Please sign in to update your profile.",
-        });
-      }
-
-      const detectedLocation = uploadLocation(ctx.headers, input);
-
-      try {
-        const preparedUpload = await prepareTinderTransientUpload({
-          uploadId: input.uploadId,
-          blobUrl: input.blobUrl,
-          tinderId: input.tinderId,
-          userId: ctx.session.user.id,
-          sessionId: ctx.session.session.id,
-        });
-        if (preparedUpload.committedProfile) {
-          await captureUploadLocation(
-            ctx.session.user.id,
-            detectedLocation,
-            preparedUpload.committedProfile,
-          );
-          return preparedUpload.committedProfile;
-        }
-
-        // Check if profile exists
-        const existingProfile = await ctx.db.query.tinderProfileTable.findFirst(
-          {
-            where: eq(tinderProfileTable.userId, ctx.session.user.id),
-          },
-        );
-
-        if (!existingProfile) {
+        const { birth_date: birthDate, create_date: createDate } =
+          verifiedTinderJson.User;
+        if (
+          saved &&
+          !input.startOver &&
+          !tinderBirthDatesMatch(saved.birthDate, birthDate)
+        ) {
           throw new DomainError({
-            code: "NOT_FOUND",
-            message: "Profile not found. Use createProfile instead.",
-          });
-        }
-
-        const verifiedTinderJson = await loadVerifiedAnonymizedTinderData(
-          input.blobUrl,
-          input.tinderId,
-          {
-            photos: input.consentPhotos ?? true,
-            work: input.consentWork ?? true,
-          },
-        );
-        const target = await resolveTinderUploadTarget({
-          userId: ctx.session.user.id,
-          birthDate: verifiedTinderJson.User.birth_date,
-          createDate: verifiedTinderJson.User.create_date,
-          existingProfile,
-        });
-        if (!target.isSameAccount) {
-          throw new DomainError({
-            code: "CONFLICT",
+            code: "BAD_REQUEST",
             message:
-              "This export is from a different Tinder account. Refresh the upload step to review the merge.",
+              "This export has a different birth date from your saved Tinder profile, so it can't be added to it.",
           });
         }
-        const result = await replaceTinderProfileRevision({
-          tinderId: target.tinderId,
+
+        const uploadParams = {
           verifiedTinderId: input.tinderId,
           verifiedTinderJson,
           blobUrl: input.blobUrl,
-          userId: ctx.session.user.id,
+          userId,
           timezone: detectedLocation.timeZone ?? undefined,
           country: detectedLocation.country ?? undefined,
           consentPhotos: input.consentPhotos,
+          consentBlurred: input.consentBlurred,
           consentWork: input.consentWork,
           transientUpload: preparedUpload.binding,
-        });
+        };
+        const create = async () => {
+          // Legacy IDs identify a candidate guest. A complete validated export
+          // is required, and registered ownership is never transferred here.
+          const candidate =
+            ctx.session?.user.isAnonymous === false
+              ? await ctx.db.query.tinderProfileTable.findFirst({
+                  where: eq(tinderProfileTable.tinderId, input.tinderId),
+                  with: { user: true },
+                })
+              : null;
+          if (candidate?.userId && candidate.user?.isAnonymous === true) {
+            return replaceTinderProfileRevision({
+              ...uploadParams,
+              tinderId: input.tinderId,
+              reclaimFromGuestId: candidate.userId,
+            });
+          }
+          const target = await resolveTinderUploadTarget({
+            userId,
+            birthDate,
+            createDate,
+          });
+          return createTinderProfile({
+            ...uploadParams,
+            tinderId: target.tinderId,
+          });
+        };
+        const result = !saved
+          ? await create()
+          : input.startOver
+            ? await replaceTinderProfileRevision({
+                ...uploadParams,
+                tinderId: saved.tinderId,
+                startOver: true,
+              })
+            : await additiveUpdateProfile({
+                ...uploadParams,
+                tinderId: saved.tinderId,
+              });
 
-        trackServerEvent(ctx.session.user.id, "tinder_profile_updated", {
-          tinderId: result.profile.tinderId,
-          matchCount: result.metrics.matchCount,
-          messageCount: result.metrics.messageCount,
-          photoCount: result.metrics.photoCount,
-          usageDays: result.metrics.usageDays,
-          hasPhotos: result.metrics.hasPhotos,
-          processingTimeMs: result.metrics.processingTimeMs,
-          jsonSizeMB: result.metrics.jsonSizeMB,
-          consentPhotos: input.consentPhotos ?? true,
-          consentWork: input.consentWork ?? true,
-        });
+        if (!result.isNoOp) {
+          trackServerEvent(
+            userId,
+            saved ? "tinder_profile_updated" : "tinder_profile_created",
+            {
+              tinderId: result.profile.tinderId,
+              matchCount: result.metrics.matchCount,
+              messageCount: result.metrics.messageCount,
+              photoCount: result.metrics.photoCount,
+              usageDays: result.metrics.usageDays,
+              hasPhotos: result.metrics.hasPhotos,
+              processingTimeMs: result.metrics.processingTimeMs,
+              jsonSizeMB: result.metrics.jsonSizeMB,
+              consentPhotos: input.consentPhotos ?? true,
+              consentWork: input.consentWork ?? true,
+            },
+          );
+        }
 
-        await captureUploadLocation(
-          ctx.session.user.id,
-          detectedLocation,
-          result.profile,
-        );
-        return result.profile;
+        after(() => processUploadedPhotos("tinder", result.profile.tinderId));
+        await captureUploadLocation(userId, detectedLocation, result.profile);
+        return { tinderId: result.profile.tinderId };
       } catch (error) {
         if (error instanceof Error) {
-          await captureException(error, ctx.session.user.id);
+          await captureException(error, userId);
         }
-        const uploadError = summarizeUploadError(error);
-        trackServerEvent(ctx.session.user.id, "tinder_profile_upload_failed", {
+        trackServerEvent(userId, "tinder_profile_upload_failed", {
           tinderId: input.tinderId,
-          ...uploadError,
+          ...summarizeUploadError(error),
         });
         throw error;
       }
-    }),
-
-  // Cross-account merge endpoint for merging old Tinder account into new one
-  // Validates chronological order and prevents identity mismatches
-  mergeAccounts: publicProcedure
-    .input(
-      z.object({
-        tinderId: z.string().min(1),
-        uploadId: z.string().uuid(),
-        blobUrl: z.string().url(),
-        timezone: z.string().optional(),
-        country: z.string().optional(),
-        consentPhotos: z.boolean().optional(),
-        consentWork: z.boolean().optional(),
-      }),
-    )
-    .handler(async ({ context: ctx, input }) => {
-      // Require authenticated session
-      if (!ctx.session?.user?.id) {
-        throw new DomainError({
-          code: "UNAUTHORIZED",
-          message: "Session required. Please sign in to merge accounts.",
-        });
-      }
-
-      const detectedLocation = uploadLocation(ctx.headers, input);
-
-      try {
-        const preparedUpload = await prepareTinderTransientUpload({
-          uploadId: input.uploadId,
-          blobUrl: input.blobUrl,
-          tinderId: input.tinderId,
-          userId: ctx.session.user.id,
-          sessionId: ctx.session.session.id,
-        });
-        if (preparedUpload.committedProfile) {
-          await captureUploadLocation(
-            ctx.session.user.id,
-            detectedLocation,
-            preparedUpload.committedProfile,
-          );
-          return preparedUpload.committedProfile;
-        }
-
-        // Get user's existing profile
-        const existingUserProfile =
-          await ctx.db.query.tinderProfileTable.findFirst({
-            where: eq(tinderProfileTable.userId, ctx.session.user.id),
-          });
-
-        if (!existingUserProfile) {
-          throw new DomainError({
-            code: "CONFLICT",
-            message:
-              "No existing profile found to merge with. Use createProfile instead.",
-          });
-        }
-
-        // Validate the blob schema and bind it to the claimed Tinder ID before
-        // making merge decisions from provider-supplied chronology.
-        const anonymizedTinderJson = await loadVerifiedAnonymizedTinderData(
-          input.blobUrl,
-          input.tinderId,
-          {
-            photos: input.consentPhotos ?? true,
-            work: input.consentWork ?? true,
-          },
-          { consume: false },
-        );
-
-        const target = await resolveTinderUploadTarget({
-          userId: ctx.session.user.id,
-          birthDate: anonymizedTinderJson.User.birth_date,
-          createDate: anonymizedTinderJson.User.create_date,
-          existingProfile: existingUserProfile,
-        });
-
-        if (
-          !tinderBirthDatesMatch(
-            existingUserProfile.birthDate,
-            anonymizedTinderJson.User.birth_date,
-          )
-        ) {
-          throw new DomainError({
-            code: "BAD_REQUEST",
-            message:
-              "This export has a different birth date from your existing Tinder profile and cannot be merged.",
-          });
-        }
-
-        if (target.isSameAccount) {
-          // REVIEW(provider assumption): Exact birth calendar date plus exact
-          // account-create instant identifies the same owned Tinder account
-          // across historical raw timestamp spellings. Preserve the existing
-          // public ID and replace its complete derived projection.
-          const result = await replaceTinderProfileRevision({
-            tinderId: existingUserProfile.tinderId,
-            verifiedTinderId: input.tinderId,
-            blobUrl: input.blobUrl,
-            userId: ctx.session.user.id,
-            timezone: detectedLocation.timeZone ?? undefined,
-            country: detectedLocation.country ?? undefined,
-            consentPhotos: input.consentPhotos,
-            consentWork: input.consentWork,
-            verifiedTinderJson: anonymizedTinderJson,
-            transientUpload: preparedUpload.binding,
-          });
-
-          trackServerEvent(ctx.session.user.id, "tinder_profile_updated", {
-            tinderId: existingUserProfile.tinderId,
-            matchCount: result.metrics.matchCount,
-            messageCount: result.metrics.messageCount,
-            photoCount: result.metrics.photoCount,
-            usageDays: result.metrics.usageDays,
-            hasPhotos: result.metrics.hasPhotos,
-            processingTimeMs: result.metrics.processingTimeMs,
-            jsonSizeMB: result.metrics.jsonSizeMB,
-            consentPhotos: input.consentPhotos ?? true,
-            consentWork: input.consentWork ?? true,
-          });
-          await captureUploadLocation(
-            ctx.session.user.id,
-            detectedLocation,
-            result.profile,
-          );
-          return result.profile;
-        }
-
-        if (anonymizedTinderJson.User.create_date_inferred === true) {
-          throw new DomainError({
-            code: "BAD_REQUEST",
-            message:
-              "This Tinder export omits the provider account creation date, so SwipeStats cannot safely decide whether it is a repeat export or a different account. Please upload a complete export or contact support.",
-          });
-        }
-
-        // Safety check: Prevent backward merges (uploading older account after newer one)
-        const newProfileDates = getTinderObservedUsageRange(
-          anonymizedTinderJson.Usage,
-        );
-
-        if (
-          existingUserProfile.lastDayOnApp &&
-          newProfileDates.lastDayOnApp < existingUserProfile.lastDayOnApp
-        ) {
-          console.log(
-            `⚠️ Backward merge blocked: new profile ends ${newProfileDates.lastDayOnApp.toISOString()}, existing ends ${existingUserProfile.lastDayOnApp.toISOString()}`,
-          );
-          throw new DomainError({
-            code: "BAD_REQUEST",
-            message:
-              "This appears to be an older Tinder account than your current profile. " +
-              "Cross-account merges must go from older → newer accounts. " +
-              "Contact support to review the older export without deleting your current profile or saved history.",
-          });
-        }
-
-        console.log(
-          `🔄 Cross-account merge: ${existingUserProfile.tinderId} → ${input.tinderId}`,
-        );
-        const result = await absorbProfileIntoNew({
-          oldTinderId: existingUserProfile.tinderId,
-          newTinderId: target.tinderId,
-          verifiedTinderId: input.tinderId,
-          blobUrl: input.blobUrl,
-          userId: ctx.session.user.id,
-          timezone: detectedLocation.timeZone ?? undefined,
-          country: detectedLocation.country ?? undefined,
-          consentPhotos: input.consentPhotos,
-          consentWork: input.consentWork,
-          verifiedTinderJson: anonymizedTinderJson,
-          transientUpload: preparedUpload.binding,
-        });
-
-        trackServerEvent(ctx.session.user.id, "tinder_profile_updated", {
-          tinderId: result.profile.tinderId,
-          matchCount: result.metrics.matchCount,
-          messageCount: result.metrics.messageCount,
-          photoCount: result.metrics.photoCount,
-          usageDays: result.metrics.usageDays,
-          hasPhotos: result.metrics.hasPhotos,
-          processingTimeMs: result.metrics.processingTimeMs,
-          jsonSizeMB: result.metrics.jsonSizeMB,
-          consentPhotos: input.consentPhotos ?? true,
-          consentWork: input.consentWork ?? true,
-        });
-
-        await captureUploadLocation(
-          ctx.session.user.id,
-          detectedLocation,
-          result.profile,
-        );
-        return result.profile;
-      } catch (error) {
-        if (error instanceof Error) {
-          await captureException(error, ctx.session.user.id);
-        }
-        const uploadError = summarizeUploadError(error);
-        trackServerEvent(ctx.session.user.id, "tinder_profile_upload_failed", {
-          tinderId: input.tinderId,
-          ...uploadError,
-        });
-        throw error;
-      }
-    }),
-
-  // Legacy create endpoint (deprecated - use createProfile instead)
-  create: publicProcedure
-    .input(
-      z.object({
-        tinderId: z.string().min(1),
-        uploadId: z.string().uuid(),
-        blobUrl: z.string().url(),
-        timezone: z.string().optional(),
-        country: z.string().optional(),
-      }),
-    )
-    .handler(async ({ context: ctx, input }) => {
-      // Require authenticated session (anonymous or real user)
-      if (!ctx.session?.user?.id) {
-        throw new DomainError({
-          code: "UNAUTHORIZED",
-          message: "Session required. Please sign in to upload your profile.",
-        });
-      }
-
-      // Check if profile already exists
-      const detectedLocation = uploadLocation(ctx.headers, input);
-
-      const preparedUpload = await prepareTinderTransientUpload({
-        uploadId: input.uploadId,
-        blobUrl: input.blobUrl,
-        tinderId: input.tinderId,
-        userId: ctx.session.user.id,
-        sessionId: ctx.session.session.id,
-      });
-      if (preparedUpload.committedProfile) {
-        await captureUploadLocation(
-          ctx.session.user.id,
-          detectedLocation,
-          preparedUpload.committedProfile,
-        );
-        return preparedUpload.committedProfile;
-      }
-
-      // Check if profile already exists
-      const existing = await ctx.db.query.tinderProfileTable.findFirst({
-        where: eq(tinderProfileTable.userId, ctx.session.user.id),
-      });
-
-      if (existing) {
-        throw new DomainError({
-          code: "CONFLICT",
-          message: "Profile already exists. Use update instead.",
-        });
-      }
-
-      const verifiedTinderJson = await loadVerifiedAnonymizedTinderData(
-        input.blobUrl,
-        input.tinderId,
-      );
-      const target = await resolveTinderUploadTarget({
-        userId: ctx.session.user.id,
-        birthDate: verifiedTinderJson.User.birth_date,
-        createDate: verifiedTinderJson.User.create_date,
-      });
-      const result = await createTinderProfile({
-        tinderId: target.tinderId,
-        verifiedTinderId: input.tinderId,
-        verifiedTinderJson,
-        blobUrl: input.blobUrl,
-        userId: ctx.session.user.id,
-        timezone: detectedLocation.timeZone ?? undefined,
-        country: detectedLocation.country ?? undefined,
-        transientUpload: preparedUpload.binding,
-      });
-      await captureUploadLocation(
-        ctx.session.user.id,
-        detectedLocation,
-        result.profile,
-      );
-      return result;
     }),
 };

@@ -8,19 +8,22 @@ interface ProviderIconChipProps {
   className?: string;
   /** When true, ring the chip in green to signal the column is marked done. */
   done?: boolean;
+  /** When true, the app's name is already beside the chip. */
+  decorative?: boolean;
 }
 
 /**
  * The small rounded brand chip shown next to a column's name.
  *
- * - Providers with a raster `iconImage` (Hinge, Bumble) render the image
- *   full-bleed, since the asset already carries its own on-brand background.
- * - Everyone else gets their vector glyph drawn white on the brand color.
+ * - Providers with a logo (`iconImage`) render it full-bleed, with a hairline
+ *   so light tiles hold their shape on white and dark tiles on black.
+ * - Everyone else gets a generic glyph drawn white on the brand color.
  */
 export function ProviderIconChip({
   config,
   className,
   done,
+  decorative,
 }: ProviderIconChipProps) {
   const Icon = config.icon;
   const doneRing = done
@@ -31,16 +34,16 @@ export function ProviderIconChip({
     return (
       <span
         className={cn(
-          "relative h-8 w-8 shrink-0 overflow-hidden rounded-lg shadow-sm",
+          "relative h-8 w-8 shrink-0 overflow-hidden rounded-lg shadow-sm after:absolute after:inset-0 after:rounded-[inherit] after:ring-1 after:ring-black/10 after:ring-inset dark:after:ring-white/15",
           doneRing,
           className,
         )}
       >
         <Image
           src={config.iconImage}
-          alt={`${config.name} logo`}
+          alt={decorative ? "" : `${config.name} logo`}
           fill
-          sizes="32px"
+          sizes="64px"
           className="object-cover"
         />
       </span>
@@ -56,7 +59,7 @@ export function ProviderIconChip({
       )}
       style={{ backgroundColor: config.brandColor }}
     >
-      <Icon className="h-4 w-4" />
+      <Icon className="size-1/2" />
     </span>
   );
 }

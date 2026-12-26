@@ -1,11 +1,22 @@
 import { and, eq } from "drizzle-orm";
+import {
+  fillUserIdentity,
+  identityFromTinder,
+} from "@/server/services/user-identity.service";
 
 import type {
   AnonymizedTinderDataJSON,
+  AnonymizedTinderPhoto,
   TinderPhotoData,
 } from "@/lib/interfaces/TinderDataJSON";
 import { assertTinderProfileIdMatchesExport } from "@/lib/upload/tinder-profile-id";
 import { withTransaction, db } from "@/server/db";
+import {
+  applyPhotoChoiceInTx,
+  blurredCopyFields,
+  deleteBlurredCopies,
+  deleteMediaRowsInTx,
+} from "@/server/services/profile/blurred-photo.service";
 import { insertedRow } from "@/server/db/returning";
 import {
   accountTable,
@@ -202,37 +213,25 @@ export async function transferProfileOwnership(
 export function transformTinderPhotosToMedia(
   photos: string[] | TinderPhotoData[],
   tinderProfileId: string,
+  userId: string,
 ): MediaInsert[] {
-  if (!Array.isArray(photos) || photos.length === 0) {
-    return [];
-  }
+  if (!Array.isArray(photos)) return [];
 
-  return photos.map((photo) => {
-    if (typeof photo === "string") {
-      // Old format: just URL strings
-      return {
-        id: createId("media"),
-        type: "photo",
-        url: photo,
-        prompt: null,
-        caption: null,
-        fromSoMe: null,
-        tinderProfileId,
-        hingeProfileId: null,
-      };
-    } else {
-      // New format: TinderPhoto objects with metadata
-      return {
-        id: createId("media"),
-        type: photo.type || "photo",
-        url: photo.url,
-        prompt: photo.prompt_text || null,
-        caption: null,
-        fromSoMe: null,
-        tinderProfileId,
-        hingeProfileId: null,
-      };
-    }
+  return photos.map((photo, position) => {
+    const media: AnonymizedTinderPhoto =
+      typeof photo === "string" ? { type: "photo", url: photo } : photo;
+    return {
+      id: createId("media"),
+      type: media.type || "photo",
+      url: media.url,
+      prompt: media.prompt_text || null,
+      caption: null,
+      position,
+      fromSoMe: null,
+      tinderProfileId,
+      hingeProfileId: null,
+      ...blurredCopyFields(media, userId),
+    };
   });
 }
 
@@ -247,6 +246,7 @@ export async function createTinderProfile(data: {
   timezone?: string;
   country?: string;
   consentPhotos?: boolean;
+  consentBlurred?: boolean;
   consentWork?: boolean;
   consumeBlob?: boolean;
   verifiedTinderId?: string;
@@ -381,18 +381,27 @@ export async function createTinderProfile(data: {
     const profile = insertedRow(
       await tx.insert(tinderProfileTable).values(profileData).returning(),
     );
+    await fillUserIdentity(tx, profile.userId, identityFromTinder(profile));
     console.log(`   ✓ Profile inserted (${Date.now() - profileStart}ms)`);
 
     // Insert photos/media (respects consent - Photos will be empty array if filtered)
     const photosInput = transformTinderPhotosToMedia(
       anonymizedTinderJson.Photos,
       data.tinderId,
+      data.userId,
     );
     if (photosInput.length > 0) {
       const photosInsertStart = Date.now();
       await tx.insert(mediaTable).values(photosInput);
       console.log(
         `   ✓ ${photosInput.length} photos inserted (${Date.now() - photosInsertStart}ms)`,
+      );
+      await applyPhotoChoiceInTx(
+        tx,
+        "tinder",
+        data.tinderId,
+        data.consentBlurred,
+        [],
       );
     } else {
       console.log(`   ✓ No photos to insert (user may not have consented)`);
@@ -513,6 +522,7 @@ export async function createTinderProfile(data: {
   const photosInput = transformTinderPhotosToMedia(
     anonymizedTinderJson.Photos,
     data.tinderId,
+    data.userId,
   );
 
   console.log(`\n🎉 Profile creation complete for ${data.tinderId}`);
@@ -550,19 +560,21 @@ export async function createTinderProfile(data: {
  * @param tinderId - The Tinder profile ID to reset
  */
 /**
- * Replace the derived Tinder records for a repeat export from the same
- * deterministic account identity. Each accepted source Blob remains attached
+ * Replace the derived Tinder records for a repeat export of the same account,
+ * or, with `startOver`, for whatever file the owner chose to start over with. Each accepted source Blob remains attached
  * to the user in original_anonymized_file, while the analytical projection is
  * rebuilt from the newest complete export.
  */
 export async function replaceTinderProfileRevision(data: {
   tinderId: string;
   reclaimFromGuestId?: string;
+  startOver?: boolean;
   blobUrl: string;
   userId: string;
   timezone?: string;
   country?: string;
   consentPhotos?: boolean;
+  consentBlurred?: boolean;
   consentWork?: boolean;
   verifiedTinderJson?: AnonymizedTinderDataJSON;
   verifiedTinderId?: string;
@@ -611,8 +623,10 @@ export async function replaceTinderProfileRevision(data: {
   const media = transformTinderPhotosToMedia(
     anonymizedTinderJson.Photos,
     data.tinderId,
+    data.userId,
   );
 
+  const orphanedCopies: string[] = [];
   const result = await withTransaction(async (tx) => {
     await lockTinderProviderMutationsInTx(tx);
     await lockTransientUploadForMutationInTx(tx, data.transientUpload);
@@ -695,7 +709,10 @@ export async function replaceTinderProfileRevision(data: {
       );
     }
 
-    if (
+    if (data.startOver) {
+      // The saved ranking can describe someone else's data.
+      await purgeTinderSwipeRankProfilesInTx(tx, [data.tinderId]);
+    } else if (
       !tinderBirthDatesMatch(
         existing.birthDate,
         anonymizedTinderJson.User.birth_date,
@@ -717,9 +734,11 @@ export async function replaceTinderProfileRevision(data: {
     await tx
       .delete(tinderUsageTable)
       .where(eq(tinderUsageTable.tinderProfileId, data.tinderId));
-    await tx
-      .delete(mediaTable)
-      .where(eq(mediaTable.tinderProfileId, data.tinderId));
+    await deleteMediaRowsInTx(
+      tx,
+      eq(mediaTable.tinderProfileId, data.tinderId),
+      orphanedCopies,
+    );
     await tx
       .delete(profileMetaTable)
       .where(eq(profileMetaTable.tinderProfileId, data.tinderId));
@@ -763,6 +782,13 @@ export async function replaceTinderProfileRevision(data: {
         .values(messagesInput.slice(index, index + 1000));
     }
     if (media.length > 0) await tx.insert(mediaTable).values(media);
+    await applyPhotoChoiceInTx(
+      tx,
+      "tinder",
+      data.tinderId,
+      data.consentBlurred,
+      orphanedCopies,
+    );
 
     const fullProfile = await tx.query.tinderProfileTable.findFirst({
       where: eq(tinderProfileTable.tinderId, data.tinderId),
@@ -791,6 +817,7 @@ export async function replaceTinderProfileRevision(data: {
     );
     return profile;
   });
+  await deleteBlurredCopies(orphanedCopies);
 
   return {
     profile: result,
@@ -812,6 +839,7 @@ export async function replaceTinderProfileRevision(data: {
 export async function resetTinderProfile(tinderId: string): Promise<void> {
   console.log(`\n🗑️  Resetting profile: ${tinderId}`);
 
+  const orphanedCopies: string[] = [];
   await withTransaction(async (tx) => {
     await lockTinderProviderMutationsInTx(tx);
     await lockTinderProfileUploadInTx(tx, tinderId);
@@ -824,7 +852,11 @@ export async function resetTinderProfile(tinderId: string): Promise<void> {
     await tx
       .delete(tinderUsageTable)
       .where(eq(tinderUsageTable.tinderProfileId, tinderId));
-    await tx.delete(mediaTable).where(eq(mediaTable.tinderProfileId, tinderId));
+    await deleteMediaRowsInTx(
+      tx,
+      eq(mediaTable.tinderProfileId, tinderId),
+      orphanedCopies,
+    );
     await tx
       .delete(profileMetaTable)
       .where(eq(profileMetaTable.tinderProfileId, tinderId));
@@ -835,6 +867,7 @@ export async function resetTinderProfile(tinderId: string): Promise<void> {
       .delete(tinderProfileTable)
       .where(eq(tinderProfileTable.tinderId, tinderId));
   });
+  await deleteBlurredCopies(orphanedCopies);
 
   invalidatePublicSwipeRankCache();
   console.log(`✅ Profile reset complete: ${tinderId}\n`);

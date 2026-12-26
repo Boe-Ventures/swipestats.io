@@ -26,6 +26,16 @@ export function isSameHingeAccountSignup(
   return existingCreateDate.getTime() === incomingCreateDate.getTime();
 }
 
+/** The file's account is one the saved profile already holds. */
+export function isKnownHingeAccount(
+  saved: HingeAccountPeriod,
+  incomingCreateDate: Date,
+): boolean {
+  return [saved.createDate, saved.firstAccountCreateDate].some(
+    (date) => date && isSameHingeAccountSignup(date, incomingCreateDate),
+  );
+}
+
 export function getEarliestHingeAccountSignup(
   existing: HingeAccountPeriod,
   incomingCreateDate: Date,
@@ -37,24 +47,4 @@ export function getEarliestHingeAccountSignup(
   return existingFirst < incomingCreateDate
     ? existingFirst
     : incomingCreateDate;
-}
-
-/** Keep current-account and earliest-history signup semantics independent. */
-export function getForwardHingeAccountMergePeriod(
-  existing: HingeAccountPeriod,
-  incomingCreateDate: Date,
-): HingeAccountPeriod {
-  if (incomingCreateDate < existing.createDate) {
-    throw new Error(
-      "Cross-account Hinge merges must move from an older account to a newer account",
-    );
-  }
-
-  return {
-    createDate: incomingCreateDate,
-    firstAccountCreateDate: getEarliestHingeAccountSignup(
-      existing,
-      incomingCreateDate,
-    ),
-  };
 }

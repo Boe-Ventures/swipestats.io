@@ -1,55 +1,74 @@
 "use client";
 
 import { useState } from "react";
-import { XMarkIcon } from "@heroicons/react/20/solid";
+import { Save, X } from "lucide-react";
+
+import { Button } from "@/components/ui/button";
 import { useSubscription } from "@/hooks/useSubscription";
 import { ConversionModal } from "./ConversionModal";
 
+/**
+ * Guest prompt above every app page: save the results to a real account. Only
+ * on phones, where the sidebar and its own save button are closed.
+ */
 export function AnonymousUpgradeBanner() {
   const [dismissed, setDismissed] = useState(false);
-  const [modalOpen, setModalOpen] = useState(false);
+  const [modalTab, setModalTab] = useState<"create" | "signin" | null>(null);
   const { session, isSubscribed } = useSubscription();
 
-  // Only show banner if user is anonymous
   if (dismissed || !session?.user?.isAnonymous) return null;
 
   return (
-    <div className="dark:border-border dark:bg-card border-b border-gray-200 bg-white px-6 py-2.5 sm:px-3.5">
-      <div className="relative mx-auto flex max-w-7xl flex-wrap items-center justify-center gap-x-4 gap-y-2">
-        <p className="dark:text-muted-foreground text-center text-[13px] leading-6 text-gray-700">
-          <strong className="font-semibold">Create a free account</strong>
-          <svg
-            viewBox="0 0 2 2"
-            aria-hidden="true"
-            className="mx-2 inline size-0.5 fill-current"
+    <div className="mx-auto w-full max-w-7xl px-6 pt-6 md:hidden">
+      <div className="@container">
+        <div
+          role="region"
+          aria-label="Guest account"
+          className="bg-card grid grid-cols-[auto_1fr_auto] items-center gap-x-3 gap-y-2 rounded-xl border py-2 pr-2 pl-4 @[42rem]:grid-cols-[auto_1fr_auto_auto]"
+        >
+          <Save aria-hidden="true" className="text-primary size-4" />
+          <p className="py-1 text-sm">
+            <strong className="font-semibold">
+              You&apos;re in as a guest.
+            </strong>{" "}
+            <span className="text-muted-foreground">
+              {isSubscribed
+                ? "Set a password to keep your purchase."
+                : "Set a password to keep your results."}
+            </span>
+          </p>
+          <div className="col-span-2 col-start-2 row-start-2 flex gap-1 pb-1 @[42rem]:col-span-1 @[42rem]:col-start-3 @[42rem]:row-start-1 @[42rem]:pb-0">
+            <Button size="sm" onClick={() => setModalTab("create")}>
+              Save your results
+            </Button>
+            <Button
+              size="sm"
+              variant="ghost"
+              onClick={() => setModalTab("signin")}
+            >
+              Sign in
+            </Button>
+          </div>
+          <Button
+            size="icon-sm"
+            variant="ghost"
+            className="text-muted-foreground col-start-3 row-start-1 @[42rem]:col-start-4"
+            onClick={() => setDismissed(true)}
           >
-            <circle r={1} cx={1} cy={1} />
-          </svg>
-          {isSubscribed
-            ? "Choose a username and password to keep access if you lose this browser session."
-            : "Secure your data permanently and access from any device"}
-        </p>
-        <button
-          onClick={() => setModalOpen(true)}
-          className="flex-none rounded-md bg-gray-900 px-3 py-1.5 text-[13px] font-semibold text-white shadow-xs hover:bg-gray-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gray-900"
-        >
-          {isSubscribed ? "Save account" : "Create account"}{" "}
-          <span aria-hidden="true">&rarr;</span>
-        </button>
-        <button
-          type="button"
-          onClick={() => setDismissed(true)}
-          className="absolute right-4 p-2 focus-visible:-outline-offset-4"
-        >
-          <span className="sr-only">Dismiss</span>
-          <XMarkIcon
-            aria-hidden="true"
-            className="dark:text-muted-foreground size-4 text-gray-500"
-          />
-        </button>
+            <span className="sr-only">Dismiss</span>
+            <X aria-hidden="true" />
+          </Button>
+        </div>
       </div>
 
-      <ConversionModal open={modalOpen} onOpenChange={setModalOpen} />
+      {modalTab && (
+        <ConversionModal
+          key={modalTab}
+          open
+          initialTab={modalTab}
+          onOpenChange={(open) => !open && setModalTab(null)}
+        />
+      )}
     </div>
   );
 }

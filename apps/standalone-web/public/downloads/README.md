@@ -14,8 +14,8 @@ JSONL (JSON Lines) - one JSON object per line.
 
 ## What's Included Per Profile
 
-- **Profile Data**: Age, gender, location, bio, interests, education, preferences
-- **Aggregated Stats**: Total swipes, matches, messages, conversion rates
+- **Profile Data**: Age, gender, location, interests, education level, preferences
+- **Computed Stats**: Total swipes, matches, messages, conversion rates
 - **Full Daily Activity**: Complete app usage history (swipes, matches, messages per day)
 - **Match Count**: Total number of matches
 
@@ -31,7 +31,7 @@ JSONL (JSON Lines) - one JSON object per line.
 
 - All data is fully anonymized
 - No personal identifiers included
-- Message content excluded for privacy
+- Message content not included
 - Collected with explicit user consent
 - GDPR compliant
 
@@ -43,18 +43,16 @@ This sample dataset is provided for:
 - Testing data analysis workflows
 - Understanding the data structure
 
-For commercial use, publication, or larger datasets, please visit:
+Paid datasets add commercial use, publication and AI training:
 https://swipestats.io/research
 
 ## Need More Data?
 
-| Tier     | Profiles      | Price       |
-| -------- | ------------- | ----------- |
-| Starter  | 10            | $15         |
-| Standard | 1,000         | $50         |
-| Fresh    | 1,000 recent  | $150        |
-| Premium  | 3,000 recent  | $300        |
-| Academic | 5,000+ custom | From $1,500 |
+| Tier     | Profiles     | Price       |
+| -------- | ------------ | ----------- |
+| Standard | 1,000        | $99         |
+| Premium  | 3,000 newest | $499        |
+| Academic | Full dataset | From $1,999 |
 
 Visit https://swipestats.io/research to purchase
 

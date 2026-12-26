@@ -22,6 +22,7 @@ import {
 import { isProviderTimestamp } from "./provider-boundary-validation";
 import { deriveHingeProfileId } from "./hinge-profile-id";
 import { sanitizeAnonymizedHingeBlob } from "./hinge-runtime-schema";
+import { withExtras } from "./saved-extras";
 
 export type HingeCsvFiles = Partial<Record<HingeCsvTable, string>>;
 export function getHingeCsvTable(path: string): HingeCsvTable | undefined {
@@ -119,6 +120,56 @@ const requiredColumns: Partial<Record<HingeCsvTable, string[]>> = {
   ],
   user_media: ["active", "timestamp", "photo_url", "video_url"],
 };
+/** user.csv columns the import reads, or drops as contact details. */
+const READ_USER_COLUMNS = [
+  "age",
+  "age_dealbreaker",
+  "age_pref_max",
+  "age_pref_min",
+  "birthday",
+  "children",
+  "dating_intention",
+  "dating_intention_displayed_on_profile",
+  "drinking",
+  "drugs",
+  "education_attained",
+  "email",
+  "ethnicities",
+  "ethnicity_dealbreaker",
+  "ethnicity_displayed_on_profile",
+  "ethnicity_preference",
+  "family_plans",
+  "gender",
+  "gender_identity",
+  "gender_identity_displayed_on_profile",
+  "gender_preference",
+  "height",
+  "height_dealbreaker",
+  "height_pref_max",
+  "height_pref_min",
+  "job_title",
+  "job_title_displayed_on_profile",
+  "location_country_short",
+  "marijuana",
+  "phone_number",
+  "politics",
+  "religion_dealbreaker",
+  "religion_displayed_on_profile",
+  "religion_preference",
+  "religions",
+  "schools",
+  "schools_displayed_on_profile",
+  "signup_timestamp",
+  "smoking",
+  "timestamp",
+  "workplaces",
+  "workplaces_displayed_on_profile",
+];
+function unreadColumns(row: Record<string, string>, read: string[] = []) {
+  return Object.fromEntries(
+    Object.entries(row).filter(([column]) => !read.includes(column)),
+  );
+}
 export function readHingeCsvTable(table: HingeCsvTable, content: string) {
   return parseHingeCsv(content, requiredColumns[table] ?? []);
 }
@@ -127,18 +178,18 @@ function timestamp(value: string | undefined, table: string) {
     throw new Error(`${table}.csv contains an invalid timestamp.`);
   return value;
 }
+// `number` and `boolean` return an odd value unchanged. The upload contract then
+// leaves that one field out and keeps it under `extra`.
 function number(value: string | undefined) {
   if (!value?.trim()) return undefined;
   const n = Number(value);
-  if (!Number.isSafeInteger(n) || n < 0)
-    throw new Error("Invalid numeric profile value.");
-  return n;
+  return Number.isSafeInteger(n) && n >= 0 ? n : value;
 }
 function boolean(value: string | undefined) {
   if (!value) return undefined;
   if (value === "true") return true;
   if (value === "false") return false;
-  throw new Error("Invalid profile boolean.");
+  return value;
 }
 function parseList(value: string | undefined): string[] | undefined {
   if (!value) return undefined;
@@ -284,7 +335,10 @@ export async function extractHingeCsvData(
               ? { charCount: [...(row.message ?? "")].length }
               : {}),
             ...(table === "match_likes" || table === "match_roses"
-              ? { hasComment: !!row.comment }
+              ? {
+                  hasComment: !!row.comment,
+                  comment: row.comment || undefined,
+                }
               : {}),
           };
         }),
@@ -313,6 +367,7 @@ export async function extractHingeCsvData(
       chats: [],
     };
     thread.chats.push({
+      ...unreadColumns(row, requiredColumns.chat_message),
       body: row.message ?? "",
       timestamp: timestamp(row.timestamp, "chat_message"),
       sender: kind === "MESSAGE_SENT" ? "user" : "match",
@@ -373,7 +428,7 @@ export async function extractHingeCsvData(
       }
     }
   }
-  let age = number(user.age);
+  let age: unknown = number(user.age);
   if (user.birthday) {
     const birth = parseHingeTimestampToDate(
       user.birthday.length === 10
@@ -394,7 +449,7 @@ export async function extractHingeCsvData(
   const activePrompts = prompts
     .flatMap((table) =>
       (tables.get(table) ?? [])
-        .filter((row) => boolean(row.active))
+        .filter((row) => boolean(row.active) === true)
         .map((row) => ({
           type:
             table === "profile_prompt_answers"
@@ -411,16 +466,10 @@ export async function extractHingeCsvData(
     )
     .map((prompt, id) => ({ ...prompt, id }));
   const media = (tables.get("user_media") ?? [])
-    .filter((row) => boolean(row.active))
+    .filter((row) => boolean(row.active) === true)
     .flatMap((row) => {
       const url = row.video_url || row.photo_url;
-      if (!url) return [];
-      const parsed = new URL(url);
-      if (
-        parsed.protocol !== "https:" ||
-        !["media.hingenexus.com", "cdn.hinge.co"].includes(parsed.hostname)
-      )
-        throw new Error("Unsupported Hinge media URL.");
+      if (!url?.startsWith("https://")) return [];
       return [
         {
           url,
@@ -429,8 +478,9 @@ export async function extractHingeCsvData(
         },
       ];
     });
-  const anonymizedHingeJson = sanitizeAnonymizedHingeBlob({
+  const profileJson = {
     User: {
+      ...unreadColumns(user, READ_USER_COLUMNS),
       account: { signup_time: signup, last_seen: lastObserved },
       identity: { has_email: !!user.email, has_phone: !!user.phone_number },
       installs: [],
@@ -483,13 +533,18 @@ export async function extractHingeCsvData(
         politics: user.politics,
       },
     },
-    Matches: [],
+    Matches: conversations,
     CsvActivity: activity,
-    CsvConversations: conversations,
     ...(prompts.every((table) => tables.has(table))
       ? { Prompts: activePrompts }
       : {}),
     ...(tables.has("user_media") ? { Media: media } : {}),
-  });
-  return { hingeId, anonymizedHingeJson };
+  };
+  return {
+    hingeId,
+    anonymizedHingeJson: withExtras(
+      profileJson,
+      sanitizeAnonymizedHingeBlob(profileJson),
+    ),
+  };
 }

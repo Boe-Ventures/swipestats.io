@@ -10,103 +10,103 @@
 @custom-variant light (&:where(.light, .light *));
 @custom-variant auto (&:where(.auto, .auto *));
 
+/*
+ * SwipeStats design system v2. colors, defined once per theme; every other
+ * name below is an alias so shadcn components and older code keep resolving.
+ * Source of truth: the SwipeStats design system artifact (tokens.json).
+ */
 :root {
   color-scheme: light;
-  --chart-event: hsl(280 70% 50%);
-  --chart-event-label: hsl(280 70% 35%);
-  --radius: 0.65rem;
+  --radius: 0.625rem; /* 10px: menus, popovers, alerts */
+
   --background: oklch(1 0 0);
   --foreground: oklch(0.141 0.005 285.823);
   --card: oklch(1 0 0);
-  --card-foreground: oklch(0.141 0.005 285.823);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.141 0.005 285.823);
-  /* SwipeStats brand colors - rose theme */
-  --primary: oklch(0.586 0.253 17.585); /* rose-600 */
-  --primary-foreground: oklch(0.97 0.014 254.604);
-  --secondary: oklch(0.97 0.01 280);
-  --secondary-foreground: oklch(0.2 0.015 285.885);
   --muted: oklch(0.967 0.001 286.375);
+  --muted-foreground: oklch(0.442 0.017 285.8);
+  --border: oklch(0.92 0.004 286.32);
+  --input: var(--border);
+  --primary: oklch(0.586 0.253 17.585); /* rose-600 */
   --brand-50: var(--color-rose-50);
   --brand-100: var(--color-rose-100);
   --brand-500: var(--color-rose-500);
   --brand-700: var(--color-rose-700);
-  --muted-foreground: oklch(0.442 0.017 285.8);
-  --accent: oklch(0.967 0.001 286.375);
-  --accent-foreground: oklch(0.21 0.006 285.885);
-  --destructive: oklch(0.577 0.245 0); /* red-600 #dc2626 */
-  --destructive-foreground: oklch(0.97 0.014 254.604);
-  --border: oklch(0.92 0.004 286.32);
-  --input: oklch(0.92 0.004 286.32);
-  --ring: oklch(0.586 0.253 17.585); /* Match primary for focus rings */
-  --chart-1: oklch(0.646 0.222 41.116);
-  --chart-2: oklch(0.6 0.118 184.704);
-  --chart-3: oklch(0.398 0.07 227.392);
-  --chart-4: oklch(0.828 0.189 84.429);
-  --chart-5: oklch(0.769 0.188 70.08);
-  --sidebar: oklch(0.985 0 0);
-  --sidebar-foreground: oklch(0.141 0.005 285.823);
-  --sidebar-primary: oklch(0.586 0.253 17.585); /* Match primary */
-  --sidebar-primary-foreground: oklch(0.97 0.014 254.604);
-  --sidebar-accent: oklch(0.967 0.001 286.375);
-  --sidebar-accent-foreground: oklch(0.21 0.006 285.885);
-  --sidebar-border: oklch(0.92 0.004 286.32);
-  --sidebar-ring: oklch(0.586 0.253 17.585); /* Match primary */
+  --primary-foreground: oklch(1 0 0); /* white, 4.5:1 on primary */
+  --destructive: oklch(0.505 0.213 27.518); /* red-700, never rose */
+  --mark-red: #e7004c; /* logo tile only */
+
+  /* Ink: the dark marketing band, dark in both themes */
+  --ink: oklch(0.141 0.005 285.823);
+  --ink-foreground: oklch(0.985 0 0);
+  --ink-muted-foreground: oklch(0.705 0.015 286.067);
+  --ink-border: oklch(1 0 0 / 12%);
+  --ink-sunken: oklch(0.141 0.005 285.823); /* cells and cards inside a band */
+
+  /* Data series: one colour per measure, in every chart and legend */
+  --data-matches: var(--primary);
+  --data-likes: hsl(168 76% 42%);
+  --data-passes: hsl(45 93% 58%);
+  --data-opens: hsl(245 58% 51%);
+  --data-sent: hsl(142 71% 45%);
+  --data-received: hsl(217 91% 60%);
+  --data-event: hsl(280 70% 50%); /* life events, never a series */
 }
 
 .dark {
   color-scheme: dark;
-  --chart-event: var(--color-violet-400);
-  --chart-event-label: var(--color-violet-300);
   --background: oklch(0.141 0.005 285.823);
   --foreground: oklch(0.985 0 0);
   --card: oklch(0.21 0.006 285.885);
-  --card-foreground: oklch(0.985 0 0);
-  --popover: oklch(0.21 0.006 285.885);
-  --popover-foreground: oklch(0.985 0 0);
-  /* SwipeStats brand colors - brighter rose for dark mode */
-  --primary: oklch(
-    0.712 0.194 13.428
-  ); /* rose-400 for better visibility in dark mode */
-  --primary-foreground: oklch(0.205 0.08 17.585);
-  --secondary: oklch(0.25 0.02 280);
-  --secondary-foreground: oklch(0.95 0.01 0);
   --muted: oklch(0.274 0.006 286.033);
+  --muted-foreground: oklch(0.705 0.015 286.067);
+  --border: oklch(1 0 0 / 10%);
+  --input: oklch(1 0 0 / 15%);
+  --primary: oklch(0.712 0.194 13.428); /* rose-400 */
   --brand-50: var(--color-rose-950);
   --brand-100: var(--color-rose-900);
   --brand-700: var(--color-rose-300);
-  --muted-foreground: oklch(0.705 0.015 286.067);
-  --accent: oklch(0.274 0.006 286.033);
-  --accent-foreground: oklch(0.985 0 0);
-  --destructive: oklch(0.704 0.191 0); /* Brighter red for dark mode */
-  --destructive-foreground: oklch(0.205 0.08 0);
-  --border: oklch(1 0 0 / 10%);
-  --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.712 0.194 13.428); /* Match primary for dark mode rings */
-  --chart-1: oklch(0.488 0.243 264.376);
-  --chart-2: oklch(0.696 0.17 162.48);
-  --chart-3: oklch(0.769 0.188 70.08);
-  --chart-4: oklch(0.627 0.265 303.9);
-  --chart-5: oklch(0.645 0.246 16.439);
-  --sidebar: oklch(0.21 0.006 285.885);
-  --sidebar-foreground: oklch(0.985 0 0);
-  --sidebar-primary: oklch(0.712 0.194 13.428); /* Match primary */
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.274 0.006 286.033);
-  --sidebar-accent-foreground: oklch(0.985 0 0);
-  --sidebar-border: oklch(1 0 0 / 10%);
-  --sidebar-ring: oklch(0.712 0.194 13.428); /* Match ring */
-  /* Marketing-specific variables */
-  --marketing-dark: oklch(0.141 0.005 285.823);
-  --marketing-dark-foreground: oklch(0.985 0 0);
-  --marketing-dark-muted: oklch(0.274 0.006 286.033);
-  --marketing-dark-muted-foreground: oklch(0.705 0.015 286.067);
-  --marketing-dark-border: oklch(1 0 0 / 10%);
-  --marketing-dark-accent: oklch(0.274 0.006 286.033);
-  --marketing-dark-accent-foreground: oklch(0.985 0 0);
+  --primary-foreground: oklch(0.205 0.08 17.585);
+  --destructive: oklch(0.704 0.191 22.216);
+  --ink: oklch(0.21 0.006 285.885); /* one step above the page */
+  --data-event: oklch(0.702 0.183 293.541);
+}
+
+/* Aliases. Do not give these their own values: change the token above. */
+:root,
+.dark {
+  --card-foreground: var(--foreground);
+  --popover: var(--card);
+  --popover-foreground: var(--foreground);
+  --secondary: var(--muted);
+  --secondary-foreground: var(--foreground);
+  --accent: var(--muted);
+  --accent-foreground: var(--foreground);
+  --destructive-foreground: oklch(1 0 0);
+  --ring: var(--primary);
+  --sidebar: var(--background);
+  --sidebar-foreground: var(--foreground);
+  --sidebar-primary: var(--primary);
+  --sidebar-primary-foreground: var(--primary-foreground);
+  --sidebar-accent: var(--muted);
+  --sidebar-accent-foreground: var(--foreground);
+  --sidebar-border: var(--border);
+  --sidebar-ring: var(--ring);
+}
+
+/* A dark band on a light page keeps the page's red, so its buttons match the
+   header instead of turning dark mode's pink. */
+.light .dark.ss-ink {
+  --primary: oklch(0.586 0.253 17.585); /* rose-600 */
+  --primary-foreground: oklch(1 0 0);
 }
 
 @theme inline {
+  --text-2xs: 0.6875rem;
+  --text-2xs--line-height: 1rem;
+  --color-brand-50: var(--brand-50);
+  --color-brand-100: var(--brand-100);
+  --color-brand-500: var(--brand-500);
+  --color-brand-700: var(--brand-700);
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
@@ -126,24 +126,18 @@
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
-  --color-chart-1: var(--chart-1);
-  --color-chart-2: var(--chart-2);
-  --color-chart-3: var(--chart-3);
-  --color-chart-4: var(--chart-4);
-  --color-chart-5: var(--chart-5);
-  --radius-sm: calc(var(--radius) - 4px);
-  --radius-md: calc(var(--radius) - 2px);
-  --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) + 4px);
-  --radius-control: var(--radius-md);
-  --radius-panel: var(--radius-xl);
-  --radius-chip: calc(infinity * 1px);
-  --text-2xs: 0.6875rem;
-  --text-2xs--line-height: 1rem;
-  --color-brand-50: var(--brand-50);
-  --color-brand-100: var(--brand-100);
-  --color-brand-500: var(--brand-500);
-  --color-brand-700: var(--brand-700);
+  --color-mark-red: var(--mark-red);
+  --color-ink: var(--ink);
+  --color-ink-foreground: var(--ink-foreground);
+  --color-ink-muted-foreground: var(--ink-muted-foreground);
+  --color-ink-border: var(--ink-border);
+  --color-data-matches: var(--data-matches);
+  --color-data-likes: var(--data-likes);
+  --color-data-passes: var(--data-passes);
+  --color-data-opens: var(--data-opens);
+  --color-data-sent: var(--data-sent);
+  --color-data-received: var(--data-received);
+  --color-data-event: var(--data-event);
   --color-sidebar: var(--sidebar);
   --color-sidebar-foreground: var(--sidebar-foreground);
   --color-sidebar-primary: var(--sidebar-primary);
@@ -152,17 +146,14 @@
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-ring: var(--sidebar-ring);
-  --color-marketing-dark: var(--marketing-dark);
-  --color-marketing-dark-foreground: var(--marketing-dark-foreground);
-  --color-marketing-dark-muted: var(--marketing-dark-muted);
-  --color-marketing-dark-muted-foreground: var(
-    --marketing-dark-muted-foreground
-  );
-  --color-marketing-dark-border: var(--marketing-dark-border);
-  --color-marketing-dark-accent: var(--marketing-dark-accent);
-  --color-marketing-dark-accent-foreground: var(
-    --marketing-dark-accent-foreground
-  );
+  /* 6 / 8 / 10 / 14: small details, controls, menus, panels */
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+  --radius-control: var(--radius-md);
+  --radius-panel: var(--radius-xl);
+  --radius-chip: calc(infinity * 1px);
 }
 
 @layer base {
@@ -174,6 +165,178 @@
   }
   body {
     @apply bg-background text-foreground;
+  }
+}
+
+/* Design system type and layout classes (ss-). Use these on marketing pages
+   and app headings instead of one-off text sizes. */
+@layer components {
+  .ss-wrap {
+    box-sizing: border-box;
+    width: 100%;
+    max-width: 1280px;
+    margin-inline: auto;
+    padding-inline: 20px;
+  }
+  @media (min-width: 768px) {
+    .ss-wrap {
+      padding-inline: 32px;
+    }
+  }
+  /* Page heroes start here, so label and headline sit level on every page. */
+  .ss-hero-top {
+    padding-top: 72px;
+  }
+  @media (max-width: 720px) {
+    .ss-hero-top {
+      padding-top: 48px;
+    }
+  }
+  .ss-display {
+    margin: 0;
+    font-size: clamp(48px, 7.2vw, 96px);
+    font-weight: 800;
+    line-height: 0.94;
+    letter-spacing: -0.045em;
+    text-wrap: balance;
+  }
+  .ss-title {
+    margin: 0;
+    font-size: clamp(34px, 4.2vw, 56px);
+    font-weight: 750;
+    line-height: 1.02;
+    letter-spacing: -0.035em;
+    text-wrap: balance;
+  }
+  .ss-heading {
+    margin: 0;
+    font-size: 24px;
+    font-weight: 650;
+    line-height: 32px;
+    letter-spacing: -0.02em;
+  }
+  .ss-lede {
+    margin: 0;
+    max-width: 640px;
+    color: var(--muted-foreground);
+    font-size: clamp(18px, 1.6vw, 20px);
+    line-height: 1.5;
+    text-wrap: pretty;
+  }
+  .ss-body {
+    margin: 0;
+    color: var(--muted-foreground);
+    font-size: 16px;
+    line-height: 26px;
+    text-wrap: pretty;
+  }
+  .ss-label {
+    margin: 0;
+    color: var(--muted-foreground);
+    font-family: var(--font-mono);
+    font-size: 12px;
+    font-weight: 500;
+    line-height: 16px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+  .ss-label-rose {
+    color: var(--primary);
+  }
+  .ss-stat {
+    font-size: 36px;
+    font-weight: 800;
+    line-height: 1;
+    letter-spacing: -0.04em;
+    font-variant-numeric: tabular-nums;
+  }
+  .ss-num {
+    font-weight: 800;
+    line-height: 1;
+    letter-spacing: -0.04em;
+    font-variant-numeric: tabular-nums;
+  }
+  .ss-mono {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+  }
+  .ss-rule {
+    margin: 0;
+    border: 0;
+    border-top: 1px solid var(--border);
+  }
+  .ss-cells {
+    display: grid;
+    gap: 1px;
+    overflow: hidden;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-xl);
+    background: var(--border);
+  }
+  .ss-cells > * {
+    background: var(--background);
+  }
+  .ss-link {
+    color: var(--primary);
+    font-weight: 600;
+  }
+  .ss-link:hover {
+    text-decoration: underline;
+    text-underline-offset: 4px;
+  }
+  /* The footer waits under the page and is uncovered as main scrolls
+     away. Only where the whole footer fits on screen, or its top would
+     never show. */
+  .ss-footer-reveal {
+    position: relative;
+  }
+  @media (min-width: 1024px) and (min-height: 780px) {
+    .ss-footer-reveal {
+      position: sticky;
+      bottom: 0;
+      z-index: 0;
+    }
+  }
+  /* FAQ answers slide open where the browser can size to auto; elsewhere
+     they open at once. */
+  .ss-faq {
+    interpolate-size: allow-keywords;
+  }
+  .ss-faq details::details-content {
+    block-size: 0;
+    overflow: clip;
+    transition:
+      block-size 0.3s ease,
+      content-visibility 0.3s allow-discrete;
+  }
+  .ss-faq details[open]::details-content {
+    block-size: auto;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .ss-faq details::details-content {
+      transition: none;
+    }
+  }
+  .ss-ink {
+    background: var(--ink);
+    color: var(--ink-foreground);
+  }
+  .ss-ink .ss-label:not(.ss-label-rose),
+  .ss-ink .ss-body,
+  .ss-ink .ss-lede {
+    color: var(--ink-muted-foreground);
+  }
+  .ss-ink .ss-rule {
+    border-top-color: var(--ink-border);
+  }
+  .ss-ink .ss-cells {
+    border-color: var(--ink-border);
+  }
+  .ss-ink .ss-cells {
+    background: var(--ink-border);
+  }
+  .ss-ink .ss-cells > * {
+    background: var(--ink-sunken);
   }
 }
 
@@ -285,13 +448,17 @@
     var(--font-geist-mono), ui-monospace, SFMono-Regular, Menlo, Monaco,
     Consolas, "Liberation Mono", "Courier New", monospace;
 
-  /* Border radius variables */
-  --radius: 0.5rem;
-  --radius-lg: var(--radius);
-  --radius-md: calc(var(--radius) - 2px);
-  --radius-sm: calc(var(--radius) - 4px);
-
   /* Animation keyframes and animations */
+  /* Scrolls a row of two identical copies by one copy, so it loops. */
+  @keyframes marquee {
+    from {
+      transform: translateX(0);
+    }
+    to {
+      transform: translateX(-50%);
+    }
+  }
+
   @keyframes accordion-down {
     from {
       height: 0;
@@ -383,6 +550,41 @@
   --animate-pulse-speak: pulse-speak 1.2s ease-in-out infinite;
   --animate-pulse-think: pulse-think 2s ease-in-out infinite;
   --animate-spin-slow: spin-slow 3s linear infinite;
+  --animate-marquee: marquee 40s linear infinite;
+
+  /* Home hero aurora: slow, out-of-phase drifts. */
+  @keyframes aurora-a {
+    0%,
+    100% {
+      transform: translate3d(0, 0, 0) scale(1);
+    }
+    50% {
+      transform: translate3d(90px, 40px, 0) scale(1.12);
+    }
+  }
+  @keyframes aurora-b {
+    0%,
+    100% {
+      transform: translate3d(0, 0, 0) scale(1.05);
+    }
+    50% {
+      transform: translate3d(-110px, 60px, 0) scale(0.95);
+    }
+  }
+  @keyframes aurora-c {
+    0%,
+    100% {
+      opacity: 0.85;
+      transform: translate3d(0, 0, 0) scaleX(1);
+    }
+    50% {
+      opacity: 1;
+      transform: translate3d(0, -24px, 0) scaleX(1.06);
+    }
+  }
+  --animate-aurora-a: aurora-a 18s ease-in-out infinite;
+  --animate-aurora-b: aurora-b 22s ease-in-out infinite;
+  --animate-aurora-c: aurora-c 26s ease-in-out infinite;
 }
 
 /* Prevent focus zoom on touch screens, including tablets. */

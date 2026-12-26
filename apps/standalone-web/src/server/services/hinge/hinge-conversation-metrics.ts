@@ -1,10 +1,16 @@
 import { adjacentPairs, getMedian } from "../meta-utils.service";
+import {
+  deriveKnownSenderMetrics,
+  type KnownSenderMetrics,
+} from "../profile/messages.service";
+import type { MessageInsert } from "@/server/db/schema";
 
 export type HingeMetricMessage = {
   id?: string | null;
   sentDate: Date;
   messageType: string;
   order?: number | null;
+  sender?: MessageInsert["sender"];
 };
 
 export type HingeMatchConversationMetrics = {
@@ -15,13 +21,9 @@ export type HingeMatchConversationMetrics = {
   gifCount: number;
   gestureCount: number;
   otherMessageTypeCount: number;
-  responseTimeMedianSeconds: number | null;
   conversationDurationDays: number | null;
-  messageImbalanceRatio: null;
   longestGapHours: number | null;
-  didMatchReply: null;
-  lastMessageFrom: "USER" | null;
-};
+} & KnownSenderMetrics;
 
 export type HingeProfileConversationMetrics = {
   conversationCount: number;
@@ -62,10 +64,11 @@ function getMessageGapSeconds(messages: HingeMetricMessage[]): number[] {
 /**
  * Derive the durable match fields from the persisted message facts.
  *
- * REVIEW(provider assumption): Hinge GDPR chat rows only contain the uploader's
- * own messages. Inter-message gaps are therefore cadence gaps, not measured
- * reply latency, and `lastMessageFrom` can only be USER when a chat exists.
- * These calculations intentionally mirror the repair SQL.
+ * REVIEW(provider assumption): matches.json chat rows only contain the
+ * uploader's own messages. Inter-message gaps are therefore cadence gaps, not
+ * measured reply latency, and `lastMessageFrom` can only be USER when a chat
+ * exists. These calculations intentionally mirror the repair SQL. CSV threads
+ * mark every message sent or received, so they get both sides' stats.
  */
 export function deriveHingeMatchConversationMetrics(
   messages: HingeMetricMessage[],
@@ -93,27 +96,37 @@ export function deriveHingeMatchConversationMetrics(
     gifCount,
     gestureCount,
     otherMessageTypeCount: ordered.length - textCount - gifCount - gestureCount,
-    responseTimeMedianSeconds: roundedMedian(gapSeconds),
     conversationDurationDays:
       first && last
         ? Math.floor(
             (last.sentDate.getTime() - first.sentDate.getTime()) / 86_400_000,
           )
         : null,
-    messageImbalanceRatio: null,
     longestGapHours:
       gapSeconds.length > 0
         ? Math.floor(Math.max(...gapSeconds) / 3_600)
         : null,
-    didMatchReply: null,
-    lastMessageFrom: ordered.length > 0 ? "USER" : null,
+    ...(deriveKnownSenderMetrics(ordered) ?? {
+      responseTimeMedianSeconds: roundedMedian(gapSeconds),
+      messageImbalanceRatio: null,
+      didMatchReply: null,
+      lastMessageFrom: ordered.length > 0 ? "USER" : null,
+      userMessageCount: null,
+      matchMessageCount: null,
+      matchResponseTimeMedianSeconds: null,
+    }),
   };
 }
 
 /** Aggregate the same match derivation used at insert/update time. */
 export function deriveHingeProfileConversationMetrics(
-  matches: { messages: HingeMetricMessage[] }[],
+  allMatches: { messages: HingeMetricMessage[] }[],
 ): HingeProfileConversationMetrics {
+  // Profile stats stay on the uploader's side, like Tinder, so CSV profiles
+  // with received messages stay comparable with matches.json ones.
+  const matches = allMatches.map((match) => ({
+    messages: match.messages.filter((message) => message.sender !== "match"),
+  }));
   const matchMetrics = matches.map((match) =>
     deriveHingeMatchConversationMetrics(match.messages),
   );
@@ -121,7 +134,7 @@ export function deriveHingeProfileConversationMetrics(
     (metrics) => metrics.totalMessageCount > 0,
   );
   const responseMedians = withMessages.flatMap((metrics) =>
-    metrics.responseTimeMedianSeconds === null
+    metrics.responseTimeMedianSeconds == null
       ? []
       : [metrics.responseTimeMedianSeconds],
   );

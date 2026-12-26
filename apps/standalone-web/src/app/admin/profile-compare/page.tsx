@@ -225,18 +225,14 @@ export default function AdminProfileComparePage() {
                             href={`/share/profile-compare/${c.shareKey}`}
                             target="_blank"
                           >
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              className="h-7 gap-1 text-xs"
-                            >
+                            <Button variant="ghost" size="xs">
                               <ExternalLink className="h-3 w-3" />
                               Live
                             </Button>
                           </Link>
                         )}
                         <Link href={`/admin/profile-compare/${c.id}`}>
-                          <Button variant="outline" size="sm" className="h-7">
+                          <Button variant="outline" size="xs">
                             Inspect
                           </Button>
                         </Link>

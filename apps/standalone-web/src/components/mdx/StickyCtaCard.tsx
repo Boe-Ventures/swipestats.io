@@ -23,7 +23,7 @@ export function StickyCtaCard({
   description = "Upload your data anonymously and compare it to demographics from around the world. 100% private and secure.",
   trustBadge = "Rated 5 stars by over 4,000 users",
   primaryButtonText = "Upload Your Data",
-  primaryButtonHref = "/upload?provider=tinder",
+  primaryButtonHref = "/upload/tinder",
   secondaryButtonText = "View Demo",
   secondaryButtonHref = "/",
   features = [

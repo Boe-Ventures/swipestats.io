@@ -1,5 +1,12 @@
+import { profileTool } from "../profile-tool";
+import {
+  normalizeCrop,
+  photoCropSchema,
+  type PhotoCrop,
+} from "@/lib/photo-crop";
 import { DomainError } from "@/server/domains/error";
 import { z } from "zod";
+import { MAX_PROFILE_PHOTOS } from "@/lib/profile-compare/profile-fields";
 import { eq, and } from "drizzle-orm";
 
 import {
@@ -10,9 +17,11 @@ import {
   comparisonColumnTable,
   type AiOutputKind,
   type AiOutputRow,
+  type DatingLifeRoastResult,
   type ProfileRoastResult,
 } from "@/server/db/schema";
 import {
+  readDatingLifeRoast,
   readProfileRoast,
   readStatsRoast,
 } from "@/server/services/ai-output-payload";
@@ -20,7 +29,6 @@ import { aiProcedure, protectedProcedure, publicProcedure } from "../procedure";
 import {
   generateRoast,
   STATS_ROAST_MODEL,
-  type RoastBenchmark,
 } from "@/server/services/roast.service";
 import {
   roastProfile,
@@ -29,10 +37,11 @@ import {
   ROAST_TONES,
   type RoastTone,
 } from "@/server/services/profile-roast.service";
+import { withAiBudget } from "@/server/services/ai-usage.service";
 import { trackServerEvent } from "@/server/services/analytics.service";
+import { getTinderConversationSides } from "@/server/services/profile/conversation-sides.service";
 import {
   upsertAiOutput,
-  AI_OUTPUT_VERSION,
   aiOutputSubjectEq,
 } from "@/server/services/ai-output.service";
 import {
@@ -40,6 +49,8 @@ import {
   loadOwnedColumnLight,
 } from "@/server/services/comparison-column.service";
 import { readPhotoAnalysis } from "@/lib/photo-analysis";
+import { getProviderMeta } from "@/server/services/providers";
+import { roastDatingLife } from "@/server/services/dating-life-roast.service";
 import { ProfileComparisonService } from "@/server/services/profile-comparison.service";
 import { env } from "@/env";
 import {
@@ -49,12 +60,6 @@ import {
   profileRoastLensScope,
   type ProfileRoastLensKey,
 } from "@/lib/ai/profile-roast-lenses";
-
-/** A stored row is outdated when its format predates the current version. The
- * version lives in `ai-output.service` (shared with the upsert writer). */
-function isOutdated(row: AiOutputRow): boolean {
-  return (row.version ?? 1) < AI_OUTPUT_VERSION;
-}
 
 /** Stats roast lives in ai_output keyed by (kind, subjectId, scope=""). Null
  * when the input names neither profile. */
@@ -80,7 +85,6 @@ function mapStatsRoast(row: AiOutputRow) {
     isPublic: row.isPublic,
     tone: row.tone,
     createdAt: row.createdAt,
-    isOutdated: isOutdated(row),
     ...output,
   };
 }
@@ -96,6 +100,17 @@ const profileRoastLensSchema = z
   .enum(PROFILE_ROAST_LENS_KEYS)
   .default(DEFAULT_PROFILE_ROAST_LENS);
 
+/** The model's slot for a photo, or null when it is missing, out of range or where the photo already is. */
+function suggestedSlot(
+  moveTo: number | null,
+  index: number,
+  count: number,
+): number | null {
+  if (moveTo === null || !Number.isInteger(moveTo)) return null;
+  if (moveTo < 1 || moveTo > count || moveTo === index) return null;
+  return moveTo;
+}
+
 function profileRoastScope(lens: ProfileRoastLensKey): string {
   return profileRoastLensScope(lens);
 }
@@ -107,6 +122,7 @@ type RoastContentItem = {
   caption: string | null;
   prompt: string | null;
   answer: string | null;
+  crop: PhotoCrop | null;
   attachment: { url: string } | null;
 };
 
@@ -123,16 +139,24 @@ function hydrateRoast(
   const byId = new Map(content.map((c) => [c.id, c]));
   return {
     overall: result.overall,
-    photos: result.photos.map((p) => ({
-      contentId: p.contentId,
-      keepOrCut: p.keepOrCut,
-      caption: p.caption,
-      title: p.title,
-      body: p.body,
-      url: p.contentId
-        ? (byId.get(p.contentId)?.attachment?.url ?? null)
-        : null,
-    })),
+    photos: result.photos.map((p) => {
+      const live = p.contentId ? byId.get(p.contentId) : undefined;
+      return {
+        contentId: p.contentId,
+        keepOrCut: p.keepOrCut,
+        caption: p.caption,
+        title: p.title,
+        body: p.body,
+        url: live?.attachment?.url ?? null,
+        // The crop the app shows now, and the roast's suggestions.
+        crop: live?.crop ?? null,
+        suggestedCrop: p.suggestedCrop ?? null,
+        moveTo: p.moveTo ?? null,
+        position: live
+          ? content.filter((c) => c.type === "photo").indexOf(live) + 1
+          : null,
+      };
+    }),
     prompts: result.prompts.map((p) => ({
       contentId: p.contentId,
       roast: p.roast,
@@ -142,6 +166,61 @@ function hydrateRoast(
     })),
     bio: result.bio ? { ...result.bio, text: bioText } : null,
     realTalk: result.realTalk,
+  };
+}
+
+type OwnedComparison = Awaited<ReturnType<typeof ProfileComparisonService.get>>;
+
+async function loadOwnedComparison(comparisonId: string, userId: string) {
+  try {
+    return await ProfileComparisonService.get(comparisonId, userId);
+  } catch {
+    throw new DomainError({ code: "NOT_FOUND" });
+  }
+}
+
+/** Photos a roast reads on one profile: every one with an image. */
+function roastablePhotos(column: OwnedComparison["columns"][number]) {
+  return column.content.flatMap((c) =>
+    c.type === "photo" && c.attachment?.url
+      ? [{ id: c.id, url: c.attachment.url }]
+      : [],
+  );
+}
+
+/** Resolve a stored dating-life roast against the live profiles. */
+function hydrateDatingLifeRoast(
+  result: DatingLifeRoastResult,
+  comparison: OwnedComparison,
+) {
+  const placed = new Map(
+    comparison.columns.flatMap((column) =>
+      column.content.map((content) => [content.id, { column, content }]),
+    ),
+  );
+  const live = (pick: { columnId: string; why: string } | null | undefined) =>
+    pick && comparison.columns.some((c) => c.id === pick.columnId)
+      ? pick
+      : null;
+  return {
+    you: result.you,
+    strongestPhotos: result.strongestPhotos.flatMap((p) => {
+      const hit = placed.get(p.contentId);
+      const url = hit?.content.attachment?.url;
+      if (!hit || !url) return [];
+      return [
+        {
+          contentId: p.contentId,
+          why: p.why,
+          url,
+          crop: hit.content.crop,
+        },
+      ];
+    }),
+    bestProfile: live(result.bestProfile),
+    fixFirst: live(result.fixFirst),
+    differences: result.differences,
+    fixes: result.fixes,
   };
 }
 
@@ -225,20 +304,26 @@ export const roastRouter = {
         });
       }
 
-      const benchmarks: RoastBenchmark[] = [];
+      const conversationSides =
+        kind === "tinder_roast"
+          ? await getTinderConversationSides(ctx.db, subjectId)
+          : null;
 
-      const output = await generateRoast({
-        profileMeta,
-        tone,
-        gender,
-        dataProvider: providerKey,
-        benchmarks,
-      });
+      const output = await withAiBudget(ctx.user, "stats_roast", (onUsage) =>
+        generateRoast({
+          onUsage,
+          profileMeta,
+          tone,
+          gender,
+          dataProvider: providerKey,
+          conversationSides,
+        }),
+      );
 
       const inputSnapshot = {
         dataProvider: providerKey,
         gender: gender ?? null,
-        benchmarks,
+        conversationSides,
       };
 
       // One stats roast per profile - upsert overwrites in place, preserving the
@@ -480,7 +565,7 @@ export const roastRouter = {
       }
 
       const { comparison, ...columnForView } = column;
-      const effectiveBio = column.bio ?? comparison.defaultBio ?? null;
+      const effectiveBio = column.bio;
 
       return {
         lens: profileRoastLensFromScope(row.scope),
@@ -490,7 +575,7 @@ export const roastRouter = {
         profileName: comparison.profileName,
         comparisonName: comparison.name,
         age: comparison.age,
-        defaultBio: comparison.defaultBio,
+        defaultBio: column.bio,
         column: columnForView,
         ...hydrateRoast(result, column.content, effectiveBio),
       };
@@ -502,6 +587,15 @@ export const roastRouter = {
    * overwrites it. Tone adjusts the voice; `steer` is optional free-text nudge.
    */
   roastProfile: aiProcedure
+    .meta(
+      profileTool({
+        name: "analyzeProfileColumn",
+        access: "edit",
+        description:
+          "Send the photos, prompts and bio of one column for AI review. Replaces its saved analysis for this lens. Requires AI access.",
+        openWorld: true,
+      }),
+    )
     .input(
       z.object({
         columnId: z.string(),
@@ -537,6 +631,7 @@ export const roastRouter = {
             url,
             caption: c.caption ?? undefined,
             tags: analysis?.tags ?? [],
+            crop: c.crop,
           },
         ];
       });
@@ -554,24 +649,28 @@ export const roastRouter = {
         });
       }
 
-      const effectiveBio = column.bio ?? column.comparison.defaultBio ?? null;
+      const effectiveBio = column.bio;
 
-      const roast = await roastProfile({
-        providerKey: column.dataProvider,
-        tone: input.tone,
-        steer: input.steer,
-        lens: input.lens,
-        photos: photoItems.map((p) => ({
-          url: p.url,
-          caption: p.caption,
-          tags: p.tags,
-        })),
-        prompts: promptItems.map((p) => ({
-          prompt: p.prompt,
-          answer: p.answer,
-        })),
-        bio: effectiveBio ?? undefined,
-      });
+      const roast = await withAiBudget(ctx.user, "profile_roast", (onUsage) =>
+        roastProfile({
+          onUsage,
+          providerKey: column.dataProvider,
+          tone: input.tone,
+          steer: input.steer,
+          lens: input.lens,
+          photos: photoItems.map((p) => ({
+            url: p.url,
+            caption: p.caption,
+            tags: p.tags,
+            crop: p.crop,
+          })),
+          prompts: promptItems.map((p) => ({
+            prompt: p.prompt,
+            answer: p.answer,
+          })),
+          bio: effectiveBio ?? undefined,
+        }),
+      );
 
       // Persisted result is id-keyed (URLs resolved live on read, never frozen),
       // mapping the model's 1-based indices back to real content IDs.
@@ -583,6 +682,8 @@ export const roastRouter = {
           caption: p.caption,
           title: p.title,
           body: p.body,
+          suggestedCrop: normalizeCrop(p.crop),
+          moveTo: suggestedSlot(p.moveTo, p.index, photoItems.length),
         })),
         prompts: roast.prompts.map((p) => ({
           contentId: promptItems[p.index - 1]?.id ?? null,
@@ -630,8 +731,6 @@ export const roastRouter = {
         lens: input.lens,
         tone: input.tone,
         updatedAt: row.updatedAt,
-        // A freshly generated roast is always the current format.
-        isOutdated: false,
         ...hydrateRoast(result, column.content, effectiveBio),
       };
     }),
@@ -642,6 +741,15 @@ export const roastRouter = {
    * verdict in the stored result, and returns the refreshed (hydrated) photo.
    */
   reroastPhoto: aiProcedure
+    .meta(
+      profileTool({
+        name: "reanalyzeProfilePhoto",
+        access: "edit",
+        description:
+          "Revise one photo verdict in a saved column analysis using the content ID and your guidance. Requires AI access.",
+        openWorld: true,
+      }),
+    )
     .input(
       z.object({
         columnId: z.string(),
@@ -702,17 +810,21 @@ export const roastRouter = {
 
       const tone: RoastTone = row.tone ?? "mild";
 
-      const verdict = await roastSinglePhoto({
-        providerKey: column.dataProvider,
-        tone,
-        photo: { url: photoUrl, caption: photoContent.caption ?? undefined },
-        steer: input.steer,
-      });
+      const verdict = await withAiBudget(ctx.user, "photo_roast", (onUsage) =>
+        roastSinglePhoto({
+          onUsage,
+          providerKey: column.dataProvider,
+          tone,
+          photo: { url: photoUrl, caption: photoContent.caption ?? undefined },
+          steer: input.steer,
+        }),
+      );
 
       // Patch just this photo's verdict; everything else stays put.
       const updatedPhotos = result.photos.map((p, i) =>
         i === targetIndex
           ? {
+              ...p,
               contentId: p.contentId,
               keepOrCut: verdict.keepOrCut,
               caption: verdict.caption,
@@ -740,6 +852,13 @@ export const roastRouter = {
         title: verdict.title,
         body: verdict.body,
         url: photoUrl,
+        crop: photoContent.crop,
+        suggestedCrop: result.photos[targetIndex]?.suggestedCrop ?? null,
+        moveTo: result.photos[targetIndex]?.moveTo ?? null,
+        position:
+          column.content
+            .filter((c) => c.type === "photo")
+            .indexOf(photoContent) + 1,
       };
     }),
 
@@ -748,6 +867,14 @@ export const roastRouter = {
    * live. Re-roast on demand to refresh after profile changes.
    */
   getProfileRoast: protectedProcedure
+    .meta(
+      profileTool({
+        name: "getProfileAnalysis",
+        access: "read",
+        description:
+          "Read the saved AI analysis for a column and lens. A saved analysis may predate edits.",
+      }),
+    )
     .input(
       z.object({
         columnId: z.string(),
@@ -774,14 +901,12 @@ export const roastRouter = {
       if (!row) return null;
 
       const result = readProfileRoast(row.output);
-      const effectiveBio = column.bio ?? column.comparison.defaultBio ?? null;
+      const effectiveBio = column.bio;
 
       return {
         lens: profileRoastLensFromScope(row.scope),
         tone: row.tone,
         updatedAt: row.updatedAt,
-        // Older-format roast → UI can nudge a re-roast instead of rendering stale.
-        isOutdated: isOutdated(row),
         ...hydrateRoast(result, column.content, effectiveBio),
       };
     }),
@@ -790,7 +915,7 @@ export const roastRouter = {
    * Apply a saved roast's deterministic fixes to a profile - either in place or
    * onto a fresh duplicate ("Create improved version"). Non-destructive:
    * photos are REORDERED (keep → maybe → cut), never deleted; the bio is set to
-   * the chosen rewrite. Non-mechanical fixes (e.g. "add a prompt") are left to
+   * the chosen rewrite and each prompt answer to its rewrite. Non-mechanical fixes (e.g. "add a prompt") are left to
    * the user. Reuses ProfileComparisonService (which re-checks ownership).
    */
   applyRoast: protectedProcedure
@@ -799,6 +924,21 @@ export const roastRouter = {
         columnId: z.string(),
         mode: z.enum(["inPlace", "newVersion"]),
         rewriteIndex: z.number().int().min(0).optional(),
+        /** Apply each prompt's rewrite. Defaults to true. */
+        includePrompts: z.boolean().optional(),
+        /**
+         * The exact photos for the result, as attachment ids in order: the
+         * user's own lineup. Without it, photos are sorted by verdict.
+         */
+        photos: z
+          .array(
+            z.object({
+              attachmentId: z.string(),
+              crop: photoCropSchema.nullable().optional(),
+            }),
+          )
+          .max(MAX_PROFILE_PHOTOS)
+          .optional(),
         lens: profileRoastLensSchema,
       }),
     )
@@ -863,6 +1003,27 @@ export const roastRouter = {
         targetContent = copyWithContent?.content ?? [];
       }
 
+      // Prompts: each rewrite replaces its answer, matched by order like the
+      // photos. Picked before the reorder below, which changes the orders.
+      const rewriteByOrder = new Map<number, string>();
+      for (const p of roastResult.prompts) {
+        const c = p.contentId
+          ? source.content.find((x) => x.id === p.contentId)
+          : undefined;
+        if (c?.type === "prompt" && p.rewrite.trim()) {
+          rewriteByOrder.set(c.order, p.rewrite.trim());
+        }
+      }
+      const promptEdits =
+        (input.includePrompts ?? true)
+          ? targetContent.flatMap((c) => {
+              const answer = rewriteByOrder.get(c.order);
+              return c.type === "prompt" && answer
+                ? [{ id: c.id, answer }]
+                : [];
+            })
+          : [];
+
       // Reorder: photos sorted keep(0) → maybe(1) → cut(2) (stable within bucket,
       // cuts land at the end - never deleted), then non-photo content trailing.
       const rank = (c: (typeof targetContent)[number]) =>
@@ -870,7 +1031,13 @@ export const roastRouter = {
       const reordered = [...targetContent].sort(
         (a, b) => rank(a) - rank(b) || a.order - b.order,
       );
-      if (reordered.length > 0) {
+      if (input.photos) {
+        await ProfileComparisonService.setColumnPhotos({
+          columnId: targetColumnId,
+          userId,
+          photos: input.photos,
+        });
+      } else if (reordered.length > 0) {
         await ProfileComparisonService.reorderContent({
           columnId: targetColumnId,
           userId,
@@ -888,6 +1055,14 @@ export const roastRouter = {
           columnId: targetColumnId,
           userId,
           bio: rewrite.text,
+        });
+      }
+
+      for (const edit of promptEdits) {
+        await ProfileComparisonService.updateContent({
+          contentId: edit.id,
+          userId,
+          answer: edit.answer,
         });
       }
 
@@ -931,5 +1106,132 @@ export const roastRouter = {
         );
 
       return { success: true };
+    }),
+
+  /**
+   * One roast across every profile in a comparison: a verdict on the person,
+   * their strongest photos, their best profile and where the profiles
+   * disagree. Separate from the per-profile roasts; regenerating overwrites.
+   */
+  roastDatingLife: aiProcedure
+    .input(
+      z.object({
+        comparisonId: z.string(),
+        tone: z.enum(ROAST_TONES),
+        lens: profileRoastLensSchema,
+      }),
+    )
+    .handler(async ({ context: ctx, input }) => {
+      const userId = ctx.session.user.id;
+      const comparison = await loadOwnedComparison(input.comparisonId, userId);
+
+      const columns = comparison.columns.filter(
+        (c) =>
+          roastablePhotos(c).length > 0 ||
+          c.content.some((x) => x.type === "prompt"),
+      );
+      if (columns.length === 0) {
+        throw new DomainError({
+          code: "BAD_REQUEST",
+          message: "Add photos or prompts to a profile first.",
+        });
+      }
+
+      const photosByColumn = columns.map(roastablePhotos);
+      const { roast, labels } = await withAiBudget(
+        ctx.user,
+        "dating_life_roast",
+        (onUsage) =>
+          roastDatingLife({
+            onUsage,
+            tone: input.tone,
+            lens: input.lens,
+            profiles: columns.map((c, i) => ({
+              providerKey: c.dataProvider,
+              name: c.title || getProviderMeta(c.dataProvider).name,
+              photoUrls: photosByColumn[i]!.map((p) => p.url),
+              prompts: c.content.flatMap((x) =>
+                x.type === "prompt"
+                  ? [{ prompt: x.prompt ?? "", answer: x.answer ?? "" }]
+                  : [],
+              ),
+              bio: c.bio,
+            })),
+          }),
+      );
+
+      // Map the model's labels (P1..PN, profile numbers) back to real ids.
+      const pickColumn = (pick: { profile: number; why: string } | null) => {
+        const column = pick ? columns[pick.profile - 1] : undefined;
+        return column && pick ? { columnId: column.id, why: pick.why } : null;
+      };
+      const seen = new Set<string>();
+      const result: DatingLifeRoastResult = {
+        you: roast.you,
+        strongestPhotos: roast.strongestPhotos.flatMap((p) => {
+          const label = labels[Number(p.photo.replace(/^P/i, "")) - 1];
+          const photo = label && photosByColumn[label.profile]?.[label.photo];
+          if (!photo || seen.has(photo.id)) return [];
+          seen.add(photo.id);
+          return [{ contentId: photo.id, why: p.why }];
+        }),
+        bestProfile: pickColumn(roast.bestProfile),
+        fixFirst: pickColumn(roast.fixFirst),
+        differences: roast.differences,
+        fixes: roast.fixes,
+      };
+
+      const row = await upsertAiOutput({
+        db: ctx.db,
+        userId,
+        kind: "dating_life_roast",
+        subjectId: comparison.id,
+        scope: profileRoastScope(input.lens),
+        tone: input.tone,
+        model: ROAST_MODEL,
+        input: { columnIds: columns.map((c) => c.id), lens: input.lens },
+        output: result,
+      });
+
+      trackServerEvent(
+        userId,
+        "dating_life_roast_generated",
+        {
+          comparisonId: comparison.id,
+          profileCount: columns.length,
+          tone: input.tone,
+          lens: input.lens,
+        },
+        { consent: ctx.analyticsConsent },
+      );
+
+      return {
+        lens: input.lens,
+        tone: input.tone,
+        updatedAt: row.updatedAt,
+        ...hydrateDatingLifeRoast(result, comparison),
+      };
+    }),
+
+  /** The saved dating-life roast for a comparison and lens, or null. */
+  getDatingLifeRoast: protectedProcedure
+    .input(z.object({ comparisonId: z.string(), lens: profileRoastLensSchema }))
+    .handler(async ({ context: ctx, input }) => {
+      const userId = ctx.session.user.id;
+      const comparison = await loadOwnedComparison(input.comparisonId, userId);
+      const row = await ctx.db.query.aiOutputTable.findFirst({
+        where: and(
+          eq(aiOutputTable.kind, "dating_life_roast"),
+          eq(aiOutputTable.comparisonId, comparison.id),
+          eq(aiOutputTable.scope, profileRoastScope(input.lens)),
+        ),
+      });
+      if (!row) return null;
+      return {
+        lens: input.lens,
+        tone: row.tone,
+        updatedAt: row.updatedAt,
+        ...hydrateDatingLifeRoast(readDatingLifeRoast(row.output), comparison),
+      };
     }),
 };

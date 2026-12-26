@@ -1,6 +1,10 @@
 import { z } from "zod";
+import type { PhotoCrop } from "@/lib/photo-crop";
 import { AI_MODELS } from "@/lib/ai/models";
-import { generateStructured } from "@/lib/ai/generate-structured";
+import {
+  generateStructured,
+  type OnAiUsage,
+} from "@/lib/ai/generate-structured";
 import { ROAST_TONES, TONE_PERSONA, type RoastTone } from "./roast-tone";
 import { getProviderMeta } from "./providers";
 import {
@@ -33,6 +37,8 @@ export interface ProfileRoastPhoto {
    * photo mix so the roast can call out repetition/gaps and justify ordering.
    */
   tags?: string[];
+  /** How the app currently frames the photo; the attached image is uncropped. */
+  crop?: PhotoCrop | null;
 }
 
 export interface ProfileRoastPrompt {
@@ -41,6 +47,7 @@ export interface ProfileRoastPrompt {
 }
 
 export interface ProfileRoastInput {
+  onUsage: OnAiUsage;
   /** DataProvider enum value, e.g. "TINDER" - maps to display name + app-specific vibe. */
   providerKey: string;
   tone: RoastTone;
@@ -111,6 +118,18 @@ const profileRoastSchema = z.object({
             "1-based whole-number index of the photo exactly as labeled in the prompt",
           ),
         ...photoVerdictShape,
+        crop: z
+          .object({ x: z.number(), y: z.number(), zoom: z.number() })
+          .nullable()
+          .describe(
+            "A better frame for this photo in the app's 2:3 portrait card, or null when the current frame works. x and y are the point to hold, as CSS object-position percentages (0 is the left or top edge, 100 the right or bottom); zoom is 1 (just fills the card) up to 2.5. Only for a photo you'd keep or maybe, when tightening or shifting clearly helps, e.g. the person is small, off-centre or cut off.",
+          ),
+        moveTo: z
+          .number()
+          .nullable()
+          .describe(
+            "The 1-based slot this photo should move to, e.g. 1 to lead the profile, or null to leave it where it is.",
+          ),
       }),
     )
     .describe("One entry per photo, in any order; reference each by its index"),
@@ -222,6 +241,20 @@ export async function roastProfile(
     .map(([tag, n]) => `${n}× ${tag}`)
     .join(", ");
 
+  // Photos the user has already framed: the model sees the full image, so
+  // say how the card actually shows it.
+  const cropLines = photos
+    .map((p, i) =>
+      p.crop
+        ? `Photo ${i + 1} is shown cropped: held at ${p.crop.x}% across, ${p.crop.y}% down, zoom ${p.crop.zoom}.`
+        : null,
+    )
+    .filter((line): line is string => line !== null)
+    .join("\n");
+  const cropSection = cropLines
+    ? `\nThe attached images are the full photos. Some are cropped in the app's card:\n${cropLines}\n`
+    : "";
+
   const tagSection = perPhotoTags
     ? `\nThe photos have been auto-tagged. Tags per photo:\n${perPhotoTags}\n\nPhoto mix across the profile: ${mixSummary}.\nThese counts are AUTHORITATIVE: when you state how many photos are of a kind (e.g. group shots), use these exact numbers - never a higher count. Use them to flag repetition and gaps (e.g. no group or full-body shot), and to justify the photo order - surface concrete fixes in "real talk" with action "reorder".\n`
     : "";
@@ -235,7 +268,7 @@ Weight your roast accordingly - judge this profile by what actually matters on $
 ${lensPrompt ? `\n${lensPrompt}\n` : ""}
 
 ${photos.length} photo(s) are attached below, in order, labeled Photo 1 through Photo ${photos.length}. Reference each photo by its number.
-${tagSection}
+${tagSection}${cropSection}
 Prompts on the profile:
 ${promptLines}
 
@@ -245,7 +278,7 @@ BE CONCISE. This is a punchy roast, not an essay - favour one sharp line over th
 
 Give:
 1. Overall: a short "tagline" badge (2-5 words capturing the verdict, e.g. "Solid, but playing it safe"), one shareable "headline" punchline, and a "verdict" summary of 2 sentences MAX. No letter grade, and no numeric score unless a creator lens above explicitly asks for one.
-2. For EACH photo: a "caption" - a neutral, factual description of what is actually visible (setting, pose, activity, lighting; NOT a joke - this proves you looked); a bold "title" zinger; a "body" roast of ONE punchy sentence citing a specific visible detail; and a keep/maybe/cut call.
+2. For EACH photo: a "caption" - a neutral, factual description of what is actually visible (setting, pose, activity, lighting; NOT a joke - this proves you looked); a bold "title" zinger; a "body" roast of ONE punchy sentence citing a specific visible detail; and a keep/maybe/cut call. Where it clearly helps, also a "crop" (a better frame for the 2:3 card) and a "moveTo" slot, e.g. a strong photo buried late that should lead; otherwise null for both. A photo can be keep, moved and cropped at once.
 3. For EACH prompt: a one-sentence "roast" of their answer, plus a "rewrite" - a sharper answer to the SAME prompt they could actually use (concrete, in their voice).
 4. Bio (or null if there's none): a "roast" of 2 sentences max; and "rewrites" = at least two concise replacement bios in distinct named styles (default "Witty" and "Sincere").
 5. "Real talk": 2-5 prioritized, actionable fixes, each a { title, optional detail, optional action }. Put the highest-impact fix first. Tag "action" when a fix is mechanical: "reorder" (photo order), "editBio", or "addPrompt".
@@ -268,6 +301,7 @@ Reference specific details you can actually see in the photos - that's what make
       "A vision-based roast of a dating profile: an overall verdict + score, per-photo keep/cut calls, prompt rewrites, bio rewrites, and prioritized fixes.",
     model: ROAST_MODEL,
     temperature: 0.9,
+    onUsage: input.onUsage,
     logTag: "[roast] profile roast",
     messages: [
       {
@@ -285,6 +319,7 @@ Reference specific details you can actually see in the photos - that's what make
 }
 
 export interface SinglePhotoRoastInput {
+  onUsage: OnAiUsage;
   /** DataProvider enum value, e.g. "TINDER". */
   providerKey: string;
   tone: RoastTone;
@@ -338,6 +373,7 @@ BE CONCISE - one sharp line beats three soft ones.`;
       "A fresh single-photo verdict (factual caption, zinger title, one-line roast, keep/maybe/cut) after a user correction.",
     model: ROAST_MODEL,
     temperature: 0.9,
+    onUsage: input.onUsage,
     logTag: "[roast] single-photo roast",
     messages: [
       {

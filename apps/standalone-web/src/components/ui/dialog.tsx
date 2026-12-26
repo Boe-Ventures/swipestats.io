@@ -102,6 +102,7 @@ function DialogContentPrimitive({
   children,
   showCloseButton = true,
   size = "default",
+  dimParent = false,
   ...props
 }: Omit<
   DialogPrimitive.Popup.Props,
@@ -111,15 +112,17 @@ function DialogContentPrimitive({
   className?: string;
   style?: React.CSSProperties;
   showCloseButton?: boolean;
+  /** Base UI hides a nested dialog's backdrop; this keeps it. */
+  dimParent?: boolean;
   size?: "default" | "sm" | "lg" | "xl" | "sheet" | "2xl" | "full";
 }) {
   return (
     <DialogPortalPrimitive data-slot="dialog-portal">
-      <DialogOverlayPrimitive />
+      <DialogOverlayPrimitive forceRender={dimParent} />
       <DialogPrimitive.Popup
         data-slot="dialog-content"
         className={cn(
-          "bg-background rounded-panel fixed top-[50%] left-[50%] z-50 flex max-h-[calc(100dvh-4rem)] w-full max-w-[calc(100%-2rem)] translate-x-[-50%] translate-y-[-50%] flex-col gap-4 border p-(--dialog-gutter) shadow-lg transition-[opacity,transform] duration-200 [--dialog-gutter:--spacing(6)] data-ending-style:scale-95 data-ending-style:opacity-0 data-starting-style:scale-95 data-starting-style:opacity-0",
+          "bg-background rounded-panel fixed top-[50%] left-[50%] z-50 flex max-h-[calc(100dvh-4rem)] w-full max-w-[calc(100%-2rem)] translate-x-[-50%] translate-y-[-50%] flex-col gap-4 border p-(--dialog-gutter) shadow-lg transition-[opacity,transform] duration-200 outline-none [--dialog-gutter:--spacing(6)] data-ending-style:scale-95 data-ending-style:opacity-0 data-starting-style:scale-95 data-starting-style:opacity-0",
           SCROLL_WITHOUT_BODY,
           {
             "sm:max-w-lg": size === "default",
@@ -282,8 +285,12 @@ function DialogContent({
     );
   }
 
-  // Filter out showCloseButton for drawer (not supported)
-  const { showCloseButton: _showCloseButton, ...drawerProps } = props;
+  // The drawer supports neither of these.
+  const {
+    showCloseButton: _showCloseButton,
+    dimParent: _dimParent,
+    ...drawerProps
+  } = props;
 
   return (
     <DrawerContentPrimitive
@@ -485,13 +492,22 @@ export function Dialog({
           {description && <DialogDescription>{description}</DialogDescription>}
         </DialogHeader>
         {subHeader != null && (
-          <div className="shrink-0 pt-4 pb-3">{subHeader}</div>
+          <div className="shrink-0 pt-2 pb-3 md:pb-2">{subHeader}</div>
         )}
-        <DialogBody>
-          <div className={subHeader != null ? "pb-4" : "py-4"}>{children}</div>
+        {/* One gutter of space above and below the content. Without a footer the
+            panel's own padding is that space; pb-1 keeps focus rings unclipped. */}
+        <DialogBody className={footer ? undefined : "-mb-1"}>
+          <div
+            className={cn(
+              subHeader == null && "pt-2",
+              footer ? "pb-4 md:pb-2" : "pb-1",
+            )}
+          >
+            {children}
+          </div>
         </DialogBody>
         {footer && (
-          <DialogFooter className="border-t py-3">
+          <DialogFooter className="border-t pt-4 pb-0">
             <div className="w-full">{footer}</div>
           </DialogFooter>
         )}

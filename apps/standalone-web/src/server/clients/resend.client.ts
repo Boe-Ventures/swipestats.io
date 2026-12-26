@@ -27,6 +27,7 @@ const TOPIC_ID_MAP: Record<TopicKey, string> = {
   "waitlist-bumble": "3dcbca3d-2141-409f-b792-fa55865b1c36",
   "waitlist-message-analysis": "8c9f81a4-a078-4c2a-b138-d4aa7d90307b",
   "waitlist-directory-profiles": "4ac8edc1-33ac-4008-b873-e76bdbd4e0da",
+  "waitlist-love-stories": "fb34095d-cba1-4256-a10e-583b7989ae68",
 } as const;
 
 /**
@@ -262,6 +263,11 @@ async function updateContactTopics(params: {
       email: params.email,
       topics: params.topics,
     });
+
+    if (response.error) {
+      console.error("❌ Failed to update topics:", response.error);
+      return { success: false as const, error: response.error.message };
+    }
 
     console.log(`✅ Updated topics for ${params.email}`);
     return { success: true as const, data: response };

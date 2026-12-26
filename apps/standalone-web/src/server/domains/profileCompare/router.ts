@@ -1,30 +1,109 @@
+import { profileTool } from "../profile-tool";
+import { photoCropSchema } from "@/lib/photo-crop";
 import { DomainError } from "@/server/domains/error";
-import { eq } from "drizzle-orm";
+import { and, isNull, eq } from "drizzle-orm";
 import { z } from "zod";
 
 import {
   protectedProcedure,
   publicProcedure,
 } from "@/server/domains/procedure";
+import { columnProfileFieldsSchema } from "@/lib/profile-compare/profile-fields.schemas";
+import { getRayaProfileSource } from "@/server/services/raya/profile-source";
+import { MAX_PROFILE_PHOTOS } from "@/lib/profile-compare/profile-fields";
 import {
+  attachmentTable,
   dataProviderEnum,
-  educationLevelEnum,
+  photoVerdictSuggestions,
   userTable,
 } from "@/server/db/schema";
-import { ProfileComparisonService } from "@/server/services/profile-comparison.service";
+import { PhotoVerdictService } from "@/server/services/photo-verdict.service";
+import {
+  ProfileComparisonService,
+  UPLOAD_PHOTO_APPS,
+} from "@/server/services/profile-comparison.service";
 import { trackServerEvent } from "@/server/services/analytics.service";
 
 export const profileCompareRouter = {
+  getRayaSource: protectedProcedure
+    .meta(
+      profileTool({
+        name: "getRayaProfileSource",
+        access: "read",
+        description:
+          "Read only the profile fields retained in your Raya upload. Null if no upload exists. Does not read activity or messages. For its photos, use importUploadPhotos.",
+      }),
+    )
+    .handler(({ context }) => getRayaProfileSource(context.session.user.id)),
+
+  listPhotos: protectedProcedure
+    .meta(
+      profileTool({
+        name: "listProfilePhotos",
+        access: "read",
+        description:
+          "List your gallery images by attachment ID, newest first. Use these IDs to add photos to a column or analyze a photo.",
+      }),
+    )
+    .input(
+      z.object({
+        limit: z.number().int().min(1).max(100).default(30),
+        offset: z.number().int().nonnegative().default(0),
+      }),
+    )
+    .handler(({ context, input }) =>
+      context.db.query.attachmentTable.findMany({
+        where: and(
+          eq(attachmentTable.uploadedBy, context.session.user.id),
+          eq(attachmentTable.resourceType, "user_photo"),
+          isNull(attachmentTable.deletedAt),
+        ),
+        columns: { id: true, url: true, mimeType: true, createdAt: true },
+        orderBy: (t, { desc }) => [desc(t.createdAt), desc(t.id)],
+        ...input,
+      }),
+    ),
+
   // List user's comparisons
-  list: protectedProcedure.handler(async ({ context: ctx }) => {
-    return ProfileComparisonService.list(ctx.session.user.id);
-  }),
+  list: protectedProcedure
+    .meta(
+      profileTool({
+        name: "listProfileComparisons",
+        access: "read",
+        description:
+          "List your comparisons. Check isPublic before editing an existing comparison.",
+      }),
+    )
+    .handler(async ({ context: ctx }) => {
+      return ProfileComparisonService.list(ctx.session.user.id);
+    }),
+
+  // Which profiles each gallery photo is in
+  photoUses: protectedProcedure.handler(({ context: ctx }) =>
+    ProfileComparisonService.listPhotoUses(ctx.session.user.id),
+  ),
 
   // Get single comparison with full data
   get: protectedProcedure
-    .input(z.object({ id: z.string() }))
+    .meta(
+      profileTool({
+        name: "getProfileComparison",
+        access: "read",
+        description:
+          "Read one owned comparison with ordered columns, profile fields, photo attachments and prompt content. Pass columnId to read one column only. Use content IDs for edits and ordering.",
+      }),
+    )
+    .input(z.object({ id: z.string(), columnId: z.string().optional() }))
     .handler(async ({ context: ctx, input }) => {
-      return ProfileComparisonService.get(input.id, ctx.session.user.id);
+      const comparison = await ProfileComparisonService.get(
+        input.id,
+        ctx.session.user.id,
+      );
+      if (!input.columnId) return comparison;
+      return {
+        ...comparison,
+        columns: comparison.columns.filter((c) => c.id === input.columnId),
+      };
     }),
 
   // Get public comparison (no auth required)
@@ -36,24 +115,29 @@ export const profileCompareRouter = {
 
   // Create new comparison
   create: protectedProcedure
+    .meta(
+      profileTool({
+        name: "createProfileComparison",
+        access: "write",
+        description:
+          "Create a private comparison. Pass columns: [] for an empty comparison or supply exact profiles without automatic prefill. Returns a comparison ID. Read it back for column IDs.",
+      }),
+    )
     .input(
       z.object({
         name: z.string().optional(),
         profileName: z.string().optional(),
-        defaultBio: z.string().optional(),
         age: z.number().optional(),
-        heightCm: z.number().optional(),
-        city: z.string().optional(),
-        state: z.string().optional(),
-        country: z.string().optional(),
-        nationality: z.string().optional(),
-        hometown: z.string().optional(),
         columns: z.array(
           z.object({
             dataProvider: z.enum(dataProviderEnum.enumValues),
             bio: z.string().optional(),
             title: z.string().optional(),
-            photoAttachmentIds: z.array(z.string()).optional(),
+            photoAttachmentIds: z
+              .array(z.string())
+              .max(MAX_PROFILE_PHOTOS)
+              .optional(),
+            fields: columnProfileFieldsSchema.optional(),
           }),
         ),
       }),
@@ -80,26 +164,50 @@ export const profileCompareRouter = {
       return comparison;
     }),
 
-  // Seed a NEW comparison from the user's already-uploaded Tinder photos
-  createFromTinderMedia: protectedProcedure
-    .input(z.object({ tinderId: z.string().min(1) }))
+  // Start the first comparison: one column per app, filled from uploads
+  startFromApps: protectedProcedure
+    .input(
+      z.object({
+        apps: z.array(z.enum(dataProviderEnum.enumValues)).min(1).max(6),
+        name: z.string().optional(),
+      }),
+    )
     .handler(async ({ context: ctx, input }) => {
-      return ProfileComparisonService.createFromTinderMedia({
+      return ProfileComparisonService.startFromApps({
         userId: ctx.session.user.id,
-        tinderId: input.tinderId,
+        apps: [...new Set(input.apps)],
+        name: input.name,
       });
     }),
 
-  // Import the user's uploaded Tinder photos into their shared photo library
-  // (library only - does not auto-fill comparison columns)
-  importTinderMediaToLibrary: protectedProcedure
-    .input(z.object({ tinderId: z.string().min(1) }))
-    .handler(async ({ context: ctx, input }) => {
-      return ProfileComparisonService.importTinderMediaToLibrary({
+  // The public demo shown on an empty Profile Compare page
+  getDemo: publicProcedure.handler(async () => {
+    return ProfileComparisonService.getDemo();
+  }),
+
+  // Photos in the user's uploads
+  listUploadPhotos: protectedProcedure.handler(({ context: ctx }) =>
+    ProfileComparisonService.listUploadPhotos(ctx.session.user.id),
+  ),
+
+  // Adds an upload's photos to the photo library, not to a profile
+  importUploadPhotosToLibrary: protectedProcedure
+    .meta(
+      profileTool({
+        name: "importUploadPhotos",
+        access: "write",
+        idempotent: true,
+        description:
+          "Add the photos saved with your Tinder, Hinge or Raya upload to your gallery, without changing a column. Returns their attachment IDs in profile order.",
+      }),
+    )
+    .input(z.object({ app: z.enum(UPLOAD_PHOTO_APPS) }))
+    .handler(({ context: ctx, input }) =>
+      ProfileComparisonService.importUploadPhotosToLibrary({
         userId: ctx.session.user.id,
-        tinderId: input.tinderId,
-      });
-    }),
+        app: input.app,
+      }),
+    ),
 
   // Update comparison metadata
   update: protectedProcedure
@@ -109,18 +217,7 @@ export const profileCompareRouter = {
         id: z.string(),
         name: z.string().nullable().optional(),
         profileName: z.string().nullable().optional(),
-        defaultBio: z.string().nullable().optional(),
         age: z.number().nullable().optional(),
-        city: z.string().nullable().optional(),
-        state: z.string().nullable().optional(),
-        country: z.string().nullable().optional(),
-        nationality: z.string().nullable().optional(),
-        hometown: z.string().nullable().optional(),
-        heightCm: z.number().nullable().optional(),
-        educationLevel: z
-          .enum(educationLevelEnum.enumValues)
-          .nullable()
-          .optional(),
         isPublic: z.boolean().optional(),
       }),
     )
@@ -155,12 +252,25 @@ export const profileCompareRouter = {
 
   // Add a new column to a comparison
   addColumn: protectedProcedure
+    .meta(
+      profileTool({
+        name: "addProfileColumn",
+        access: "write",
+        description:
+          "Append one editable app profile. Set prefill to false for a blank profile. Otherwise it is filled from the user's upload for that app, with photos when the comparison is private and has no profile for the app yet. Returns the new column.",
+      }),
+    )
     .input(
       z.object({
         comparisonId: z.string(),
+        prefill: z.boolean().optional(),
         dataProvider: z.enum(dataProviderEnum.enumValues),
         bio: z.string().optional(),
         title: z.string().optional(),
+        photoAttachmentIds: z
+          .array(z.string())
+          .max(MAX_PROFILE_PHOTOS)
+          .optional(),
       }),
     )
     .handler(async ({ context: ctx, input }) => {
@@ -172,6 +282,14 @@ export const profileCompareRouter = {
 
   // Update a column
   updateColumn: protectedProcedure
+    .meta(
+      profileTool({
+        name: "updateProfileColumn",
+        access: "edit",
+        description:
+          "Patch one profile. Omitted fields stay unchanged. Use null for nullable fields, empty text for a blank bio. Leave applyFieldsToAll off unless explicitly editing every column. providerDetails replaces all app-specific details.",
+      }),
+    )
     .input(
       z.object({
         columnId: z.string(),
@@ -179,6 +297,10 @@ export const profileCompareRouter = {
         title: z.string().optional(),
         order: z.number().optional(),
         completed: z.boolean().optional(),
+        fields: columnProfileFieldsSchema.optional(),
+        applyFieldsToAll: z.boolean().optional(),
+        // Validated against the column's own app in the service.
+        providerDetails: z.unknown().optional(),
       }),
     )
     .handler(async ({ context: ctx, input }) => {
@@ -190,6 +312,14 @@ export const profileCompareRouter = {
 
   // Reorder columns within a comparison
   reorderColumns: protectedProcedure
+    .meta(
+      profileTool({
+        name: "reorderProfileColumns",
+        access: "edit",
+        description:
+          "Set column order in a comparison with the complete list of column IDs and zero-based positions.",
+      }),
+    )
     .input(
       z.object({
         comparisonId: z.string(),
@@ -220,6 +350,14 @@ export const profileCompareRouter = {
 
   // Duplicate a column + its content (fork to tweak & compare side by side)
   duplicateColumn: protectedProcedure
+    .meta(
+      profileTool({
+        name: "duplicateProfileColumn",
+        access: "write",
+        description:
+          "Copy a column and its ordered photos and prompts into the same comparison. Read the comparison again for new content IDs.",
+      }),
+    )
     .input(z.object({ columnId: z.string() }))
     .handler(async ({ context: ctx, input }) => {
       return ProfileComparisonService.duplicateColumn({
@@ -230,6 +368,14 @@ export const profileCompareRouter = {
 
   // Add content (photo or prompt) to column
   addContentToColumn: protectedProcedure
+    .meta(
+      profileTool({
+        name: "addProfileContent",
+        access: "write",
+        description:
+          "Append one prompt and answer or one owned gallery photo to a column. Use addProfilePhotos for multiple photos.",
+      }),
+    )
     .input(
       z.object({
         columnId: z.string(),
@@ -247,24 +393,16 @@ export const profileCompareRouter = {
       });
     }),
 
-  // Add photo to column (legacy)
-  addPhotoToColumn: protectedProcedure
-    .input(
-      z.object({
-        columnId: z.string(),
-        attachmentId: z.string(),
-        caption: z.string().optional(),
-      }),
-    )
-    .handler(async ({ context: ctx, input }) => {
-      return ProfileComparisonService.addPhotoToColumn({
-        ...input,
-        userId: ctx.session.user.id,
-      });
-    }),
-
   // Bulk-add gallery photos to a column (transactional, order-preserving).
   addPhotosToColumn: protectedProcedure
+    .meta(
+      profileTool({
+        name: "addProfilePhotos",
+        access: "write",
+        description:
+          "Append owned gallery attachment IDs to one column in the supplied order. Check current content before retrying.",
+      }),
+    )
     .input(
       z.object({
         columnId: z.string(),
@@ -287,6 +425,14 @@ export const profileCompareRouter = {
 
   // Reorder content within a column
   reorderContent: protectedProcedure
+    .meta(
+      profileTool({
+        name: "reorderProfileContent",
+        access: "edit",
+        description:
+          "Set the order of photos and prompts within one column. Supply all content IDs and zero-based positions, never attachment IDs.",
+      }),
+    )
     .input(
       z.object({
         columnId: z.string(),
@@ -305,32 +451,26 @@ export const profileCompareRouter = {
       });
     }),
 
-  // Reorder photos within a column (legacy)
-  reorderPhotos: protectedProcedure
-    .input(
-      z.object({
-        columnId: z.string(),
-        photoOrders: z.array(
-          z.object({
-            id: z.string(),
-            order: z.number(),
-          }),
-        ),
-      }),
-    )
-    .handler(async ({ context: ctx, input }) => {
-      return ProfileComparisonService.reorderPhotos({
-        ...input,
-        userId: ctx.session.user.id,
-      });
-    }),
-
   // Update content (caption, prompt, answer)
   updateContent: protectedProcedure
+    .meta(
+      profileTool({
+        name: "updateProfileContent",
+        access: "edit",
+        description:
+          "Edit a single existing photo caption or prompt and answer by content ID. An empty caption removes it. A crop sets how this app frames the photo.",
+      }),
+    )
     .input(
       z.object({
         contentId: z.string(),
         caption: z.string().optional(),
+        crop: photoCropSchema
+          .nullable()
+          .optional()
+          .describe(
+            "How this app shows the photo: x and y are the point held, as CSS object-position percentages, and zoom is 1 to 2.5. Null removes the crop.",
+          ),
         prompt: z.string().optional(),
         answer: z.string().optional(),
       }),
@@ -344,20 +484,18 @@ export const profileCompareRouter = {
 
   // Delete content from column
   deleteContent: protectedProcedure
+    .meta(
+      profileTool({
+        name: "removeProfileContent",
+        access: "edit",
+        description:
+          "Remove one content item from the specified profile by content ID. The gallery photo remains. Only remove requested content.",
+      }),
+    )
     .input(z.object({ contentId: z.string() }))
     .handler(async ({ context: ctx, input }) => {
       return ProfileComparisonService.deleteContentFromColumn({
         contentId: input.contentId,
-        userId: ctx.session.user.id,
-      });
-    }),
-
-  // Delete photo from column (legacy)
-  deletePhoto: protectedProcedure
-    .input(z.object({ photoId: z.string() }))
-    .handler(async ({ context: ctx, input }) => {
-      return ProfileComparisonService.deletePhotoFromColumn({
-        photoId: input.photoId,
         userId: ctx.session.user.id,
       });
     }),
@@ -369,12 +507,13 @@ export const profileCompareRouter = {
         .object({
           contentId: z.string().optional(),
           columnId: z.string().optional(),
+          comparisonId: z.string().optional(),
           rating: z.number().optional(),
           body: z.string().max(2000).optional(),
         })
         .refine(
-          (data) => data.contentId || data.columnId,
-          "Must target content or column",
+          (data) => data.contentId || data.columnId || data.comparisonId,
+          "Must target content, column or comparison",
         )
         .refine(
           (data) => data.rating !== undefined || data.body,
@@ -385,32 +524,6 @@ export const profileCompareRouter = {
       return ProfileComparisonService.createFeedback({
         ...input,
         authorId: ctx.session.user.id,
-      });
-    }),
-
-  // Update feedback
-  updateFeedback: protectedProcedure
-    .input(
-      z.object({
-        feedbackId: z.string(),
-        rating: z.number().optional(),
-        body: z.string().max(2000).optional(),
-      }),
-    )
-    .handler(async ({ context: ctx, input }) => {
-      return ProfileComparisonService.updateFeedback({
-        ...input,
-        userId: ctx.session.user.id,
-      });
-    }),
-
-  // Delete feedback
-  deleteFeedback: protectedProcedure
-    .input(z.object({ feedbackId: z.string() }))
-    .handler(async ({ context: ctx, input }) => {
-      return ProfileComparisonService.deleteFeedback({
-        feedbackId: input.feedbackId,
-        userId: ctx.session.user.id,
       });
     }),
 
@@ -436,15 +549,6 @@ export const profileCompareRouter = {
         );
       }
       throw new Error("Must provide comparisonId, contentId, or columnId");
-    }),
-
-  // Get feedback for attachment across columns
-  getFeedbackForAttachment: publicProcedure
-    .input(z.object({ attachmentId: z.string() }))
-    .handler(async ({ input }) => {
-      return ProfileComparisonService.getFeedbackForAttachment(
-        input.attachmentId,
-      );
     }),
 
   // Update anonymous user's name (only for anonymous users)
@@ -511,6 +615,53 @@ export const profileCompareRouter = {
         ...input,
         userId: ctx.session.user.id,
       });
+    }),
+
+  // The viewer's own photo verdicts on a shared comparison (none when signed out)
+  getMyVerdicts: publicProcedure
+    .input(z.object({ shareKey: z.string() }))
+    .handler(async ({ context: ctx, input }) => {
+      const userId = ctx.session?.user.id;
+      if (!userId) return [];
+      return PhotoVerdictService.getMyVerdicts(input.shareKey, userId);
+    }),
+
+  // A friend's rating and suggested change for one photo (guests included)
+  setVerdict: protectedProcedure
+    .input(
+      z.object({
+        shareKey: z.string(),
+        attachmentId: z.string(),
+        rating: z
+          .union([z.literal(-1), z.literal(1), z.literal(2)])
+          .nullable()
+          .optional(),
+        suggestion: z.enum(photoVerdictSuggestions).nullable().optional(),
+        crop: photoCropSchema.nullable().optional(),
+        position: z
+          .number()
+          .int()
+          .min(1)
+          .max(MAX_PROFILE_PHOTOS)
+          .nullable()
+          .optional(),
+      }),
+    )
+    .handler(async ({ context: ctx, input }) => {
+      return PhotoVerdictService.setVerdict({
+        ...input,
+        authorId: ctx.session.user.id,
+      });
+    }),
+
+  // The owner's summary of what friends said, photo by photo
+  getVerdictSummary: protectedProcedure
+    .input(z.object({ comparisonId: z.string() }))
+    .handler(async ({ context: ctx, input }) => {
+      return PhotoVerdictService.getVerdictSummary(
+        input.comparisonId,
+        ctx.session.user.id,
+      );
     }),
 
   // Get photo summary with ranking

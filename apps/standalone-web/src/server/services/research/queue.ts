@@ -7,6 +7,7 @@ import { matchTable } from "@/server/db/schema";
 // The subscription-backed worker processes pending matches outside the request.
 export async function queueTextRedactionInTx(
   tx: TransactionClient,
+  // A new Raya file replaces the messages, so those start pending again.
   provider: "TINDER" | "HINGE",
   profileIds: string[],
 ) {

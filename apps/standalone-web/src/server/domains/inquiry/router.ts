@@ -1,4 +1,5 @@
-import { inquiryInput } from "@/lib/inquiries";
+import { inquiryInput, platformRequestInput } from "@/lib/inquiries";
+import { isAnonymousEmail } from "@/lib/utils/auth";
 import { insertedRow } from "@/server/db/returning";
 import { inquiryTable } from "@/server/db/schema";
 
@@ -23,6 +24,33 @@ export const inquiryRouter = {
               sourcePath: input.sourcePath,
               placement:
                 input.kind === "SPONSORSHIP" ? input.placement : undefined,
+            },
+          })
+          .returning({ id: inquiryTable.id }),
+      );
+
+      return { id: inquiry.id };
+    }),
+
+  /** Stored with the other inquiries, so requests land where contact mail does. */
+  requestPlatform: publicProcedure
+    .input(platformRequestInput)
+    .handler(async ({ context: ctx, input }) => {
+      const user = ctx.session?.user;
+      const accountEmail =
+        user?.email && !isAnonymousEmail(user.email) ? user.email : undefined;
+      const email = input.email ?? accountEmail ?? "";
+      const inquiry = insertedRow(
+        await ctx.db
+          .insert(inquiryTable)
+          .values({
+            kind: "PLATFORM_REQUEST",
+            name: user?.name || "Platform request",
+            contactEmail: email.toLowerCase(),
+            data: {
+              message: `Please support ${input.platform}.`,
+              platform: input.platform,
+              sourcePath: input.sourcePath,
             },
           })
           .returning({ id: inquiryTable.id }),

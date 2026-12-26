@@ -40,7 +40,7 @@ import {
 import { z } from "zod";
 import { writeFileSync, readFileSync, mkdirSync, existsSync } from "fs";
 import path from "path";
-import { getTinderExportMessageAuthor } from "@/lib/tinder-message-semantics";
+import { getTinderMessageAuthor } from "@/lib/tinder-message-semantics";
 
 // ════════════════════════════════════════════════════════════════════
 // CONFIG
@@ -314,6 +314,7 @@ async function queryMatchesWithMessages(): Promise<
         content: messageTable.content,
         charCount: messageTable.charCount,
         messageType: messageTable.messageType,
+        sender: messageTable.sender,
         order: messageTable.order,
       })
       .from(messageTable)
@@ -333,7 +334,7 @@ async function queryMatchesWithMessages(): Promise<
       const formatted: ConversationMessage[] = matchMessages.map((m, idx) => ({
         id: m.id,
         index: idx,
-        direction: getTinderExportMessageAuthor(m.to),
+        direction: getTinderMessageAuthor(m),
         content: m.content,
         charCount: m.charCount,
         messageType: m.messageType,

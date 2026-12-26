@@ -6,29 +6,6 @@ import { normalizeTinderDateValueMap } from "@/lib/profile.utils";
 import type { TinderUsageInsert } from "@/server/db/schema";
 import { computeUsageInput } from "./transform.service";
 
-export interface TinderUsageMetricPresence {
-  swipeLikes: boolean;
-  swipePasses: boolean;
-  superLikes: boolean;
-  matches: boolean;
-  messagesSent: boolean;
-  messagesReceived: boolean;
-}
-
-/** Preserve whether an optional provider category existed in this export. */
-export function getTinderUsageMetricPresence(
-  usage: Usage,
-): TinderUsageMetricPresence {
-  return {
-    swipeLikes: usage.swipes_likes !== undefined,
-    swipePasses: usage.swipes_passes !== undefined,
-    superLikes: usage.superlikes !== undefined,
-    matches: usage.matches !== undefined,
-    messagesSent: usage.messages_sent !== undefined,
-    messagesReceived: usage.messages_received !== undefined,
-  };
-}
-
 /**
  * Creates bulk usage records for real days only from the Tinder JSON.
  *

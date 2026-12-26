@@ -22,8 +22,11 @@ export interface TinderPhoto {
 
 /** Photo shape retained in the strict public upload contract. */
 export interface AnonymizedTinderPhoto {
+  extra?: Record<string, unknown>;
   type?: string;
   url: string;
+  /** Our stored face-blurred copy, for a photo sent with its original. */
+  blurredUrl?: string;
   prompt_text?: string | null;
 }
 
@@ -34,6 +37,8 @@ export interface AnonymizedTinderDataJSON {
   User: AnonymizedTinderUser;
   Messages: TinderJsonMatch[];
   Photos: string[] | AnonymizedTinderPhoto[];
+  /** Export fields we do not read yet. See `src/lib/upload/saved-extras.ts`. */
+  extra?: Record<string, unknown>;
 }
 
 export interface Usage {
@@ -241,12 +246,17 @@ export interface Message {
   from?: string; // "You" or "Match N" in raw exports; removed from the public blob
   // Set by extraction from `from`: "You" is the uploader, anything else the match.
   sender?: "user" | "match";
+  extra?: Record<string, unknown>;
   message?: string; // should maybe clean this from HTML to string. Lot's of "don&rsquo;t"
   sent_date: string; // not iso string, but close "Tue, 30 Nov 2021 05:08:21 GMT" // new Date() actually works well to parse it
   // Undefined is text. Tinder also emits undocumented values such as song,
   // sticker, and tombstone; the transformer maps unknown values to OTHER.
   type?: string | number;
   fixed_height?: string; // url (to gif)
+  gif_description?: string; // provider caption for a GIF, when present
+  // Raw exports: [{ emoji, count, by: ["You" | "Match N"] }]. The saved blob
+  // keeps the same shape with `by` mapped to "user" or "match".
+  reactions?: Array<{ emoji: string; count: number; by: string[] }>;
 }
 
 export interface TinderJsonMatch {

@@ -1,6 +1,8 @@
+import { profileTool } from "../profile-tool";
 import { z } from "zod";
 
 import type { db as Database } from "@/server/db";
+import { withAiBudget } from "@/server/services/ai-usage.service";
 import { aiProcedure } from "../procedure";
 import { loadOwnedColumnWithContent } from "@/server/services/comparison-column.service";
 import {
@@ -43,9 +45,9 @@ async function loadColumnContext(
   const context: ProfileContext = {
     name: comparison.profileName ?? undefined,
     age: comparison.age ?? undefined,
-    bio: column.bio ?? comparison.defaultBio ?? undefined,
-    city: comparison.city ?? undefined,
-    educationLevel: comparison.educationLevel ?? undefined,
+    bio: column.bio ?? undefined,
+    city: column.city ?? undefined,
+    educationLevel: column.educationLevel ?? undefined,
   };
 
   return {
@@ -63,6 +65,15 @@ export const promptSuggestRouter = {
    * written too ("full") or just the prompt shells ("promptsOnly").
    */
   suggest: aiProcedure
+    .meta(
+      profileTool({
+        name: "suggestProfilePrompts",
+        access: "write",
+        description:
+          "Generate AI suggestions for one column without saving them. Requires AI access.",
+        openWorld: true,
+      }),
+    )
     .input(
       z.object({
         columnId: z.string(),
@@ -76,11 +87,17 @@ export const promptSuggestRouter = {
         ctx.session.user.id,
       );
 
-      const suggestions = await suggestPrompts({
-        ...loaded,
-        mode: input.mode,
-        count: SUGGEST_COUNT,
-      });
+      const suggestions = await withAiBudget(
+        ctx.user,
+        "prompt_suggestions",
+        (onUsage) =>
+          suggestPrompts({
+            ...loaded,
+            mode: input.mode,
+            count: SUGGEST_COUNT,
+            onUsage,
+          }),
+      );
 
       return { suggestions };
     }),
@@ -90,6 +107,15 @@ export const promptSuggestRouter = {
    * (e.g. "make it funnier", "mention I love climbing").
    */
   regenerate: aiProcedure
+    .meta(
+      profileTool({
+        name: "regenerateProfilePrompt",
+        access: "write",
+        description:
+          "Rewrite one proposed prompt with guidance. Does not save it. Requires AI access.",
+        openWorld: true,
+      }),
+    )
     .input(
       z.object({
         columnId: z.string(),
@@ -108,12 +134,18 @@ export const promptSuggestRouter = {
         ctx.session.user.id,
       );
 
-      const suggestion = await regeneratePrompt({
-        ...loaded,
-        mode: input.mode,
-        current: input.current,
-        steer: input.steer,
-      });
+      const suggestion = await withAiBudget(
+        ctx.user,
+        "prompt_suggestions",
+        (onUsage) =>
+          regeneratePrompt({
+            ...loaded,
+            mode: input.mode,
+            current: input.current,
+            steer: input.steer,
+            onUsage,
+          }),
+      );
 
       return { suggestion };
     }),

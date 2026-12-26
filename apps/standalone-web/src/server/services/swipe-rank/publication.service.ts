@@ -13,7 +13,7 @@ import { recomputeTinderSwipeRankFacts } from "./recompute.service";
 import { createGlobalSwipeRankSnapshot } from "./snapshot.service";
 import { validateTinderSwipeRankFacts } from "./validate.service";
 
-const SWIPE_RANK_PUBLICATION_LOCK = "swipe-rank-publication:TINDER";
+export const SWIPE_RANK_PUBLICATION_LOCK = "swipe-rank-publication:TINDER";
 
 interface PublishedSnapshot {
   id: string;
