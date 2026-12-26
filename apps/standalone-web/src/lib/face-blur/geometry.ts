@@ -187,6 +187,9 @@ function overlapOfSmaller(a: FaceBox, b: FaceBox) {
  * with boxes of different sizes; blurring both makes a lopsided patch. Boxes
  * are taken best score first, and a box is dropped when it overlaps a kept one
  * (IoU above 0.35) or mostly sits inside it, or it inside the box.
+ *
+ * Returned smallest first, the order to blur them in: a bigger face has a
+ * stronger blur, and a weaker patch drawn over it would show it more clearly.
  */
 export function distinctFaces<T extends FaceBox>(faces: T[]) {
   const byScore = faces
@@ -195,7 +198,7 @@ export function distinctFaces<T extends FaceBox>(faces: T[]) {
       (a, b) => (b.face.score ?? 0) - (a.face.score ?? 0) || a.index - b.index,
     )
     .map(({ face }) => face);
-  return byScore.reduce<T[]>((result, face) => {
+  const distinct = byScore.reduce<T[]>((result, face) => {
     if (
       result.some(
         (kept) =>
@@ -208,30 +211,24 @@ export function distinctFaces<T extends FaceBox>(faces: T[]) {
     result.push(face);
     return result;
   }, []);
+  return distinct.sort((a, b) => a.width - b.width);
 }
 
-const TILE_GRID = 5;
-// Neighbouring tiles overlap by about a third, so a face on a seam is whole in one.
-const TILE_SHARE = 1.28 / TILE_GRID;
 const MIN_TILED_SIDE = 320;
 
-/**
- * A 5x5 grid of overlapping tiles, each about a quarter of the image, so small
- * faces are big enough to detect. Photos at Tinder size (640x800) are tiled
- * too: their group shots have the smallest faces. Run only the full-range
- * model on tiles; the short-range model fires on hands, watches and sky there.
- */
-export function imageDetectionTiles(
+function tileGrid(
   width: number,
   height: number,
+  grid: number,
+  share: number,
 ): PixelRegion[] {
   if (width < MIN_TILED_SIDE || height < MIN_TILED_SIDE) return [];
 
-  const tileWidth = Math.ceil(width * TILE_SHARE);
-  const tileHeight = Math.ceil(height * TILE_SHARE);
+  const tileWidth = Math.ceil(width * share);
+  const tileHeight = Math.ceil(height * share);
   const offsets = (travel: number) =>
-    Array.from({ length: TILE_GRID }, (_, index) =>
-      Math.round((travel * index) / (TILE_GRID - 1)),
+    Array.from({ length: grid }, (_, index) =>
+      Math.round((travel * index) / (grid - 1)),
     );
 
   return offsets(height - tileHeight).flatMap((top) =>
@@ -242,4 +239,23 @@ export function imageDetectionTiles(
       height: tileHeight,
     })),
   );
+}
+
+/**
+ * A 5x5 grid of overlapping tiles, each about a quarter of the image, so small
+ * faces are big enough to detect. Photos at Tinder size (640x800) are tiled
+ * too: their group shots have the smallest faces. Run only the full-range
+ * model on tiles; the short-range model fires on hands, watches and sky there.
+ */
+export function imageDetectionTiles(width: number, height: number) {
+  // Neighbours overlap by about a third, so a face on a seam is whole in one.
+  return tileGrid(width, height, 5, 0.256);
+}
+
+/**
+ * Four tiles, each two thirds of the width and height. They catch side-on,
+ * cut-off and tilted faces that the whole image scores too low.
+ */
+export function largeDetectionTiles(width: number, height: number) {
+  return tileGrid(width, height, 2, 0.66);
 }

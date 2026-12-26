@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 
 import sharp from "sharp";
-import { faceBlurPlan, softPatchMaskSvg } from "./geometry";
+import { distinctFaces, faceBlurPlan, softPatchMaskSvg } from "./geometry";
 
 // The server (Sharp) and the browser (canvas) both blur `patch` and mask it
 // with `mask`. A face is only hidden if the opaque part of the mask covers the
@@ -55,4 +55,10 @@ describe("faceBlurPlan", () => {
     }
     expect(sigma).toBeGreaterThanOrEqual(18);
   });
+});
+
+test("the strongest blur is drawn last", () => {
+  const small = { x: 0, y: 0, width: 20, height: 20, score: 0.9 };
+  const large = { x: 15, y: 0, width: 100, height: 100, score: 0.6 };
+  expect(distinctFaces([large, small])).toEqual([small, large]);
 });

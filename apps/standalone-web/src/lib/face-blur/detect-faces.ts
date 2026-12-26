@@ -5,7 +5,11 @@
  */
 
 import type { FaceBox, PixelRegion } from "./geometry";
-import { distinctFaces, imageDetectionTiles } from "./geometry";
+import {
+  distinctFaces,
+  imageDetectionTiles,
+  largeDetectionTiles,
+} from "./geometry";
 
 export type FaceModel = "short" | "full";
 
@@ -57,7 +61,7 @@ export function facesFromDetections(
 
 /**
  * Both models on the whole image, then the full-range model on overlapping
- * tiles so small faces are big enough to see. The short-range model stays off
+ * tiles so small faces are big enough to see, and on four large ones. The short-range model stays off
  * the tiles: zoomed in, it fires on hands, watches, clothing and sky, and
  * every face it finds there the full-range model finds too.
  */
@@ -71,6 +75,13 @@ export async function detectFaces(
   for (const tile of imageDetectionTiles(width, height)) {
     for (const face of await run("full", tile)) {
       if ((face.score ?? 0) < MIN_TILE_SCORE) continue;
+      faces.push({ ...face, x: face.x + tile.left, y: face.y + tile.top });
+    }
+  }
+
+  // No minimum score here: large tiles rarely fire on anything but a face.
+  for (const tile of largeDetectionTiles(width, height)) {
+    for (const face of await run("full", tile)) {
       faces.push({ ...face, x: face.x + tile.left, y: face.y + tile.top });
     }
   }
