@@ -255,10 +255,14 @@ try {
   assert.equal(read.originalBody, raw);
   assert.deepEqual(read.personIds, []);
   assert.equal(read.encounterIds.length, 2);
-  const exported = await a.api.export();
+  const exported = {
+    people: (await a.api.export({ section: "people" })).items,
+    entries: (await a.api.export({ section: "entries" })).items,
+    encounters: (await a.api.export({ section: "encounters" })).items,
+  };
   assert.equal(exported.people.length, 1);
   assert.equal(exported.entries.length, 2);
-  assert.equal((await b.api.export()).entries.length, 0);
+  assert.equal((await b.api.export({ section: "entries" })).total, 0);
   console.log(
     "PASS: ownership, replay keys, partial edits, stale conflicts, ordering, links, source preservation, export",
   );
@@ -351,7 +355,9 @@ try {
   );
   assert.equal((await b.api.entry.get({ id: en.id })).encounterIds.length, 2);
   await denied(() => a.api.entry.get({ id: en.id }), "NOT_FOUND");
-  const snapshot = await b.api.export();
+  const snapshot = {
+    entries: (await b.api.export({ section: "entries", limit: 50 })).items,
+  };
   await sql`delete from "user" where id=${b.id}`;
   for (const table of ["love_person", "love_encounter", "love_entry"]) {
     const rows =
@@ -359,7 +365,7 @@ try {
     assert.equal(rows[0]!.count, 0);
   }
   const links =
-    await sql`select count(*)::int as count from love_entry_encounter where entry_id in ${sql(snapshot.entries.map((e) => e.id))}`;
+    await sql`select count(*)::int as count from love_entry_encounter where entry_id in ${sql(snapshot.entries.flatMap((e) => ("id" in e ? [e.id] : [])))}`;
   assert.equal(links[0]!.count, 0);
   console.log(
     "PASS: account transfer retains links; account deletion cascades private records",

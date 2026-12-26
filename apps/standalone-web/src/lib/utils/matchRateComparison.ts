@@ -1,4 +1,4 @@
-import type { TinderUsage } from "@/server/db/schema";
+import type { PublicTinderUsage } from "@/lib/types/profile";
 
 import {
   calculateInclusiveDateRange,
@@ -15,10 +15,10 @@ const TRAILING_DAYS_BY_RANGE = {
 
 /** Filter raw calendar-day rows before they are grouped for the chart. */
 export function filterMatchRateComparisonUsage(
-  usage: TinderUsage[],
+  usage: PublicTinderUsage[],
   timeRange: MatchRateComparisonTimeRange,
   referenceDate = new Date(),
-): TinderUsage[] {
+): PublicTinderUsage[] {
   if (timeRange === "all") return usage;
 
   const range = calculateInclusiveDateRange(
@@ -33,7 +33,7 @@ export function filterMatchRateComparisonUsage(
  * days and prevents low-volume periods from receiving disproportionate weight.
  */
 export function calculatePooledMatchRatePercent(
-  usage: TinderUsage[],
+  usage: PublicTinderUsage[],
 ): number | null {
   const totals = usage.reduce(
     (acc, day) => ({

@@ -28,12 +28,12 @@ export const ACTIVE_SPONSOR_CAMPAIGN: SponsorCampaign = {
   barMessage: "Interested in dating app research?",
   title: "Real dating app datasets for research",
   description:
-    "294M swipes, 3.1M matches, and 12,000+ real Tinder profiles, available as research datasets.",
+    "490M swipes, 5.5M matches, and 12,000+ real Tinder profiles, available as research datasets.",
   ctaText: "See our datasets",
   href: "/research",
   proof: [
-    { value: "294M", label: "swipes" },
-    { value: "3.1M", label: "matches" },
+    { value: "490M", label: "swipes" },
+    { value: "5.5M", label: "matches" },
     { value: "12,000+", label: "real profiles" },
   ],
 };

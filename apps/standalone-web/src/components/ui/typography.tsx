@@ -5,12 +5,10 @@ interface TypographyProps {
   className?: string;
 }
 
-// Heading Components
+// Heading components map onto the design system type scale (ss- classes)
 export function TypographyH1({ children, className = "" }: TypographyProps) {
   return (
-    <h1
-      className={`scroll-m-20 text-center text-4xl font-extrabold tracking-tight text-balance ${className}`}
-    >
+    <h1 className={`ss-display scroll-m-20 ${className}`}>
       {children || "Taxing Laughter: The Joke Tax Chronicles"}
     </h1>
   );
@@ -18,9 +16,7 @@ export function TypographyH1({ children, className = "" }: TypographyProps) {
 
 export function TypographyH2({ children, className = "" }: TypographyProps) {
   return (
-    <h2
-      className={`scroll-m-20 border-b pb-2 text-3xl font-semibold tracking-tight first:mt-0 ${className}`}
-    >
+    <h2 className={`ss-title scroll-m-20 first:mt-0 ${className}`}>
       {children || "The People of the Kingdom"}
     </h2>
   );
@@ -28,9 +24,7 @@ export function TypographyH2({ children, className = "" }: TypographyProps) {
 
 export function TypographyH3({ children, className = "" }: TypographyProps) {
   return (
-    <h3
-      className={`scroll-m-20 text-2xl font-semibold tracking-tight ${className}`}
-    >
+    <h3 className={`ss-heading scroll-m-20 ${className}`}>
       {children || "The Joke Tax"}
     </h3>
   );
@@ -58,7 +52,7 @@ export function TypographyP({ children, className = "" }: TypographyProps) {
 
 export function TypographyLead({ children, className = "" }: TypographyProps) {
   return (
-    <p className={`text-muted-foreground text-xl ${className}`}>
+    <p className={`ss-lede ${className}`}>
       {children ||
         "A modal dialog that interrupts the user with important content and expects a response."}
     </p>

@@ -25,6 +25,85 @@ function checkThumbnailExists(slug: string): string | null {
   return null;
 }
 
+interface MdastNode {
+  type: string;
+  depth?: number;
+  children?: MdastNode[];
+  [key: string]: unknown;
+}
+
+/**
+ * Puts a <CtaSlot index={n} /> before every top-level h2, so the post page
+ * can render its in-article cards as ordinary React blocks. Which slot gets
+ * which card is decided in src/components/mdx/CtaSlot.tsx.
+ */
+function remarkCtaSlots() {
+  return (tree: MdastNode) => {
+    const children = tree.children ?? [];
+    const next: MdastNode[] = [];
+    let index = 0;
+    for (const node of children) {
+      if (node.type === "heading" && node.depth === 2) {
+        next.push({
+          type: "mdxJsxFlowElement",
+          name: "CtaSlot",
+          attributes: [
+            { type: "mdxJsxAttribute", name: "index", value: String(index) },
+          ],
+          children: [],
+        });
+        index += 1;
+      }
+      next.push(node);
+    }
+    tree.children = next;
+  };
+}
+
+const FAQ_HEADING =
+  /\bFAQs?\b|frequently asked|\bgot (more )?questions|questions,? (answered|about this)/i;
+
+function textOf(node: MdastNode): string {
+  if (typeof node.value === "string") return node.value;
+  return (node.children ?? []).map(textOf).join("");
+}
+
+/**
+ * Wraps the questions (h3s) under an FAQ h2 in <FAQ>, so every post gets the
+ * same cards and structured data. The section ends at the next h2, rule or
+ * component. Posts with closing text after the last answer write <FAQ> around
+ * the questions themselves; those are left alone.
+ */
+function remarkFaq() {
+  return (tree: MdastNode) => {
+    const next: MdastNode[] = [];
+    let inFaq = false;
+    let faq: MdastNode | null = null;
+    for (const node of tree.children ?? []) {
+      const isHeading = node.type === "heading";
+      if (
+        (isHeading && (node.depth ?? 0) <= 2) ||
+        node.type === "thematicBreak" ||
+        node.type === "mdxJsxFlowElement"
+      ) {
+        inFaq = isHeading && node.depth === 2 && FAQ_HEADING.test(textOf(node));
+        faq = null;
+      } else if (inFaq && !faq && isHeading && node.depth === 3) {
+        faq = {
+          type: "mdxJsxFlowElement",
+          name: "FAQ",
+          attributes: [],
+          children: [],
+        };
+        next.push(faq);
+      }
+      if (faq) faq.children!.push(node);
+      else next.push(node);
+    }
+    tree.children = next;
+  };
+}
+
 // Note: tags are always lowercase!
 const posts = defineCollection({
   name: "Post",
@@ -107,6 +186,6 @@ export default defineConfig({
   },
   collections: { posts },
   mdx: {
-    // We can add remark/rehype plugins here if needed in the future
+    remarkPlugins: [remarkFaq, remarkCtaSlots],
   },
 });

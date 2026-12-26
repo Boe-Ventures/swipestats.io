@@ -12,7 +12,7 @@ export const cursorSchema = z.object({
   visited: z.number().int().nonnegative(),
   totalLimit: z.number().int().positive().nullable().default(null),
   jevChargedOrReservedUsd: z.number().nonnegative().default(0),
-  cap: z.number().positive().max(30).default(30),
+  cap: z.number().positive().default(30),
   updatedAt: z.string().optional(),
   run: z
     .object({

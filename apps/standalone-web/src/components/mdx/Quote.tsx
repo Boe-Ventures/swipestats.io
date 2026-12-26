@@ -1,46 +1,26 @@
 import type React from "react";
-import { Quote as QuoteIcon } from "lucide-react";
-import Image from "next/image";
 
 interface QuoteProps {
   children: React.ReactNode;
   author?: string;
   role?: string;
+  /** Kept for old posts; testimonials render without photos. */
   avatar?: string;
 }
 
-export function Quote({ children, author, role, avatar }: QuoteProps) {
+/** A testimonial: rose rule, no photo, name and context on one line. */
+export function Quote({ children, author, role }: QuoteProps) {
   return (
-    <div className="dark:bg-background my-8 rounded-lg bg-gray-50 p-6">
-      <div className="mb-4">
-        <QuoteIcon className="dark:text-muted-foreground h-8 w-8 text-gray-400" />
-      </div>
-      <blockquote className="dark:text-foreground text-lg text-gray-800 italic">
+    <figure className="border-primary m-0 flex flex-col gap-4 border-l-[3px] py-1 pl-7">
+      <blockquote className="m-0 text-[22px] leading-[1.35] font-[650] tracking-[-0.02em] sm:text-2xl [&_p]:leading-[inherit] [&_p]:text-[inherit]">
         {children}
       </blockquote>
       {author && (
-        <div className="mt-4 flex items-center gap-3">
-          {avatar && (
-            <Image
-              src={avatar}
-              alt={author}
-              width={40}
-              height={40}
-              className="h-10 w-10 rounded-full object-cover"
-            />
-          )}
-          <div>
-            <div className="dark:text-foreground font-semibold text-gray-900">
-              {author}
-            </div>
-            {role && (
-              <div className="dark:text-muted-foreground text-sm text-gray-600">
-                {role}
-              </div>
-            )}
-          </div>
-        </div>
+        <figcaption className="text-[15px]">
+          <strong>{author}</strong>
+          {role && <span className="text-muted-foreground"> · {role}</span>}
+        </figcaption>
       )}
-    </div>
+    </figure>
   );
 }

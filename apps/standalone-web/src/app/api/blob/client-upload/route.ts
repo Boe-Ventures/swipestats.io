@@ -11,6 +11,7 @@ import {
 import { getSession } from "@/server/better-auth/server";
 import { db } from "@/server/db";
 import { attachmentTable, RESOURCE_TYPES } from "@/server/db/schema";
+import { blobStoreFor, uploadDataStore } from "@/server/services/blob.service";
 import {
   bindTransientUploadFromCallback,
   issueTransientUploadLease,
@@ -29,9 +30,8 @@ const handleUploadBodySchema = z.discriminatedUnion("type", [
     type: z.literal("blob.generate-client-token"),
     payload: z.object({
       pathname: z.string(),
-      callbackUrl: z.string(),
-      multipart: z.boolean(),
-      clientPayload: z.string().nullable(),
+      multipart: z.boolean().optional(),
+      clientPayload: z.string().nullish(),
     }),
   }),
   z.object({
@@ -50,6 +50,15 @@ const handleUploadBodySchema = z.discriminatedUnion("type", [
  */
 function isHandleUploadBody(value: unknown): value is HandleUploadBody {
   return handleUploadBodySchema.safeParse(value).success;
+}
+
+/** Photos for Profile Compare are shown by URL, so only data files are private. */
+function storeForUpload(body: HandleUploadBody) {
+  if (body.type === "blob.upload-completed")
+    return blobStoreFor(body.payload.blob.url);
+  return /^(tinder|hinge|raya)-data\//.test(body.payload.pathname)
+    ? uploadDataStore()
+    : undefined;
 }
 
 /** The JSON we write into `tokenPayload` in `resolveClientUploadPolicy`. */
@@ -72,6 +81,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     const jsonResponse = await handleUpload({
       body,
       request,
+      token: storeForUpload(body)?.token,
       onBeforeGenerateToken: async (pathname, clientPayload) => {
         // Authenticate user
         const session = await getSession();
@@ -101,6 +111,9 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
         });
 
         return {
+          // The host the browser used: the default is the project's main
+          // domain, and the callback does not follow a redirect.
+          callbackUrl: `${request.nextUrl.origin}${request.nextUrl.pathname}`,
           allowedContentTypes: policy.allowedContentTypes,
           maximumSizeInBytes: policy.maximumSizeInBytes,
           validUntil: policy.validUntil,

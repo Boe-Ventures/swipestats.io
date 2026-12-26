@@ -5,7 +5,14 @@ import {
   type AuthInfo,
   type McpRequestContext,
 } from "@modelcontextprotocol/server";
-import { call, ORPCError, type AnyProcedure } from "@orpc/server";
+import { getProfileTool } from "@/server/domains/profile-tool";
+import {
+  call,
+  ORPCError,
+  Procedure,
+  walkProcedureContractsSync,
+  type AnyProcedure,
+} from "@orpc/server";
 import { z } from "zod";
 import { and, eq } from "drizzle-orm";
 import { db } from "@/server/db";
@@ -18,15 +25,17 @@ import {
 import type { DomainContext } from "@/server/domains/context";
 import { domainRouter } from "@/server/domains/router";
 import { readConsent } from "@/lib/analytics/consent";
-import { apiKeyScopes, type McpPermission } from "@/lib/api-keys";
+import {
+  apiKeyScopes,
+  MCP_PERMISSIONS,
+  type McpPermission,
+} from "@/lib/api-keys";
 import { oauthGrantAllows, oauthPermissions } from "@/lib/mcp-permissions";
 
 function permissions(authInfo: AuthInfo): McpPermission[] {
   return typeof authInfo.extra?.apiKeyId === "string"
     ? authInfo.scopes.filter((scope): scope is McpPermission =>
-        ["swipestats:read", "loveStories:read", "loveStories:write"].includes(
-          scope,
-        ),
+        MCP_PERMISSIONS.some((permission) => permission === scope),
       )
     : oauthPermissions(authInfo.scopes);
 }
@@ -37,6 +46,7 @@ type ToolDefinition = {
   permission: McpPermission;
   readOnly: boolean;
   destructive?: boolean;
+  openWorld?: boolean;
   idempotent?: boolean;
   inputSchema?: z.ZodObject;
 };
@@ -87,8 +97,14 @@ const writeTool = (
 const createHelp =
   " Supply a new UUID requestId for each capture; reuse it only when retrying the identical payload.";
 const editHelp =
-  " Use the latest version from a read. On CONFLICT, reload and reconcile before retrying. Omitted fields stay unchanged; null clears a nullable field.";
+  " Use the latest version from a read or successful write response. On CONFLICT, reload and reconcile before retrying. Omitted fields stay unchanged; null clears a nullable field.";
+const savedRecordHelp =
+  " Returns the full saved record and its current version. Use this response to confirm the save and for the next update; a separate verification read is unnecessary after a successful response.";
 const loveStoryTools = {
+  getLoveStoryOverview: readTool(
+    love.overview,
+    "Start here for Love Stories. Returns counts of people, encounters and entries, their date ranges, whether a self profile exists, and the 10 most recently updated people with IDs to drill into with getLoveStoryPerson, listLoveStoryEncounters or listLoveStoryEntries.",
+  ),
   getLoveStorySelfProfile: readTool(
     love.self.get,
     "Read your private Love Stories self profile. Returns null if not yet created. Separate from imported dating-app profiles and love interests.",
@@ -96,21 +112,23 @@ const loveStoryTools = {
   updateLoveStorySelfProfile: writeTool(
     love.self.update,
     "Create or update your own private profile. Read first: use version null only when no profile exists. Record only supplied details. Origin, nationality, residence and encounter location are distinct. Background groups may be multiple; preserve their source and uncertainty. No automatic Tinder/Hinge import." +
-      editHelp,
+      editHelp +
+      savedRecordHelp,
     { destructive: true },
   ),
   listLoveStoryPeople: readTool(
     love.person.list,
-    "Find existing people before creating one. Optionally search names and aliases with query. Returns identifying context and versions, paginated by limit and offset.",
+    "Find existing people before creating one. Optionally search names and aliases with query. Returns full person records, including narrative notes, structured fields, IDs and current versions, in the same shape as getLoveStoryPerson. Use the matching result directly for an update; no additional get is needed. Prefer a small page (limit 10) for conversational capture; paginate with offset as needed. Do not assume similar names identify the same person.",
   ),
   getLoveStoryPerson: readTool(
     love.person.get,
-    "Read one of your Love Stories people and their current version.",
+    "Read one of your Love Stories people and their current version. Use when you only have an ID, need to refresh stale information or are reconciling a conflict; listLoveStoryPeople already returns the same full record.",
   ),
   createLoveStoryPerson: writeTool(
     love.person.create,
     "Capture a person in your private Love Stories. Only record details supplied by the user. Dates use ISO 8601 with an offset; use time context for uncertainty." +
-      createHelp,
+      createHelp +
+      savedRecordHelp,
     {
       idempotent: true,
       inputSchema: datedInput(love.person.create, "firstContactAt"),
@@ -119,7 +137,8 @@ const loveStoryTools = {
   updateLoveStoryPerson: writeTool(
     love.person.update,
     "Update a person's current information or overall reflection. Dates use ISO 8601 with an offset." +
-      editHelp,
+      editHelp +
+      savedRecordHelp,
     {
       inputSchema: datedInput(love.person.update, "firstContactAt", true),
       destructive: true,
@@ -143,7 +162,8 @@ const loveStoryTools = {
   createLoveStoryEncounter: writeTool(
     love.encounter.create,
     "Append an encounter to a person's story. Instagram DMs use kind message, medium messaging, platform Instagram. occurredAt is ISO 8601 with an offset; dates are optional and timeContext captures uncertainty." +
-      createHelp,
+      createHelp +
+      savedRecordHelp,
     {
       idempotent: true,
       inputSchema: datedInput(love.encounter.create, "occurredAt"),
@@ -152,7 +172,8 @@ const loveStoryTools = {
   updateLoveStoryEncounter: writeTool(
     love.encounter.update,
     "Update an encounter, place, map URL or reflection. occurredAt is ISO 8601 with an offset." +
-      editHelp,
+      editHelp +
+      savedRecordHelp,
     {
       inputSchema: datedInput(love.encounter.update, "occurredAt", true),
       destructive: true,
@@ -202,18 +223,18 @@ const loveStoryTools = {
   ),
   exportLoveStories: readTool(
     love.export,
-    "Export your private self profile and all Love Stories people, encounters, entries and links. Use only when the user requests a complete export or review.",
+    "Full records of one Love Stories section (people, encounters, entries, personLinks or encounterLinks), one page at a time with limit (default 20; entries default 10, at most 20) and offset; follow nextOffset until it is null. An entry omits originalBody when it equals body. Use only when the user requests a complete export or review; call getLoveStoryOverview first for totals. The self profile comes from getLoveStorySelfProfile.",
   ),
 };
 
-// Explicit projection. Imports, purchases, admin and raw dating-app messages are not tools.
-export const toolProcedures = {
+// Existing account tools stay explicit. Profile Compare opts in on each procedure.
+const accountTools = {
   listMyProfiles: {
     permission: "swipestats:read",
     readOnly: true,
     procedure: domainRouter.user.getUploadedProfiles,
     description:
-      "List the dating-app profiles owned by your SwipeStats account.",
+      "Start here. List the dating-app profiles owned by your SwipeStats account, with IDs for the other tools.",
   },
   getSubscriptionStatus: {
     permission: "swipestats:read",
@@ -230,6 +251,27 @@ export const toolProcedures = {
   },
   ...loveStoryTools,
 } satisfies Record<string, ToolDefinition>;
+
+export const toolProcedures: Record<string, ToolDefinition> = {
+  ...accountTools,
+};
+walkProcedureContractsSync(domainRouter, (procedure) => {
+  if (!(procedure instanceof Procedure)) return;
+  const tool = getProfileTool(procedure);
+  if (!tool) return;
+  if (tool.name in toolProcedures)
+    throw new Error("Duplicate MCP tool: " + tool.name);
+  const readOnly = tool.access === "read";
+  toolProcedures[tool.name] = {
+    procedure,
+    description: tool.description,
+    permission: readOnly ? "profileCompare:read" : "profileCompare:write",
+    readOnly,
+    destructive: tool.access === "edit",
+    openWorld: tool.openWorld,
+    idempotent: tool.idempotent,
+  };
+});
 
 export async function connectorContext(
   authInfo: AuthInfo,
@@ -309,10 +351,7 @@ export function createSwipeStatsMcpServer({ authInfo }: McpRequestContext) {
     version: "0.1.0",
     title: "SwipeStats",
   });
-  for (const [name, entry] of Object.entries(toolProcedures) as [
-    string,
-    ToolDefinition,
-  ][]) {
+  for (const [name, entry] of Object.entries(toolProcedures)) {
     if (!authInfo || !permissions(authInfo).includes(entry.permission))
       continue;
     const procedure: AnyProcedure = entry.procedure;
@@ -327,7 +366,7 @@ export function createSwipeStatsMcpServer({ authInfo }: McpRequestContext) {
           readOnlyHint: entry.readOnly,
           destructiveHint: entry.destructive ?? false,
           idempotentHint: entry.readOnly || (entry.idempotent ?? false),
-          openWorldHint: false,
+          openWorldHint: entry.openWorld ?? false,
         },
       },
       async (input, extra) => {
@@ -338,7 +377,14 @@ export function createSwipeStatsMcpServer({ authInfo }: McpRequestContext) {
           const result = await call(procedure, hasInput ? input : undefined, {
             context,
           });
-          const serialized = JSON.stringify(result);
+          // Share keys grant access to friend workflows and never belong in tool results.
+          const serialized = JSON.stringify(
+            result ?? null,
+            entry.permission.startsWith("profileCompare:")
+              ? (key, value: unknown) =>
+                  key === "shareKey" ? undefined : value
+              : undefined,
+          );
           return {
             content: [{ type: "text" as const, text: serialized }],
             structuredContent: { result: JSON.parse(serialized) as unknown },
@@ -352,7 +398,7 @@ export function createSwipeStatsMcpServer({ authInfo }: McpRequestContext) {
               : code === "BAD_REQUEST"
                 ? "BAD_REQUEST: Check the input fields and linked records."
                 : code === "FORBIDDEN"
-                  ? "FORBIDDEN: This connection does not have the required permission."
+                  ? "FORBIDDEN: Check the connection grant and subscription eligibility for this tool."
                   : "Unable to access this record. Check the account, connection and record ownership.";
           return {
             isError: true,

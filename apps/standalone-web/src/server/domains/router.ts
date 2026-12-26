@@ -1,7 +1,7 @@
+import { assistantRouter } from "./assistant/router";
 import { loveStoriesRouter } from "./loveStories/router";
 import { apiKeysRouter } from "./apiKeys/router";
 import { connectionsRouter } from "./connections/router";
-import { postRouter } from "./post/router";
 import { userRouter } from "./user/router";
 import { blobRouter } from "./blob/router";
 import { profileCompareRouter } from "./profileCompare/router";
@@ -24,6 +24,7 @@ import { consentRouter } from "./consent/router";
 import { catalogRouter } from "./catalog/router";
 import { inquiryRouter } from "./inquiry/router";
 import { swipeRankRouter } from "./swipeRank/router";
+import { realConversationsRouter } from "./realConversations/router";
 import type { RouterClient } from "@orpc/server";
 
 /**
@@ -32,10 +33,10 @@ import type { RouterClient } from "@orpc/server";
  * All routers added in /api/routers should be manually added here.
  */
 export const domainRouter = {
+  assistant: assistantRouter,
   apiKeys: apiKeysRouter,
   loveStories: loveStoriesRouter,
   connections: connectionsRouter,
-  post: postRouter,
   user: userRouter,
   blob: blobRouter,
   profileCompare: profileCompareRouter,
@@ -58,6 +59,7 @@ export const domainRouter = {
   catalog: catalogRouter,
   inquiry: inquiryRouter,
   swipeRank: swipeRankRouter,
+  realConversations: realConversationsRouter,
 };
 
 export type DomainRouter = typeof domainRouter;

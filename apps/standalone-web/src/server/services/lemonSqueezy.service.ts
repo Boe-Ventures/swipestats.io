@@ -80,7 +80,7 @@ export const SWIPESTATS_PRODUCTS = {
   PLUS: {
     monthly: { price: 900 }, // $9/mo
     yearly: { price: 5900 }, // $59/yr
-    lifetime: { price: 9900 }, // $99
+    lifetime: { price: 4900 }, // $49 launch price
   },
   ELITE: {
     monthly: { price: 2900 }, // $29/mo
@@ -91,10 +91,11 @@ export const SWIPESTATS_PRODUCTS = {
 
 // Dataset product configuration
 export const DATASET_PRODUCTS = {
+  // STARTER and FRESH are no longer sold; kept so earlier orders fulfill.
   STARTER: { price: 1500, profileCount: 10, recency: "MIXED" as const },
-  STANDARD: { price: 5000, profileCount: 1000, recency: "MIXED" as const },
+  STANDARD: { price: 9900, profileCount: 1000, recency: "MIXED" as const },
   FRESH: { price: 15000, profileCount: 1000, recency: "RECENT" as const },
-  PREMIUM: { price: 30000, profileCount: 3000, recency: "RECENT" as const },
+  PREMIUM: { price: 49900, profileCount: 3000, recency: "RECENT" as const },
 } as const;
 
 export type SwipestatsTier = "PLUS" | "ELITE";
@@ -420,20 +421,11 @@ export async function createDatasetCheckout(
   tier: DatasetTier,
   email?: string,
   surface: BillingSurface = "research_pricing",
-  quantity = 1,
 ): Promise<CheckoutResult> {
   const variantId = LEMON_SQUEEZY_CONFIG.datasetVariants[tier];
   const checkoutAttemptId = createId("chk");
-  if (
-    !Number.isInteger(quantity) ||
-    quantity < 1 ||
-    quantity > (tier === "STANDARD" ? 12 : 1)
-  ) {
-    throw new Error(
-      "Choose between 1 and 12 Standard packs, or one of the other datasets.",
-    );
-  }
-  const amount = DATASET_PRODUCTS[tier].price * quantity;
+  const quantity = 1;
+  const amount = DATASET_PRODUCTS[tier].price;
 
   // Validate variant ID is configured
   if (!variantId || variantId === "TBD") {
@@ -464,6 +456,8 @@ export async function createDatasetCheckout(
   let checkout: Awaited<ReturnType<typeof createCheckout>>;
   try {
     checkout = await createCheckout(LEMON_SQUEEZY_CONFIG.storeId, variantId, {
+      // Charge the price the site shows, whatever the store lists.
+      customPrice: amount,
       expiresAt: new Date(Date.now() + 30 * 60 * 1000).toISOString(),
       checkoutData: {
         email,
@@ -476,13 +470,6 @@ export async function createDatasetCheckout(
         },
       },
       productOptions: {
-        ...(tier === "STANDARD"
-          ? {
-              name: "Standard Tinder dataset (1,000 profiles per pack)",
-              description:
-                "Choose your pack quantity on SwipeStats. All packs in this order are delivered together in one dataset download.",
-            }
-          : {}),
         redirectUrl: `${env.NEXT_PUBLIC_BASE_URL}/research/download#licenseKey=[license_key]`,
         receiptButtonText: "Download your dataset",
         // Do not add a fragment here: Lemon Squeezy rejects receipt-link fragments

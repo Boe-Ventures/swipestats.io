@@ -21,7 +21,7 @@ export default function TosPage() {
             Terms of Service
           </h1>
           <p className="dark:text-muted-foreground mt-4 text-base leading-7 text-slate-600">
-            Last updated February 2026
+            Last updated December 2026
           </p>
         </div>
       </div>
@@ -35,11 +35,9 @@ export default function TosPage() {
           <li>You upload your own data - never someone else&apos;s</li>
           <li>
             You own your raw data; we can use anonymized versions of it for
-            research
+            research and AI training
           </li>
-          <li>
-            We sell anonymized research datasets. You can opt out of future ones
-          </li>
+          <li>We sell anonymized datasets. You can opt out of future ones</li>
           <li>Payments are handled by LemonSqueezy (a Stripe company)</li>
           <li>Norwegian law applies; disputes go to Oslo courts</li>
         </ul>
@@ -70,15 +68,16 @@ export default function TosPage() {
           <li>Access premium features through paid plans</li>
         </ul>
         <p>
-          We also run a research data business. We provide anonymized,
-          aggregated datasets to researchers, journalists, and commercial
-          partners. More on that in Section 5.
+          We also run a data business. We sell anonymized datasets to
+          researchers, journalists, and companies, including for training AI
+          models. More on that in Section 5.
         </p>
         <p>
           <strong>Important:</strong> SwipeStats is not affiliated with Tinder,
-          Hinge, Bumble, or any dating platform. Tinder® and Hinge® are
+          Hinge, Bumble, Raya, or any dating platform. Tinder® and Hinge® are
           trademarks of Match Group, LLC. Bumble® is a trademark of Bumble
-          Holding Limited.
+          Holding Limited. All app names and logos belong to their owners and
+          are used only to identify the apps.
         </p>
         <p>
           We do our best to keep the service running, but we can&apos;t
@@ -121,7 +120,8 @@ export default function TosPage() {
           <li>Upload manipulated, falsified, or AI-generated data</li>
           <li>Try to re-identify people from anonymized datasets</li>
           <li>
-            Resell, redistribute, or commercialize the service or its data
+            Resell, redistribute, or commercialize the service or its data,
+            except as a dataset you bought allows (see Section 7)
           </li>
           <li>Use the service to build competing products</li>
           <li>
@@ -165,8 +165,10 @@ export default function TosPage() {
         </p>
         <ol>
           <li>
-            Create anonymized and aggregated versions of your data by removing
-            all personally identifiable information
+            Create anonymized versions of your data by removing personally
+            identifiable information. These can be combined statistics or one
+            record per person, including the messages you sent with names,
+            numbers, handles, and places redacted
           </li>
           <li>
             Use, publish, distribute, and commercialize those anonymized
@@ -174,7 +176,8 @@ export default function TosPage() {
           </li>
           <li>
             Sell or license anonymized datasets to researchers, journalists, and
-            commercial partners
+            companies, who may use them commercially and to train and evaluate
+            AI models
           </li>
           <li>
             Publish statistical analyses and research findings derived from
@@ -183,7 +186,10 @@ export default function TosPage() {
         </ol>
         <p>This means:</p>
         <ul>
-          <li>Once anonymized, the data can&apos;t be traced back to you</li>
+          <li>
+            Anonymized data leaves out your name, contact details, photos, bio,
+            and SwipeStats account
+          </li>
           <li>
             Anonymized data may be kept forever, even after you delete your
             account
@@ -197,8 +203,7 @@ export default function TosPage() {
         <h3>Can I opt out?</h3>
         <p>
           Yes, you can opt out of having your data included in <em>future</em>{" "}
-          anonymized research datasets through your account settings or by
-          emailing{" "}
+          anonymized datasets, for research and AI training alike, by emailing{" "}
           <SmartLink href="mailto:privacy@swipestats.io">
             privacy@swipestats.io
           </SmartLink>
@@ -233,6 +238,14 @@ export default function TosPage() {
         </ul>
 
         <h2>7. Payments and subscriptions</h2>
+
+        <h3>Datasets</h3>
+        <p>
+          When you buy a dataset, you can use it commercially, publish work
+          based on it, and train and evaluate AI models with it. You can&apos;t
+          resell the data, pass it on to others, or try to identify anyone in
+          it. Academic packages can be shared with your students.
+        </p>
 
         <h3>Pricing</h3>
         <p>
@@ -455,7 +468,7 @@ export default function TosPage() {
         <p>We aim to respond within 5 business days.</p>
 
         <p className="dark:text-muted-foreground mt-8 text-sm text-gray-600">
-          These Terms of Service were last updated in February 2026.
+          These Terms of Service were last updated in December 2026.
         </p>
       </div>
     </div>

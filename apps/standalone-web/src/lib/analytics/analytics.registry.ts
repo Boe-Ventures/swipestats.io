@@ -102,7 +102,6 @@ export const OPERATIONAL_SERVER_EVENTS = new Set<ServerAnalyticsEventName>([
   "tinder_profile_upload_failed",
   "hinge_profile_created",
   "hinge_profile_updated",
-  "hinge_profile_merged",
   "hinge_profile_upload_failed",
   // Monetization / billing (financial record)
   "subscription_trial_started",
@@ -185,11 +184,6 @@ export const SERVER_EVENT_REGISTRY = {
     description: "Existing Hinge profile re-uploaded / refreshed.",
     status: "live",
   },
-  hinge_profile_merged: {
-    category: "Hinge Profile",
-    description: "Two Hinge profiles merged across accounts.",
-    status: "live",
-  },
   hinge_profile_upload_failed: {
     category: "Hinge Profile",
     description: "Hinge upload failed (auth/ownership/database/unknown).",
@@ -212,6 +206,11 @@ export const SERVER_EVENT_REGISTRY = {
   roast_generated: {
     category: "Roast (Profile)",
     description: "Profile roast generated for a comparison column.",
+    status: "live",
+  },
+  dating_life_roast_generated: {
+    category: "Roast (Profile)",
+    description: "Roast across every profile in a comparison generated.",
     status: "live",
   },
   roast_published: {

@@ -1,12 +1,15 @@
 import { z } from "zod";
 
 import type {
+  RayaMessage,
   AnonymizedRayaDataJSON,
   RayaArchiveFiles,
   RayaDailyUsage,
   SwipestatsRayaProfilePayload,
 } from "@/lib/interfaces/RayaDataJSON";
 import { createSHA256Hash } from "@/lib/utils/hash";
+
+import { maskText, withExtras } from "./saved-extras";
 
 const REQUIRED_FILES = [
   "user.json",
@@ -44,9 +47,8 @@ const rayaUserSchema = z.object(
       .refine((value) => value.length > 0 && !Number.isNaN(Date.parse(value)), {
         error: "Invalid Raya date in birth_date",
       }),
-    gender: z
-      .string({ error: "Raya user.json is missing gender" })
-      .min(1, { error: "Raya user.json is missing gender" }),
+    // The page asks for a gender the file leaves out.
+    gender: optionalText,
     email_address: z
       .string({ error: "Raya user.json is missing email_address" })
       .min(1, { error: "Raya user.json is missing email_address" }),
@@ -76,11 +78,29 @@ const rayaMatchSchema = z.object({
   match_type: z.string(),
   created_at: z.string().min(1),
 });
-/** Message bodies are deliberately not read. */
-const rayaMessageSchema = z.object({
+const rayaMessageSchema = z.looseObject({
   sender: z.string().nullish(),
   created_at: z.string().min(1),
+  body: optionalText,
+  text: optionalText,
+  message: optionalText,
+  content: optionalText,
 });
+
+/** The files of the export we don't read yet, by name. */
+function unreadFiles(files: RayaArchiveFiles): Record<string, unknown> {
+  const unread: Record<string, unknown> = {};
+  for (const [path, content] of Object.entries(files)) {
+    const file = path.split("/").pop()?.toLowerCase() ?? "";
+    if (REQUIRED_FILES.some((name) => name === file)) continue;
+    try {
+      unread[file.replace(/\.json$/, "")] = JSON.parse(content);
+    } catch {
+      // Nothing on the page depends on these files.
+    }
+  }
+  return unread;
+}
 
 function parseUser(files: RayaArchiveFiles): RayaUser {
   const result = rayaUserSchema.safeParse(parseFile(files, "user.json"));
@@ -119,8 +139,8 @@ function assertDate(value: string, field: string): void {
 function incrementDaily(
   daily: Map<string, RayaDailyUsage>,
   timestamp: string,
-  field: keyof Omit<RayaDailyUsage, "date">,
-): void {
+  field: "likes" | "passes" | "matches" | "messagesSent",
+): RayaDailyUsage {
   assertDate(timestamp, field);
   const date = timestamp.slice(0, 10);
   const row = daily.get(date) ?? {
@@ -132,6 +152,7 @@ function incrementDaily(
   };
   row[field] += 1;
   daily.set(date, row);
+  return row;
 }
 
 function collectPhotos(user: RayaUser): string[] {
@@ -146,9 +167,10 @@ function collectPhotos(user: RayaUser): string[] {
  * Parse a Raya GDPR archive and remove direct identifiers in the browser.
  *
  * Raya currently exports messages without a recipient or conversation ID, so
- * we retain only daily sent-message counts. Message bodies, names, email,
- * Instagram username, contact identifiers, coordinates, and swipe-user IDs
- * never enter the anonymized payload.
+ * only the uploader's own messages are kept, with contact details removed.
+ * Files we don't read yet stay in the saved file only, under `extra`, for a
+ * later import. Names, email, Instagram username, contacts, places, and
+ * swipe-user IDs never enter the anonymized payload.
  */
 export async function extractRayaData(
   files: RayaArchiveFiles,
@@ -162,6 +184,8 @@ export async function extractRayaData(
   const user = parseUser(files);
   const matches = parseRecords(files, "matches.json", rayaMatchSchema);
   const messages = parseRecords(files, "messages.json", rayaMessageSchema);
+  const ownMessages: RayaMessage[] = [];
+  const unreadMessageFields: unknown[] = [];
   const swipes = parseRecords(
     files,
     "social_likes_dislikes.json",
@@ -171,7 +195,16 @@ export async function extractRayaData(
   const daily = new Map<string, RayaDailyUsage>();
 
   for (const swipe of swipes) {
-    incrementDaily(daily, swipe.swiped_at, swipe.liked ? "likes" : "passes");
+    const day = incrementDaily(
+      daily,
+      swipe.swiped_at,
+      swipe.liked ? "likes" : "passes",
+    );
+    if (swipe.liked) {
+      (day.likeTimes ??= []).push(
+        Math.floor(Date.parse(swipe.swiped_at) / 1000),
+      );
+    }
   }
 
   for (const match of matches) {
@@ -189,6 +222,18 @@ export async function extractRayaData(
     // that a received message was sent by the uploader.
     if (message.sender && selfUserIds.has(message.sender)) {
       incrementDaily(daily, message.created_at, "messagesSent");
+      const {
+        created_at,
+        body,
+        text,
+        message: line,
+        content,
+        ...rest
+      } = message;
+      const written = body || text || line || content;
+      if (!written) continue;
+      ownMessages.push({ sent_at: created_at, content: maskText(written) });
+      unreadMessageFields.push(rest);
     }
   }
 
@@ -213,19 +258,20 @@ export async function extractRayaData(
 
   const normalizedEmail = user.email_address.trim().toLowerCase();
   const rayaId = await createSHA256Hash(`raya-profile:v1:${normalizedEmail}`);
-  const anonymizedRayaJson: AnonymizedRayaDataJSON = {
+  const read: AnonymizedRayaDataJSON = {
     User: {
       birth_date: user.birth_date,
-      gender: user.gender,
+      gender: user.gender ?? "",
       occupation: user.occupation || undefined,
       residence_location: user.residence_location || undefined,
       company: user.company_name || user.company || undefined,
       status: user.status || undefined,
       instagram_connected: !!user.instagram_username,
       website_connected: !!user.website,
-      photos: collectPhotos(user),
+      photos: collectPhotos(user).map((url) => ({ url })),
     },
     Usage: usage,
+    Messages: ownMessages,
     Summary: {
       ...summary,
       firstActivityAt: firstDay.date,
@@ -233,5 +279,10 @@ export async function extractRayaData(
     },
   };
 
-  return { rayaId, anonymizedRayaJson };
+  const raw = {
+    ...unreadFiles(files),
+    User: parseFile(files, "user.json"),
+    Messages: unreadMessageFields,
+  };
+  return { rayaId, anonymizedRayaJson: withExtras(raw, read) };
 }

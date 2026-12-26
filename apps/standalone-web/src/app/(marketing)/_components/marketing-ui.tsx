@@ -5,8 +5,7 @@ import { cn } from "@/components/ui/lib/utils";
  * Shared presentational primitives for the redesigned marketing pages
  * (/research, /how-to-request-your-data) - one source of truth for the
  * handoff design system: Inter + Geist Mono, rose-600 on cool gray,
- * the rose eyebrow rule, section heads, the graph-paper hero texture, and
- * the CTA button. Pure/server-safe - usable from server or client components.
+ * the rose eyebrow rule, section heads and the CTA button. Pure/server-safe - usable from server or client components.
  */
 
 /* ------------------------------------------------------------------ button */
@@ -17,11 +16,12 @@ export const marketingButton = cva(
     variants: {
       variant: {
         primary:
-          "bg-rose-600 text-white shadow-[0_1px_2px_oklch(0.5_0.2_17/0.3),0_12px_28px_oklch(0.5_0.2_17/0.22)] hover:-translate-y-px hover:bg-rose-700",
+          "bg-primary text-white shadow-[0_1px_2px_oklch(0.5_0.2_17/0.3),0_12px_28px_oklch(0.5_0.2_17/0.22)] hover:-translate-y-px hover:bg-primary/90",
         ghost:
-          "border border-gray-300 bg-white text-gray-900 shadow-xs hover:-translate-y-px hover:border-gray-400 dark:border-border dark:bg-card dark:text-foreground",
-        white:
-          "bg-white text-gray-900 hover:bg-gray-100 dark:bg-card dark:text-foreground dark:hover:bg-muted",
+          "border border-input bg-card text-foreground shadow-xs hover:-translate-y-px hover:border-muted-foreground/40",
+        white: "bg-card text-foreground hover:bg-muted",
+        // the secondary action on an ink band
+        ink: "border border-ink-border bg-ink-foreground/5 text-ink-foreground hover:-translate-y-px hover:bg-ink-foreground/10",
         // colour + background supplied inline (e.g. per-provider brand colours)
         bare: "text-white hover:-translate-y-px",
       },
@@ -50,7 +50,7 @@ export function Eyebrow({
   return (
     <span
       className={cn(
-        "inline-flex items-center gap-2 font-mono text-[12.5px] font-medium tracking-[0.12em] text-rose-600 uppercase dark:text-rose-400",
+        "text-primary inline-flex items-center gap-2 font-mono text-[12.5px] font-medium tracking-[0.12em] uppercase",
         center && "justify-center",
         className,
       )}
@@ -84,25 +84,14 @@ export function SectionHead({
       )}
     >
       <Eyebrow center={center}>{eyebrow}</Eyebrow>
-      <h2 className="dark:text-foreground mt-3.5 text-[clamp(30px,4vw,46px)] leading-[1.06] font-bold tracking-[-0.03em] text-balance text-gray-900">
+      <h2 className="text-foreground mt-3.5 text-[clamp(30px,4vw,46px)] leading-[1.06] font-bold tracking-[-0.03em] text-balance">
         {title}
       </h2>
       {lead && (
-        <p className="dark:text-muted-foreground mt-[18px] text-[clamp(17px,2vw,20px)] leading-[1.6] text-gray-600">
+        <p className="text-muted-foreground mt-[18px] text-[clamp(17px,2vw,20px)] leading-[1.6]">
           {lead}
         </p>
       )}
     </div>
-  );
-}
-
-/* ------------------------------------------------------------------ hero grid texture */
-
-export function GridBg() {
-  return (
-    <div
-      aria-hidden
-      className="pointer-events-none absolute inset-0 -z-10 [background-image:linear-gradient(to_right,var(--border)_1px,transparent_1px),linear-gradient(to_bottom,var(--border)_1px,transparent_1px)] [mask-image:radial-gradient(120%_90%_at_80%_0%,#000,transparent_70%)] [background-size:56px_56px] opacity-70 dark:opacity-50"
-    />
   );
 }

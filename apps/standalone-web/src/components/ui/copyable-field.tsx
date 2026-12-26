@@ -77,7 +77,7 @@ export function CopyableField({
         variant="outline"
         size="sm"
         onClick={handleCopy}
-        className="absolute top-1/2 right-1 h-8 -translate-y-1/2 px-2 text-xs"
+        className="absolute top-1/2 right-1 -translate-y-1/2"
       >
         <Copy className="mr-1 h-3 w-3" />
         {copySuccess ? "Copied!" : "Copy"}

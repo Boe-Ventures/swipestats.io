@@ -7,6 +7,7 @@ import {
   parseAsStringEnum,
 } from "nuqs";
 import { X, SlidersHorizontal } from "lucide-react";
+import { AppLogo } from "@/components/AppLogo";
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
 import { Input } from "@/components/ui/input";
@@ -179,6 +180,7 @@ export function DirectoryFilters({
                   : ""
               }
             >
+              <AppLogo app={opt.value} />
               {opt.label}
             </Button>
           ))}
@@ -400,6 +402,7 @@ export function DirectoryFilters({
                         : "text-xs"
                     }
                   >
+                    <AppLogo app={opt.value} />
                     {opt.label}
                   </Button>
                 ))}
@@ -570,6 +573,7 @@ export function DirectoryFilters({
                       : "text-xs"
                   }
                 >
+                  <AppLogo app={opt.value} />
                   {opt.label}
                 </Button>
               ))}

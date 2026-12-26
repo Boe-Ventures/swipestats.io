@@ -183,6 +183,34 @@
       "when": 1795785962109,
       "tag": "0025_love_stories_tattoo_coverage",
       "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1798205975851,
+      "tag": "0026_release_ds_v2",
+      "breakpoints": true
+    },
+    {
+      "idx": 27,
+      "version": "7",
+      "when": 1798205975852,
+      "tag": "0027_copy_profile_compare_fields",
+      "breakpoints": true
+    },
+    {
+      "idx": 28,
+      "version": "7",
+      "when": 1798216664073,
+      "tag": "0028_media_position",
+      "breakpoints": true
+    },
+    {
+      "idx": 29,
+      "version": "7",
+      "when": 1798218216350,
+      "tag": "0029_raya",
+      "breakpoints": true
     }
   ]
 }

@@ -42,6 +42,9 @@ export function applyMessageChanges(
   }));
 }
 
+/** One chat got no valid answer. Any other error is an outage or a limit. */
+export class UnusableAnswerError extends Error {}
+
 export function createMessageRedactor(
   outputDirectory: string,
   run: typeof runCodexJson = runCodexJson,
@@ -133,7 +136,7 @@ export function createMessageRedactor(
               kept: new Map([...left.kept, ...right.kept]),
             };
           }
-          throw new Error(
+          throw new UnusableAnswerError(
             `Changed-message response failed validation after 3 attempts. ${feedback}`,
             { cause },
           );

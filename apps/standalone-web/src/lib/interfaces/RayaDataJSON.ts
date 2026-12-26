@@ -4,6 +4,20 @@ export interface RayaDailyUsage {
   passes: number;
   matches: number;
   messagesSent: number;
+  /** Epoch seconds of each like. */
+  likeTimes?: number[];
+}
+
+/** One of the uploader's own messages. Raya leaves out who it went to. */
+export interface RayaMessage {
+  sent_at: string;
+  content: string;
+}
+
+export interface RayaPhoto {
+  url: string;
+  /** Our stored copy with faces blurred, when the uploader sends both. */
+  blurredUrl?: string;
 }
 
 export interface AnonymizedRayaDataJSON {
@@ -16,9 +30,11 @@ export interface AnonymizedRayaDataJSON {
     status?: string;
     instagram_connected: boolean;
     website_connected: boolean;
-    photos: string[];
+    photos: RayaPhoto[];
   };
   Usage: RayaDailyUsage[];
+  /** Missing in files saved before December 2026. */
+  Messages?: RayaMessage[];
   Summary: {
     likes: number;
     passes: number;

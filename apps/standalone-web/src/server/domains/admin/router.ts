@@ -25,6 +25,10 @@ import { adminProcedure } from "../procedure";
 
 import { resetTinderProfile } from "@/server/services/profile/profile.service";
 import { BlobService } from "@/server/services/blob.service";
+import {
+  deleteBlurredCopies,
+  deleteMediaRowsInTx,
+} from "@/server/services/profile/blurred-photo.service";
 import { trackServerEvent } from "@/server/services/analytics.service";
 import {
   listComparisonsForAdmin,
@@ -94,12 +98,19 @@ export const adminRouter = {
       // Keep the provider source and analytical subject deletion atomic.
       // Live facts cascade from the SwipeRank registry; frozen snapshot rows
       // detach, and source children cascade from tinder_profile.
+      const orphanedCopies: string[] = [];
       await withTransaction(async (tx) => {
         await purgeTinderSwipeRankProfilesInTx(tx, [input.tinderId]);
+        await deleteMediaRowsInTx(
+          tx,
+          eq(mediaTable.tinderProfileId, input.tinderId),
+          orphanedCopies,
+        );
         await tx
           .delete(tinderProfileTable)
           .where(eq(tinderProfileTable.tinderId, input.tinderId));
       });
+      await deleteBlurredCopies(orphanedCopies);
       invalidatePublicSwipeRankCache();
 
       return {
@@ -255,6 +266,7 @@ export const adminRouter = {
   deleteHingeProfile: adminProcedure
     .input(z.object({ hingeId: z.string().min(1) }))
     .handler(async ({ input }) => {
+      const orphanedCopies: string[] = [];
       const deletedProfile = await withTransaction(async (tx) => {
         await lockHingeAdminProfileMutationInTx(tx, input.hingeId);
 
@@ -303,6 +315,11 @@ export const adminRouter = {
           }
         }
 
+        await deleteMediaRowsInTx(
+          tx,
+          eq(mediaTable.hingeProfileId, input.hingeId),
+          orphanedCopies,
+        );
         const deleted = await tx
           .delete(hingeProfileTable)
           .where(eq(hingeProfileTable.hingeId, input.hingeId))
@@ -316,6 +333,7 @@ export const adminRouter = {
         return profile;
       });
 
+      await deleteBlurredCopies(orphanedCopies);
       if (!deletedProfile) {
         throw new DomainError({
           code: "NOT_FOUND",

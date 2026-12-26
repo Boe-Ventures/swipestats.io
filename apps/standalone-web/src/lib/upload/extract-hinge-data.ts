@@ -15,6 +15,7 @@ import { isPlausibleHingeAge } from "@/lib/hinge/age";
 import { tryParseHingeTimestampToDate } from "@/lib/hinge/timestamp";
 import { deriveHingeProfileIdFromExport } from "./hinge-profile-id";
 import { sanitizeAnonymizedHingeBlob } from "./hinge-runtime-schema";
+import { withExtras } from "./saved-extras";
 import { isRecord } from "@/lib/utils/guards";
 
 /**
@@ -209,7 +210,7 @@ export async function extractHingeData(
     }
 
     // Anonymize the data
-    const anonymizedHingeJson = sanitizeAnonymizedHingeBlob({
+    const sanitized = sanitizeAnonymizedHingeBlob({
       User: {
         preferences: hingeJson.User.preferences,
         identity: {
@@ -240,6 +241,7 @@ export async function extractHingeData(
         : {}),
       Media: hingeJson.Media,
     });
+    const anonymizedHingeJson = withExtras(hingeJson, sanitized);
 
     const profileId = await deriveHingeProfileIdFromExport(anonymizedHingeJson);
 

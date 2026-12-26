@@ -10,7 +10,9 @@ import {
 import {
   isJsonEncodedStringArray,
   isProviderTimestamp,
+  parseWithoutOddFields,
 } from "./provider-boundary-validation";
+import { extraSchema } from "./saved-extras";
 
 // REVIEW(provider assumption): current and historical Hinge exports include a
 // timezone-less SQL-style activity grammar. Persisted lineage proves that
@@ -47,7 +49,8 @@ type ObjectMode = "strict" | "strip";
 
 function createAnonymizedHingeBlobSchema(mode: ObjectMode) {
   const object = <Shape extends z.ZodRawShape>(shape: Shape) => {
-    const schema = z.object(shape);
+    // Unread export fields, added by `withExtras` after this step.
+    const schema = z.object({ ...shape, extra: extraSchema });
     return mode === "strict" ? schema.strict() : schema.strip();
   };
 
@@ -275,6 +278,7 @@ function createAnonymizedHingeBlobSchema(mode: ObjectMode) {
 
   const media = object({
     url: z.string().min(1),
+    blurredUrl: z.string().min(1).optional(),
     type: maybeString,
     prompt: maybeString,
     from_social_media: maybeBoolean,
@@ -292,8 +296,7 @@ function createAnonymizedHingeBlobSchema(mode: ObjectMode) {
     }),
     Matches: z.array(conversation),
     CsvActivity: hingeCsvActivitySchema.optional(),
-    // Kept in the saved file only, so the chats can be imported later. They
-    // stay out of `Matches` because CSV threads have no match event.
+    // Files saved by the live site before this release hold CSV chats here.
     CsvConversations: z.array(conversation).optional(),
     Prompts: prompts.optional(),
     Media: z.array(media).optional(),
@@ -303,16 +306,50 @@ function createAnonymizedHingeBlobSchema(mode: ObjectMode) {
 const sanitizingHingeBlobSchema = createAnonymizedHingeBlobSchema("strip");
 export const strictHingeBlobSchema = createAnonymizedHingeBlobSchema("strict");
 
+const OPTIONAL_ENTRY_FIELDS: PropertyKey[] = [
+  "text",
+  "prompt",
+  "options",
+  "type",
+  "from_social_media",
+];
+
+/** An odd value here is left out of the import instead of rejecting it. */
+function optionalHingeField(path: PropertyKey[]): PropertyKey[] | null {
+  const [section, group, field, listField] = path;
+  if (section === "User") {
+    if (group === "devices" || group === "installs")
+      return listField === undefined ? null : path.slice(0, 4);
+    const isRequired =
+      field === undefined || group === "account" || field === "age";
+    return isRequired ? null : path.slice(0, 3);
+  }
+  if (section === "Prompts" || section === "Media") {
+    if (section === "Prompts" && field === "type") return null;
+    return field !== undefined && OPTIONAL_ENTRY_FIELDS.includes(field)
+      ? path.slice(0, 3)
+      : null;
+  }
+  return null;
+}
+
 /** Deeply strip everything outside the documented anonymized upload contract. */
 export function sanitizeAnonymizedHingeBlob(
   value: unknown,
 ): AnonymizedHingeDataJSON {
-  return sanitizingHingeBlobSchema.parse(value);
+  return parseWithoutOddFields(
+    sanitizingHingeBlobSchema,
+    value,
+    optionalHingeField,
+  );
 }
 
 /** Runtime boundary: uploaded blobs must already satisfy the strict contract. */
 export function parseAnonymizedHingeBlob(
   value: unknown,
 ): AnonymizedHingeDataJSON {
-  return strictHingeBlobSchema.parse(value);
+  const { CsvConversations, ...json } = strictHingeBlobSchema.parse(value);
+  return CsvConversations && json.Matches.length === 0
+    ? { ...json, Matches: CsvConversations }
+    : json;
 }

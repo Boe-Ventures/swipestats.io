@@ -260,24 +260,6 @@ export const SERVER_EVENT_PROPERTIES: EventPropertyRegistry<ServerEventPropertie
       consentPhotos: { type: "boolean", required: true },
       consentWork: { type: "boolean", required: true },
     },
-    hinge_profile_merged: {
-      hingeId: { type: "string", required: true },
-      oldHingeId: {
-        type: "string",
-        required: true,
-        description: "The id that was merged away.",
-      },
-      matchCount: { type: "number", required: true },
-      messageCount: { type: "number", required: true },
-      photoCount: { type: "number", required: true },
-      promptCount: { type: "number", required: true },
-      interactionCount: { type: "number", required: true },
-      hasPhotos: { type: "boolean", required: true },
-      processingTimeMs: { type: "number", required: true },
-      jsonSizeMB: { type: "number", required: true },
-      consentPhotos: { type: "boolean", required: true },
-      consentWork: { type: "boolean", required: true },
-    },
     hinge_profile_upload_failed: {
       hingeId: {
         type: "string",
@@ -329,6 +311,12 @@ export const SERVER_EVENT_PROPERTIES: EventPropertyRegistry<ServerEventPropertie
       tone: { type: "enum", required: true, values: ROAST_TONE },
       photoCount: { type: "number", required: true },
       promptCount: { type: "number", required: true },
+    },
+    dating_life_roast_generated: {
+      comparisonId: { type: "string", required: true },
+      profileCount: { type: "number", required: true },
+      tone: { type: "enum", required: true, values: ROAST_TONE },
+      lens: { type: "string", required: true },
     },
     roast_published: {
       columnId: { type: "string", required: true },
@@ -602,6 +590,7 @@ export const CLIENT_EVENT_PROPERTIES: EventPropertyRegistry<ClientEventPropertie
           "profile-roast",
           "prompt-assistant",
           "directory",
+          "swiperank",
         ],
         description: "Product surface promoted by the card.",
       },
@@ -820,6 +809,12 @@ export const CLIENT_EVENT_PROPERTIES: EventPropertyRegistry<ClientEventPropertie
         type: "boolean",
         required: true,
         description: "User consent state.",
+      },
+      unreadFields: {
+        type: "string[]",
+        required: false,
+        description:
+          "Names, never values, of export fields we save but do not read yet.",
       },
       usageDays: {
         type: "number",

@@ -1,5 +1,17 @@
 import { createHash, randomUUID } from "node:crypto";
-import { and, asc, desc, eq, ilike, inArray, or, sql } from "drizzle-orm";
+import {
+  and,
+  asc,
+  count,
+  desc,
+  eq,
+  ilike,
+  inArray,
+  max,
+  min,
+  or,
+  sql,
+} from "drizzle-orm";
 import { db, withTransaction, type TransactionClient } from "@/server/db";
 import {
   lovePersonTable as person,
@@ -18,6 +30,7 @@ import type {
   EncounterFields,
   EntryFields,
   ImportTranscriptInput,
+  ExportSection,
 } from "@/lib/love-stories/model";
 import { readTranscriptFile } from "./transcript";
 import { keysOf } from "@/lib/utils/guards";
@@ -343,6 +356,194 @@ export const loveStoriesService = {
       };
     });
   },
+  /** Counts, date ranges and recent people: the first read for an agent. */
+  async overview(userId: string) {
+    const [self] = await db
+      .select({ version: selfProfile.version })
+      .from(selfProfile)
+      .where(eq(selfProfile.userId, userId));
+    const [people] = await db
+      .select({ total: count() })
+      .from(person)
+      .where(eq(person.userId, userId));
+    const [encounters] = await db
+      .select({
+        total: count(),
+        undated:
+          sql<number>`count(*) filter (where ${encounter.occurredAt} is null)`.mapWith(
+            Number,
+          ),
+        first: min(encounter.occurredAt),
+        last: max(encounter.occurredAt),
+      })
+      .from(encounter)
+      .where(eq(encounter.userId, userId));
+    const [entries] = await db
+      .select({
+        total: count(),
+        first: min(entry.createdAt),
+        last: max(entry.createdAt),
+      })
+      .from(entry)
+      .where(eq(entry.userId, userId));
+    const recentPeople = await db
+      .select({
+        id: person.id,
+        displayName: person.displayName,
+        encounters: count(encounter.id),
+        updatedAt: person.updatedAt,
+      })
+      .from(person)
+      .leftJoin(encounter, eq(encounter.personId, person.id))
+      .where(eq(person.userId, userId))
+      .groupBy(person.id)
+      .orderBy(desc(person.updatedAt), asc(person.id))
+      .limit(10);
+    return {
+      selfProfileVersion: self?.version ?? null,
+      people: people?.total ?? 0,
+      encounters: {
+        total: encounters?.total ?? 0,
+        undated: encounters?.undated ?? 0,
+        firstAt: encounters?.first ?? null,
+        lastAt: encounters?.last ?? null,
+      },
+      entries: {
+        total: entries?.total ?? 0,
+        firstAt: entries?.first ?? null,
+        lastAt: entries?.last ?? null,
+      },
+      recentPeople,
+    };
+  },
+  /** One page of one export section, in a stable order. */
+  async exportPage(
+    userId: string,
+    input: { section: ExportSection; limit?: number; offset: number },
+  ) {
+    const page = <T>(rows: T[], total: number) => ({
+      schemaVersion: 2,
+      section: input.section,
+      total,
+      items: rows,
+      nextOffset:
+        input.offset + rows.length < total ? input.offset + rows.length : null,
+    });
+    const { offset } = input;
+    // Entries hold whole transcripts (up to 100,000 characters each).
+    const limit =
+      input.section === "entries"
+        ? Math.min(input.limit ?? 10, 20)
+        : (input.limit ?? 20);
+    switch (input.section) {
+      case "people": {
+        const where = eq(person.userId, userId);
+        const [total] = await db
+          .select({ n: count() })
+          .from(person)
+          .where(where);
+        const rows = await db
+          .select()
+          .from(person)
+          .where(where)
+          .orderBy(asc(person.createdAt), asc(person.id))
+          .limit(limit)
+          .offset(offset);
+        return page(rows.map(publicRecord), total?.n ?? 0);
+      }
+      case "encounters": {
+        const where = eq(encounter.userId, userId);
+        const [total] = await db
+          .select({ n: count() })
+          .from(encounter)
+          .where(where);
+        const rows = await db
+          .select()
+          .from(encounter)
+          .where(where)
+          .orderBy(
+            asc(encounter.personId),
+            asc(encounter.position),
+            asc(encounter.id),
+          )
+          .limit(limit)
+          .offset(offset);
+        return page(rows.map(publicRecord), total?.n ?? 0);
+      }
+      case "entries": {
+        const where = eq(entry.userId, userId);
+        const [total] = await db
+          .select({ n: count() })
+          .from(entry)
+          .where(where);
+        const rows = await db
+          .select()
+          .from(entry)
+          .where(where)
+          .orderBy(asc(entry.createdAt), asc(entry.id))
+          .limit(limit)
+          .offset(offset);
+        // The original wording is kept for edited entries; an unedited one
+        // would only repeat body.
+        return page(
+          rows.map((row) => {
+            const { originalBody, ...record } = publicRecord(row);
+            return originalBody === record.body
+              ? record
+              : { ...record, originalBody };
+          }),
+          total?.n ?? 0,
+        );
+      }
+      case "personLinks": {
+        const where = and(eq(entry.userId, userId), eq(person.userId, userId));
+        const [total] = await db
+          .select({ n: count() })
+          .from(entryPerson)
+          .innerJoin(entry, eq(entry.id, entryPerson.entryId))
+          .innerJoin(person, eq(person.id, entryPerson.personId))
+          .where(where);
+        const rows = await db
+          .select({
+            entryId: entryPerson.entryId,
+            personId: entryPerson.personId,
+          })
+          .from(entryPerson)
+          .innerJoin(entry, eq(entry.id, entryPerson.entryId))
+          .innerJoin(person, eq(person.id, entryPerson.personId))
+          .where(where)
+          .orderBy(asc(entryPerson.entryId), asc(entryPerson.personId))
+          .limit(limit)
+          .offset(offset);
+        return page(rows, total?.n ?? 0);
+      }
+      case "encounterLinks": {
+        const where = and(
+          eq(entry.userId, userId),
+          eq(encounter.userId, userId),
+        );
+        const [total] = await db
+          .select({ n: count() })
+          .from(entryEncounter)
+          .innerJoin(entry, eq(entry.id, entryEncounter.entryId))
+          .innerJoin(encounter, eq(encounter.id, entryEncounter.encounterId))
+          .where(where);
+        const rows = await db
+          .select({
+            entryId: entryEncounter.entryId,
+            encounterId: entryEncounter.encounterId,
+          })
+          .from(entryEncounter)
+          .innerJoin(entry, eq(entry.id, entryEncounter.entryId))
+          .innerJoin(encounter, eq(encounter.id, entryEncounter.encounterId))
+          .where(where)
+          .orderBy(asc(entryEncounter.entryId), asc(entryEncounter.encounterId))
+          .limit(limit)
+          .offset(offset);
+        return page(rows, total?.n ?? 0);
+      }
+    }
+  },
   async listPeople(
     userId: string,
     page: { limit: number; offset: number; query?: string },
@@ -351,17 +552,7 @@ export const loveStoriesService = {
       ? `%${page.query.trim().replace(/[\\%_]/g, "\\$&")}%`
       : undefined;
     const rows = await db
-      .select({
-        id: person.id,
-        displayName: person.displayName,
-        aliases: person.aliases,
-        tagline: person.tagline,
-        firstMetYear: person.firstMetYear,
-        originCity: person.originCity,
-        currentResidenceCity: person.currentResidenceCity,
-        version: person.version,
-        updatedAt: person.updatedAt,
-      })
+      .select()
       .from(person)
       .where(
         and(
@@ -377,7 +568,7 @@ export const loveStoriesService = {
       .orderBy(desc(person.updatedAt), asc(person.id))
       .limit(page.limit)
       .offset(page.offset);
-    return rows;
+    return rows.map(publicRecord);
   },
   async getPerson(userId: string, id: string) {
     const [row] = await db
@@ -562,6 +753,10 @@ export const loveStoriesService = {
         ["Background notes", source.backgroundNotes],
         ["Eye color", source.eyeColor],
         ["Eye color notes", source.eyeColorNotes],
+        ["Age range at first meeting", source.ageRangeAtFirstMeeting],
+        ["My age range at first meeting", source.myAgeRangeAtFirstMeeting],
+        ["Age notes", source.ageEstimate],
+        ["My age notes", source.myAgeEstimate],
         ["Height description", source.heightCategory],
         ["Tattoo coverage", source.tattooCoverage],
       ]

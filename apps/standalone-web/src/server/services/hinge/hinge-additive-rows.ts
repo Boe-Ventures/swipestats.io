@@ -13,7 +13,7 @@ import { deriveHingeMatchConversationMetrics } from "./hinge-conversation-metric
 
 export type ExistingMatchRow = Pick<
   MatchInsert,
-  "id" | "like" | "likedAt" | "match" | "matchedAt" | "weMet"
+  "id" | "like" | "likedAt" | "match" | "matchedAt" | "outcome" | "weMet"
 >;
 export type ExistingMatchByMatchedAt = Map<string | number, ExistingMatchRow[]>;
 export type ExistingMessageRow = Pick<
@@ -23,7 +23,10 @@ export type ExistingMessageRow = Pick<
   Partial<
     Pick<
       MessageInsert,
-      "sentDateRaw" | "timeSinceLastMessage" | "timeSinceLastMessageRelative"
+      | "sentDateRaw"
+      | "timeSinceLastMessage"
+      | "timeSinceLastMessageRelative"
+      | "sender"
     >
   >;
 export type ExistingInteractionRow = Pick<
@@ -54,29 +57,12 @@ export type MatchEvidenceConflict = {
   field: "like" | "weMet";
 };
 
-export function appendHingeCrossAccountMatchOrders<T extends { order: number }>(
-  retainedOrders: number[],
-  incomingMatches: T[],
-): T[] {
-  let nextOrder =
-    retainedOrders.reduce((highest, order) => Math.max(highest, order), -1) + 1;
-
-  // REVIEW(provider assumption): each Hinge account export starts its match
-  // sequence at zero, but cross-account history is required to be chronological.
-  // Append the newer account after retained history so display positions remain
-  // unique without pretending Hinge supplied a cross-account global order.
-  return incomingMatches.map((match) => ({
-    ...match,
-    order: nextOrder++,
-  }));
-}
-
 function getMessageKey(
   message: Pick<
     MessageInsert,
     "matchId" | "sentDate" | "messageType" | "contentRaw"
   > &
-    Partial<Pick<MessageInsert, "sentDateRaw">>,
+    Partial<Pick<MessageInsert, "sentDateRaw" | "sender">>,
 ): string {
   // Hinge provides no stable message ID. Treat the export as a multiset keyed
   // by intrinsic message facts; source `order` can shift when older rows appear
@@ -86,12 +72,17 @@ function getMessageKey(
     message.sentDateRaw ?? message.sentDate.toISOString(),
     message.messageType,
     message.contentRaw,
+    // CSV rows of both sides can share a timestamp and text.
+    message.sender ?? "unknown",
   ]);
 }
 
 export function getHingeMatchTimestampIdentity(
-  match: Pick<MatchInsert, "match" | "matchedAt">,
+  match: Pick<MatchInsert, "match" | "matchedAt"> &
+    Partial<Pick<MatchInsert, "hingeConversationId">>,
 ): string | null {
+  // CSV threads have no match event; their hashed match_id is the identity.
+  if (match.hingeConversationId) return `csv:${match.hingeConversationId}`;
   // Legacy rows may predate the `{ timestamp }` shape, so check at runtime.
   const rawTimestamp: unknown = match.match?.timestamp;
   if (typeof rawTimestamp === "string") {
@@ -298,6 +289,9 @@ export function prepareHingeAdditiveRows(
         like: existingHasLike ? existingMatch.like : match.like,
         likedAt: existingHasLike ? existingMatch.likedAt : match.likedAt,
         weMet: existingMatch.weMet ?? match.weMet,
+        // A new answer from Hinge counts; one seen before may have been undone.
+        outcome:
+          existingMatch.outcome ?? (existingMatch.weMet ? null : match.outcome),
       };
       generatedToDbMatchId.set(match.id, existingMatch.id);
       matchBackfills.push({ id: existingMatch.id, row: mergedMatch });
@@ -461,7 +455,10 @@ export function prepareHingeAdditiveRows(
 
   const completeMessagesByMatch = new Map<
     string,
-    Array<Pick<MessageInsert, "id" | "sentDate" | "messageType" | "order">>
+    Array<
+      Pick<MessageInsert, "id" | "sentDate" | "messageType" | "order"> &
+        Partial<Pick<MessageInsert, "sender">>
+    >
   >();
   for (const message of existingMessages) {
     const messages = completeMessagesByMatch.get(message.matchId) ?? [];

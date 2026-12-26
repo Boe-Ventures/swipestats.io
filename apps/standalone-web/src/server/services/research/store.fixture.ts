@@ -78,13 +78,17 @@ const { createTextStore } = await import("@/server/services/research/store");
 const store = createTextStore("postgresql://test:test@localhost/test");
 try {
   await pg.exec(`
-    CREATE TABLE tinder_profile (tinder_id text primary key);
-    CREATE TABLE hinge_profile (hinge_id text primary key);
+    CREATE TABLE tinder_profile (tinder_id text primary key, user_id text);
+    CREATE TABLE original_anonymized_file (user_id text NOT NULL, data_provider text NOT NULL, created_at timestamp NOT NULL);
+    CREATE TABLE hinge_profile (hinge_id text primary key, user_id text);
+    CREATE TABLE raya_profile (raya_id text primary key, user_id text);
     CREATE TABLE match (id text primary key, tinder_profile_id text REFERENCES tinder_profile, hinge_profile_id text REFERENCES hinge_profile);
     CREATE TABLE message (id text primary key, match_id text REFERENCES match, content text NOT NULL, content_raw text NOT NULL,
-      content_sanitized text, "order" integer, sent_date_raw text, message_type text);
-    INSERT INTO tinder_profile VALUES ('tinder-source');
-    INSERT INTO hinge_profile VALUES ('hinge-source');
+      content_sanitized text, "order" integer, sent_date_raw text, message_type text, sender text NOT NULL DEFAULT 'unknown');
+    INSERT INTO tinder_profile VALUES ('tinder-source', 'uploader');
+    INSERT INTO hinge_profile VALUES ('hinge-source', 'hinge-uploader');
+    INSERT INTO original_anonymized_file VALUES
+      ('uploader', 'TINDER', '2026-06-01'), ('hinge-uploader', 'HINGE', '2026-07-01');
     INSERT INTO match VALUES ('t-match', 'tinder-source', null), ('h-match', null, 'hinge-source');
     INSERT INTO message VALUES
       ('t-msg','t-match','my insta is test_handle','ORIGINAL TINDER',null,0,'2026-11-18','TEXT'),
@@ -93,6 +97,19 @@ try {
   await pg.exec(
     await readFile("drizzle/0019_message_text_redaction_receipts.sql", "utf8"),
   );
+  // Added last, so the rows written above and below keep their column order.
+  await pg.exec(`
+    ALTER TABLE match ADD COLUMN raya_profile_id text REFERENCES raya_profile;
+    INSERT INTO raya_profile VALUES ('raya-source', 'raya-uploader');
+    INSERT INTO original_anonymized_file VALUES ('raya-uploader', 'RAYA', '2026-05-01');
+    INSERT INTO match (id, raya_profile_id) VALUES ('r-day', 'raya-source');
+    INSERT INTO message VALUES ('r-msg','r-day','call me on 98765432','ORIGINAL RAYA',null,0,'2026-11-18','TEXT');
+  `);
+  const raya = {
+    sourceId: "raya-source",
+    provider: "RAYA" as const,
+    profileId: "test-r",
+  };
   const tinder = {
     sourceId: "tinder-source",
     provider: "TINDER" as const,
@@ -113,7 +130,41 @@ try {
   await expect(
     store.preflight([{ ...tinder, sourceId: "missing" }]),
   ).rejects.toThrow("missing");
-  expect((await store.pendingMembers()).length).toBe(2);
+  expect((await store.pendingMembers("2026-06-01")).length).toBe(2);
+  // Raya follows the same path, from pending to saved.
+  expect(
+    (await store.pendingMembers("2026-05-01")).map((m) => m.provider),
+  ).toEqual(["HINGE", "RAYA", "TINDER"]);
+  expect((await store.preflight([raya])).messages).toBe(1);
+  const day = (await store.page(raya, ""))[0]!.source;
+  const redactedDay = {
+    ...day,
+    messages: day.messages.map((m) => ({
+      ...m,
+      content: "call me on [PHONE_NUMBER]",
+    })),
+  };
+  await store.saveBatch(raya, [
+    { sanitized: redactedDay, receipt: makeReceipt(day, redactedDay, 0.9) },
+  ]);
+  expect((await store.pendingMembers("2026-05-01")).length).toBe(2);
+  // Uploads from before the given day wait for their own go-ahead.
+  expect(
+    (await store.pendingMembers("2026-06-02")).map((m) => m.provider),
+  ).toEqual(["HINGE"]);
+  // An unknown sender in a two-sided export may be the match's own words.
+  await pg.exec(
+    "INSERT INTO original_anonymized_file VALUES ('uploader', 'TINDER', '2026-07-08')",
+  );
+  expect(
+    (await store.pendingMembers("2026-06-01")).map((m) => m.provider),
+  ).toEqual(["HINGE"]);
+  expect(await store.page(tinder, "")).toEqual([]);
+  expect(await store.profile(tinder)).toEqual([]);
+  expect((await store.preflight([tinder])).messages).toBe(0);
+  await pg.exec(
+    "DELETE FROM original_anonymized_file WHERE created_at='2026-07-08'",
+  );
   const initial = (await store.page(tinder, ""))[0]!;
   // A failed whole-profile read must fall back without skipping its first page.
   pageTimeouts = 1;
@@ -200,7 +251,7 @@ try {
   await store.saveBatch(hinge, [
     { sanitized: h.source, receipt: makeReceipt(h.source, h.source, 0.01) },
   ]);
-  expect((await store.pendingMembers()).length).toBe(0);
+  expect((await store.pendingMembers("2026-06-01")).length).toBe(0);
   expect((await store.page(tinder, "t-second")).length).toBe(0);
 
   // Source changes during offline inference are rejected at export, not save.
@@ -214,7 +265,7 @@ try {
   expect(() =>
     researchConversation(tinder, stale.source, stale.sanitized, stale.receipt),
   ).toThrow("blocked");
-  expect((await store.pendingMembers()).length).toBe(1);
+  expect((await store.pendingMembers("2026-06-01")).length).toBe(1);
   await expect(
     store.saveBatch({ ...tinder, sourceId: "other-owner" }, entries),
   ).rejects.toThrow("ownership changed");
@@ -306,13 +357,17 @@ try {
     ))
       lines.push(line);
     expect(JSON.stringify(lines)).not.toContain("example_42");
+    expect(lines[1]).toMatchObject({
+      type: "profile",
+      profileId: member.sourceId,
+    });
     expect(JSON.stringify(lines).match(/SOCIAL_HANDLE/g)).toHaveLength(2);
   } finally {
     request.mockRestore();
     await rm(output, { recursive: true, force: true });
   }
   console.log(
-    "Text-store integration passed: both providers, migration, page rollback, ownership, pending selection and stale export exclusion",
+    "Text-store integration passed: all three apps, migration, page rollback, ownership, pending selection and stale export exclusion",
   );
 } finally {
   await store.close();

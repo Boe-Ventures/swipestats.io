@@ -1,6 +1,15 @@
 "use client";
 
-import { LogOut, User, Settings, Sun, Moon, Monitor } from "lucide-react";
+import type * as React from "react";
+
+import {
+  LayoutDashboard,
+  LogOut,
+  Settings,
+  Sun,
+  Moon,
+  Monitor,
+} from "lucide-react";
 
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
@@ -17,6 +26,7 @@ import {
 import { useTheme, type ThemeMode } from "@/components/ui/theme";
 import { cn } from "@/components/ui/lib/utils";
 
+import { accountLabel } from "@/lib/utils/auth";
 import { authClient } from "@/server/better-auth/client";
 import type { Session } from "@/server/better-auth/config";
 import { useAnalytics } from "@/contexts/AnalyticsProvider";
@@ -33,7 +43,7 @@ const THEME_OPTIONS: { mode: ThemeMode; label: string; icon: typeof Sun }[] = [
  * since dark mode isn't a supported user-facing feature yet - it's exposed
  * in local dev and preview deploys for testing.
  */
-function ThemeSwitcher() {
+export function ThemeSwitcher() {
   const { themeMode, setTheme } = useTheme();
 
   if (env.NEXT_PUBLIC_IS_PRODUCTION) return null;
@@ -67,72 +77,88 @@ function ThemeSwitcher() {
   );
 }
 
-interface UserDropdownProps {
-  user: Session["user"];
-}
-
-export function UserDropdown({ user }: UserDropdownProps) {
+export function useSignOut() {
   const { trackEvent } = useAnalytics();
-
-  const handleSignOut = async () => {
+  return async () => {
     trackEvent("sign_out_clicked", undefined);
     await authClient.signOut();
     // Hard navigation, not router.push: it drops the whole JS heap (React
     // Query cache included), so the next session can't see this one's data.
     window.location.href = "/";
   };
+}
 
-  // Generate initials from name or email
-  const getInitials = () => {
-    const name = user.name || user.email;
-    if (!name) return "U";
+interface UserDropdownProps {
+  user: Session["user"];
+  /** Replaces the default avatar button, e.g. a sidebar row. */
+  trigger?: React.ReactElement;
+  side?: "top" | "bottom" | "right";
+  align?: "start" | "end";
+}
 
-    return name
-      .split(" ")
-      .map((n) => n[0])
-      .join("")
-      .toUpperCase()
-      .slice(0, 2);
-  };
+export function UserDropdown({
+  user,
+  trigger,
+  side,
+  align = "end",
+}: UserDropdownProps) {
+  const handleSignOut = useSignOut();
 
-  const displayName = user.name || user.email || "User";
+  const { name: displayName, detail } = accountLabel(user);
+  const initials = displayName
+    .split(" ")
+    .map((n) => n[0])
+    .join("")
+    .toUpperCase()
+    .slice(0, 2);
 
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
         render={
-          <Button variant="ghost" className="relative h-8 w-8 rounded-full">
-            <Avatar className="h-8 w-8">
-              <AvatarImage src={user.image || undefined} alt={displayName} />
-              <AvatarFallback>{getInitials()}</AvatarFallback>
-            </Avatar>
-          </Button>
+          trigger ?? (
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              className="relative rounded-full"
+            >
+              <Avatar className="h-8 w-8">
+                <AvatarImage src={user.image || undefined} alt={displayName} />
+                <AvatarFallback>{initials}</AvatarFallback>
+              </Avatar>
+            </Button>
+          )
         }
       />
-      <DropdownMenuContent className="w-56" align="end" keepMounted>
+      <DropdownMenuContent
+        className="w-56"
+        side={side}
+        align={align}
+        keepMounted
+      >
         <DropdownMenuGroup>
           <DropdownMenuLabel className="font-normal">
             <div className="flex flex-col space-y-1">
               <p className="truncate text-sm leading-none font-medium">
                 {displayName}
               </p>
-              {user.email && (
+              {detail && (
                 <p
                   className="text-muted-foreground truncate text-xs leading-none"
-                  title={user.email}
+                  title={detail}
                 >
-                  {user.email}
+                  {detail}
                 </p>
               )}
             </div>
           </DropdownMenuLabel>
           <DropdownMenuLinkItem href="/app/dashboard">
-            <User className="mr-2 h-4 w-4" />
+            <LayoutDashboard className="mr-2 h-4 w-4" />
             Dashboard
           </DropdownMenuLinkItem>
           <DropdownMenuLinkItem href="/app/account">
             <Settings className="mr-2 h-4 w-4" />
-            Account Settings
+            Settings
           </DropdownMenuLinkItem>
         </DropdownMenuGroup>
         <ThemeSwitcher />

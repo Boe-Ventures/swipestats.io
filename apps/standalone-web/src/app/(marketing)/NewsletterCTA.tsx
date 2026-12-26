@@ -1,18 +1,5 @@
 "use client";
 
-/*
-Newsletter flow
-1. User enters email and clicks notify me
-2. User is shown a success message, or that they are already subscribed
-3. User is sent an email with a link to confirm their subscription
-4. User clicks the link and is shown a success message
-5. In any other email they receive they can unsubscribe
-6. The unsubscribe link takes them to a page where they can manage their notifications
-
-The subscribe flow itself lives in the shared <NewsletterSignup /> component so
-the home block and the /how-to-request-your-data reminder band stay in sync.
-*/
-
 import Link from "next/link";
 
 import { NewsletterSignup } from "./_components/NewsletterSignup";
@@ -28,11 +15,10 @@ export default function NewsletterCTA() {
     >
       <div className="max-w-2xl text-white xl:max-w-none xl:flex-auto">
         <h2 className="text-3xl font-bold tracking-tight sm:text-4xl">
-          Afraid you&apos;ll forget about SwipeStats?
+          Join the SwipeStats newsletter
         </h2>
         <p className="mt-2">
-          Sign up to our newsletter and we&apos;ll send you a reminder in 3
-          days, along with other useful dating tips and news
+          Get dating tips, new research and updates from SwipeStats.
         </p>
       </div>
 
@@ -41,11 +27,10 @@ export default function NewsletterCTA() {
         source="general_newsletter_cta"
         formClassName="w-full max-w-md"
         groupClassName="flex gap-x-4"
+        inputWrapClassName="min-w-0 flex-auto"
         inputClassName="min-w-0 flex-auto rounded-md border-0 bg-white/5 px-3.5 py-2.5 text-white shadow-sm ring-1 ring-white/10 ring-inset placeholder:text-gray-400 focus:ring-2 focus:ring-white focus:ring-inset sm:text-sm sm:leading-6"
         buttonClassName={`flex-none ${buttonClass}`}
-        realButtonClassName={`w-full ${buttonClass}`}
-        buttonLabel="Notify me"
-        realButtonLabel="Subscribe to Newsletter"
+        buttonLabel="Subscribe"
         loadingLabel="..."
         footer={
           <p className="mt-4 text-sm leading-6 text-gray-400">

@@ -99,7 +99,7 @@ export default function GeographyReviewPage() {
       {/* Filters */}
       <Card>
         <CardHeader>
-          <CardTitle className="text-base">Filters</CardTitle>
+          <CardTitle>Filters</CardTitle>
         </CardHeader>
         <CardContent>
           <div className="grid gap-4 sm:grid-cols-3">
@@ -225,7 +225,7 @@ export default function GeographyReviewPage() {
                             <Link
                               href={`/admin/geography-review/${encodeURIComponent(location.location)}`}
                             >
-                              <Button variant="ghost" size="sm" className="h-8">
+                              <Button variant="ghost" size="sm">
                                 States
                               </Button>
                             </Link>
@@ -234,7 +234,7 @@ export default function GeographyReviewPage() {
                             href={`/directory?${groupBy}=${encodeURIComponent(location.location)}`}
                             target="_blank"
                           >
-                            <Button variant="ghost" size="sm" className="h-8">
+                            <Button variant="ghost" size="sm">
                               Profiles
                             </Button>
                           </Link>

@@ -8,23 +8,25 @@ interface CTAProps {
   href: string;
   variant?: "primary" | "secondary" | "ghost";
   className?: string;
+  /** Short reassurance line under the button. */
+  note?: string;
 }
 
-// Flat golden styling. `primary` and `ghost` map straight onto the shared
-// marketingButton cva; `secondary` keeps the legacy dark treatment but flat
-// (no gradient) so the public variant set stays unchanged for callers.
 const variantClasses = {
   primary: marketingButton({ variant: "primary", size: "lg" }),
-  secondary: cn(
-    marketingButton({ variant: "primary", size: "lg" }),
-    "bg-gray-900 text-white shadow-none hover:bg-gray-800",
-  ),
+  secondary: marketingButton({ variant: "ghost", size: "lg" }),
   ghost: marketingButton({ variant: "ghost", size: "lg" }),
 };
 
-export function CTA({ label, href, variant = "primary", className }: CTAProps) {
+export function CTA({
+  label,
+  href,
+  variant = "primary",
+  className,
+  note = "Free · takes about a minute",
+}: CTAProps) {
   return (
-    <div className="my-8 text-center">
+    <div className="flex flex-col items-center gap-2.5 py-2">
       <Link
         href={withInternalUtm(href, {
           medium: "blog_cta",
@@ -36,6 +38,11 @@ export function CTA({ label, href, variant = "primary", className }: CTAProps) {
         {label}
         <span aria-hidden="true">→</span>
       </Link>
+      {note && (
+        <span className="ss-mono text-muted-foreground text-xs tracking-[0.04em]">
+          {note}
+        </span>
+      )}
     </div>
   );
 }

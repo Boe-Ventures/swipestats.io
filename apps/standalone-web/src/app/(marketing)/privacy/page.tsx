@@ -25,7 +25,7 @@ export default function PrivacyPage() {
           </p>
         </div>
       </div>
-      <div className="prose lg:prose-xl mx-auto max-w-3xl px-4 sm:px-6 lg:px-8">
+      <div className="prose lg:prose-xl mx-auto max-w-3xl px-4 sm:px-6 lg:px-8 max-sm:[&_table]:block max-sm:[&_table]:overflow-x-auto">
         <h2>The short version</h2>
         <p>
           We know dating data is personal. Here&apos;s what you need to know
@@ -39,13 +39,17 @@ export default function PrivacyPage() {
             from your dating app data before storing it
           </li>
           <li>
-            <strong>We do store your photos</strong> anonymously (not linked to
-            your name or contact info) to power features like profile
-            comparisons
+            <strong>We do store your photos</strong>, without your name or
+            contact info. We blur faces and show other people only blurred
+            copies, unless you share an original yourself. You choose whether to
+            upload blurred photos, originals, both or neither, and we keep
+            originals in private storage. Our AI providers process photos when
+            you use an AI photo feature, and may check blurred copies for
+            details that should not be visible
           </li>
           <li>
-            We never sell your personal data. We license only anonymized,
-            aggregated research datasets
+            We never sell your personal data. We license anonymized datasets,
+            including for training AI models
           </li>
           <li>
             Our data extraction code is{" "}
@@ -109,8 +113,8 @@ export default function PrivacyPage() {
           <strong>Dating app data you upload:</strong>
         </p>
         <p>
-          When you upload a data export from Tinder or Hinge, we process the
-          full file but{" "}
+          When you upload a data export from Tinder, Hinge or Raya, we process
+          the full file but{" "}
           <strong>immediately strip personally identifiable information</strong>{" "}
           before storing anything. Here&apos;s exactly what happens:
         </p>
@@ -142,14 +146,22 @@ export default function PrivacyPage() {
             Your conversations: the text, time and sender of each message,
             including your matches&apos; replies when the export has them
           </li>
+          <li>
+            Bio, interests, city, job title and school. Your employer too,
+            unless you turn it off when you upload
+          </li>
           <li>Photos</li>
+          <li>
+            Other fields in your export that we don&apos;t use yet, such as
+            prompts, distance setting and purchases. We leave out fields that
+            hold contact details, IDs or locations, and mask emails, phone
+            numbers and links inside the rest
+          </li>
         </ul>
         <p>
-          We retain each accepted anonymized Tinder export as a historical
-          revision in private object storage. The raw JSON is not stored in our
-          Postgres database. A short-lived public upload object is used only to
-          transport the file from your browser and is removed after the private
-          revision and profile update commit.
+          We keep each accepted anonymized Tinder export as a historical
+          revision in cloud file storage, under a long random link that we do
+          not publish. The raw JSON is not stored in our Postgres database.
         </p>
 
         <p>
@@ -174,8 +186,42 @@ export default function PrivacyPage() {
             message, including your matches&apos; replies when the export has
             them
           </li>
+          <li>Comments you wrote on likes</li>
           <li>Prompts and media</li>
           <li>Device type (not device ID)</li>
+          <li>
+            Other fields in your export that we don&apos;t use yet, such as
+            subscriptions. We leave out fields that hold contact details, IDs or
+            locations, and mask emails, phone numbers and links inside the rest
+          </li>
+        </ul>
+
+        <p>
+          <strong>For Raya uploads, we remove:</strong>
+        </p>
+        <ul>
+          <li>Name, email, contacts, location history and check-ins</li>
+          <li>
+            Instagram username and website (we only keep a yes/no for whether
+            they were added)
+          </li>
+        </ul>
+
+        <p>
+          <strong>For Raya uploads, we keep:</strong>
+        </p>
+        <ul>
+          <li>Birth date, gender, city, job title and Raya status</li>
+          <li>Your employer, unless you turn it off when you upload</li>
+          <li>Daily counts of likes, passes, matches and messages you sent</li>
+          <li>Photos</li>
+          <li>
+            The text of the messages you sent, and other fields in your export
+            that we don&apos;t use yet, such as events, purchases and your
+            playlist. They stay in the saved file only. We leave out fields that
+            hold contact details, IDs or locations, and mask emails, phone
+            numbers and links
+          </li>
         </ul>
 
         <p>
@@ -266,9 +312,9 @@ export default function PrivacyPage() {
         </p>
         <p>
           Withdrawing consent doesn&apos;t affect anything we did before you
-          withdrew it. And data that&apos;s already been anonymized into
-          aggregate research can&apos;t be deleted because it&apos;s no longer
-          linked to you in any way.
+          withdrew it. And data that&apos;s already been anonymized into a
+          dataset can&apos;t be deleted because it&apos;s no longer linked to
+          you.
         </p>
 
         <h2>4. How do we use your information?</h2>
@@ -311,7 +357,7 @@ export default function PrivacyPage() {
               <td>Contract performance (Art. 6(1)(b))</td>
             </tr>
             <tr>
-              <td>Create anonymized research datasets</td>
+              <td>Create anonymized datasets for research and AI training</td>
               <td>Legitimate interest (Art. 6(1)(f))</td>
             </tr>
             <tr>
@@ -356,7 +402,7 @@ export default function PrivacyPage() {
           Every profile that meets the published activity thresholds is included
           automatically under a stable pseudonym that links its results across
           seasons. This public leaderboard is separate from your private
-          insights and from the anonymized research datasets described below.
+          insights and from the anonymized datasets described below.
         </p>
         <p>A public SwipeRank row may contain only:</p>
         <ul>
@@ -407,40 +453,54 @@ export default function PrivacyPage() {
           delete the relevant profile or account, we remove it from the live
           leaderboard after the next cache refresh, but cannot retract copies or
           caches already made by third parties. Deletion does not identify or
-          remove genuinely anonymized aggregate research or editorial statistics
-          described in the next section.
+          remove anonymized datasets or published statistics described in the
+          next section.
         </p>
 
         <h2>5. How does anonymization work?</h2>
 
         <h3>Why we anonymize data</h3>
         <p>
-          SwipeStats runs a research data business. We create anonymized,
-          aggregated datasets used by academic researchers, universities,
-          journalists, content creators, and commercial research partners.
+          SwipeStats runs a data business. We create anonymized datasets used by
+          academic researchers, universities, journalists, content creators, and
+          companies. Buyers can use them for research, in commercial products,
+          and to train and evaluate AI models. Any upload can be part of them,
+          whenever you made it. Some datasets are statistics across many people.
+          Others have one record per person, with profile details, daily
+          activity, calculated statistics, and the messages you sent. Profile
+          details include your age, gender, sexual orientation, city, interests,
+          job title, and education level when your export has them. Records
+          include your SwipeStats profile ID. Someone with a shared stats link
+          can use that ID to match the link to a dataset record.
         </p>
 
         <h3>What &quot;anonymized&quot; actually means</h3>
-        <p>We remove or generalize data so it can&apos;t identify you:</p>
+        <p>
+          We remove or generalize the details that directly identify you. This
+          is automated, so it can miss something:
+        </p>
         <ul>
           <li>
-            <strong>Direct identifiers removed:</strong> Names, usernames,
+            <strong>Direct identifiers removed:</strong> Your name, username,
             contact info, exact locations
           </li>
           <li>
-            <strong>Data aggregated:</strong> Combined across many users so
-            individual patterns disappear
+            <strong>Identifying details removed:</strong> Your photos, bio,
+            birth date, employer, school, and SwipeStats account are left out
           </li>
           <li>
-            <strong>Small groups protected:</strong> We don&apos;t release
+            <strong>Your messages redacted:</strong> Full names, contact
+            details, social handles, home addresses, and other private locations
+            are replaced with tags like [PHONE_NUMBER]. First names, cities, and
+            public places can remain
+          </li>
+          <li>
+            <strong>Your matches left out:</strong> Messages written by your
+            matches are not included
+          </li>
+          <li>
+            <strong>Small groups protected:</strong> We don&apos;t publish
             statistics based on tiny sample sizes
-          </li>
-          <li>
-            <strong>Values generalized:</strong> Specific numbers become ranges
-          </li>
-          <li>
-            <strong>Quasi-identifiers removed:</strong> Unusual combinations
-            that could narrow down who you are
           </li>
         </ul>
         <p>
@@ -455,17 +515,16 @@ export default function PrivacyPage() {
           <li>It&apos;s no longer &quot;personal data&quot; under the law</li>
           <li>It can be kept indefinitely</li>
           <li>
-            It can&apos;t be deleted on request (because we genuinely can&apos;t
-            figure out which bits were yours)
+            Copies we&apos;ve already delivered or published, and AI models
+            already trained on them, can&apos;t be recalled
           </li>
           <li>You won&apos;t receive compensation for its use</li>
         </ul>
 
-        <h3>Can I opt out of the research data?</h3>
+        <h3>Can I opt out of the datasets?</h3>
         <p>
           Yes. You can opt out of having your data included in <em>future</em>{" "}
-          anonymized research datasets through your account settings, or by
-          emailing{" "}
+          anonymized datasets, for research and AI training alike, by emailing{" "}
           <SmartLink href="mailto:privacy@swipestats.io">
             privacy@swipestats.io
           </SmartLink>
@@ -498,6 +557,28 @@ export default function PrivacyPage() {
               <td>Encryption at rest and in transit, DPA</td>
             </tr>
             <tr>
+              <td>Anthropic</td>
+              <td>Photos, messages, and profile details an AI task needs</td>
+              <td>AI features and privacy checks</td>
+              <td>DPA</td>
+            </tr>
+            <tr>
+              <td>OpenAI, Typesafe AI</td>
+              <td>
+                Message text, from you and your matches, without account
+                details. Typesafe AI also gets blurred photos
+              </td>
+              <td>
+                Finding personal details in messages and blurred photos.
+                Typesafe AI also estimates which chats got a reply, when you ask
+                for it
+              </td>
+              <td>
+                OpenAI is used only for anonymization. We replace emails, phone
+                numbers, links and social handles before the reply estimate
+              </td>
+            </tr>
+            <tr>
               <td>LemonSqueezy (Stripe)</td>
               <td>Payment info</td>
               <td>Payment processing</td>
@@ -516,9 +597,15 @@ export default function PrivacyPage() {
               <td>EU data residency, DPA</td>
             </tr>
             <tr>
-              <td>Research partners</td>
+              <td>Slack</td>
+              <td>Upload notices for our team, which can include photos</td>
+              <td>Running the service</td>
+              <td>Only our team has access</td>
+            </tr>
+            <tr>
+              <td>Dataset buyers</td>
               <td>Anonymized data only</td>
-              <td>Research datasets</td>
+              <td>Research, commercial use and AI training</td>
               <td>Robust anonymization per Section 5</td>
             </tr>
           </tbody>
@@ -537,8 +624,8 @@ export default function PrivacyPage() {
         <h3>Do you sell my personal data?</h3>
         <p>
           <strong>No.</strong> We do not sell your personal data as defined by
-          GDPR, CCPA, or any similar law. The anonymized datasets we license to
-          researchers are not personal data.
+          GDPR, CCPA, or any similar law. The anonymized datasets we license are
+          not personal data.
         </p>
 
         <h3>When might you disclose my information?</h3>
@@ -568,7 +655,8 @@ export default function PrivacyPage() {
             <strong>European Union:</strong> Cloud infrastructure
           </li>
           <li>
-            <strong>United States:</strong> Vercel, Neon, PostHog, LemonSqueezy
+            <strong>United States:</strong> Vercel, Neon, PostHog, LemonSqueezy,
+            Anthropic, OpenAI, Typesafe AI
           </li>
         </ul>
 
@@ -630,7 +718,7 @@ export default function PrivacyPage() {
               </td>
             </tr>
             <tr>
-              <td>Anonymized research data</td>
+              <td>Anonymized datasets</td>
               <td>Indefinitely (no longer personal data)</td>
             </tr>
             <tr>

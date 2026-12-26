@@ -44,3 +44,12 @@ export function swipeRankPeriodKey(period: {
 }) {
   return `${period.kind}:${period.start}:${period.end}`;
 }
+
+/** "Top 20%" style label; keeps one decimal below 1% so ranks stay distinct. */
+export function formatSwipeRankTopShare(value: number | null) {
+  if (value === null) return null;
+  return `Top ${value.toLocaleString(undefined, {
+    minimumFractionDigits: value < 1 ? 1 : 0,
+    maximumFractionDigits: value < 1 ? 1 : 0,
+  })}%`;
+}

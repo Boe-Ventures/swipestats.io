@@ -2,10 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { consumeResearchReceipt } from "@/lib/research/receipt-access";
-import {
-  ArrowDownTrayIcon,
-  CheckCircleIcon,
-} from "@heroicons/react/24/outline";
+import { Download, CircleCheck } from "lucide-react";
 import { useDomain, useDomainClient, type RouterOutputs } from "@/domain/react";
 
 import {
@@ -286,7 +283,7 @@ export function DownloadClient() {
                   <div className="sm:flex sm:items-center sm:justify-between">
                     <div className="sm:flex sm:space-x-5">
                       <div className="flex-shrink-0">
-                        <CheckCircleIcon className="mx-auto h-12 w-12 text-green-500" />
+                        <CircleCheck className="mx-auto h-12 w-12 text-green-500" />
                       </div>
                       <div className="mt-4 text-center sm:mt-0 sm:pt-1 sm:text-left">
                         <p className="dark:text-muted-foreground text-sm font-medium text-gray-600">
@@ -367,7 +364,7 @@ export function DownloadClient() {
                         : "cursor-not-allowed bg-gray-300",
                     )}
                   >
-                    <ArrowDownTrayIcon className="h-5 w-5" />
+                    <Download className="h-5 w-5" />
                     {isDownloading
                       ? "Starting download..."
                       : exportData.export.downloadsRemaining === 0

@@ -52,9 +52,9 @@ export function assertTinderDataMatchesConsent(
       "Tinder data validation failed: Photos were included without photo consent",
     );
   }
-  if (!consent.work && (tinderJson.User.jobs?.length ?? 0) > 0) {
+  if (!consent.work && tinderJson.User.jobs?.some((job) => job.company)) {
     throw new Error(
-      "Tinder data validation failed: User.jobs was included without work consent",
+      "Tinder data validation failed: User.jobs named an employer without work consent",
     );
   }
 }

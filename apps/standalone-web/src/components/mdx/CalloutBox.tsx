@@ -1,35 +1,29 @@
 import type React from "react";
 import { AlertCircle, AlertTriangle, CheckCircle, Info } from "lucide-react";
+import { cn } from "@/components/ui/lib/utils";
 
 interface CalloutBoxProps {
   type: "info" | "success" | "warning" | "error";
   children: React.ReactNode;
 }
 
+/** One white card per callout; the type shows only in the icon tile. */
 const typeConfig = {
   info: {
     icon: Info,
-    className:
-      "border-blue-200 bg-blue-50 text-blue-800 dark:border-blue-800 dark:bg-blue-950/40 dark:text-blue-200",
-    iconClassName: "text-blue-500",
+    tile: "bg-violet-50 text-violet-600 dark:bg-violet-950/50 dark:text-violet-300",
   },
   success: {
     icon: CheckCircle,
-    className:
-      "border-green-200 bg-green-50 text-green-800 dark:border-green-800 dark:bg-green-950/40 dark:text-green-200",
-    iconClassName: "text-green-500",
+    tile: "bg-emerald-50 text-emerald-600 dark:bg-emerald-950/50 dark:text-emerald-300",
   },
   warning: {
     icon: AlertTriangle,
-    className:
-      "border-yellow-200 bg-yellow-50 text-yellow-800 dark:border-yellow-800 dark:bg-yellow-950/40 dark:text-yellow-200",
-    iconClassName: "text-yellow-500",
+    tile: "bg-amber-50 text-amber-600 dark:bg-amber-950/50 dark:text-amber-300",
   },
   error: {
     icon: AlertCircle,
-    className:
-      "border-red-200 bg-red-50 text-red-800 dark:border-red-800 dark:bg-red-950/40 dark:text-red-200",
-    iconClassName: "text-red-500",
+    tile: "bg-rose-50 text-rose-600 dark:bg-rose-950/50 dark:text-rose-300",
   },
 };
 
@@ -38,18 +32,17 @@ export function CalloutBox({ type, children }: CalloutBoxProps) {
   const Icon = config.icon;
 
   return (
-    <div
-      className={`not-prose isolate my-6 rounded-lg border p-4 ${config.className}`}
-    >
-      <div className="flex gap-3">
-        <Icon
-          className={`mt-1.5 h-5 w-5 flex-shrink-0 ${config.iconClassName}`}
-        />
-        <div className="flex-1">
-          <div className="prose prose-sm lg:prose-lg max-w-none [&>*:first-child]:mt-0 [&>*:last-child]:mb-0">
-            {children}
-          </div>
-        </div>
+    <div className="border-border bg-background grid grid-cols-[32px_minmax(0,1fr)] gap-3.5 rounded-2xl border px-5 py-[18px]">
+      <span
+        className={cn(
+          "grid size-8 place-items-center rounded-[10px]",
+          config.tile,
+        )}
+      >
+        <Icon className="size-4" aria-hidden />
+      </span>
+      <div className="flex min-w-0 flex-col gap-1.5 [&_li]:text-base [&_li]:leading-[1.6] [&_p]:text-base [&_p]:leading-[1.6] [&_ul]:gap-0.5 [&_ul]:pl-[18px]">
+        {children}
       </div>
     </div>
   );

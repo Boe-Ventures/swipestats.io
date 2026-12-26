@@ -184,7 +184,7 @@ export function ComparisonInspector({ id }: { id: string }) {
       {/* Owner + meta */}
       <Card>
         <CardHeader className="pb-3">
-          <CardTitle className="text-base">Owner & profile</CardTitle>
+          <CardTitle>Owner & profile</CardTitle>
         </CardHeader>
         <CardContent className="space-y-4">
           <div className="flex flex-wrap items-center gap-2 text-sm">
@@ -269,7 +269,7 @@ export function ComparisonInspector({ id }: { id: string }) {
             <CardHeader className="pb-3">
               <div className="flex flex-wrap items-center gap-2">
                 <Badge variant="outline">{column.dataProvider}</Badge>
-                <CardTitle className="text-base">
+                <CardTitle>
                   {column.title ?? `Column ${column.order + 1}`}
                 </CardTitle>
                 {column.completedAt && (
