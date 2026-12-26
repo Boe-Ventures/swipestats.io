@@ -1010,7 +1010,7 @@ const SLACK_HANDLERS: { [E in SlackEventName]: SlackHandler<E> } = {
         billingPeriod: props.billingPeriod,
         amount: `${props.currency.toUpperCase()} ${props.amount}`,
         orderId: props.orderId ?? "N/A",
-        subscriptionId: props.subscriptionId ?? "N/A (lifetime)",
+        subscriptionId: props.subscriptionId ?? "N/A",
         userName: sanitizeSlackText(user?.name) || "Unknown",
         userEmail: sanitizeSlackText(user?.email) || "No email",
         userId,

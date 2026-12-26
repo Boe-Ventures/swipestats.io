@@ -19,6 +19,7 @@ import {
   generateDatasetForExport,
 } from "@/server/services/datasetExport.service";
 import { trackServerEvent } from "@/server/services/analytics.service";
+import { attributionFromMetadata } from "@/lib/analytics/checkoutAttribution";
 
 // Enhanced logging helper
 function formatDate(dateString: string | null | undefined): string {
@@ -96,8 +97,9 @@ const webhookPayloadSchema = z.object({
   meta: z.object({
     event_name: z.string(),
     test_mode: z.boolean().optional(),
+    // Loose: consented ad details travel here too (attributionFromMetadata).
     custom_data: z
-      .object({
+      .looseObject({
         user_id: z.string().optional(),
         checkout_attempt_id: z.string().optional(),
       })
@@ -109,6 +111,8 @@ const webhookPayloadSchema = z.object({
       // Order attributes (order_created, order_refunded).
       // See: https://docs.lemonsqueezy.com/api/orders#the-order-object
       first_order_item: z.object({ variant_id: z.number() }).optional(),
+      status: z.string().optional(),
+      total_usd: z.number().optional(), // Amount charged, in USD cents
       // License key attributes (license_key_created).
       order_id: z.number().optional(),
       product_id: z.number().optional(),
@@ -340,28 +344,11 @@ export async function POST(request: Request) {
           action = "upgraded";
           details = { tier: variantInfo.tier, lifetime: true };
 
-          const amount =
-            SWIPESTATS_PRODUCTS[variantInfo.tier][variantInfo.billingPeriod]
-              .price;
-
           trackServerEvent(userId, "subscription_activated", {
             tier: variantInfo.tier,
             source: "direct_purchase",
             billingPeriod: variantInfo.billingPeriod,
             checkoutAttemptId,
-          });
-
-          trackServerEvent(userId, "billing_payment_successful", {
-            productLine: "subscription",
-            billingProvider: "lemon_squeezy",
-            orderId: payload.data.id,
-            subscriptionId: null,
-            amount,
-            currency: "usd",
-            tier: variantInfo.tier,
-            billingPeriod: variantInfo.billingPeriod,
-            checkoutAttemptId,
-            testMode,
           });
         } else {
           logWebhookEvent(eventName, userId, {
@@ -371,6 +358,32 @@ export async function POST(request: Request) {
           });
           action = "skipped";
           details = { reason: "non_lifetime_order" };
+        }
+
+        // Every first purchase, lifetime or subscription, starts with one paid
+        // order. It carries the amount actually charged.
+        const { status, total_usd } = payload.data.attributes;
+        if (variantInfo && (status === undefined || status === "paid")) {
+          trackServerEvent(
+            userId,
+            "billing_payment_successful",
+            {
+              productLine: "subscription",
+              billingProvider: "lemon_squeezy",
+              orderId: payload.data.id,
+              subscriptionId: null,
+              amount:
+                total_usd ??
+                SWIPESTATS_PRODUCTS[variantInfo.tier][variantInfo.billingPeriod]
+                  .price,
+              currency: "usd",
+              tier: variantInfo.tier,
+              billingPeriod: variantInfo.billingPeriod,
+              checkoutAttemptId,
+              testMode,
+            },
+            attributionFromMetadata(payload.meta.custom_data ?? {}),
+          );
         }
         break;
       }
@@ -463,28 +476,11 @@ export async function POST(request: Request) {
           };
 
           if (eventName === "subscription_created") {
-            const amount =
-              SWIPESTATS_PRODUCTS[variantInfo.tier][variantInfo.billingPeriod]
-                .price;
-
             trackServerEvent(userId, "subscription_activated", {
               tier: variantInfo.tier,
               source: "direct_purchase",
               billingPeriod: variantInfo.billingPeriod,
               checkoutAttemptId,
-            });
-
-            trackServerEvent(userId, "billing_payment_successful", {
-              productLine: "subscription",
-              billingProvider: "lemon_squeezy",
-              orderId: null,
-              subscriptionId: payload.data.id,
-              amount,
-              currency: "usd",
-              tier: variantInfo.tier,
-              billingPeriod: variantInfo.billingPeriod,
-              checkoutAttemptId,
-              testMode,
             });
           } else {
             trackServerEvent(userId, "billing_subscription_updated", {

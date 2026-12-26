@@ -179,6 +179,7 @@ export async function createUpgradeCheckout(
   tier: SwipestatsTier,
   billingPeriod: BillingPeriod,
   surface: BillingSurface = "unknown",
+  attribution: Record<string, string> = {},
 ): Promise<CheckoutResult> {
   const variantId = LEMON_SQUEEZY_CONFIG.variants[tier][billingPeriod];
   const checkoutAttemptId = createId("chk");
@@ -198,6 +199,7 @@ export async function createUpgradeCheckout(
       checkoutData: {
         email,
         custom: {
+          ...attribution,
           user_id: userId,
           product_line: "subscription",
           checkout_attempt_id: checkoutAttemptId,

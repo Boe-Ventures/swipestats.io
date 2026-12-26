@@ -31,9 +31,22 @@ import {
   enableAmplitude,
 } from "@/lib/analytics/amplitude.client";
 import {
+  acquisitionCookie,
+  acquisitionFromUrl,
+  readAcquisitionCookie,
+} from "@/lib/analytics/acquisition";
+import {
+  captureAdvertisingAttribution,
+  clearAdvertisingAttributionCookie,
+  mergeAdvertisingAttribution,
+  parseAdvertisingAttributionCookie,
+  serializeAdvertisingAttributionCookie,
+} from "@/lib/analytics/advertisingAttribution";
+import {
   ALL_OFF,
   ALL_ON,
   isAllowed,
+  normalizeConsent,
   type ConsentCategory,
   type ConsentPreferences,
 } from "@/lib/analytics/consent";
@@ -143,6 +156,7 @@ export function AnalyticsProvider({ children }: { children: ReactNode }) {
   // can gate events too. Fire-and-forget; failures are non-fatal.
   const syncConsentToDb = useMutation(domain.consent.set.mutationOptions());
   const lastSyncedRef = useRef<string | null>(null);
+  const reconciledUserRef = useRef<string | null>(null);
 
   // null = the user has not decided yet (nothing fires, banner shown).
   const [preferences, setPreferences] = useState<ConsentPreferences | null>(
@@ -157,12 +171,51 @@ export function AnalyticsProvider({ children }: { children: ReactNode }) {
 
   const backendConsentQuery = useQuery({
     ...domain.consent.get.queryOptions({ input: undefined }),
-    enabled: hydrationStatus === "backend" && realUser !== null,
+    enabled: realUser !== null,
     retry: false,
   });
 
   const decided = preferences !== null;
   const analyticsOn = isAllowed(preferences, "analytics");
+  const advertisingOn = isAllowed(preferences, "advertising");
+
+  // Hold the landing page's ad details in memory until the visitor decides.
+  // Nothing is saved before consent.
+  const [landing] = useState(() =>
+    typeof window === "undefined"
+      ? null
+      : {
+          acquisition: acquisitionFromUrl(
+            window.location.href,
+            document.referrer,
+          ),
+          advertising: captureAdvertisingAttribution({
+            url: window.location.href,
+            cookieHeader: document.cookie,
+            userAgent: navigator.userAgent,
+          }),
+        },
+  );
+  useEffect(() => {
+    // Hydration is not a denial: keep saved details until a decision loads.
+    if (!decided) return;
+    const secure = window.location.protocol === "https:";
+    const advertising = advertisingOn
+      ? mergeAdvertisingAttribution(
+          parseAdvertisingAttributionCookie(document.cookie),
+          landing?.advertising,
+        )
+      : null;
+    document.cookie = advertising
+      ? serializeAdvertisingAttributionCookie(advertising, { secure })
+      : clearAdvertisingAttributionCookie({ secure });
+    document.cookie = acquisitionCookie(
+      analyticsOn
+        ? (landing?.acquisition ?? readAcquisitionCookie(document.cookie))
+        : null,
+      secure,
+    );
+  }, [advertisingOn, analyticsOn, decided, landing]);
 
   // ── Resolve initial state: GPC > fresh local > real-user backend ─────
   useEffect(() => {
@@ -432,14 +485,48 @@ export function AnalyticsProvider({ children }: { children: ReactNode }) {
     if (analyticsOn && session.data?.user) identifyUser();
   }, [analyticsOn, session.data, identifyUser]);
 
-  // ── Sync the decision to the DB on login / change (cross-device) ─────
+  // ── Keep this browser and the account on the newest decision ─────────
+  // On load the newest of the two wins, so a withdrawal on another device is
+  // adopted here instead of being overwritten by this browser's older choice.
+  // After that, choices made here are saved to the account. GPC always wins.
   useEffect(() => {
-    if (!realUser || preferences === null) return;
-    const key = `${realUser.id}:${JSON.stringify(preferences)}`;
+    if (!realUser) return;
+    const syncKey = (value: ConsentPreferences) =>
+      `${realUser.id}:${JSON.stringify(normalizeConsent(value))}`;
+
+    if (reconciledUserRef.current !== realUser.id) {
+      if (!backendConsentQuery.isSuccess || backendConsentQuery.isFetching)
+        return;
+      reconciledUserRef.current = realUser.id;
+      const saved = backendConsentQuery.data;
+      if (saved && !isConsentStale(saved)) {
+        lastSyncedRef.current = syncKey(saved.preferences);
+        const local = getStoredConsent();
+        if (
+          !isGpcEnabled() &&
+          (!local || isConsentStale(local) || saved.decidedAt > local.decidedAt)
+        ) {
+          setStoredConsentRecord(saved);
+          setPreferences(saved.preferences);
+          setShowBanner(false);
+          return;
+        }
+      }
+    }
+
+    if (preferences === null) return;
+    const key = syncKey(preferences);
     if (lastSyncedRef.current === key) return;
     lastSyncedRef.current = key;
     syncConsentToDb.mutate({ preferences });
-  }, [realUser, preferences, syncConsentToDb]);
+  }, [
+    preferences,
+    backendConsentQuery.data,
+    backendConsentQuery.isFetching,
+    backendConsentQuery.isSuccess,
+    syncConsentToDb,
+    realUser,
+  ]);
 
   // ── Consent mutations ─────────────────────────────────────────────────
   const setConsent = useCallback((partial: Partial<ConsentPreferences>) => {

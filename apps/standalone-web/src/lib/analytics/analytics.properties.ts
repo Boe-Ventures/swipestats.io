@@ -413,7 +413,7 @@ export const SERVER_EVENT_PROPERTIES: EventPropertyRegistry<ServerEventPropertie
       subscriptionId: {
         type: "string | null",
         required: true,
-        description: "Null for one-off (lifetime) purchases.",
+        description: "Null when the payment is recorded from its order.",
       },
       amount: { type: "number", required: true },
       currency: { type: "string", required: true },
