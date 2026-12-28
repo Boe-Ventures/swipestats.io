@@ -10,7 +10,8 @@ import { cn } from "@/components/ui/lib/utils";
 import { Dialog } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { toast } from "@/components/ui/toast";
-import { useDomain } from "@/domain/react";
+import { useDomainClient, type RouterInputs } from "@/domain/react";
+import { useBotCheck } from "@/hooks/useBotCheck";
 import { REQUESTABLE_PLATFORMS } from "@/lib/inquiries";
 import { isAnonymousEmail } from "@/lib/utils/auth";
 import { authClient } from "@/server/better-auth/client";
@@ -19,7 +20,7 @@ const OTHER = "Other";
 
 /** "Which app should we import next?" One tap, optional email for guests. */
 export function PlatformRequestDialog({ trigger }: { trigger: ReactElement }) {
-  const domain = useDomain();
+  const client = useDomainClient();
   const pathname = usePathname();
   const { data: session } = authClient.useSession();
   const sessionEmail = session?.user?.email;
@@ -32,13 +33,19 @@ export function PlatformRequestDialog({ trigger }: { trigger: ReactElement }) {
   const [sent, setSent] = useState(false);
 
   const platform = choice === OTHER ? other.trim() : choice;
-  const mutation = useMutation(
-    domain.inquiry.requestPlatform.mutationOptions({
-      onSuccess: () => setSent(true),
-      onError: (error) =>
-        toast.error(error.message || "Could not send your request"),
-    }),
-  );
+  const botCheck = useBotCheck("platform_request");
+  const mutation = useMutation({
+    mutationFn: async (
+      input: Omit<RouterInputs["inquiry"]["requestPlatform"], "turnstileToken">,
+    ) =>
+      client.inquiry.requestPlatform({
+        ...input,
+        turnstileToken: await botCheck.getToken(),
+      }),
+    onSuccess: () => setSent(true),
+    onError: (error) =>
+      toast.error(error.message || "Could not send your request"),
+  });
 
   const handleOpenChange = (next: boolean) => {
     setOpen(next);
@@ -158,6 +165,7 @@ export function PlatformRequestDialog({ trigger }: { trigger: ReactElement }) {
               />
             </label>
           )}
+          {botCheck.slot}
         </form>
       )}
     </Dialog>

@@ -16,7 +16,8 @@ import {
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { useDomain } from "@/domain/react";
+import { useDomain, useDomainClient, type RouterInputs } from "@/domain/react";
+import { useBotCheck } from "@/hooks/useBotCheck";
 import type { TopicKey } from "@/server/clients/resend.client";
 import { keysOf } from "@/lib/utils/guards";
 
@@ -64,6 +65,7 @@ const VISIBLE_TOPICS = keysOf(TOPIC_INFO);
 export function EmailPreferencesClient() {
   const token = useSearchParams().get("token") ?? "";
   const domain = useDomain();
+  const client = useDomainClient();
   const queryClient = useQueryClient();
   const [email, setEmail] = useState("");
   const [requestSent, setRequestSent] = useState(false);
@@ -78,11 +80,20 @@ export function EmailPreferencesClient() {
     }),
   );
 
-  const requestLinkMutation = useMutation(
-    domain.newsletter.requestPreferenceLink.mutationOptions({
-      onSuccess: () => setRequestSent(true),
-    }),
-  );
+  const botCheck = useBotCheck("preference_link");
+  const requestLinkMutation = useMutation({
+    mutationFn: async (
+      input: Omit<
+        RouterInputs["newsletter"]["requestPreferenceLink"],
+        "turnstileToken"
+      >,
+    ) =>
+      client.newsletter.requestPreferenceLink({
+        ...input,
+        turnstileToken: await botCheck.getToken(),
+      }),
+    onSuccess: () => setRequestSent(true),
+  });
 
   const updatePreferencesMutation = useMutation(
     domain.newsletter.updatePreferencesByToken.mutationOptions({
@@ -157,6 +168,12 @@ export function EmailPreferencesClient() {
                   autoComplete="email"
                 />
               </div>
+              {botCheck.slot}
+              {requestLinkMutation.isError && (
+                <p role="alert" className="text-destructive text-sm">
+                  {requestLinkMutation.error.message}
+                </p>
+              )}
               <Button
                 type="submit"
                 loading={requestLinkMutation.isPending}

@@ -229,9 +229,7 @@ async function getContactTopics(params: { email: string }) {
       return { success: false as const, error: error.message };
     }
 
-    console.log(
-      `📋 Retrieved ${data?.data?.length || 0} topics for ${params.email}`,
-    );
+    console.log(`📋 Retrieved ${data?.data?.length || 0} topics`);
     return { success: true as const, data };
   } catch (error) {
     console.error("❌ Failed to get contact topics:", error);
@@ -253,7 +251,7 @@ async function updateContactTopics(params: {
   try {
     const client = requireResend();
     console.log(
-      `📝 Updating ${params.topics.length} topic(s) for ${params.email}:`,
+      `📝 Updating ${params.topics.length} topic(s):`,
       params.topics
         .map((t) => `${t.id.slice(0, 8)}...:${t.subscription}`)
         .join(", "),
@@ -269,7 +267,7 @@ async function updateContactTopics(params: {
       return { success: false as const, error: response.error.message };
     }
 
-    console.log(`✅ Updated topics for ${params.email}`);
+    console.log(`✅ Updated topics`);
     return { success: true as const, data: response };
   } catch (error) {
     console.error("❌ Failed to update topics:", error);

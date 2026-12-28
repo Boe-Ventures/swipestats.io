@@ -14,6 +14,7 @@ import { UploadFrame } from "../_components/UploadFrame";
 export function BumbleWaitlist() {
   const {
     subscribe,
+    botCheck,
     isSubscribedToTopic,
     email: savedEmail,
   } = useNewsletter({ autoFetch: true });
@@ -72,6 +73,7 @@ export function BumbleWaitlist() {
                 Email me
               </Button>
             </div>
+            {botCheck}
             {error && (
               <p role="alert" className="text-sm text-red-600">
                 {error}

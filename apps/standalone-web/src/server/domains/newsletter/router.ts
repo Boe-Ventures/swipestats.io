@@ -2,7 +2,15 @@ import { z } from "zod";
 import { DomainError } from "@/server/domains/error";
 
 import { env } from "@/env";
-import { publicProcedure } from "@/server/domains/procedure";
+import {
+  publicFormProcedure,
+  publicProcedure,
+  turnstileTokenSchema,
+} from "@/server/domains/procedure";
+import {
+  guardPublicForm,
+  limitFormEmail,
+} from "@/server/services/form-guard.service";
 import {
   createContact,
   sendEmailPreferencesEmail,
@@ -62,7 +70,7 @@ type MyTopics = {
 };
 
 export const newsletterRouter = {
-  subscribe: publicProcedure
+  subscribe: publicFormProcedure("newsletter")
     .input(
       z.object({
         email: emailSchema,
@@ -71,7 +79,7 @@ export const newsletterRouter = {
         topic: topicKeySchema.optional(), // Single topic
       }),
     )
-    .handler(async ({ input }) => {
+    .handler(async ({ input, context: ctx }) => {
       const { email, path, source, topic } = input;
 
       // Skip anonymous emails
@@ -81,6 +89,8 @@ export const newsletterRouter = {
           message: "Cannot subscribe anonymous email",
         };
       }
+
+      await limitFormEmail(ctx.db, email);
 
       try {
         // Create contact in Resend (idempotent)
@@ -105,7 +115,6 @@ export const newsletterRouter = {
 
         // Log for analytics
         console.log("Newsletter subscription:", {
-          email,
           path,
           source,
           topic,
@@ -126,7 +135,7 @@ export const newsletterRouter = {
       }
     }),
 
-  requestPreferenceLink: publicProcedure
+  requestPreferenceLink: publicFormProcedure("preference_link")
     .input(z.object({ email: emailSchema }))
     .handler(async ({ input, context: ctx }) => {
       const email = normalizeAppTokenSubject(input.email);
@@ -330,6 +339,8 @@ export const newsletterRouter = {
       z.object({
         topics: z.array(topicKeySchema),
         email: z.string().email().optional(), // Optional email for anonymous users
+        /** Needed until the account's email address is verified. */
+        turnstileToken: turnstileTokenSchema.optional(),
       }),
     )
     .handler(async ({ context: ctx, input }) => {
@@ -348,6 +359,17 @@ export const newsletterRouter = {
       // Skip anonymous email domains
       if (isAnonymousEmail(email)) {
         throw new Error("Cannot update topics for anonymous email");
+      }
+
+      // Anyone can sign up with an address that is not theirs, so until it is
+      // verified this is a public form like `subscribe`.
+      if (!ctx.session?.user.emailVerified) {
+        await guardPublicForm({
+          context: ctx,
+          action: "newsletter_settings",
+          token: input.turnstileToken,
+        });
+        await limitFormEmail(ctx.db, email);
       }
 
       try {

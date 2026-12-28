@@ -18,7 +18,7 @@ import {
   catalogRequestTable,
   catalogSubmissionTable,
 } from "@/server/db/schema";
-import { publicProcedure } from "../procedure";
+import { publicFormProcedure, publicProcedure } from "../procedure";
 
 const categorySchema = z.enum(CATALOG_CATEGORY_KEYS);
 const locationFilterSchema = z.custom<CatalogLocationFilterKey>(
@@ -176,7 +176,7 @@ export const catalogRouter = {
       return entry;
     }),
 
-  requestHelp: publicProcedure
+  requestHelp: publicFormProcedure("catalog_request")
     .input(
       z.object({
         category: categorySchema,
@@ -234,7 +234,7 @@ export const catalogRouter = {
       return { id: request.id };
     }),
 
-  submitListing: publicProcedure
+  submitListing: publicFormProcedure("catalog_listing")
     .input(
       z.object({
         name: z.string().trim().min(2).max(180),
@@ -270,7 +270,7 @@ export const catalogRouter = {
       return { id: submission.id };
     }),
 
-  claim: publicProcedure
+  claim: publicFormProcedure("catalog_claim")
     .input(
       z.object({
         entryId: z.string(),

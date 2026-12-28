@@ -1,5 +1,22 @@
 import { createEnv } from "@t3-oss/env-nextjs";
 import { z } from "zod";
+import {
+  isTurnstileTestKey,
+  TURNSTILE_TEST_SECRET_KEY,
+  TURNSTILE_TEST_SITE_KEY,
+} from "./lib/turnstile";
+
+const isProductionDeployment = process.env.VERCEL_ENV === "production";
+
+/** Production needs a real key; elsewhere runtimeEnv fills in a test key. */
+function turnstileKey(name: string) {
+  const message = `${name} must be a real Cloudflare Turnstile key in production. Without it the public forms would be open to bots or dead.`;
+  return z
+    .string({ error: message })
+    .refine((key) => !isProductionDeployment || !isTurnstileTestKey(key), {
+      error: message,
+    });
+}
 
 export const env = createEnv({
   /**
@@ -45,6 +62,8 @@ export const env = createEnv({
     // Pairs with NEXT_PUBLIC_AMPLITUDE_API_KEY for Basic Auth on the
     // Amplitude Taxonomy API. Optional: taxonomy tooling no-ops when unset.
     AMPLITUDE_SECRET_KEY: z.string().optional(),
+    // Checks the bot check of the public forms (Cloudflare Turnstile).
+    TURNSTILE_SECRET_KEY: turnstileKey("TURNSTILE_SECRET_KEY"),
   },
 
   /**
@@ -70,6 +89,9 @@ export const env = createEnv({
     // Amplitude provider no-ops. Dev/staging project key today; swap per
     // environment for a separate prod project later.
     NEXT_PUBLIC_AMPLITUDE_API_KEY: z.string().optional(),
+    NEXT_PUBLIC_TURNSTILE_SITE_KEY: turnstileKey(
+      "NEXT_PUBLIC_TURNSTILE_SITE_KEY",
+    ),
     // Set in next.config.ts: private when the private Blob store is set up.
     NEXT_PUBLIC_UPLOAD_DATA_ACCESS: z
       .enum(["private", "public"])
@@ -102,6 +124,13 @@ export const env = createEnv({
     SLACK_WEBHOOK_RICH_MESSAGE_TEST:
       process.env.SLACK_WEBHOOK_RICH_MESSAGE_TEST,
     AMPLITUDE_SECRET_KEY: process.env.AMPLITUDE_SECRET_KEY,
+    // `||`: an empty value counts as missing, also when validation is skipped.
+    TURNSTILE_SECRET_KEY:
+      process.env.TURNSTILE_SECRET_KEY ||
+      (isProductionDeployment ? undefined : TURNSTILE_TEST_SECRET_KEY),
+    NEXT_PUBLIC_TURNSTILE_SITE_KEY:
+      process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY ||
+      (isProductionDeployment ? undefined : TURNSTILE_TEST_SITE_KEY),
     // Priority: Portless > explicit override > true production > branch URL >
     // localhost default. Portless sets PORTLESS_URL before spawning Next.js;
     // it must win over a localhost URL that may already be present in .env.

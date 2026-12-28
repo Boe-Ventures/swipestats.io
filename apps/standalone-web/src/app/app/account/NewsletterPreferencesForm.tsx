@@ -2,7 +2,8 @@
 
 import { useState, useEffect } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { useDomain } from "@/domain/react";
+import { useDomain, useDomainClient, type RouterInputs } from "@/domain/react";
+import { useBotCheck } from "@/hooks/useBotCheck";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { FieldLabel } from "@/components/ui/form-new";
@@ -52,6 +53,7 @@ const TOPIC_ROW: Record<VisibleTopic, { name: string; description: string }> = {
 
 export function NewsletterPreferencesForm() {
   const domain = useDomain();
+  const client = useDomainClient();
   const queryClient = useQueryClient();
   // null until the subscribed topics load
   const [localTopics, setLocalTopics] = useState<Record<
@@ -79,29 +81,51 @@ export function NewsletterPreferencesForm() {
     }),
   );
 
-  const updateTopicsMutation = useMutation(
-    domain.newsletter.updateMyTopics.mutationOptions({
-      onSuccess: () => {
-        toast.success("Preferences updated successfully");
-        // Invalidate all instances of the getMyTopics query globally
-        void queryClient.invalidateQueries({
-          queryKey: [["newsletter", "getMyTopics"]],
-        });
-      },
-      onError: (error) => {
-        toast.error(error.message || "Failed to update preferences");
-      },
-    }),
-  );
+  const settingsBotCheck = useBotCheck("newsletter_settings");
+  // Until the address is verified, the server treats this as a public form.
+  const needsBotCheck = !session?.user?.emailVerified;
+  const updateTopicsMutation = useMutation({
+    mutationFn: async (
+      input: Omit<
+        RouterInputs["newsletter"]["updateMyTopics"],
+        "turnstileToken"
+      >,
+    ) =>
+      client.newsletter.updateMyTopics({
+        ...input,
+        turnstileToken: needsBotCheck
+          ? await settingsBotCheck.getToken()
+          : undefined,
+      }),
+    onSuccess: () => {
+      toast.success("Preferences updated successfully");
+      // Invalidate all instances of the getMyTopics query globally
+      void queryClient.invalidateQueries({
+        queryKey: [["newsletter", "getMyTopics"]],
+      });
+    },
+    onError: (error) => {
+      toast.error(error.message || "Failed to update preferences");
+    },
+  });
 
-  const requestPreferenceLinkMutation = useMutation(
-    domain.newsletter.requestPreferenceLink.mutationOptions({
-      onSuccess: () => setRequestSent(true),
-      onError: (error) => {
-        toast.error(error.message || "Failed to request preferences link");
-      },
-    }),
-  );
+  const botCheck = useBotCheck("preference_link");
+  const requestPreferenceLinkMutation = useMutation({
+    mutationFn: async (
+      input: Omit<
+        RouterInputs["newsletter"]["requestPreferenceLink"],
+        "turnstileToken"
+      >,
+    ) =>
+      client.newsletter.requestPreferenceLink({
+        ...input,
+        turnstileToken: await botCheck.getToken(),
+      }),
+    onSuccess: () => setRequestSent(true),
+    onError: (error) => {
+      toast.error(error.message || "Failed to request preferences link");
+    },
+  });
 
   useEffect(() => {
     if (localStorageEmail && !preferenceEmail) {
@@ -194,6 +218,7 @@ export function NewsletterPreferencesForm() {
                   Send preferences link
                 </Button>
               </div>
+              {botCheck.slot}
             </form>
           )}
 
@@ -249,6 +274,7 @@ export function NewsletterPreferencesForm() {
             Subscribe
           </Button>
         </div>
+        {settingsBotCheck.slot}
       </SettingRow>
     );
   }
@@ -285,6 +311,7 @@ export function NewsletterPreferencesForm() {
       >
         <div className="flex flex-col gap-2.5">{LAUNCH_TOPICS.map(toggle)}</div>
       </SettingRow>
+      {settingsBotCheck.slot}
       <SettingsFooter
         action={
           <Button

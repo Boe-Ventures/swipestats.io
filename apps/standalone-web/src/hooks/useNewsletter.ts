@@ -1,11 +1,12 @@
 "use client";
 
-import { useCallback, useMemo } from "react";
+import { useCallback, useMemo, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { z } from "zod";
 
 import { authClient } from "@/server/better-auth/client";
 import { useDomain } from "@/domain/react";
+import { useBotCheck } from "@/hooks/useBotCheck";
 import { useLocalStorage } from "@/components/ui/hooks/use-local-storage";
 import type { NewsletterSource, TopicKey } from "@/lib/validators";
 import { isAnonymousEmail } from "@/lib/utils/auth";
@@ -41,6 +42,9 @@ export type UseNewsletterReturn = {
     source: NewsletterSource;
   }) => Promise<void>;
   unsubscribe: (topic: TopicKey) => Promise<void>;
+
+  /** Put this inside the form that calls `subscribe`. */
+  botCheck: ReactNode;
 
   // Metadata
   userState: UserState;
@@ -79,6 +83,7 @@ export function useNewsletter(
 
   // Initialize tRPC
   const domain = useDomain();
+  const { slot: botCheck, getToken } = useBotCheck("newsletter");
 
   // localStorage for anonymous/logged-out users (email pre-filling only)
   const [localData, setLocalData] = useLocalStorage({
@@ -162,6 +167,7 @@ export function useNewsletter(
       if (!email) throw new Error("Enter your email to subscribe.");
       setLocalData({ email });
       const result = await subscribeMutation.mutateAsync({
+        turnstileToken: await getToken(),
         email,
         topic,
         source,
@@ -172,7 +178,13 @@ export function useNewsletter(
       if (!result.success)
         throw new Error("We couldn't save your email. Please try again.");
     },
-    [isRealUser, session?.user?.email, subscribeMutation, setLocalData],
+    [
+      isRealUser,
+      session?.user?.email,
+      subscribeMutation,
+      setLocalData,
+      getToken,
+    ],
   );
 
   const unsubscribe = useCallback(
@@ -200,6 +212,7 @@ export function useNewsletter(
     isSubscribedToTopic,
     subscribe,
     unsubscribe,
+    botCheck,
     userState,
     accountEmail: isRealUser ? (session?.user?.email ?? undefined) : undefined,
   };

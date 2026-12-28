@@ -551,6 +551,12 @@ export default function PrivacyPage() {
               <td>SOC 2, ISO 27001 certified, DPA</td>
             </tr>
             <tr>
+              <td>Cloudflare</td>
+              <td>IP address and browser details when you use a public form</td>
+              <td>Keeping bots out of our forms (Turnstile)</td>
+              <td>EU-US DPF, DPA</td>
+            </tr>
+            <tr>
               <td>Neon</td>
               <td>Database content</td>
               <td>PostgreSQL hosting</td>
@@ -655,8 +661,8 @@ export default function PrivacyPage() {
             <strong>European Union:</strong> Cloud infrastructure
           </li>
           <li>
-            <strong>United States:</strong> Vercel, Neon, PostHog, LemonSqueezy,
-            Anthropic, OpenAI, Typesafe AI
+            <strong>United States:</strong> Vercel, Cloudflare, Neon, PostHog,
+            LemonSqueezy, Anthropic, OpenAI, Typesafe AI
           </li>
         </ul>
 

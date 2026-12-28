@@ -3,10 +3,10 @@ import { isAnonymousEmail } from "@/lib/utils/auth";
 import { insertedRow } from "@/server/db/returning";
 import { inquiryTable } from "@/server/db/schema";
 
-import { publicProcedure } from "../procedure";
+import { publicFormProcedure } from "../procedure";
 
 export const inquiryRouter = {
-  submit: publicProcedure
+  submit: publicFormProcedure("inquiry")
     .input(inquiryInput)
     .handler(async ({ context: ctx, input }) => {
       const inquiry = insertedRow(
@@ -33,7 +33,7 @@ export const inquiryRouter = {
     }),
 
   /** Stored with the other inquiries, so requests land where contact mail does. */
-  requestPlatform: publicProcedure
+  requestPlatform: publicFormProcedure("platform_request")
     .input(platformRequestInput)
     .handler(async ({ context: ctx, input }) => {
       const user = ctx.session?.user;
