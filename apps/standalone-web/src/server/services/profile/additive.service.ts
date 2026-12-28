@@ -1,4 +1,4 @@
-import { and, eq, inArray, sql } from "drizzle-orm";
+import { and, eq, inArray, notLike, sql } from "drizzle-orm";
 import { formatDistance } from "date-fns";
 
 import type { AnonymizedTinderDataJSON } from "@/lib/interfaces/TinderDataJSON";
@@ -6,11 +6,12 @@ import { normalizeTinderUsageDateKey } from "@/lib/profile.utils";
 import { assertTinderProfileIdMatchesExport } from "@/lib/upload/tinder-profile-id";
 import { withTransaction, type TransactionClient } from "@/server/db";
 import {
-  aiOutputTable,
-  jobTable,
-  purchaseTable,
-  schoolTable,
-  tinderExportRevisionTable,
+  applyPhotoChoiceInTx,
+  deleteBlurredCopies,
+  deleteMediaRowsInTx,
+  planMediaReconciliation,
+} from "@/server/services/profile/blurred-photo.service";
+import {
   matchTable,
   mediaTable,
   messageTable,
@@ -18,9 +19,7 @@ import {
   profileMetaTable,
   tinderProfileTable,
   tinderUsageTable,
-  customDataTable,
   type MatchInsert,
-  type MediaInsert,
   type Message,
   type MessageInsert,
   type TinderUsage,
@@ -40,17 +39,11 @@ import {
   tinderBirthDatesMatch,
   tinderCreateDatesMatch,
 } from "./validation.service";
-import {
-  createUsageRecords,
-  getTinderUsageMetricPresence,
-  type TinderUsageMetricPresence,
-} from "./usage.service";
+import { createUsageRecords } from "./usage.service";
 import {
   type TinderProfileResult,
   transformTinderPhotosToMedia,
 } from "./profile.service";
-import { purgeTinderSwipeRankProfilesInTx } from "../swipe-rank/lifecycle.service";
-import { invalidatePublicSwipeRankCache } from "../swipe-rank/public-cache";
 import {
   lockTinderProfileUploadInTx,
   lockTinderProviderMutationsInTx,
@@ -62,9 +55,16 @@ import {
   type TransientUploadBinding,
 } from "../transient-upload.service";
 
-import { resolveTinderUploadTarget } from "./tinder-upload-target";
-
 const POSTGRES_INTEGER_MAX = 2_147_483_647;
+
+/**
+ * Tinder numbers matches per account ("Match 1"), so the matches of a person's
+ * older accounts carry this in front. Rows saved before 2027 also name the
+ * account ("legacy:<account>:Match 1"), which reads as the same label.
+ */
+const OLDER_ACCOUNT = "legacy:";
+const matchLabel = (tinderMatchId: string) =>
+  tinderMatchId.replace(/^legacy:.*:/, OLDER_ACCOUNT);
 
 type TinderCreateDateSnapshot = {
   createDate: Date;
@@ -101,35 +101,28 @@ export function reconcileTinderCreateDateSnapshot(
 }
 
 /**
- * Helper: Upsert usage records in transaction
- * REVIEW(provider assumption): A category included in a newer Tinder export
- * is complete for each touched day. A category omitted from the export is
- * unknown and must retain the previously stored value.
- * Returns the count of inserted or materially changed records.
+ * One day of one account only grows between exports, so the higher count wins.
+ * It also keeps a day two accounts share, and a category a file leaves out.
  */
-export function mergeTinderUsageRow(
+function mergeTinderUsageRow(
   existing: TinderUsage | undefined,
   incoming: TinderUsageInsert,
-  presence: TinderUsageMetricPresence,
 ): TinderUsageInsert {
   if (!existing) return incoming;
 
-  const swipeLikes = presence.swipeLikes
-    ? incoming.swipeLikes
-    : existing.swipeLikes;
-  const swipePasses = presence.swipePasses
-    ? incoming.swipePasses
-    : existing.swipePasses;
-  const swipeSuperLikes = presence.superLikes
-    ? incoming.swipeSuperLikes
-    : existing.swipeSuperLikes;
-  const matches = presence.matches ? incoming.matches : existing.matches;
-  const messagesSent = presence.messagesSent
-    ? incoming.messagesSent
-    : existing.messagesSent;
-  const messagesReceived = presence.messagesReceived
-    ? incoming.messagesReceived
-    : existing.messagesReceived;
+  const appOpens = Math.max(existing.appOpens, incoming.appOpens);
+  const swipeLikes = Math.max(existing.swipeLikes, incoming.swipeLikes);
+  const swipePasses = Math.max(existing.swipePasses, incoming.swipePasses);
+  const swipeSuperLikes = Math.max(
+    existing.swipeSuperLikes,
+    incoming.swipeSuperLikes,
+  );
+  const matches = Math.max(existing.matches, incoming.matches);
+  const messagesSent = Math.max(existing.messagesSent, incoming.messagesSent);
+  const messagesReceived = Math.max(
+    existing.messagesReceived,
+    incoming.messagesReceived,
+  );
   const swipesCombined = swipeLikes + swipePasses;
   if (swipesCombined > POSTGRES_INTEGER_MAX) {
     throw new Error(
@@ -139,6 +132,7 @@ export function mergeTinderUsageRow(
 
   return {
     ...incoming,
+    appOpens,
     swipeLikes,
     swipePasses,
     swipeSuperLikes,
@@ -154,35 +148,7 @@ export function mergeTinderUsageRow(
         : 0,
     responseRate: messagesReceived > 0 ? messagesSent / messagesReceived : 0,
     engagementRate:
-      incoming.appOpens > 0
-        ? (swipeLikes + swipePasses + messagesSent) / incoming.appOpens
-        : 0,
-  };
-}
-
-export function planTinderMediaReconciliation(
-  existingUrls: Iterable<string>,
-  incoming: MediaInsert[],
-  consentPhotos: boolean,
-): {
-  removeExisting: boolean;
-  rowsToInsert: MediaInsert[];
-  hasPhotosAfter: boolean;
-} {
-  if (!consentPhotos) {
-    return { removeExisting: true, rowsToInsert: [], hasPhotosAfter: false };
-  }
-
-  const knownUrls = new Set(existingUrls);
-  const rowsToInsert = incoming.filter((photo) => {
-    if (knownUrls.has(photo.url)) return false;
-    knownUrls.add(photo.url);
-    return true;
-  });
-  return {
-    removeExisting: false,
-    rowsToInsert,
-    hasPhotosAfter: knownUrls.size > 0,
+      appOpens > 0 ? (swipesCombined + messagesSent) / appOpens : 0,
   };
 }
 
@@ -199,7 +165,6 @@ export function planTinderMediaReconciliation(
 export function planTinderUsageReconciliation(
   existingRows: TinderUsage[],
   newUsage: TinderUsageInsert[],
-  presence: TinderUsageMetricPresence,
 ): {
   rowsToUpsert: TinderUsageInsert[];
   legacyDateKeysToDelete: string[];
@@ -247,7 +212,7 @@ export function planTinderUsageReconciliation(
       if (existing && existing.dateStampRaw !== canonicalDate) {
         legacyDateKeysToDelete.push(existing.dateStampRaw);
       }
-      return mergeTinderUsageRow(existing, incoming, presence);
+      return mergeTinderUsageRow(existing, incoming);
     },
   );
 
@@ -301,7 +266,6 @@ async function upsertUsageRecordsInTx(
   tx: TransactionClient,
   tinderId: string,
   newUsage: TinderUsageInsert[],
-  presence: TinderUsageMetricPresence,
 ): Promise<number> {
   if (newUsage.length === 0) {
     return 0;
@@ -313,7 +277,7 @@ async function upsertUsageRecordsInTx(
     where: eq(tinderUsageTable.tinderProfileId, tinderId),
   });
   const { rowsToUpsert, legacyDateKeysToDelete } =
-    planTinderUsageReconciliation(existingRows, newUsage, presence);
+    planTinderUsageReconciliation(existingRows, newUsage);
 
   if (legacyDateKeysToDelete.length > 0) {
     await tx
@@ -342,7 +306,7 @@ async function upsertUsageRecordsInTx(
           tinderUsageTable.tinderProfileId,
         ],
         set: {
-          // Newer export has most complete data - just overwrite
+          // The rows already hold the combined day.
           dateStamp: sql`excluded.date_stamp`,
           appOpens: sql`excluded.app_opens`,
           swipeLikes: sql`excluded.swipe_likes`,
@@ -405,7 +369,7 @@ async function syncObservedUsageRangeInTx(
  * Helper: Recompute profile meta in transaction
  * Fetches profile with relations, computes meta, and inserts/updates
  */
-async function recomputeProfileMetaInTx(
+export async function recomputeProfileMetaInTx(
   tx: TransactionClient,
   tinderId: string,
 ): Promise<void> {
@@ -444,467 +408,13 @@ async function recomputeProfileMetaInTx(
 }
 
 /**
- * Cross-account merge: Absorb old profile's data into new profile
- * Used when user uploads JSON with different tinderId than existing profile
- *
- * Flow:
- * 1. Fetch old profile
- * 2. Temporarily set old profile's userId to NULL (frees unique constraint)
- * 3. Transform and prepare new profile data
- * 4. Insert new profile with combined date range (userId is now free!)
- * 5. Transfer all usage/matches/messages from old → new profile ID
- * 6. Delete old profile
- * 7. Upsert new usage data
- * 8. Insert new matches/messages
- * 9. Insert photos
- * 10. Recompute profile meta
- * 11. Store original file reference
- */
-export async function absorbProfileIntoNew(data: {
-  oldTinderId: string;
-  newTinderId: string;
-  blobUrl: string;
-  userId: string;
-  timezone?: string;
-  country?: string;
-  consentPhotos?: boolean;
-  consentWork?: boolean;
-  consumeBlob?: boolean;
-  verifiedTinderJson?: AnonymizedTinderDataJSON;
-  verifiedTinderId?: string;
-  transientUpload?: TransientUploadBinding;
-}): Promise<TinderProfileResult> {
-  const startTime = Date.now();
-
-  const anonymizedTinderJson =
-    data.verifiedTinderJson ??
-    (await loadVerifiedAnonymizedTinderData(
-      data.blobUrl,
-      data.verifiedTinderId ?? data.newTinderId,
-      {
-        photos: data.consentPhotos ?? true,
-        work: data.consentWork ?? true,
-      },
-      { consume: data.consumeBlob ?? false },
-    ));
-  if (data.verifiedTinderJson) {
-    await assertTinderProfileIdMatchesExport(
-      data.verifiedTinderId ?? data.newTinderId,
-      data.verifiedTinderJson,
-    );
-    assertTinderDataMatchesConsent(data.verifiedTinderJson, {
-      photos: data.consentPhotos ?? true,
-      work: data.consentWork ?? true,
-    });
-  }
-
-  const target = await resolveTinderUploadTarget({
-    userId: data.userId,
-    birthDate: anonymizedTinderJson.User.birth_date,
-    createDate: anonymizedTinderJson.User.create_date,
-  });
-  if (data.verifiedTinderId && data.newTinderId !== target.tinderId) {
-    throw new Error(
-      "Tinder merge target does not match the authenticated owner and export.",
-    );
-  }
-  data = { ...data, newTinderId: target.tinderId };
-
-  console.log(
-    `\n🔄 Cross-account merge: ${data.oldTinderId} → ${data.newTinderId}`,
-  );
-  console.log(`   User ID: ${data.userId}`);
-
-  const jsonString = JSON.stringify(anonymizedTinderJson);
-  const jsonSizeMB = (
-    Buffer.byteLength(jsonString, "utf8") /
-    1024 /
-    1024
-  ).toFixed(2);
-  console.log(`   JSON size: ${jsonSizeMB} MB`);
-
-  const profile = await withTransaction(async (tx) => {
-    await lockTinderProviderMutationsInTx(tx);
-    await lockTransientUploadForMutationInTx(tx, data.transientUpload);
-    // Cross-account merges touch two profile identities. Sort the lock keys so
-    // concurrent merges cannot deadlock while moving rows between accounts.
-    for (const tinderId of [data.oldTinderId, data.newTinderId].sort((a, b) =>
-      a.localeCompare(b),
-    )) {
-      await lockTinderProfileUploadInTx(tx, tinderId);
-    }
-    await queueTextRedactionInTx(tx, "TINDER", [
-      data.oldTinderId,
-      data.newTinderId,
-    ]);
-    // 1. Get old profile to compute combined date range
-    const fetchOldStart = Date.now();
-    const oldProfile = await tx.query.tinderProfileTable.findFirst({
-      where: eq(tinderProfileTable.tinderId, data.oldTinderId),
-    });
-
-    if (!oldProfile) {
-      throw new Error(`Old profile not found: ${data.oldTinderId}`);
-    }
-    if (oldProfile.userId !== data.userId) {
-      throw new Error(
-        "Cross-account merge rejected: the source profile is no longer owned by this user.",
-      );
-    }
-    if (anonymizedTinderJson.User.create_date_inferred === true) {
-      throw new Error(
-        "Cross-account merge requires a provider account creation date.",
-      );
-    }
-    if (
-      tinderBirthDatesMatch(
-        oldProfile.birthDate,
-        anonymizedTinderJson.User.birth_date,
-      ) &&
-      tinderCreateDatesMatch(
-        oldProfile.createDate,
-        anonymizedTinderJson.User.create_date,
-      )
-    ) {
-      throw new Error("Use a same-account update for this Tinder export.");
-    }
-    await syncObservedUsageRangeInTx(tx, data.oldTinderId);
-    const refreshedSource = await tx.query.tinderProfileTable.findFirst({
-      where: eq(tinderProfileTable.tinderId, data.oldTinderId),
-      columns: { firstDayOnApp: true, lastDayOnApp: true },
-    });
-    if (refreshedSource) Object.assign(oldProfile, refreshedSource);
-    const existingTargetProfile = await tx.query.tinderProfileTable.findFirst({
-      where: eq(tinderProfileTable.tinderId, data.newTinderId),
-      columns: { tinderId: true },
-    });
-    if (existingTargetProfile) {
-      throw new Error(
-        "Cross-account merge rejected: the target profile already exists.",
-      );
-    }
-    if (
-      !tinderBirthDatesMatch(
-        oldProfile.birthDate,
-        anonymizedTinderJson.User.birth_date,
-      )
-    ) {
-      throw new Error(
-        "Cross-account merge rejected: the incoming export has a different birth date.",
-      );
-    }
-    console.log(`   ✓ Fetched old profile (${Date.now() - fetchOldStart}ms)`);
-    console.log(
-      `   Old profile range: ${oldProfile.firstDayOnApp.toISOString().split("T")[0]} → ${oldProfile.lastDayOnApp.toISOString().split("T")[0]}`,
-    );
-
-    // 2. Temporarily clear userId on old profile to free unique constraint
-    const unlinkStart = Date.now();
-    await tx
-      .update(tinderProfileTable)
-      .set({ userId: null })
-      .where(eq(tinderProfileTable.tinderId, data.oldTinderId));
-    console.log(
-      `   ✓ Unlinked old profile from user (${Date.now() - unlinkStart}ms)`,
-    );
-
-    // 3. Transform and prepare new profile data
-    const transformStart = Date.now();
-    const userBirthDate = new Date(anonymizedTinderJson.User.birth_date);
-    const newProfileData = transformTinderJsonToProfile(anonymizedTinderJson, {
-      tinderId: data.newTinderId,
-      userId: data.userId,
-      timezone: data.timezone,
-      country: data.country,
-    });
-    console.log(`   ✓ Profile transformed (${Date.now() - transformStart}ms)`);
-    console.log(
-      `   New profile range: ${newProfileData.firstDayOnApp.toISOString().split("T")[0]} → ${newProfileData.lastDayOnApp.toISOString().split("T")[0]}`,
-    );
-
-    // REVIEW(provider assumption): account replacement is represented as two
-    // sequential, non-overlapping usage histories. If Tinder can keep two
-    // accounts active on the same calendar day, that case needs an explicit
-    // account-membership model rather than silently merging their day buckets.
-    // Until then, quarantine overlapping ranges instead of adding their counts.
-    if (oldProfile.lastDayOnApp >= newProfileData.firstDayOnApp) {
-      const overlapDays = Math.floor(
-        (oldProfile.lastDayOnApp.getTime() -
-          newProfileData.firstDayOnApp.getTime()) /
-          (1000 * 60 * 60 * 24),
-      );
-      throw new Error(
-        `Date range overlap detected: Old account ends ${oldProfile.lastDayOnApp.toISOString().split("T")[0]}, ` +
-          `new account starts ${newProfileData.firstDayOnApp.toISOString().split("T")[0]} ` +
-          `(${overlapDays + 1} days overlap). Cross-account merges require sequential, non-overlapping date ranges.`,
-      );
-    }
-
-    // Compute combined date range
-    const combinedFirstDay =
-      oldProfile.firstDayOnApp < newProfileData.firstDayOnApp
-        ? oldProfile.firstDayOnApp
-        : newProfileData.firstDayOnApp;
-
-    const combinedLastDay =
-      oldProfile.lastDayOnApp > newProfileData.lastDayOnApp
-        ? oldProfile.lastDayOnApp
-        : newProfileData.lastDayOnApp;
-
-    const combinedDaysInPeriod =
-      Math.floor(
-        (combinedLastDay.getTime() - combinedFirstDay.getTime()) /
-          (1000 * 60 * 60 * 24),
-      ) + 1;
-
-    console.log(`   ✓ Date ranges validated (no overlap)`);
-    console.log(
-      `   Combined date range: ${combinedFirstDay.toISOString().split("T")[0]} → ${combinedLastDay.toISOString().split("T")[0]} (${combinedDaysInPeriod} days)`,
-    );
-
-    // 4. Insert new profile with combined date range (userId is now free!)
-    const profileStart = Date.now();
-    const [insertedProfile] = await tx
-      .insert(tinderProfileTable)
-      .values({
-        ...newProfileData,
-        firstDayOnApp: combinedFirstDay,
-        lastDayOnApp: combinedLastDay,
-        daysInProfilePeriod: combinedDaysInPeriod,
-      })
-      .returning();
-    console.log(`   ✓ New profile inserted (${Date.now() - profileStart}ms)`);
-
-    // 5. Transfer all data from old → new profile ID
-    const transferStart = Date.now();
-    await tx
-      .update(tinderUsageTable)
-      .set({ tinderProfileId: data.newTinderId })
-      .where(eq(tinderUsageTable.tinderProfileId, data.oldTinderId));
-
-    await tx
-      .update(matchTable)
-      .set({
-        tinderProfileId: data.newTinderId,
-        // REVIEW(provider assumption): Tinder match IDs are account-local.
-        // Namespace transferred rows so a later export from the new account
-        // cannot collide with an unrelated match from the absorbed account.
-        tinderMatchId: sql`
-          CASE
-            WHEN ${matchTable.tinderMatchId} IS NULL THEN NULL
-            ELSE ${`legacy:${data.oldTinderId}:`} || ${matchTable.tinderMatchId}
-          END
-        `,
-      })
-      .where(eq(matchTable.tinderProfileId, data.oldTinderId));
-
-    await tx
-      .update(messageTable)
-      .set({ tinderProfileId: data.newTinderId })
-      .where(eq(messageTable.tinderProfileId, data.oldTinderId));
-
-    const oldMedia = await tx.query.mediaTable.findMany({
-      where: eq(mediaTable.tinderProfileId, data.oldTinderId),
-      columns: { url: true },
-    });
-    const mediaPlan = planTinderMediaReconciliation(
-      oldMedia.map((media) => media.url),
-      transformTinderPhotosToMedia(
-        anonymizedTinderJson.Photos,
-        data.newTinderId,
-      ),
-      data.consentPhotos ?? true,
-    );
-    if (mediaPlan.removeExisting) {
-      await tx
-        .delete(mediaTable)
-        .where(eq(mediaTable.tinderProfileId, data.oldTinderId));
-    } else {
-      await tx
-        .update(mediaTable)
-        .set({ tinderProfileId: data.newTinderId })
-        .where(eq(mediaTable.tinderProfileId, data.oldTinderId));
-    }
-
-    await tx
-      .update(customDataTable)
-      .set({ tinderProfileId: data.newTinderId })
-      .where(eq(customDataTable.tinderProfileId, data.oldTinderId));
-
-    console.log(
-      `   ✓ Transferred all data to new profile (${Date.now() - transferStart}ms)`,
-    );
-
-    // These are retained user history, entitlements and source archives, not
-    // disposable analytics. Move only the profile reference, never ownership.
-    for (const table of [
-      purchaseTable,
-      tinderExportRevisionTable,
-      aiOutputTable,
-      schoolTable,
-    ]) {
-      await tx
-        .update(table)
-        .set({ tinderProfileId: data.newTinderId })
-        .where(eq(table.tinderProfileId, data.oldTinderId));
-    }
-    if (data.consentWork ?? true) {
-      await tx
-        .update(jobTable)
-        .set({ tinderProfileId: data.newTinderId })
-        .where(eq(jobTable.tinderProfileId, data.oldTinderId));
-    }
-
-    // 6. Delete old profile and its provider-specific analytical subject in
-    // the same transaction. Live facts and per-person frozen edition entries
-    // cascade from the SwipeRank registry row.
-    const deleteStart = Date.now();
-    await purgeTinderSwipeRankProfilesInTx(tx, [data.oldTinderId]);
-    await tx
-      .delete(tinderProfileTable)
-      .where(eq(tinderProfileTable.tinderId, data.oldTinderId));
-    console.log(`   ✓ Deleted old profile (${Date.now() - deleteStart}ms)`);
-
-    // 7. Upsert new usage records (may overlap with transferred data)
-    const usageStart = Date.now();
-    const newUsage = createUsageRecords(
-      anonymizedTinderJson,
-      data.newTinderId,
-      userBirthDate,
-    );
-    const usageInserted = await upsertUsageRecordsInTx(
-      tx,
-      data.newTinderId,
-      newUsage,
-      getTinderUsageMetricPresence(anonymizedTinderJson.Usage),
-    );
-    await syncObservedUsageRangeInTx(tx, data.newTinderId);
-    console.log(
-      `   ✓ Usage upserted: ${usageInserted} records (${Date.now() - usageStart}ms)`,
-    );
-
-    // 8. Insert new matches + messages (NO dedup - different accounts have different match semantics)
-    // tinderMatchId "1" in account A is a different person than tinderMatchId "1" in account B
-    const matchStart = Date.now();
-    const { matchesInput, messagesInput } = createMessagesAndMatches(
-      anonymizedTinderJson.Messages,
-      data.newTinderId,
-    );
-
-    const retainedMatchOrders = await tx
-      .select({ order: matchTable.order })
-      .from(matchTable)
-      .where(eq(matchTable.tinderProfileId, data.newTinderId));
-    let nextMatchOrder =
-      retainedMatchOrders.reduce(
-        (highest, match) => Math.max(highest, match.order),
-        -1,
-      ) + 1;
-    // REVIEW(provider assumption): the Messages collection has no match-event
-    // timestamp. Because cross-account ranges are required to be sequential,
-    // append the newer account's provider order after every retained old-account
-    // record instead of allowing both zero-based sequences to collide.
-    for (const match of matchesInput) {
-      match.order = nextMatchOrder++;
-    }
-
-    if (matchesInput.length > 0) {
-      const BATCH_SIZE = 500;
-      for (let i = 0; i < matchesInput.length; i += BATCH_SIZE) {
-        const batch = matchesInput.slice(i, i + BATCH_SIZE);
-        await tx.insert(matchTable).values(batch);
-      }
-      console.log(
-        `   ✓ ${matchesInput.length} new matches inserted (${Date.now() - matchStart}ms)`,
-      );
-    }
-
-    if (messagesInput.length > 0) {
-      const BATCH_SIZE = 1000;
-      for (let i = 0; i < messagesInput.length; i += BATCH_SIZE) {
-        const batch = messagesInput.slice(i, i + BATCH_SIZE);
-        await tx.insert(messageTable).values(batch);
-      }
-      console.log(`   ✓ ${messagesInput.length} new messages inserted`);
-    }
-
-    // 9. Insert photos
-    const photosStart = Date.now();
-    const photosInput = mediaPlan.rowsToInsert;
-    if (photosInput.length > 0) {
-      await tx.insert(mediaTable).values(photosInput);
-      console.log(
-        `   ✓ ${photosInput.length} photos inserted (${Date.now() - photosStart}ms)`,
-      );
-    }
-
-    // 10. Recompute profile meta with all combined data
-    const metaStart = Date.now();
-    await recomputeProfileMetaInTx(tx, data.newTinderId);
-    console.log(`   ✓ Profile meta computed (${Date.now() - metaStart}ms)`);
-
-    // 11. Store original file reference
-    await tx.insert(originalAnonymizedFileTable).values({
-      id: createId("oaf"),
-      dataProvider: "TINDER",
-      swipestatsVersion: "SWIPESTATS_4",
-      file: null, // No longer storing raw JSON
-      blobUrl: data.blobUrl,
-      userId: data.userId,
-    });
-
-    if (!insertedProfile) {
-      throw new Error(`Failed to insert profile: ${data.newTinderId}`);
-    }
-
-    await markTransientUploadCommittedInTx(
-      tx,
-      data.transientUpload,
-      data.newTinderId,
-    );
-
-    return {
-      profile: insertedProfile,
-      matchCount: matchesInput.length,
-      messageCount: messagesInput.length,
-      photoCount: photosInput.length,
-      hasPhotos: mediaPlan.hasPhotosAfter,
-      usageDays: newUsage.length,
-    };
-  });
-
-  const totalTime = Date.now() - startTime;
-  invalidatePublicSwipeRankCache();
-  console.log(
-    `\n✅ Cross-account merge complete: ${data.oldTinderId} → ${data.newTinderId}`,
-  );
-  console.log(
-    `⏱️  Total time: ${totalTime}ms (${(totalTime / 1000).toFixed(2)}s)\n`,
-  );
-
-  return {
-    profile: profile.profile,
-    metrics: {
-      processingTimeMs: totalTime,
-      // Deltas: a merge absorbs a whole other account, so this is all the data
-      // it brought in.
-      matchCount: profile.matchCount,
-      messageCount: profile.messageCount,
-      photoCount: profile.photoCount,
-      usageDays: profile.usageDays,
-      hasPhotos: profile.hasPhotos,
-      jsonSizeMB: parseFloat(jsonSizeMB),
-    },
-  };
-}
-
-/**
- * Same-account additive: Merge new data into existing profile
- * Used when user uploads newer export of same tinderId
+ * Adds a file's data to the person's saved profile, which keeps its ID and
+ * link. The file can come from the same Tinder account or from another one of
+ * theirs, older or newer. The newest account and file describe the person.
  *
  * Flow:
  * 1. Update profile metadata
- * 2. Upsert usage records (newer export always has most complete data)
+ * 2. Upsert usage records
  * 3. Insert only NEW matches (matches are frozen in time)
  * 4. Recompute profile meta
  */
@@ -915,6 +425,7 @@ export async function additiveUpdateProfile(data: {
   timezone?: string;
   country?: string;
   consentPhotos?: boolean;
+  consentBlurred?: boolean;
   consentWork?: boolean;
   consumeBlob?: boolean;
   verifiedTinderJson?: AnonymizedTinderDataJSON;
@@ -956,6 +467,7 @@ export async function additiveUpdateProfile(data: {
     1024
   ).toFixed(2);
 
+  const orphanedCopies: string[] = [];
   const profile = await withTransaction(async (tx) => {
     await lockTinderProviderMutationsInTx(tx);
     await lockTransientUploadForMutationInTx(tx, data.transientUpload);
@@ -970,6 +482,7 @@ export async function additiveUpdateProfile(data: {
         birthDate: true,
         createDate: true,
         createDateSource: true,
+        lastDayOnApp: true,
       },
     });
     if (!existingIdentity) {
@@ -982,16 +495,23 @@ export async function additiveUpdateProfile(data: {
       !tinderBirthDatesMatch(
         existingIdentity.birthDate,
         anonymizedTinderJson.User.birth_date,
-      ) ||
-      !tinderCreateDatesMatch(
-        existingIdentity.createDate,
-        anonymizedTinderJson.User.create_date,
       )
     ) {
-      throw new Error(
-        "Cannot add a different Tinder account's export to this profile.",
-      );
+      throw new Error("This Tinder export has a different birth date.");
     }
+    // Tinder identifies an account only by when it was created. Without that
+    // date in one of the files, they count as the same account.
+    const sameAccount =
+      anonymizedTinderJson.User.create_date_inferred === true ||
+      existingIdentity.createDateSource === "INFERRED_FROM_USAGE" ||
+      tinderCreateDatesMatch(
+        existingIdentity.createDate,
+        anonymizedTinderJson.User.create_date,
+      );
+    const olderAccount =
+      !sameAccount &&
+      new Date(anonymizedTinderJson.User.create_date) <
+        existingIdentity.createDate;
 
     // 1. Update profile metadata (bio, settings, etc.)
     const transformStart = Date.now();
@@ -1004,17 +524,25 @@ export async function additiveUpdateProfile(data: {
     console.log(
       `   ✓ Profile data transformed (${Date.now() - transformStart}ms)`,
     );
-    const createDateSnapshot = reconcileTinderCreateDateSnapshot(
-      existingIdentity,
-      profileData,
-    );
+    const keepSavedProfile =
+      olderAccount || profileData.lastDayOnApp < existingIdentity.lastDayOnApp;
 
     const updateStart = Date.now();
     const [updatedProfile] = await tx
       .update(tinderProfileTable)
       .set({
-        ...profileData,
-        ...createDateSnapshot,
+        ...(!keepSavedProfile
+          ? {
+              ...profileData,
+              ...(sameAccount &&
+                reconcileTinderCreateDateSnapshot(
+                  existingIdentity,
+                  profileData,
+                )),
+            }
+          : data.consentWork === false
+            ? { company: null, companyDisplayed: null, jobsRaw: null }
+            : {}),
         updatedAt: new Date(),
       })
       .where(
@@ -1040,26 +568,38 @@ export async function additiveUpdateProfile(data: {
       where: eq(mediaTable.tinderProfileId, data.tinderId),
       columns: { url: true },
     });
-    const mediaPlan = planTinderMediaReconciliation(
+    const mediaPlan = planMediaReconciliation(
       existingMedia.map((media) => media.url),
-      transformTinderPhotosToMedia(anonymizedTinderJson.Photos, data.tinderId),
+      transformTinderPhotosToMedia(
+        anonymizedTinderJson.Photos,
+        data.tinderId,
+        data.userId,
+      ),
       data.consentPhotos ?? true,
     );
     const newPhotosInput = mediaPlan.rowsToInsert;
     let removedPhotoCount = 0;
     if (mediaPlan.removeExisting) {
-      const removedMedia = await tx
-        .delete(mediaTable)
-        .where(eq(mediaTable.tinderProfileId, data.tinderId))
-        .returning({ id: mediaTable.id });
-      removedPhotoCount = removedMedia.length;
-    } else {
-      if (newPhotosInput.length > 0) {
-        await tx.insert(mediaTable).values(newPhotosInput);
-      }
+      removedPhotoCount = await deleteMediaRowsInTx(
+        tx,
+        eq(mediaTable.tinderProfileId, data.tinderId),
+        orphanedCopies,
+      );
     }
+    if (newPhotosInput.length > 0) {
+      await tx.insert(mediaTable).values(newPhotosInput);
+    }
+    await applyPhotoChoiceInTx(
+      tx,
+      "tinder",
+      data.tinderId,
+      data.consentBlurred,
+      orphanedCopies,
+      mediaPlan.uploaded,
+      keepSavedProfile,
+    );
 
-    // 2. Upsert usage records (newer export always has most complete data)
+    // 2. Upsert usage records
     const usageStart = Date.now();
     const userBirthDate = new Date(anonymizedTinderJson.User.birth_date);
     const newUsage = createUsageRecords(
@@ -1071,7 +611,6 @@ export async function additiveUpdateProfile(data: {
       tx,
       data.tinderId,
       newUsage,
-      getTinderUsageMetricPresence(anonymizedTinderJson.Usage),
     );
     await syncObservedUsageRangeInTx(tx, data.tinderId);
     console.log(
@@ -1084,6 +623,23 @@ export async function additiveUpdateProfile(data: {
       anonymizedTinderJson.Messages,
       data.tinderId,
     );
+    if (olderAccount) {
+      for (const match of matchesInput) {
+        match.tinderMatchId = `${OLDER_ACCOUNT}${match.tinderMatchId}`;
+      }
+    } else if (!sameAccount) {
+      await tx
+        .update(matchTable)
+        .set({
+          tinderMatchId: sql`${OLDER_ACCOUNT} || ${matchTable.tinderMatchId}`,
+        })
+        .where(
+          and(
+            eq(matchTable.tinderProfileId, data.tinderId),
+            notLike(matchTable.tinderMatchId, `${OLDER_ACCOUNT}%`),
+          ),
+        );
+    }
 
     // Fetch the existing outgoing rows needed for multiset reconciliation.
     const existingMatches = await tx.query.matchTable.findMany({
@@ -1100,6 +656,9 @@ export async function additiveUpdateProfile(data: {
             type: true,
             gifUrl: true,
             messageType: true,
+            sender: true,
+            senderSource: true,
+            reactions: true,
             order: true,
             timeSinceLastMessage: true,
             timeSinceLastMessageRelative: true,
@@ -1113,6 +672,8 @@ export async function additiveUpdateProfile(data: {
       messagesToInsert,
       matchesToUpdate,
       messagesToUpdate,
+      messageSenderUpdates,
+      messageReactionUpdates,
     } = reconcileTinderMatches(existingMatches, matchesInput, messagesInput);
 
     for (const message of messagesToUpdate) {
@@ -1120,6 +681,28 @@ export async function additiveUpdateProfile(data: {
         .update(messageTable)
         .set(message.metrics)
         .where(eq(messageTable.id, message.id));
+    }
+
+    // An exact sender from this export replaces an unknown or inferred one.
+    for (const sender of ["user", "match"] as const) {
+      const ids = messageSenderUpdates
+        .filter((update) => update.sender === sender)
+        .map((update) => update.id);
+      const BATCH_SIZE = 1000;
+      for (let i = 0; i < ids.length; i += BATCH_SIZE) {
+        await tx
+          .update(messageTable)
+          .set({ sender, senderSource: "export" })
+          .where(inArray(messageTable.id, ids.slice(i, i + BATCH_SIZE)));
+      }
+    }
+
+    // Reactions change over time; the newest export's set wins.
+    for (const update of messageReactionUpdates) {
+      await tx
+        .update(messageTable)
+        .set({ reactions: update.reactions })
+        .where(eq(messageTable.id, update.id));
     }
 
     for (const match of matchesToUpdate) {
@@ -1136,6 +719,20 @@ export async function additiveUpdateProfile(data: {
         const batch = matchesToInsert.slice(i, i + BATCH_SIZE);
         await tx.insert(matchTable).values(batch);
       }
+    }
+
+    if (olderAccount && matchesToInsert.length > 0) {
+      // The match list runs from the oldest account to the newest.
+      await tx.execute(sql`
+        UPDATE ${matchTable} SET "order" = ranked.position
+        FROM (
+          SELECT id, row_number() OVER (
+            ORDER BY (tinder_match_id LIKE ${`${OLDER_ACCOUNT}%`}) DESC, "order"
+          ) - 1 AS position
+          FROM ${matchTable} WHERE tinder_profile_id = ${data.tinderId}
+        ) ranked
+        WHERE ${matchTable}.id = ranked.id
+      `);
     }
 
     // Insert new messages in batches
@@ -1201,6 +798,7 @@ export async function additiveUpdateProfile(data: {
         newPhotosInput.length === 0,
     };
   });
+  await deleteBlurredCopies(orphanedCopies);
 
   const totalTime = Date.now() - startTime;
   console.log(`\n✅ Additive update complete for ${data.tinderId}`);
@@ -1233,10 +831,18 @@ type ExistingTinderMessage = Pick<
   | "type"
   | "gifUrl"
   | "messageType"
+  | "sender"
+  | "senderSource"
+  | "reactions"
   | "order"
   | "timeSinceLastMessage"
   | "timeSinceLastMessageRelative"
 >;
+
+type TinderReactionUpdate = {
+  id: string;
+  reactions: NonNullable<MessageInsert["reactions"]>;
+};
 
 type ExistingTinderMatch = {
   id: string;
@@ -1246,21 +852,59 @@ type ExistingTinderMatch = {
 };
 
 function tinderMessageFingerprint(
-  message: ExistingTinderMessage | MessageInsert,
+  message: Pick<MessageInsert, "sentDate" | "contentRaw" | "sender">,
 ): string {
   // REVIEW(provider assumption): Tinder supplies no stable message ID. We
-  // treat equal timestamp/content/type occurrences as the same outgoing
-  // message and retain multiplicity. `to` is deliberately excluded because it
-  // is a provider-local match reference that can be reindexed across exports,
-  // not message identity. Edited or deleted messages remain as historical rows
-  // because a later export may be a truncated view.
+  // treat equal timestamp, raw content and sender as the same message and
+  // retain multiplicity. Type and GIF fields are excluded: Tinder re-types
+  // messages between exports (seen in 2026 exports), and `to` is a
+  // provider-local match reference that can be reindexed. Edited or deleted
+  // messages remain as historical rows because a later export may be a
+  // truncated view. Rows with an unknown or inferred sender also match on
+  // timestamp and content alone, so a later export can correct them.
   return JSON.stringify([
     message.sentDate.getTime(),
     message.contentRaw,
-    message.type ?? null,
-    message.gifUrl ?? null,
-    message.messageType,
+    message.sender ?? "unknown",
   ]);
+}
+
+/** Saved rows whose sender a newer export may still correct. */
+function isTinderSenderCorrectable(
+  message: Pick<MessageInsert, "sender" | "senderSource">,
+): boolean {
+  return (
+    message.sender === undefined ||
+    message.sender === "unknown" ||
+    message.senderSource !== "export"
+  );
+}
+
+function takeFromPool<T>(pool: Map<string, T[]>, key: string): T | undefined {
+  const rows = pool.get(key);
+  const row = rows?.shift();
+  if (rows?.length === 0) pool.delete(key);
+  return row;
+}
+
+function removeFromPool<T>(pool: Map<string, T[]>, key: string, row: T): void {
+  const rows = pool.get(key);
+  const index = rows?.indexOf(row) ?? -1;
+  if (rows && index >= 0) rows.splice(index, 1);
+  if (rows?.length === 0) pool.delete(key);
+}
+
+function addToPool<T>(pool: Map<string, T[]>, key: string, row: T): void {
+  const rows = pool.get(key) ?? [];
+  rows.push(row);
+  pool.set(key, rows);
+}
+
+/** Which conversation a message belongs to, across export vintages. */
+function tinderConversationMessageKey(
+  message: Pick<MessageInsert, "sentDate" | "contentRaw">,
+): string {
+  return JSON.stringify([message.sentDate.getTime(), message.contentRaw]);
 }
 
 /** Merge a newer Tinder export without dropping old or repeated messages. */
@@ -1282,6 +926,8 @@ export function reconcileTinderMatches(
       "order" | "timeSinceLastMessage" | "timeSinceLastMessageRelative"
     >;
   }>;
+  messageSenderUpdates: Array<{ id: string; sender: "user" | "match" }>;
+  messageReactionUpdates: TinderReactionUpdate[];
 } {
   const newMessagesByMatchId = new Map<string, MessageInsert[]>();
   for (const message of newMessages) {
@@ -1290,15 +936,63 @@ export function reconcileTinderMatches(
     newMessagesByMatchId.set(message.matchId, messages);
   }
 
-  const existingByTinderMatchId = new Map<string, ExistingTinderMatch>();
+  // REVIEW(provider assumption): Tinder's `match_id` is a "Match N" label that
+  // Tinder renumbers between exports and reuses across years, so it does not
+  // identify a conversation. A conversation is the saved match that already
+  // holds the most of its messages (same instant and raw text). Only a match
+  // with no messages, which has nothing to compare, falls back to its label.
+  const existingMatchIdsByMessage = new Map<string, string[]>();
+  for (const match of existingMatches) {
+    for (const message of match.messages) {
+      const key = tinderConversationMessageKey(message);
+      const ids = existingMatchIdsByMessage.get(key) ?? [];
+      ids.push(match.id);
+      existingMatchIdsByMessage.set(key, ids);
+    }
+  }
+  const existingById = new Map(existingMatches.map((m) => [m.id, m]));
+  const emptyExistingByLabel = new Map<string, ExistingTinderMatch>();
   for (const match of existingMatches) {
     if (
       match.tinderMatchId &&
-      !existingByTinderMatchId.has(match.tinderMatchId)
+      match.messages.length === 0 &&
+      !emptyExistingByLabel.has(matchLabel(match.tinderMatchId))
     ) {
-      existingByTinderMatchId.set(match.tinderMatchId, match);
+      emptyExistingByLabel.set(matchLabel(match.tinderMatchId), match);
     }
   }
+  const findExistingMatch = (
+    newMatch: MatchInsert,
+    messages: MessageInsert[],
+  ): ExistingTinderMatch | undefined => {
+    if (messages.length === 0) {
+      return newMatch.tinderMatchId
+        ? emptyExistingByLabel.get(newMatch.tinderMatchId)
+        : undefined;
+    }
+    const votes = new Map<string, number>();
+    for (const message of messages) {
+      for (const id of existingMatchIdsByMessage.get(
+        tinderConversationMessageKey(message),
+      ) ?? []) {
+        votes.set(id, (votes.get(id) ?? 0) + 1);
+      }
+    }
+    let best: ExistingTinderMatch | undefined;
+    let bestVotes = 0;
+    for (const [id, count] of votes) {
+      const candidate = existingById.get(id);
+      if (
+        candidate &&
+        (count > bestVotes ||
+          (count === bestVotes && best && candidate.order < best.order))
+      ) {
+        best = candidate;
+        bestVotes = count;
+      }
+    }
+    return best;
+  };
 
   const matchesToInsert: MatchInsert[] = [];
   const messagesToInsert: MessageInsert[] = [];
@@ -1313,6 +1007,11 @@ export function reconcileTinderMatches(
       "order" | "timeSinceLastMessage" | "timeSinceLastMessageRelative"
     >;
   }> = [];
+  const messageSenderUpdates: Array<{
+    id: string;
+    sender: "user" | "match";
+  }> = [];
+  const messageReactionUpdates: TinderReactionUpdate[] = [];
   let nextMatchOrder =
     existingMatches.reduce(
       (highest, match) => Math.max(highest, match.order),
@@ -1320,10 +1019,8 @@ export function reconcileTinderMatches(
     ) + 1;
 
   for (const newMatch of newMatches) {
-    const existingMatch = newMatch.tinderMatchId
-      ? existingByTinderMatchId.get(newMatch.tinderMatchId)
-      : undefined;
     const matchMessages = newMessagesByMatchId.get(newMatch.id) ?? [];
+    const existingMatch = findExistingMatch(newMatch, matchMessages);
 
     if (!existingMatch) {
       // REVIEW(provider assumption): Tinder does not expose a match timestamp
@@ -1335,21 +1032,69 @@ export function reconcileTinderMatches(
       continue;
     }
 
-    const existingFingerprintCounts = new Map<string, number>();
+    // Unclaimed saved rows, by exact fingerprint and by timestamp and content.
+    const unclaimedByFingerprint = new Map<string, ExistingTinderMessage[]>();
+    const unclaimedByContent = new Map<string, ExistingTinderMessage[]>();
     for (const message of existingMatch.messages) {
-      const fingerprint = tinderMessageFingerprint(message);
-      existingFingerprintCounts.set(
-        fingerprint,
-        (existingFingerprintCounts.get(fingerprint) ?? 0) + 1,
+      addToPool(
+        unclaimedByFingerprint,
+        tinderMessageFingerprint(message),
+        message,
+      );
+      addToPool(
+        unclaimedByContent,
+        tinderConversationMessageKey(message),
+        message,
       );
     }
+    const claim = (message: ExistingTinderMessage) => {
+      removeFromPool(
+        unclaimedByFingerprint,
+        tinderMessageFingerprint(message),
+        message,
+      );
+      removeFromPool(
+        unclaimedByContent,
+        tinderConversationMessageKey(message),
+        message,
+      );
+    };
 
+    const correctedSenders = new Map<string, "user" | "match">();
     const additionalMessages: MessageInsert[] = [];
     for (const message of matchMessages) {
-      const fingerprint = tinderMessageFingerprint(message);
-      const existingCount = existingFingerprintCounts.get(fingerprint) ?? 0;
-      if (existingCount > 0) {
-        existingFingerprintCounts.set(fingerprint, existingCount - 1);
+      const contentKey = tinderConversationMessageKey(message);
+      const sender = message.sender;
+      let saved: ExistingTinderMessage | undefined;
+      if (sender === "user" || sender === "match") {
+        saved =
+          takeFromPool(
+            unclaimedByFingerprint,
+            tinderMessageFingerprint(message),
+          ) ??
+          unclaimedByContent
+            .get(contentKey)
+            ?.find((row) => isTinderSenderCorrectable(row));
+        if (saved && isTinderSenderCorrectable(saved)) {
+          correctedSenders.set(saved.id, sender);
+        }
+      } else {
+        // An export without senders cannot say who wrote a saved row, so it
+        // matches on timestamp and content and leaves the sender alone.
+        saved = unclaimedByContent.get(contentKey)?.[0];
+      }
+      if (saved) {
+        claim(saved);
+        if (
+          message.reactions &&
+          JSON.stringify(message.reactions) !==
+            JSON.stringify(saved.reactions ?? null)
+        ) {
+          messageReactionUpdates.push({
+            id: saved.id,
+            reactions: message.reactions,
+          });
+        }
       } else {
         additionalMessages.push({
           ...message,
@@ -1358,7 +1103,25 @@ export function reconcileTinderMatches(
       }
     }
 
-    if (additionalMessages.length === 0) continue;
+    for (const [id, sender] of correctedSenders) {
+      messageSenderUpdates.push({ id, sender });
+    }
+    const savedMessages = existingMatch.messages.map((message) => {
+      const sender = correctedSenders.get(message.id);
+      return sender
+        ? { ...message, sender, senderSource: "export" as const }
+        : message;
+    });
+
+    if (additionalMessages.length === 0) {
+      if (correctedSenders.size > 0) {
+        matchesToUpdate.push({
+          id: existingMatch.id,
+          metrics: computeTinderMatchDerivedMetrics(savedMessages),
+        });
+      }
+      continue;
+    }
 
     // Tag each message with its origin so the loop below knows which rows to
     // insert and which existing rows to re-sequence.
@@ -1408,7 +1171,7 @@ export function reconcileTinderMatches(
     matchesToUpdate.push({
       id: existingMatch.id,
       metrics: computeTinderMatchDerivedMetrics([
-        ...existingMatch.messages,
+        ...savedMessages,
         ...additionalMessages,
       ]),
     });
@@ -1419,5 +1182,7 @@ export function reconcileTinderMatches(
     messagesToInsert,
     matchesToUpdate,
     messagesToUpdate,
+    messageSenderUpdates,
+    messageReactionUpdates,
   };
 }

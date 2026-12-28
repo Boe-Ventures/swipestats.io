@@ -3,14 +3,15 @@
 import { useState } from "react";
 import Link from "next/link";
 import { Dialog, DialogPanel, PopoverGroup } from "@headlessui/react";
-import { PhoneIcon } from "@heroicons/react/20/solid";
 import {
-  Bars3Icon,
-  ChartPieIcon,
-  CursorArrowRaysIcon,
-  FingerPrintIcon,
-  XMarkIcon,
-} from "@heroicons/react/24/outline";
+  ChartPie as ChartPieIcon,
+  Fingerprint as FingerPrintIcon,
+  Menu as Bars3Icon,
+  MousePointerClick as CursorArrowRaysIcon,
+  Phone as PhoneIcon,
+  X as XMarkIcon,
+} from "lucide-react";
+import { ThemeSwitch } from "@/components/ui/theme";
 
 import { ButtonLink } from "@/components/ui/button";
 import { InquiryDialog } from "@/components/inquiries/InquiryDialog";
@@ -64,8 +65,8 @@ export default function HeaderClient({ navigation }: HeaderClientProps) {
           <ButtonLink
             href="/app/dashboard"
             variant="default"
-            size="sm"
-            className="h-7 px-2.5 py-1.5 text-xs font-semibold"
+            size="xs"
+            className="font-semibold"
           >
             Dashboard
           </ButtonLink>
@@ -74,16 +75,16 @@ export default function HeaderClient({ navigation }: HeaderClientProps) {
             <ButtonLink
               href="/signin"
               variant="ghost"
-              size="sm"
-              className="dark:text-foreground hidden h-7 px-2 py-1.5 text-xs font-semibold text-gray-900 min-[375px]:inline-flex"
+              size="xs"
+              className="hidden font-semibold min-[375px]:inline-flex"
             >
               Sign in
             </ButtonLink>
             <ButtonLink
               href="/signup"
               variant="default"
-              size="sm"
-              className="h-7 px-2.5 py-1.5 text-xs font-semibold"
+              size="xs"
+              className="font-semibold"
             >
               Get started
             </ButtonLink>
@@ -197,6 +198,7 @@ export default function HeaderClient({ navigation }: HeaderClientProps) {
 
       {/* Desktop Auth Buttons */}
       <div className="hidden lg:flex lg:flex-1 lg:justify-end lg:gap-x-4">
+        <ThemeSwitch className="text-muted-foreground hover:text-foreground" />
         {isLoggedIn ? (
           <ButtonLink
             href="/app/dashboard"

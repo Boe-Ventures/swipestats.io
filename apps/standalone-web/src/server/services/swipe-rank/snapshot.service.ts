@@ -9,6 +9,7 @@ import { SWIPE_RANK_METRIC_VERSION, swipeRankBuildLockName } from "./constants";
 import {
   SWIPE_RANK_ELIGIBILITY_VERSION,
   getSwipeRankEligibility,
+  swipeRankProfileStruckSql,
 } from "./eligibility";
 import {
   assertClosedSwipeRankPeriod,
@@ -145,6 +146,12 @@ export async function createGlobalSwipeRankSnapshot(
         WHERE match_rate_denominator >= ${eligibility.minimumRateDenominator}
           AND active_days >= ${eligibility.minimumActiveDays}
           AND match_rate IS NOT NULL
+          AND match_rate_numerator
+            <= match_rate_denominator * ${eligibility.maximumMatchRate}
+          AND NOT ${swipeRankProfileStruckSql(
+            sql`period_facts.profile_id`,
+            metricVersion,
+          )}
       )
       SELECT
         min(period_facts.build_id) AS build_id,
@@ -275,6 +282,9 @@ export async function createGlobalSwipeRankSnapshot(
           AND fact.match_rate_denominator >= ${eligibility.minimumRateDenominator}
           AND fact.active_days >= ${eligibility.minimumActiveDays}
           AND fact.match_rate IS NOT NULL
+          AND fact.match_rate_numerator
+            <= fact.match_rate_denominator * ${eligibility.maximumMatchRate}
+          AND NOT ${swipeRankProfileStruckSql(sql`fact.profile_id`, metricVersion)}
       ), ranked AS (
         SELECT
           eligible.*,

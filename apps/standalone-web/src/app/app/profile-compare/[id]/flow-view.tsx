@@ -23,6 +23,7 @@ import { EDUCATION_LABELS } from "@/lib/format";
 import type { EducationLevel } from "@/server/db/schema";
 import type { ProviderConfig } from "./provider-config";
 import type { ViewColumn } from "./view-column";
+import { cropStyle } from "@/lib/photo-crop";
 
 interface FlowViewProps {
   column: ViewColumn;
@@ -86,16 +87,16 @@ export function FlowView({
 
   const vitalsSection = hasVitals ? (
     <div className="px-4 pb-3">
-      <div className="dark:bg-card dark:ring-border rounded-2xl bg-white shadow-sm ring-1 ring-gray-200">
+      <div className="dark:bg-card ring-border rounded-2xl bg-white shadow-sm ring-1">
         {vitalsBand.length > 0 && (
-          <div className="dark:divide-border dark:border-border flex items-stretch divide-x divide-gray-200 overflow-x-auto border-b border-gray-200 px-4">
+          <div className="divide-border border-border flex items-stretch divide-x overflow-x-auto border-b px-4">
             {vitalsBand.map(({ icon: Icon, label }) => (
               <div
                 key={label}
                 className="flex shrink-0 items-center gap-2 px-3 py-3 first:pl-0 last:pr-0"
               >
-                <Icon className="dark:text-muted-foreground h-4 w-4 text-gray-500" />
-                <span className="dark:text-foreground text-sm whitespace-nowrap text-gray-900">
+                <Icon className="text-muted-foreground h-4 w-4" />
+                <span className="text-foreground text-sm whitespace-nowrap">
                   {label}
                 </span>
               </div>
@@ -103,13 +104,11 @@ export function FlowView({
           </div>
         )}
         {vitalsRows.length > 0 && (
-          <div className="dark:divide-border divide-y divide-gray-100 px-4">
+          <div className="divide-border divide-y px-4">
             {vitalsRows.map(({ icon: Icon, label }) => (
               <div key={label} className="flex items-center gap-3 py-2.5">
-                <Icon className="dark:text-muted-foreground h-4 w-4 shrink-0 text-gray-500" />
-                <span className="dark:text-foreground text-sm text-gray-900">
-                  {label}
-                </span>
+                <Icon className="text-muted-foreground h-4 w-4 shrink-0" />
+                <span className="text-foreground text-sm">{label}</span>
               </div>
             ))}
           </div>
@@ -131,13 +130,9 @@ export function FlowView({
   const bioSection = displayBio ? (
     <div className="dark:bg-card bg-white px-4 pb-4">
       <div className="mb-3">
-        <h3 className="dark:text-foreground text-lg font-bold text-gray-900">
-          My bio
-        </h3>
+        <h3 className="text-foreground text-lg font-bold">My bio</h3>
       </div>
-      <p className="dark:text-foreground text-base leading-relaxed text-gray-900">
-        {displayBio}
-      </p>
+      <p className="text-foreground text-base leading-relaxed">{displayBio}</p>
     </div>
   ) : null;
 
@@ -159,7 +154,7 @@ export function FlowView({
               {/* Profile Header - Hinge Style. Sits inline at the top of the
                   flow and scrolls away with the content (no longer floats). */}
               <div className="flex items-center gap-2 px-4 pt-4 pb-3">
-                <h2 className="dark:text-foreground text-xl font-bold text-gray-900">
+                <h2 className="text-foreground text-xl font-bold">
                   {profileName || "Name"}
                   {age && `, ${age}`}
                 </h2>
@@ -181,6 +176,7 @@ export function FlowView({
                             width={400}
                             height={500}
                             className="aspect-[4/5] w-full object-cover"
+                            style={cropStyle(item.crop)}
                           />
                           {/* Caption if present */}
                           {item.caption && (
@@ -197,9 +193,9 @@ export function FlowView({
                             </div>
                             {onFeedbackClick && (
                               <Button
-                                size="icon"
+                                size="icon-sm"
                                 variant="secondary"
-                                className="h-8 w-8 border-0 bg-black/70 text-white hover:bg-black/80"
+                                className="border-0 bg-black/70 text-white hover:bg-black/80"
                                 onClick={(e) => {
                                   e.stopPropagation();
                                   onFeedbackClick(item.id);
@@ -229,13 +225,13 @@ export function FlowView({
                 if (item.type === "prompt") {
                   return (
                     <div key={item.id} className="px-4 pb-3">
-                      <div className="dark:bg-card dark:ring-border relative rounded-2xl bg-white p-6 shadow-sm ring-1 ring-gray-200">
+                      <div className="dark:bg-card ring-border relative rounded-2xl bg-white p-6 shadow-sm ring-1">
                         {onFeedbackClick && (
                           <div className="absolute top-3 right-3">
                             <Button
-                              size="icon"
+                              size="icon-sm"
                               variant="secondary"
-                              className="dark:bg-muted dark:text-muted-foreground dark:hover:bg-accent h-8 w-8 border-0 bg-gray-100 text-gray-700 hover:bg-gray-200"
+                              className="dark:hover:bg-accent bg-muted text-muted-foreground hover:bg-border border-0"
                               onClick={(e) => {
                                 e.stopPropagation();
                                 onFeedbackClick(item.id);
@@ -252,10 +248,10 @@ export function FlowView({
                             </Button>
                           </div>
                         )}
-                        <p className="dark:text-muted-foreground mb-3 text-sm font-semibold text-gray-600">
+                        <p className="text-muted-foreground mb-3 text-sm font-semibold">
                           {item.prompt}
                         </p>
-                        <p className="dark:text-foreground text-base text-gray-900">
+                        <p className="text-foreground text-base">
                           {item.answer}
                         </p>
                       </div>
@@ -277,12 +273,7 @@ export function FlowView({
             <div className="dark:bg-card/80 mb-4 rounded-full bg-white/80 p-4 shadow-sm">
               <Plus className="text-muted-foreground h-8 w-8" />
             </div>
-            <p className="dark:text-foreground mb-2 font-medium text-gray-900">
-              No photos yet
-            </p>
-            <p className="text-muted-foreground mb-4 text-sm">
-              Click to add photos and preview your {providerConfig.name} profile
-            </p>
+            <p className="text-foreground mb-2 font-medium">No photos yet</p>
             <div className="flex flex-col gap-2">
               <Button
                 size="sm"

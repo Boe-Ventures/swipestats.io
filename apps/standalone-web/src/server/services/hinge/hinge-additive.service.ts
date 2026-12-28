@@ -1,5 +1,6 @@
 import { syncHingeSubscriptionEvents } from "./hinge-subscription-events";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
+import { toSnakeCase } from "drizzle-orm/casing";
 import {
   mergeHingeCsvActivity,
   hingeCsvUploadMetrics,
@@ -7,6 +8,12 @@ import {
 
 import type { AnonymizedHingeDataJSON } from "@/lib/interfaces/HingeDataJSON";
 import { withTransaction, type TransactionClient } from "@/server/db";
+import {
+  applyPhotoChoiceInTx,
+  deleteBlurredCopies,
+  deleteMediaRowsInTx,
+  planMediaReconciliation,
+} from "@/server/services/profile/blurred-photo.service";
 import { queueTextRedactionInTx } from "../research/queue";
 import {
   hingeProfileTable,
@@ -16,13 +23,9 @@ import {
   messageTable,
   mediaTable,
   profileMetaTable,
-  customDataTable,
 } from "@/server/db/schema";
 import { createId } from "@/server/db/utils";
-import {
-  getEarliestHingeAccountSignup,
-  getForwardHingeAccountMergePeriod,
-} from "@/lib/hinge/account-period";
+import { getEarliestHingeAccountSignup } from "@/lib/hinge/account-period";
 import { fetchVerifiedHingeBlob } from "./hinge-blob.service";
 import { archiveHingeUploadInTx } from "./hinge-archive.service";
 import { transformHingeJsonToProfile } from "./hinge-transform.service";
@@ -33,7 +36,6 @@ import {
   type HingeProfileResult,
 } from "./hinge.service";
 import {
-  appendHingeCrossAccountMatchOrders,
   prepareHingeAdditiveRows,
   getHingeMatchTimestampIdentity,
   type ExistingMatchByMatchedAt,
@@ -96,6 +98,20 @@ async function recomputeHingeProfileMetaInTx(
   });
 }
 
+/** For an upsert: sets these columns to the values of the incoming row. */
+function fromIncomingRow(columns: string[]) {
+  return Object.fromEntries(
+    columns.map((column) => [
+      column,
+      sql`excluded.${sql.identifier(toSnakeCase(column))}`,
+    ]),
+  );
+}
+
+/**
+ * Updates rows that are already saved. They go in batches, as upserts on the
+ * id: one query per row took most of the time of a second upload.
+ */
 async function refreshExistingHingeRows(
   tx: TransactionClient,
   matchBackfills: MatchBackfill[],
@@ -107,79 +123,95 @@ async function refreshExistingHingeRows(
   messageCount: number;
   interactionCount: number;
 }> {
-  let matchCount = 0;
-  let messageCount = 0;
-  let interactionCount = 0;
-
-  for (const { id, row: match } of matchBackfills) {
+  for (let i = 0; i < matchBackfills.length; i += 500) {
     await tx
-      .update(matchTable)
-      .set({
-        order: match.order,
-        totalMessageCount: match.totalMessageCount,
-        textCount: match.textCount,
-        gifCount: match.gifCount,
-        gestureCount: match.gestureCount,
-        otherMessageTypeCount: match.otherMessageTypeCount,
-        initialMessageAt: match.initialMessageAt,
-        lastMessageAt: match.lastMessageAt,
-        responseTimeMedianSeconds: match.responseTimeMedianSeconds,
-        conversationDurationDays: match.conversationDurationDays,
-        messageImbalanceRatio: match.messageImbalanceRatio,
-        longestGapHours: match.longestGapHours,
-        didMatchReply: match.didMatchReply,
-        lastMessageFrom: match.lastMessageFrom,
-        like: match.like,
-        likedAt: match.likedAt,
-        weMet: match.weMet,
-      })
-      .where(eq(matchTable.id, id));
-    matchCount++;
+      .insert(matchTable)
+      .values(
+        matchBackfills.slice(i, i + 500).map(({ id, row }) => ({ ...row, id })),
+      )
+      .onConflictDoUpdate({
+        target: matchTable.id,
+        set: fromIncomingRow([
+          "order",
+          "totalMessageCount",
+          "textCount",
+          "gifCount",
+          "gestureCount",
+          "otherMessageTypeCount",
+          "initialMessageAt",
+          "lastMessageAt",
+          "responseTimeMedianSeconds",
+          "conversationDurationDays",
+          "messageImbalanceRatio",
+          "longestGapHours",
+          "didMatchReply",
+          "lastMessageFrom",
+          "userMessageCount",
+          "matchMessageCount",
+          "matchResponseTimeMedianSeconds",
+          "like",
+          "likedAt",
+          "outcome",
+          "weMet",
+        ]),
+      });
   }
 
-  for (const { id, row: message } of messageBackfills) {
+  for (let i = 0; i < messageBackfills.length; i += 1000) {
     await tx
-      .update(messageTable)
-      .set({
-        messageType: message.messageType,
-        to: message.to,
-        sentDateRaw: message.sentDateRaw,
-        content: message.content,
-        charCount: message.charCount,
-        contentRaw: message.contentRaw,
-        type: message.type,
-        gifUrl: message.gifUrl,
-        order: message.order,
-        timeSinceLastMessage: message.timeSinceLastMessage,
-        timeSinceLastMessageRelative: message.timeSinceLastMessageRelative,
-      })
-      .where(eq(messageTable.id, id));
-    messageCount++;
+      .insert(messageTable)
+      .values(
+        messageBackfills
+          .slice(i, i + 1000)
+          .map(({ id, row }) => ({ ...row, id })),
+      )
+      .onConflictDoUpdate({
+        target: messageTable.id,
+        set: fromIncomingRow([
+          "messageType",
+          "to",
+          "sentDateRaw",
+          "content",
+          "charCount",
+          "contentRaw",
+          "type",
+          "gifUrl",
+          "order",
+          "timeSinceLastMessage",
+          "timeSinceLastMessageRelative",
+        ]),
+      });
   }
 
   for (const { id, metrics } of messageSequenceUpdates) {
     await tx.update(messageTable).set(metrics).where(eq(messageTable.id, id));
-    messageCount++;
   }
 
-  for (const { id, row: interaction } of interactionBackfills) {
+  for (let i = 0; i < interactionBackfills.length; i += 1000) {
     await tx
-      .update(hingeInteractionTable)
-      .set({
-        matchId: interaction.matchId ?? null,
-        threadOrigin: interaction.threadOrigin,
-        threadState: interaction.threadState,
-      })
-      .where(eq(hingeInteractionTable.id, id));
-    interactionCount++;
+      .insert(hingeInteractionTable)
+      .values(
+        interactionBackfills
+          .slice(i, i + 1000)
+          .map(({ id, row }) => ({ ...row, id })),
+      )
+      .onConflictDoUpdate({
+        target: hingeInteractionTable.id,
+        set: fromIncomingRow(["matchId", "threadOrigin", "threadState"]),
+      });
   }
 
-  return { matchCount, messageCount, interactionCount };
+  return {
+    matchCount: matchBackfills.length,
+    messageCount: messageBackfills.length + messageSequenceUpdates.length,
+    interactionCount: interactionBackfills.length,
+  };
 }
 
 /**
- * Same-account additive: Merge new data into existing Hinge profile
- * Used when user uploads newer export of same hingeId
+ * Adds a file's data to the saved Hinge profile, which keeps its ID and link.
+ * The file is another export of the same account, or of one the person had
+ * before it.
  *
  * Flow:
  * 1. Update profile metadata (demographics, preferences, etc.)
@@ -198,6 +230,7 @@ export async function additiveUpdateHingeProfile(data: {
   timezone?: string;
   country?: string;
   consentPhotos?: boolean;
+  consentBlurred?: boolean;
   consentWork?: boolean;
   consumeBlob?: boolean;
   verifiedJson?: AnonymizedHingeDataJSON;
@@ -224,6 +257,7 @@ export async function additiveUpdateHingeProfile(data: {
   const jsonString = JSON.stringify(anonymizedHingeJson);
   const jsonSizeMB = (jsonString.length / 1024 / 1024).toFixed(2);
 
+  const orphanedCopies: string[] = [];
   const result = await withTransaction(async (tx) => {
     await lockTransientUploadForMutationInTx(tx, data.transientUpload);
     await lockHingeProviderMutationsInTx(tx);
@@ -240,8 +274,6 @@ export async function additiveUpdateHingeProfile(data: {
         lastSeenAt: true,
         workplaces: true,
         workplacesDisplayed: true,
-        jobTitle: true,
-        jobTitleDisplayed: true,
       },
     });
     if (!existingProfileState) {
@@ -270,10 +302,14 @@ export async function additiveUpdateHingeProfile(data: {
     if (!profileData.lastSeenAt) {
       throw new Error("Hinge last-seen timestamp is missing");
     }
-    const applyCurrentSnapshot = shouldApplyHingeProfileSnapshot(
-      existingProfileState.lastSeenAt,
-      profileData.lastSeenAt,
-    );
+    // A file from an earlier account only adds history: the newest account's
+    // profile stays, whichever was uploaded first.
+    const applyCurrentSnapshot =
+      profileData.createDate >= existingProfileState.createDate &&
+      shouldApplyHingeProfileSnapshot(
+        existingProfileState.lastSeenAt,
+        profileData.lastSeenAt,
+      );
     const csvActivity = mergeHingeCsvActivity(
       existingProfileState.csvActivity,
       anonymizedHingeJson.CsvActivity,
@@ -290,9 +326,7 @@ export async function additiveUpdateHingeProfile(data: {
     const profilePrivacyChanged =
       !archive.policy.shareWorkInfo &&
       ((existingProfileState.workplaces?.length ?? 0) > 0 ||
-        existingProfileState.workplacesDisplayed ||
-        existingProfileState.jobTitle.length > 0 ||
-        existingProfileState.jobTitleDisplayed);
+        existingProfileState.workplacesDisplayed);
     console.log(
       `   ✓ Profile data transformed (${Date.now() - transformStart}ms)`,
     );
@@ -308,8 +342,6 @@ export async function additiveUpdateHingeProfile(data: {
             ? {
                 workplaces: [],
                 workplacesDisplayed: false,
-                jobTitle: "",
-                jobTitleDisplayed: false,
               }
             : {}),
         csvActivity,
@@ -338,10 +370,12 @@ export async function additiveUpdateHingeProfile(data: {
       columns: {
         id: true,
         matchedAt: true,
+        hingeConversationId: true,
         order: true,
         like: true,
         match: true,
         likedAt: true,
+        outcome: true,
         weMet: true,
       },
       orderBy: (matches, { asc }) => [asc(matches.order)],
@@ -357,6 +391,7 @@ export async function additiveUpdateHingeProfile(data: {
         match: match.match,
         likedAt: match.likedAt,
         matchedAt: match.matchedAt,
+        outcome: match.outcome,
         weMet: match.weMet,
       });
       existingMatchesByMatchedAt.set(key, ids);
@@ -370,6 +405,7 @@ export async function additiveUpdateHingeProfile(data: {
         sentDateRaw: true,
         messageType: true,
         contentRaw: true,
+        sender: true,
         order: true,
         timeSinceLastMessage: true,
         timeSinceLastMessageRelative: true,
@@ -460,12 +496,13 @@ export async function additiveUpdateHingeProfile(data: {
       `   ✓ Existing rows refreshed: ${refreshed.matchCount} matches, ${refreshed.messageCount} messages, ${refreshed.interactionCount} interactions (${Date.now() - backfillStart}ms)`,
     );
 
-    // 4. Replace prompts only when prompts.json was actually included.
+    // 4. Replace prompts only when prompts.json was actually included, and is
+    // at least as new as the saved profile.
     // REVIEW(provider assumption): a Hinge export can omit optional sidecars;
     // omission is not evidence that the user's current prompt set is empty.
     const promptStart = Date.now();
     let promptsInput: ReturnType<typeof transformHingePromptsForDb> = [];
-    if (anonymizedHingeJson.Prompts !== undefined) {
+    if (applyCurrentSnapshot && anonymizedHingeJson.Prompts !== undefined) {
       await tx
         .delete(hingePromptTable)
         .where(eq(hingePromptTable.hingeProfileId, data.hingeId));
@@ -488,33 +525,42 @@ export async function additiveUpdateHingeProfile(data: {
     const mediaStart = Date.now();
     let removedPhotoCount = 0;
     let existingPhotoCount = 0;
-    let newMediaInput: ReturnType<typeof transformHingeMediaToDb> = [];
 
-    if (!archive.policy.sharePhotos) {
-      const removedMedia = await tx
-        .delete(mediaTable)
-        .where(eq(mediaTable.hingeProfileId, data.hingeId))
-        .returning({ id: mediaTable.id });
-      removedPhotoCount = removedMedia.length;
-    } else {
-      const existingMedia = await tx.query.mediaTable.findMany({
-        where: eq(mediaTable.hingeProfileId, data.hingeId),
-        columns: { url: true },
-      });
-      existingPhotoCount = existingMedia.length;
-      const existingMediaUrls = new Set(
-        existingMedia.map((media) => media.url),
-      );
-
-      newMediaInput = transformHingeMediaToDb(
+    const existingMedia = await tx.query.mediaTable.findMany({
+      where: eq(mediaTable.hingeProfileId, data.hingeId),
+      columns: { url: true },
+    });
+    const mediaPlan = planMediaReconciliation(
+      existingMedia.map((media) => media.url),
+      transformHingeMediaToDb(
         anonymizedHingeJson.Media ?? [],
         data.hingeId,
-      ).filter((media) => !existingMediaUrls.has(media.url));
-
-      if (newMediaInput.length > 0) {
-        await tx.insert(mediaTable).values(newMediaInput);
-      }
+        data.userId,
+      ),
+      archive.policy.sharePhotos,
+    );
+    if (mediaPlan.removeExisting) {
+      removedPhotoCount = await deleteMediaRowsInTx(
+        tx,
+        eq(mediaTable.hingeProfileId, data.hingeId),
+        orphanedCopies,
+      );
+    } else {
+      existingPhotoCount = existingMedia.length;
     }
+    const newMediaInput = mediaPlan.rowsToInsert;
+    if (newMediaInput.length > 0) {
+      await tx.insert(mediaTable).values(newMediaInput);
+    }
+    await applyPhotoChoiceInTx(
+      tx,
+      "hinge",
+      data.hingeId,
+      data.consentBlurred,
+      orphanedCopies,
+      mediaPlan.uploaded,
+      !applyCurrentSnapshot,
+    );
     console.log(
       `   ✓ Media reconciled: ${newMediaInput.length} new, ${removedPhotoCount} removed (${Date.now() - mediaStart}ms)`,
     );
@@ -576,6 +622,7 @@ export async function additiveUpdateHingeProfile(data: {
         !profilePrivacyChanged,
     };
   });
+  await deleteBlurredCopies(orphanedCopies);
   await cleanupCommittedTransientUpload(data.transientUpload?.id);
 
   const totalTime = Date.now() - startTime;
@@ -597,348 +644,6 @@ export async function additiveUpdateHingeProfile(data: {
       hasPhotos: result.hasPhotos,
       jsonSizeMB: parseFloat(jsonSizeMB),
       ...result.csvMetrics,
-    },
-  };
-}
-
-/**
- * Cross-account merge: Absorb old Hinge profile's data into new profile
- * Used when user uploads JSON with different hingeId than existing profile
- *
- * Flow:
- * 1. Fetch old profile
- * 2. Temporarily set old profile's userId to NULL (frees unique constraint)
- * 3. Transform and prepare new profile data
- * 4. Insert new profile with combined date range (userId is now free!)
- * 5. Transfer all matches/messages/interactions from old → new profile ID
- * 6. Delete old profile (cascade handles profileMeta, prompts)
- * 7. Insert new matches/messages (no dedup - different accounts)
- * 8. Insert new interactions
- * 9. Insert new prompts
- * 10. Insert new media
- * 11. Recompute ProfileMeta
- * 12. Store original file
- */
-export async function absorbHingeProfileIntoNew(data: {
-  oldHingeId: string;
-  newHingeId: string;
-  blobUrl: string;
-  userId: string;
-  timezone?: string;
-  country?: string;
-  consentPhotos?: boolean;
-  consentWork?: boolean;
-  consumeBlob?: boolean;
-  verifiedJson?: AnonymizedHingeDataJSON;
-  transientUpload?: TransientUploadBinding;
-}): Promise<HingeProfileResult> {
-  const startTime = Date.now();
-
-  console.log(
-    `\n🔄 Cross-account merge: ${data.oldHingeId} → ${data.newHingeId}`,
-  );
-  console.log(`   User ID: ${data.userId}`);
-
-  // Fetch JSON from blob storage
-  const fetchStart = Date.now();
-  const verifiedHingeJson =
-    data.verifiedJson ??
-    (await fetchVerifiedHingeBlob(data.blobUrl, data.newHingeId, {
-      consume: data.consumeBlob ?? false,
-    }));
-  let anonymizedHingeJson = filterHingeJsonByConsent(verifiedHingeJson, {
-    sharePhotos: data.consentPhotos ?? true,
-    shareWorkInfo: data.consentWork ?? true,
-  });
-  console.log(`   ✓ Blob fetched (${Date.now() - fetchStart}ms)`);
-
-  const jsonString = JSON.stringify(anonymizedHingeJson);
-  const jsonSizeMB = (jsonString.length / 1024 / 1024).toFixed(2);
-  console.log(`   JSON size: ${jsonSizeMB} MB`);
-
-  const result = await withTransaction(async (tx) => {
-    await lockTransientUploadForMutationInTx(tx, data.transientUpload);
-    await lockHingeProviderMutationsInTx(tx);
-    await lockHingeProfileUploadsInTx(tx, [data.oldHingeId, data.newHingeId]);
-    await queueTextRedactionInTx(tx, "HINGE", [
-      data.oldHingeId,
-      data.newHingeId,
-    ]);
-    // 1. Get old profile for reference
-    const fetchOldStart = Date.now();
-    const oldProfile = await tx.query.hingeProfileTable.findFirst({
-      where: hingeProfileOwnedBy(data.oldHingeId, data.userId),
-    });
-
-    if (!oldProfile) {
-      throw new Error(
-        `Cross-account merge rejected: source profile ${data.oldHingeId} was not found for this user; ownership may have changed before processing.`,
-      );
-    }
-    const existingTargetProfile = await tx.query.hingeProfileTable.findFirst({
-      where: eq(hingeProfileTable.hingeId, data.newHingeId),
-      columns: { hingeId: true },
-    });
-    if (existingTargetProfile) {
-      throw new Error(
-        `Cross-account merge rejected: target profile ${data.newHingeId} already exists.`,
-      );
-    }
-    console.log(`   ✓ Fetched old profile (${Date.now() - fetchOldStart}ms)`);
-
-    const archive = await archiveHingeUploadInTx(tx, {
-      ...data,
-      verifiedJson: verifiedHingeJson,
-    });
-    anonymizedHingeJson = archive.json;
-
-    // 2. Temporarily clear userId on old profile to free unique constraint
-    const unlinkStart = Date.now();
-    const [unlinkedProfile] = await tx
-      .update(hingeProfileTable)
-      .set({ userId: null })
-      .where(hingeProfileOwnedBy(data.oldHingeId, data.userId))
-      .returning({ hingeId: hingeProfileTable.hingeId });
-    if (!unlinkedProfile) {
-      throw new Error(
-        `Cross-account merge rejected: source profile ${data.oldHingeId} ownership changed before it could be unlinked.`,
-      );
-    }
-    console.log(
-      `   ✓ Unlinked old profile from user (${Date.now() - unlinkStart}ms)`,
-    );
-
-    // 3. Transform and prepare new profile data
-    const transformStart = Date.now();
-    const newProfileData = transformHingeJsonToProfile(anonymizedHingeJson, {
-      hingeId: data.newHingeId,
-      userId: data.userId,
-      timezone: data.timezone,
-      country: data.country,
-    });
-
-    const accountPeriod = getForwardHingeAccountMergePeriod(
-      oldProfile,
-      newProfileData.createDate,
-    );
-
-    console.log(`   ✓ Profile transformed (${Date.now() - transformStart}ms)`);
-
-    // 4. Insert new profile (userId is now free!)
-    const profileStart = Date.now();
-    const [insertedProfile] = await tx
-      .insert(hingeProfileTable)
-      .values({
-        ...newProfileData,
-        archiveConsent: archive.policy,
-        csvActivity: mergeHingeCsvActivity(
-          oldProfile.csvActivity,
-          anonymizedHingeJson.CsvActivity,
-        ),
-        // Keep the new/current account signup for the next order check while
-        // separately retaining the earliest signup across absorbed history.
-        ...accountPeriod,
-      })
-      .returning();
-    if (!insertedProfile) {
-      throw new Error(`Failed to insert profile: ${data.newHingeId}`);
-    }
-    console.log(`   ✓ New profile inserted (${Date.now() - profileStart}ms)`);
-
-    // 5. Transfer all data from old → new profile ID
-    const transferStart = Date.now();
-
-    await tx
-      .update(matchTable)
-      .set({ hingeProfileId: data.newHingeId })
-      .where(eq(matchTable.hingeProfileId, data.oldHingeId));
-
-    await tx
-      .update(messageTable)
-      .set({ hingeProfileId: data.newHingeId })
-      .where(eq(messageTable.hingeProfileId, data.oldHingeId));
-
-    await tx
-      .update(hingeInteractionTable)
-      .set({ hingeProfileId: data.newHingeId })
-      .where(eq(hingeInteractionTable.hingeProfileId, data.oldHingeId));
-
-    let transferredPhotoCount = 0;
-    let transferredPromptCount = 0;
-    if (!archive.policy.sharePhotos) {
-      await tx
-        .delete(mediaTable)
-        .where(eq(mediaTable.hingeProfileId, data.oldHingeId));
-    } else {
-      const transferredMedia = await tx
-        .update(mediaTable)
-        .set({ hingeProfileId: data.newHingeId })
-        .where(eq(mediaTable.hingeProfileId, data.oldHingeId))
-        .returning({ id: mediaTable.id });
-      transferredPhotoCount = transferredMedia.length;
-    }
-
-    await tx
-      .update(customDataTable)
-      .set({ hingeProfileId: data.newHingeId })
-      .where(eq(customDataTable.hingeProfileId, data.oldHingeId));
-
-    // Preserve historical prompts across an account-history merge when the
-    // new upload omitted prompts.json. If the sidecar is present, its current
-    // state replaces the old account's rows after the old profile is deleted.
-    if (anonymizedHingeJson.Prompts === undefined) {
-      const transferredPrompts = await tx
-        .update(hingePromptTable)
-        .set({ hingeProfileId: data.newHingeId })
-        .where(eq(hingePromptTable.hingeProfileId, data.oldHingeId))
-        .returning({ id: hingePromptTable.id });
-      transferredPromptCount = transferredPrompts.length;
-    }
-
-    console.log(
-      `   ✓ Transferred all data to new profile (${Date.now() - transferStart}ms)`,
-    );
-
-    await syncHingeSubscriptionEvents(
-      tx,
-      data.userId,
-      anonymizedHingeJson.CsvActivity?.subscriptions,
-    );
-
-    // 6. Delete old profile (cascade will handle profileMeta, prompts)
-    const deleteStart = Date.now();
-    const deletedProfiles = await tx
-      .delete(hingeProfileTable)
-      .where(eq(hingeProfileTable.hingeId, data.oldHingeId))
-      .returning({ hingeId: hingeProfileTable.hingeId });
-    if (deletedProfiles.length !== 1) {
-      throw new Error(
-        `Cross-account merge failed: source profile ${data.oldHingeId} disappeared before deletion.`,
-      );
-    }
-    console.log(`   ✓ Deleted old profile (${Date.now() - deleteStart}ms)`);
-
-    // 7. Insert new matches + messages (NO dedup - different accounts have different match semantics)
-    const matchStart = Date.now();
-    const { interactionsInput, matchesInput, messagesInput } =
-      createHingeMessagesAndMatches(
-        anonymizedHingeJson.Matches,
-        data.newHingeId,
-      );
-
-    const retainedMatchOrders = await tx
-      .select({ order: matchTable.order })
-      .from(matchTable)
-      .where(eq(matchTable.hingeProfileId, data.newHingeId));
-    const rebasedMatchesInput = appendHingeCrossAccountMatchOrders(
-      retainedMatchOrders.map((match) => match.order),
-      matchesInput,
-    );
-
-    if (rebasedMatchesInput.length > 0) {
-      const BATCH_SIZE = 500;
-      for (let i = 0; i < rebasedMatchesInput.length; i += BATCH_SIZE) {
-        const batch = rebasedMatchesInput.slice(i, i + BATCH_SIZE);
-        await tx.insert(matchTable).values(batch);
-      }
-      console.log(
-        `   ✓ ${rebasedMatchesInput.length} new matches inserted (${Date.now() - matchStart}ms)`,
-      );
-    }
-
-    if (messagesInput.length > 0) {
-      const BATCH_SIZE = 1000;
-      for (let i = 0; i < messagesInput.length; i += BATCH_SIZE) {
-        const batch = messagesInput.slice(i, i + BATCH_SIZE);
-        await tx.insert(messageTable).values(batch);
-      }
-      console.log(`   ✓ ${messagesInput.length} new messages inserted`);
-    }
-
-    // 8. Insert new interactions
-    if (interactionsInput.length > 0) {
-      const BATCH_SIZE = 1000;
-      for (let i = 0; i < interactionsInput.length; i += BATCH_SIZE) {
-        const batch = interactionsInput.slice(i, i + BATCH_SIZE);
-        await tx.insert(hingeInteractionTable).values(batch);
-      }
-      console.log(`   ✓ ${interactionsInput.length} new interactions inserted`);
-    }
-
-    // 9. Insert prompts
-    const promptsStart = Date.now();
-    const promptsInput = transformHingePromptsForDb(
-      anonymizedHingeJson.Prompts ?? [],
-      data.newHingeId,
-    );
-    if (promptsInput.length > 0) {
-      await tx.insert(hingePromptTable).values(promptsInput);
-      console.log(
-        `   ✓ ${promptsInput.length} prompts inserted (${Date.now() - promptsStart}ms)`,
-      );
-    }
-
-    // 10. Insert new photos
-    const photosStart = Date.now();
-    const retainedMedia = await tx.query.mediaTable.findMany({
-      where: eq(mediaTable.hingeProfileId, data.newHingeId),
-      columns: { url: true },
-    });
-    const retainedMediaUrls = new Set(retainedMedia.map((media) => media.url));
-    const photosInput = transformHingeMediaToDb(
-      anonymizedHingeJson.Media ?? [],
-      data.newHingeId,
-    ).filter((media) => !retainedMediaUrls.has(media.url));
-    if (photosInput.length > 0) {
-      await tx.insert(mediaTable).values(photosInput);
-      console.log(
-        `   ✓ ${photosInput.length} photos inserted (${Date.now() - photosStart}ms)`,
-      );
-    }
-
-    // 11. Recompute profile meta with all combined data
-    const metaStart = Date.now();
-    await recomputeHingeProfileMetaInTx(tx, data.newHingeId);
-    console.log(`   ✓ Profile meta computed (${Date.now() - metaStart}ms)`);
-
-    await markTransientUploadCommittedInTx(
-      tx,
-      data.transientUpload,
-      data.newHingeId,
-    );
-
-    return {
-      profile: insertedProfile,
-      matchCount: matchesInput.length,
-      messageCount: messagesInput.length,
-      interactionCount: interactionsInput.length,
-      photoCount: photosInput.length,
-      hasPhotos: transferredPhotoCount + photosInput.length > 0,
-      promptCount: transferredPromptCount + promptsInput.length,
-    };
-  });
-  await cleanupCommittedTransientUpload(data.transientUpload?.id);
-
-  const totalTime = Date.now() - startTime;
-  console.log(
-    `\n✅ Cross-account merge complete: ${data.oldHingeId} → ${data.newHingeId}`,
-  );
-  console.log(
-    `⏱️  Total time: ${totalTime}ms (${(totalTime / 1000).toFixed(2)}s)\n`,
-  );
-
-  return {
-    profile: result.profile,
-    metrics: {
-      processingTimeMs: totalTime,
-      matchCount: result.matchCount,
-      messageCount: result.messageCount,
-      photoCount: result.photoCount,
-      promptCount: result.promptCount,
-      interactionCount: result.interactionCount,
-      hasPhotos: result.hasPhotos,
-      jsonSizeMB: parseFloat(jsonSizeMB),
-      ...hingeCsvUploadMetrics(anonymizedHingeJson.CsvActivity),
     },
   };
 }

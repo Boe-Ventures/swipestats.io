@@ -1,6 +1,6 @@
 import { sql, type SQL } from "drizzle-orm";
 
-import { db, withTransaction, type TransactionClient } from "@/server/db";
+import { withTransaction, type TransactionClient } from "@/server/db";
 import { swipeRankBuildLockName } from "@/server/services/swipe-rank/constants";
 
 import {
@@ -691,22 +691,6 @@ export function buildConversationMetricAuditQuery(provider: Provider): SQL {
 }
 
 /** Inspect persisted match and profile-meta conversation derivatives. */
-export async function auditConversationMetricRepair(
-  provider: Provider,
-): Promise<AuditRow[]> {
-  if (provider === "ALL") {
-    const rows: AuditRow[] = [];
-    for (const selected of CONVERSATION_REPAIR_LOCK_PROVIDERS) {
-      rows.push(...(await auditConversationMetricRepair(selected)));
-    }
-    return rows;
-  }
-  const result = await db.execute<AuditRow>(
-    buildConversationMetricAuditQuery(provider),
-  );
-  return result.rows;
-}
-
 async function auditConversationMetricRepairInTx(
   tx: TransactionClient,
   provider: Provider,
@@ -1138,10 +1122,25 @@ export async function applyConversationMetricRepair(
 async function main(): Promise<void> {
   const provider = parseProvider();
   const shouldApply = hasFlag("--apply");
-  const before = await auditConversationMetricRepair(provider);
+  // The HTTP client gives up after five minutes, which a cold, production-size
+  // audit can exceed, so this read also uses a direct connection.
+  const before = await withTransaction((tx) =>
+    auditConversationMetricRepairInTx(tx, provider),
+  );
   let after: AuditRow[] | null = null;
 
   if (shouldApply) {
+    // The repair never creates metadata, so a missing row fails the final check.
+    // Stop here rather than after holding the upload locks for minutes.
+    const missingMeta = before.reduce(
+      (sum, row) => sum + Number(row.missing_meta ?? 0),
+      0,
+    );
+    if (missingMeta > 0) {
+      throw new Error(
+        `${missingMeta} profile(s) have no profile_meta row. Recompute them first.`,
+      );
+    }
     after = await withTransaction(async (tx) => {
       await applyConversationMetricRepair(tx, provider);
       const postconditions = await auditConversationMetricRepairInTx(

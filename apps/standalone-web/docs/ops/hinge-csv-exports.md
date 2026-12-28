@@ -20,11 +20,11 @@ supplied files as evidence of observed events, not a full account ledger.
 | ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `user`                                           | Sparse field updates ordered by timestamp, not full profile snapshots. Nonempty fields update the profile; blank cells carry no update. `signup_timestamp` supplies identity. Birthday, when present, derives age locally and is discarded. |
 | `registration`                                   | Authentication event, not account creation. Its timestamp must not replace signup.                                                                                                                                                          |
-| `match_likes`                                    | Ordinary likes sent, with a boolean for whether a comment exists. No comment text is retained.                                                                                                                                              |
-| `match_roses`                                    | Roses sent, separate from ordinary likes.                                                                                                                                                                                                   |
+| `match_likes`                                    | Ordinary likes sent, with the uploader's comment when there is one.                                                                                                                                                                         |
+| `match_roses`                                    | Roses sent, separate from ordinary likes, with the uploader's comment when there is one.                                                                                                                                                    |
 | `match_skips`                                    | Recorded skips, without claiming they are all rejected incoming likes.                                                                                                                                                                      |
 | `match_blocks`                                   | Blocks, without inferring pre-match rejects or post-match unmatches.                                                                                                                                                                        |
-| `chat_message`                                   | Direction, timestamp, hashed account-scoped conversation identity, and Unicode character count. The saved file also keeps the text and sender in `CsvConversations`; the database does not use it yet.                                      |
+| `chat_message`                                   | Direction, timestamp, hashed account-scoped conversation identity, character count, and message text. `sent` rows are the uploader's, `received` rows the match's. Exports from about 7 November 2026 hold both; earlier ones only `sent`.  |
 | `chat_voice_note`                                | Direction, timestamp, and hashed conversation identity. Audio bytes and source URLs are discarded.                                                                                                                                          |
 | `profile_prompt_answers`, `profile_prompt_polls` | Active prompt snapshot. Both tables must be supplied to replace an existing prompt snapshot; a partial selection must not erase the other prompt type.                                                                                      |
 | `user_media`                                     | Active remote Hinge media URLs, subject to existing photo consent and broken-media filtering. Local JPG/WebP/MP4 files are not uploaded.                                                                                                    |
@@ -52,8 +52,25 @@ proof of no reply. Therefore CSV insights display match totals/conversion,
 incoming likes, reply rates, time to match, and date outcomes as unavailable.
 Do not manufacture matches or feed CSV likes and invented matches into legacy
 match-rate calculations or SwipeRank. SwipeRank's current fact builder is
-Tinder-only. Hinge CSV events are not inserted into legacy interaction/match
-rows or their profile-meta calculations.
+Tinder-only. Hinge CSV events are not inserted into legacy interaction rows or
+profile-meta calculations.
+
+## CSV conversations
+
+Each `chat_message` `match_id` becomes one `match` row with its `message` rows,
+so the text and both sides are kept. The match row has no `matchedAt`, `match`
+or `like`; `match.hinge_conversation_id` holds the hashed `match_id` and is the
+thread's identity across re-uploads. Each message has `sender` (`user` for
+sent, `match` for received) and `sender_source = export`, and the match carries
+both sides' counts, reply times, `didMatchReply` and `lastMessageFrom`, as for
+Tinder. A re-upload pairs threads by that identity and messages by timestamp,
+text and sender, so nothing is duplicated.
+
+These rows are kept out of legacy views: profile meta and the insights match
+list read only rows where `hinge_conversation_id` is null. Their events are
+still counted from `csv_activity`, so no interaction rows are written for them.
+CSV uploads before this change kept no text and no raw file, so they cannot be
+regenerated; only new uploads gain conversations.
 
 Profile update blanks are ambiguous for explicit clearing versus no change.
 The example uses them as sparse omissions. We retain the latest nonempty value
@@ -141,3 +158,10 @@ upload/cross-account transfer in a disposable database. Confirm that CSV events
 survive, legacy match/interaction rows are not fabricated, and consent withdrawal
 removes media/work information. Shared dev and production migration policies are
 unchanged.
+
+## Fields we do not read yet
+
+New columns in `user.csv` and `chat_message.csv`, and odd values in minor
+profile fields, are kept under `extra` in the saved file, without personal
+fields (`src/lib/upload/saved-extras.ts`). New columns in other tables, and
+whole new tables, are not kept.

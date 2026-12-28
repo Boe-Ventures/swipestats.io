@@ -23,7 +23,7 @@ await mock.module("@lemonsqueezy/lemonsqueezy.js", () => ({
   getOrderItem: getOrderItemMock,
 }));
 
-const { createDatasetCheckout, getOrderDetails } =
+const { createDatasetCheckout, DATASET_PRODUCTS, getOrderDetails } =
   await import("./lemonSqueezy.service");
 
 let fetchSpy: ReturnType<typeof spyOn<typeof globalThis, "fetch">> | undefined;
@@ -48,7 +48,7 @@ function mockFetch(
 
 describe("dataset checkout and fulfillment", () => {
   test("uses a plain receipt link for every tier and keeps redirect license keys out of query strings", async () => {
-    for (const tier of ["STARTER", "STANDARD", "FRESH", "PREMIUM"] as const) {
+    for (const tier of ["STANDARD", "PREMIUM"] as const) {
       const result = await createDatasetCheckout(tier);
       const options = createCheckoutMock.mock.lastCall?.[2]?.productOptions;
       expect(options?.receiptLinkUrl).toEndWith("/research/download");
@@ -58,6 +58,9 @@ describe("dataset checkout and fulfillment", () => {
       );
       expect(options?.redirectUrl).not.toContain("?licenseKey=");
       expect(result.checkoutUrl).toBe("https://example.com/test-checkout");
+      expect(createCheckoutMock.mock.lastCall?.[2]?.customPrice).toBe(
+        DATASET_PRODUCTS[tier].price,
+      );
     }
   });
 
@@ -140,22 +143,6 @@ describe("dataset checkout and fulfillment", () => {
       expect(JSON.stringify(errorSpy.mock.calls)).not.toContain(privateValue);
     },
   );
-
-  test("sends twelve Standard packs to the provider for a $600 checkout", async () => {
-    const result = await createDatasetCheckout(
-      "STANDARD",
-      undefined,
-      "research_pricing",
-      12,
-    );
-    const checkoutCall = createCheckoutMock.mock.calls[0];
-    expect(checkoutCall?.[0]).toBe("97795");
-    expect(checkoutCall?.[1]).toBe(result.providerVariantId);
-    expect(checkoutCall?.[2]?.checkoutData?.variantQuantities).toEqual([
-      { variantId: Number(result.providerVariantId), quantity: 12 },
-    ]);
-    expect(result.amount).toBe(60000);
-  });
 
   test("fulfillment reads quantity from the purchased item, independent of discounts and checkout metadata", async () => {
     mockFetch(async (url) => {

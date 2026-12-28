@@ -1,4 +1,5 @@
 import type { HingeCsvSummary } from "@/lib/hinge/csv-activity";
+import type { HingeInsightsSeries } from "@/lib/hinge/daily-usage";
 import type {
   HingeProfile,
   Match,
@@ -9,10 +10,7 @@ import type {
 
 export type HingeInsightsMessage = Pick<Message, "sentDate">;
 
-export type HingeInsightsMatch = Pick<
-  Match,
-  "id" | "matchedAt" | "likedAt" | "weMet"
-> & {
+export type HingeInsightsMatch = Pick<Match, "id" | "matchedAt" | "likedAt"> & {
   messages: HingeInsightsMessage[];
 };
 
@@ -28,7 +26,10 @@ export type HingeProfileWithStats = Pick<
   HingeProfile,
   "hingeId" | "gender" | "ageAtUpload" | "selfieVerified" | "country"
 > & {
+  /** Matches the owner met. */
+  dates: number;
   csvSummary: HingeCsvSummary | null;
+  insights: HingeInsightsSeries;
   matches: HingeInsightsMatch[];
   interactions: HingeInsightsInteraction[];
   profileMeta: ProfileMeta[];
@@ -41,30 +42,4 @@ export function getGlobalMeta(
   profile: HingeProfileWithStats,
 ): ProfileMeta | null {
   return profile.profileMeta?.[0] ?? null;
-}
-
-/**
- * Helper to calculate we_met outcomes
- */
-export function getWeMetStats(profile: HingeProfileWithStats): {
-  yes: number;
-  no: number;
-  total: number;
-} {
-  const weMetYes = profile.matches.filter(
-    (m) =>
-      m.weMet &&
-      (m.weMet as { did_meet_subject?: string }).did_meet_subject === "Yes",
-  ).length;
-  const weMetNo = profile.matches.filter(
-    (m) =>
-      m.weMet &&
-      (m.weMet as { did_meet_subject?: string }).did_meet_subject === "No",
-  ).length;
-
-  return {
-    yes: weMetYes,
-    no: weMetNo,
-    total: weMetYes + weMetNo,
-  };
 }

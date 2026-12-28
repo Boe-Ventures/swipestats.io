@@ -22,6 +22,8 @@ type NormalizedHingeMessage = {
   messageType: "TEXT" | "VOICE_NOTE";
   type: "voice_note" | undefined;
   gifUrl: string | null;
+  // Set only by CSV exports, which mark each row sent or received.
+  sender: "user" | "match" | undefined;
 };
 
 function normalizeHingeMessages(
@@ -74,6 +76,7 @@ function normalizeHingeMessages(
           messageType: isVoiceNote ? "VOICE_NOTE" : "TEXT",
           type: isVoiceNote ? "voice_note" : undefined,
           gifUrl: voiceNoteUrl,
+          sender: chat.sender,
         },
       ];
     },
@@ -96,6 +99,7 @@ function normalizeHingeMessages(
         messageType: "VOICE_NOTE",
         type: "voice_note",
         gifUrl: note.url,
+        sender: undefined,
       });
     }
   }
@@ -136,7 +140,8 @@ function findLikeThatLedToMatch(
  * - like[] = You liked someone (LIKE_SENT interaction)
  * - match[] = Mutual match occurred (match record)
  * - block[] = You rejected or unmatched someone (REJECT or UNMATCH interaction)
- * - chats[] = Messages YOU sent (all outgoing)
+ * - chats[] = Messages YOU sent (matches.json). CSV threads instead carry a
+ *   conversation_id, no match event, and chats from both sides with `sender`.
  */
 export function createHingeMessagesAndMatches(
   conversations: ConversationThread[],
@@ -167,7 +172,14 @@ export function createHingeMessagesAndMatches(
       const hasBlock = Array.isArray(thread.block) && thread.block.length > 0;
       const classification = classifyHingeThread(thread);
 
-      if (!matchEntry && classification.hasChats) {
+      // CSV threads come from chat_message.csv alone: Hinge's CSV export has
+      // no match events, so the conversation itself is the match evidence.
+      const csvConversationId =
+        !matchEntry && classification.hasChats
+          ? (thread.conversation_id ?? null)
+          : null;
+
+      if (!matchEntry && classification.hasChats && !csvConversationId) {
         // REVIEW(provider assumption): Hinge message and voice-note events are
         // match-scoped, but incomplete exports can omit the match event. We
         // quarantine the upload instead of silently dropping messages or
@@ -177,7 +189,8 @@ export function createHingeMessagesAndMatches(
         );
       }
 
-      const matchId: string | null = matchEntry ? nanoid() : null;
+      const matchId: string | null =
+        matchEntry || csvConversationId ? nanoid() : null;
 
       // 1. Process every LIKE_SENT event. A thread can contain repeat likes.
       for (const likeEntry of likeEntries) {
@@ -203,22 +216,24 @@ export function createHingeMessagesAndMatches(
         });
       }
 
-      // 2. Process MATCH (only if mutual match occurred)
-      if (matchEntry && matchId !== null) {
+      // 2. Process MATCH (a mutual match event, or a CSV conversation)
+      if (matchId !== null) {
         const normalizedMessages = normalizeHingeMessages(thread, i);
         const conversationMetrics = deriveHingeMatchConversationMetrics(
           normalizedMessages.map((message) => ({
             sentDate: message.sentDate,
             messageType: message.messageType,
             order: message.sourceOrder,
+            sender: message.sender,
           })),
         );
         // REVIEW(provider assumption): storage currently has one `weMet` object
         // per match, so only the first provider response is retained. If Hinge
         // begins exporting revisions here, this needs an event-grain table.
         const weMetData = thread.we_met?.[0];
+        const met = weMetData?.did_meet_subject.toLowerCase();
         const matchedLike =
-          likeEntries.length > 0
+          matchEntry && likeEntries.length > 0
             ? findLikeThatLedToMatch(likeEntries, matchEntry.timestamp)
             : undefined;
         const matchedLikeReaction = matchedLike?.like?.[0];
@@ -233,6 +248,7 @@ export function createHingeMessagesAndMatches(
           tinderMatchId: null,
           tinderProfileId: null,
           hingeProfileId,
+          outcome: met === "yes" ? "MET" : met === "no" ? "NEVER_MET" : null,
           weMet: weMetData
             ? {
                 timestamp: weMetData.timestamp,
@@ -246,35 +262,41 @@ export function createHingeMessagesAndMatches(
                 comment: matchedLikeReaction?.comment ?? null,
               }
             : null,
-          match: { timestamp: matchEntry.timestamp },
+          match: matchEntry ? { timestamp: matchEntry.timestamp } : null,
+          hingeConversationId: csvConversationId,
           likedAt: matchedLike
             ? parseHingeTimestampToDate(
                 matchedLike.timestamp,
                 `Hinge matched-like timestamp at conversation ${i}`,
               )
             : null,
-          matchedAt: parseHingeTimestampToDate(
-            matchEntry.timestamp,
-            `Hinge match timestamp at conversation ${i}`,
-          ),
+          matchedAt: matchEntry
+            ? parseHingeTimestampToDate(
+                matchEntry.timestamp,
+                `Hinge match timestamp at conversation ${i}`,
+              )
+            : null,
         });
 
-        // Create MATCH interaction
-        interactionsInput.push({
-          id: createId("hint"),
-          type: "MATCH",
-          threadOrigin: classification.origin,
-          threadState: classification.state,
-          timestamp: parseHingeTimestampToDate(
-            matchEntry.timestamp,
-            `Hinge match timestamp at conversation ${i}`,
-          ),
-          timestampRaw: matchEntry.timestamp,
-          comment: null,
-          hasComment: false,
-          matchId: matchId,
-          hingeProfileId,
-        });
+        // CSV conversations get no interaction rows: their sent and received
+        // events already live in csvActivity and would be counted twice.
+        if (matchEntry) {
+          interactionsInput.push({
+            id: createId("hint"),
+            type: "MATCH",
+            threadOrigin: classification.origin,
+            threadState: classification.state,
+            timestamp: parseHingeTimestampToDate(
+              matchEntry.timestamp,
+              `Hinge match timestamp at conversation ${i}`,
+            ),
+            timestampRaw: matchEntry.timestamp,
+            comment: null,
+            hasComment: false,
+            matchId: matchId,
+            hingeProfileId,
+          });
+        }
 
         // 3. Process normalized outgoing messages in chronological order.
         normalizedMessages.forEach((message, messageIndex) => {
@@ -287,11 +309,14 @@ export function createHingeMessagesAndMatches(
               )
             : 0;
 
-          // GDPR data only contains YOUR messages - all are outgoing
+          // matches.json holds only the uploader's messages; CSV rows say.
           messagesInput.push({
             id: nanoid(),
             messageType: message.messageType,
-            to: 1, // Always 1 for Hinge (sent by user)
+            // 1 = sent by the uploader, 0 = received from the match.
+            to: message.sender === "match" ? 0 : 1,
+            sender: message.sender ?? "unknown",
+            senderSource: message.sender ? "export" : null,
             sentDate: message.sentDate,
             sentDateRaw: message.sentDateRaw,
             content: message.content,
@@ -312,6 +337,7 @@ export function createHingeMessagesAndMatches(
             contentSanitized: null,
           });
 
+          if (!matchEntry) return;
           // Create MESSAGE_SENT interaction
           interactionsInput.push({
             id: createId("hint"),

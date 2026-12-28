@@ -273,9 +273,8 @@ try {
   await sql`update "user" set banned=false, is_anonymous=true where id=${a.id}`;
   assert.equal((await mcp(key.key)).status, 401);
   await sql`update "user" set is_anonymous=false where id=${a.id}`;
-  await sql`update apikey set rate_limit_max=1, request_count=1, last_request=now() where id=${key.id}`;
-  assert.equal((await mcp(key.key)).status, 429);
-  await sql`update apikey set rate_limit_max=120, request_count=0 where id=${key.id}`;
+  await sql`update apikey set rate_limit_enabled=true, rate_limit_max=1, request_count=1, last_request=now() where id=${key.id}`;
+  assert.equal((await mcp(key.key)).status, 200);
   assert.equal((await mcp(key.key)).status, 200);
   const reader = await a.api.apiKeys.create({
     name: "Story reader",
@@ -487,7 +486,7 @@ try {
   );
   assert.equal((await mcp(cascading.key)).status, 401);
   console.log(
-    "PASS: hashed keys, safe listing, owner isolation, both headers, no session escalation, scoped permissions, never/default/finite expiry, default write access, disabled/banned/guest owners, rate limits, revocation, deletion cascade, Love Stories scope isolation, JSON dates, all 16 tools, original wording, stale edits and replay safety",
+    "PASS: hashed keys, safe listing, owner isolation, both headers, no session escalation, scoped permissions, never/default/finite expiry, default write access, disabled/banned/guest owners, legacy rate limits ignored, revocation, deletion cascade, Love Stories scope isolation, JSON dates, all 16 tools, original wording, stale edits and replay safety",
   );
 } finally {
   for (const id of users) await sql`delete from "user" where id=${id}`;

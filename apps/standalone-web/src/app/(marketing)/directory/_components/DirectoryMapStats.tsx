@@ -2,6 +2,7 @@
 
 import React, { useMemo, useState } from "react";
 import { ChevronDown, ChevronUp, TrendingUp, Globe, Crown } from "lucide-react";
+import { AppLogo } from "@/components/AppLogo";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/components/ui/index";
 import { useSubscription } from "@/hooks/useSubscription";
@@ -152,7 +153,7 @@ export function DirectoryMapStats({
             <div className="space-y-1.5">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
-                  <div className="h-2 w-2 rounded-full bg-pink-500" />
+                  <AppLogo app="tinder" />
                   <span className="text-xs">Tinder</span>
                 </div>
                 <span className="text-xs font-semibold">
@@ -167,7 +168,7 @@ export function DirectoryMapStats({
               </div>
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
-                  <div className="h-2 w-2 rounded-full bg-purple-500" />
+                  <AppLogo app="hinge" />
                   <span className="text-xs">Hinge</span>
                 </div>
                 <span className="text-xs font-semibold">

@@ -13,6 +13,8 @@ export async function createDomainContext(options: { headers: Headers }) {
 }
 type Session = NonNullable<Awaited<ReturnType<typeof auth.api.getSession>>>;
 export type DomainContext = {
+  /** Set only by /api/assistant, for the tools of a free account's one reply. */
+  assistantFreeReply?: boolean;
   db: typeof db;
   headers: Headers;
   analyticsConsent: ReturnType<typeof readConsent>;

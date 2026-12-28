@@ -22,6 +22,7 @@ const { values, positionals } = parseArgs({
     dataset: { type: "string" },
     supplement: { type: "boolean", default: false },
     pending: { type: "boolean", default: false },
+    since: { type: "string" },
     write: { type: "boolean", default: false },
     "max-conversations": { type: "string", default: "1000" },
     "max-total-conversations": { type: "string" },
@@ -32,10 +33,11 @@ const command = positionals[0];
 if (
   !["plan", "run", "export"].includes(command ?? "") ||
   !values.output ||
-  Boolean(values.cohort) === values.pending
+  Boolean(values.cohort) === values.pending ||
+  values.pending !== /^\d{4}-\d{2}-\d{2}$/.test(values.since ?? "")
 )
   throw new Error(
-    "Usage: bun run privacy:research-text plan|run|export --cohort mapping.json|--pending --output private-directory [--write] [--max-conversations 1000] [--max-total-conversations 10000] [--jev-cap 30]",
+    "Usage: bun run privacy:research-text plan|run|export --cohort mapping.json|--pending --since YYYY-MM-DD --output private-directory [--write] [--max-conversations 1000] [--max-total-conversations 10000] [--jev-cap 30]",
   );
 if (command === "run" && !values.write)
   throw new Error("Database persistence requires --write");
@@ -91,13 +93,15 @@ const store = createTextStore(connectionString);
 try {
   const members = values.cohort
     ? cohortSchema.parse(JSON.parse(await readFile(values.cohort, "utf8")))
-    : await store.pendingMembers();
+    : await store.pendingMembers(values.since!);
   const binding = {
     database: digest([
       new URL(connectionString).hostname,
       new URL(connectionString).pathname,
     ]),
-    selection: values.pending ? "pending-tinder-hinge" : digest(members),
+    selection: values.pending
+      ? `pending-tinder-hinge-since-${values.since}`
+      : digest(members),
     pipeline: TEXT_PIPELINE_DIGEST,
   };
   const manifestPath = path.join(output, "binding.json");

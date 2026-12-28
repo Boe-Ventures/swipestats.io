@@ -15,7 +15,8 @@ import type { strictHingeBlobSchema } from "@/lib/upload/hinge-runtime-schema";
  *   - If thread has match + like → You initiated (liked first)
  *   - If thread has match but NO like → THEY initiated (liked you first, you matched from "Likes You" tab)
  *
- * - chats[] = Messages YOU sent (no incoming messages visible in GDPR data)
+ * - chats[] = Messages YOU sent (matches.json). CSV exports since about
+ *   November 2026 also hold received messages, marked by `sender`.
  *
  * - voice_notes[] = Voice notes YOU sent
  *
@@ -327,6 +328,8 @@ export type Conversations = ConversationThread[];
 export type HingeUserFileExport = UserData;
 export interface HingeMedia {
   url: string;
+  /** Our stored face-blurred copy, for a photo sent with its original. */
+  blurredUrl?: string;
   type: string; // e.g., "photo", "video"
   prompt?: string | null; // Caption or prompt text
   from_social_media?: boolean | null;

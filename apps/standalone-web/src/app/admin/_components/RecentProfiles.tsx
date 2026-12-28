@@ -131,7 +131,7 @@ export function RecentProfiles() {
                             Inspect
                           </Link>
                           <Link
-                            href={`/insights/tinder/${profile.id}`}
+                            href={`/app/insights/tinder/${profile.id}`}
                             target="_blank"
                             className="dark:border-border dark:text-muted-foreground dark:hover:bg-background inline-flex items-center gap-1 rounded-md border border-gray-300 px-3 py-1.5 text-sm font-medium text-gray-700 transition-colors hover:bg-gray-50"
                           >
@@ -140,7 +140,7 @@ export function RecentProfiles() {
                         </>
                       ) : (
                         <Link
-                          href={`/insights/hinge/${profile.id}`}
+                          href={`/app/insights/hinge/${profile.id}`}
                           target="_blank"
                           className="inline-flex items-center gap-1 rounded-md bg-blue-600 px-3 py-1.5 text-sm font-medium text-white transition-colors hover:bg-blue-700"
                         >
@@ -150,7 +150,7 @@ export function RecentProfiles() {
                       )}
                       {blobUrlString && (
                         <a
-                          href={blobUrlString}
+                          href={`/api/admin/upload-file?url=${encodeURIComponent(blobUrlString)}`}
                           target="_blank"
                           rel="noopener noreferrer"
                           className="dark:border-border dark:text-muted-foreground dark:hover:bg-background inline-flex items-center gap-1 rounded-md border border-gray-300 px-3 py-1.5 text-sm font-medium text-gray-700 transition-colors hover:bg-gray-50"

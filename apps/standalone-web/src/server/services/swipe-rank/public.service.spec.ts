@@ -71,6 +71,7 @@ describe("SwipeRank public leaderboard", () => {
           seasons_ranked: "7",
           observed_history_days: "4044",
           photo_count: "4",
+          blurred_photo_urls: ["https://blob.example/blurred-1.jpg"],
         }),
       ],
     });
@@ -91,6 +92,7 @@ describe("SwipeRank public leaderboard", () => {
     expect(Object.keys(entry).sort()).toEqual([
       "activeDays",
       "age",
+      "blurredPhotoUrls",
       "city",
       "country",
       "entryKey",
@@ -123,6 +125,7 @@ describe("SwipeRank public leaderboard", () => {
       seasonsRanked: 7,
       observedHistoryDays: 4044,
       photoCount: 4,
+      blurredPhotoUrls: ["https://blob.example/blurred-1.jpg"],
     });
     expect(entry.topShare).toBeCloseTo((122 / 1406) * 100);
     expect(JSON.stringify(result)).not.toContain("srp_internal-one");

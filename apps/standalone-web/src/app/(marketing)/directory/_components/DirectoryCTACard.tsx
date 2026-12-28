@@ -30,7 +30,7 @@ const ctaConfig: Record<
     title: "Upload Your Profile",
     description: "Discover your dating statistics and join the community",
     buttonText: "Get Started",
-    href: "/upload?provider=tinder",
+    href: "/upload/tinder",
     icon: Upload,
     badgeText: "Free",
     iconColor: "text-pink-500",

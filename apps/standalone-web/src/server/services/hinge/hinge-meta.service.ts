@@ -39,12 +39,17 @@ function getPersistedWeMetTimestamp(value: unknown): Date | null {
  * GDPR Data Model:
  * - All messages are OUTGOING (to: 1)
  * - Likes come from hingeInteractionTable (type: LIKE_SENT)
- * - No received messages in GDPR data
+ * - Received messages only in CSV exports (sender = "match")
  */
 export function createHingeProfileMeta(
   profile: HingeProfileWithMatchesAndMessages,
 ): Omit<ProfileMetaInsert, "id" | "tinderProfileId" | "hingeProfileId"> {
-  const matches = profile.matches;
+  // CSV conversations carry no match event. Legacy meta (match totals, match
+  // rate, conversation stats) stays on matches.json evidence, so the two
+  // histories are never summed (docs/ops/hinge-csv-exports.md).
+  const matches = profile.matches.filter(
+    (match) => match.hingeConversationId == null,
+  );
   const interactions = profile.interactions;
 
   // Get date range from matches and interactions
@@ -90,11 +95,13 @@ export function createHingeProfileMeta(
     (origin) => origin === "OUTBOUND_LIKE",
   ).length;
 
-  // GDPR data only contains YOUR messages - all are outgoing (to: 1)
-  const totalMessagesSent = matches.reduce(
-    (sum, match) => sum + match.messages.length,
-    0,
-  );
+  // matches.json holds only the uploader's messages. CSV exports since about
+  // November 2026 also hold received ones, marked sender = "match".
+  const allMessages = matches.flatMap((match) => match.messages);
+  const totalMessagesReceived = allMessages.filter(
+    (message) => message.sender === "match",
+  ).length;
+  const totalMessagesSent = allMessages.length - totalMessagesReceived;
 
   // Calculate rates (simplified)
   const matchRate = getRatio(outboundMatches, totalLikesSent);
@@ -125,7 +132,7 @@ export function createHingeProfileMeta(
     swipePassesTotal: 0, // Not tracked in Hinge GDPR data
     matchesTotal: totalMatches,
     messagesSentTotal: totalMessagesSent,
-    messagesReceivedTotal: 0, // Not available in Hinge GDPR data
+    messagesReceivedTotal: totalMessagesReceived,
     appOpensTotal: 0, // Not available for Hinge
 
     // Core rates (pre-computed for queries)

@@ -1,11 +1,15 @@
 /**
- * Apps the AI profile composer supports - a subset of DataProvider (all have a
- * prompt bank). Single source of truth across the boundary: the server router
+ * The AI composer supports a subset of DataProvider. The server router
  * validates input with `z.enum(COMPOSE_PROVIDER_KEYS)`, and the client pickers
  * render `COMPOSE_PROVIDERS`. Pure data (no client/server-only imports) so both
  * sides can import it.
  */
-export const COMPOSE_PROVIDER_KEYS = ["TINDER", "HINGE", "BUMBLE"] as const;
+export const COMPOSE_PROVIDER_KEYS = [
+  "TINDER",
+  "HINGE",
+  "BUMBLE",
+  "RAYA",
+] as const;
 
 export type ComposeProvider = (typeof COMPOSE_PROVIDER_KEYS)[number];
 
@@ -15,6 +19,7 @@ export const COMPOSE_PROVIDERS: readonly {
 }[] = [
   { key: "TINDER", label: "Tinder" },
   { key: "HINGE", label: "Hinge" },
+  { key: "RAYA", label: "Raya" },
   { key: "BUMBLE", label: "Bumble" },
 ];
 

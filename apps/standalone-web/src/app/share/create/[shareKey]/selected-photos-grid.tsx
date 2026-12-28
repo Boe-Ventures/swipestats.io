@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import { Plus, X } from "lucide-react";
+import { X } from "lucide-react";
 import {
   DndContext,
   closestCenter,
@@ -15,10 +15,12 @@ import {
   arrayMove,
   SortableContext,
   sortableKeyboardCoordinates,
-  rectSortingStrategy,
+  horizontalListSortingStrategy,
   useSortable,
 } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
+
+import { cn } from "@/components/ui/lib/utils";
 
 interface Photo {
   id: string;
@@ -31,9 +33,11 @@ interface SelectedPhotosGridProps {
   photos: Photo[];
   onReorder: (newOrder: string[]) => void;
   onRemove: (photoId: string) => void;
-  onAddSlot: (index: number) => void;
   maxSlots?: number;
 }
+
+const slotClass =
+  "relative aspect-square overflow-hidden rounded-[12px] sm:aspect-[7/5]";
 
 function SortablePhoto({
   photo,
@@ -56,13 +60,12 @@ function SortablePhoto({
   return (
     <div
       ref={setNodeRef}
-      style={{
-        transform: CSS.Transform.toString(transform),
-        transition,
-      }}
-      className={`group bg-muted relative aspect-square touch-none overflow-hidden rounded-xl border shadow-sm ${
-        isDragging ? "ring-primary z-10 opacity-70 ring-2" : ""
-      }`}
+      style={{ transform: CSS.Transform.toString(transform), transition }}
+      className={cn(
+        slotClass,
+        "group bg-muted cursor-grab touch-none active:cursor-grabbing",
+        isDragging && "ring-primary z-10 opacity-80 ring-2",
+      )}
       {...attributes}
       {...listeners}
     >
@@ -70,16 +73,14 @@ function SortablePhoto({
         src={photo.url}
         alt={photo.originalFilename}
         fill
-        sizes="(max-width: 640px) 50vw, 200px"
+        sizes="(max-width: 640px) 16vw, 160px"
         className="object-cover"
       />
 
-      {/* Order badge */}
-      <span className="bg-primary text-primary-foreground absolute top-1.5 left-1.5 flex h-6 w-6 items-center justify-center rounded-full text-xs font-bold shadow">
+      <span className="bg-background text-foreground absolute top-1.5 left-1.5 flex size-5 items-center justify-center rounded-full text-[11px] font-bold shadow-sm">
         {index + 1}
       </span>
 
-      {/* Remove */}
       <button
         type="button"
         onPointerDown={(e) => e.stopPropagation()}
@@ -87,26 +88,21 @@ function SortablePhoto({
           e.stopPropagation();
           onRemove(photo.id);
         }}
-        className="absolute top-1.5 right-1.5 flex h-6 w-6 items-center justify-center rounded-full bg-black/60 text-white opacity-0 transition-opacity group-hover:opacity-100 focus:opacity-100"
-        aria-label="Remove photo"
+        className="absolute top-1.5 right-1.5 hidden size-5 items-center justify-center rounded-full bg-black/60 text-white opacity-0 transition-opacity group-hover:opacity-100 focus:opacity-100 sm:flex"
+        aria-label={`Remove photo ${index + 1}`}
       >
-        <X className="h-3.5 w-3.5" />
+        <X className="size-3" />
       </button>
-
-      {/* Drag affordance hint */}
-      <span className="pointer-events-none absolute inset-x-0 bottom-0 bg-linear-to-t from-black/50 to-transparent p-1.5 text-center text-[10px] font-medium text-white opacity-0 transition-opacity group-hover:opacity-100">
-        Drag to reorder
-      </span>
     </div>
   );
 }
 
+/** The friend's picks in order, one slot per photo; drag to reorder. */
 export function SelectedPhotosGrid({
   selectedPhotos,
   photos,
   onReorder,
   onRemove,
-  onAddSlot,
   maxSlots = 6,
 }: SelectedPhotosGridProps) {
   const sensors = useSensors(
@@ -137,8 +133,11 @@ export function SelectedPhotosGrid({
       collisionDetection={closestCenter}
       onDragEnd={handleDragEnd}
     >
-      <div className="grid grid-cols-3 gap-3">
-        <SortableContext items={selectedPhotos} strategy={rectSortingStrategy}>
+      <div className="grid grid-cols-6 gap-1.5 sm:gap-2">
+        <SortableContext
+          items={selectedPhotos}
+          strategy={horizontalListSortingStrategy}
+        >
           {selectedPhotoObjects.map((photo, index) => (
             <SortablePhoto
               key={photo.id}
@@ -150,17 +149,11 @@ export function SelectedPhotosGrid({
         </SortableContext>
 
         {Array.from({ length: emptySlots }).map((_, i) => (
-          <button
+          <div
             key={`empty-${i}`}
-            type="button"
-            onClick={() => onAddSlot(selectedPhotos.length + i)}
-            className="group border-muted-foreground/25 hover:border-primary/60 hover:bg-primary/5 flex aspect-square flex-col items-center justify-center rounded-xl border-2 border-dashed transition-colors"
-          >
-            <Plus className="text-muted-foreground group-hover:text-primary h-6 w-6 transition-colors" />
-            <span className="text-muted-foreground mt-1 text-[11px] font-medium">
-              Add
-            </span>
-          </button>
+            aria-hidden
+            className={cn(slotClass, "border-border border border-dashed")}
+          />
         ))}
       </div>
     </DndContext>

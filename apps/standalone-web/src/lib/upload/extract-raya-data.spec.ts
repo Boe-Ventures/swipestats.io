@@ -28,7 +28,7 @@ const files = {
   "my-raya-data/messages.json": JSON.stringify([
     {
       sender: "direct-identifier",
-      body: "private message",
+      body: "coffee on Friday? me@example.com",
       created_at: "2026-01-03T10:00:00.000Z",
     },
   ]),
@@ -46,6 +46,11 @@ const files = {
       swiped_at: "2026-01-03T09:00:00.000Z",
     },
   ]),
+  "my-raya-data/purchases.json": JSON.stringify([
+    { product: "membership", user: "direct-identifier" },
+  ]),
+  "my-raya-data/contacts.json": JSON.stringify([{ label: "a friend" }]),
+  "my-raya-data/check_ins.json": JSON.stringify([{ spot: "a hotel bar" }]),
 };
 
 describe("extractRayaData", () => {
@@ -62,7 +67,18 @@ describe("extractRayaData", () => {
     });
     expect(result.anonymizedRayaJson.Usage).toHaveLength(2);
     expect(serialized).not.toContain("Private");
-    expect(serialized).not.toContain("private message");
+    expect(result.anonymizedRayaJson.Messages).toEqual([
+      {
+        content: "coffee on Friday? [removed]",
+        sent_at: "2026-01-03T10:00:00.000Z",
+      },
+    ]);
+    // Kept for a later import, without personal details.
+    expect(result.anonymizedRayaJson).toMatchObject({
+      extra: { purchases: [{ product: "membership" }] },
+    });
+    expect(serialized).not.toContain("a friend");
+    expect(serialized).not.toContain("a hotel bar");
     expect(serialized).not.toContain("direct-identifier");
     expect(serialized).not.toContain("private-person");
   });

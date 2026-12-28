@@ -9,6 +9,7 @@ import {
 } from "@/server/mcp/config";
 import { connectorContext, swipeStatsMcpHandler } from "@/server/mcp/server";
 import { verifyMcpApiKey } from "@/server/mcp/api-key-auth";
+import { PROFILE_COMPARE_SCOPE, oauthPermissions } from "@/lib/mcp-permissions";
 import { SWIPESTATS_API_KEY_PREFIX } from "@/lib/api-keys";
 const { verifyAccessToken } = oauthProviderResourceClient().getActions();
 function unauthorized() {
@@ -18,7 +19,7 @@ function unauthorized() {
       status: 401,
       headers: {
         "Cache-Control": "no-store",
-        "WWW-Authenticate": `Bearer resource_metadata="${SWIPESTATS_MCP_RESOURCE_METADATA}", scope="${SWIPESTATS_MCP_SCOPE}"`,
+        "WWW-Authenticate": `Bearer resource_metadata="${SWIPESTATS_MCP_RESOURCE_METADATA}", scope="${SWIPESTATS_MCP_SCOPE} ${PROFILE_COMPARE_SCOPE}"`,
       },
     },
   );
@@ -39,17 +40,7 @@ async function handle(request: Request) {
   try {
     if (apiKey !== null || token.startsWith(SWIPESTATS_API_KEY_PREFIX)) {
       const verified = await verifyMcpApiKey(token);
-      if (!verified.authInfo) {
-        if (verified.status === 429)
-          return Response.json(
-            { error: "API key rate limit exceeded" },
-            {
-              status: 429,
-              headers: { "Retry-After": "60", "Cache-Control": "no-store" },
-            },
-          );
-        return unauthorized();
-      }
+      if (!verified.authInfo) return unauthorized();
       authInfo = verified.authInfo;
     } else {
       const claims = await verifyAccessToken(token, {
@@ -70,7 +61,14 @@ async function handle(request: Request) {
         extra: { userId: claims.sub },
       };
     }
-    await connectorContext(authInfo);
+    // A Profile Compare-only token does not need the broader analytics grant.
+    const profileOnly =
+      !authInfo.extra?.apiKeyId &&
+      !oauthPermissions(authInfo.scopes).includes("swipestats:read");
+    await connectorContext(
+      authInfo,
+      profileOnly ? "profileCompare:read" : "swipestats:read",
+    );
   } catch {
     return unauthorized();
   }

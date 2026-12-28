@@ -490,10 +490,13 @@ async function getMessageEvidence(providerProfileId: string) {
 
 async function getReachableImages(providerProfileId: string) {
   const result = await db.execute<MediaRow>(sql`
-    SELECT url
+    -- Only blurred copies that passed the privacy review leave for the model.
+    SELECT swipe_rank_anonymized_url AS url
     FROM media
     WHERE tinder_profile_id = ${providerProfileId}
       AND type IN ('image', 'photo')
+      AND swipe_rank_image_review_status = 'APPROVED'
+      AND swipe_rank_anonymized_url IS NOT NULL
     ORDER BY id
     LIMIT 4
   `);

@@ -3,7 +3,8 @@ import type { SwipestatsHingeProfilePayload } from "@/lib/interfaces/HingeDataJS
 import { prepareHingeTransientUpload } from "./hinge-transient-upload";
 const consent = {
   terms: true,
-  sharePhotos: true,
+  blurred: true,
+  originals: true,
   shareWorkInfo: true,
 };
 function payload(): SwipestatsHingeProfilePayload {
@@ -52,7 +53,8 @@ describe("Hinge transient upload identity", () => {
     );
     const withoutPhotos = prepareHingeTransientUpload(original, {
       ...consent,
-      sharePhotos: false,
+      blurred: false,
+      originals: false,
     });
     expect(anotherProfile.payloadKey).not.toBe(prepared.payloadKey);
     expect(withoutPhotos.payloadKey).not.toBe(prepared.payloadKey);

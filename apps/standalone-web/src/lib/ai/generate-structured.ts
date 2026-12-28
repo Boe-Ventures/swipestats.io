@@ -4,8 +4,10 @@ import {
   NoObjectGeneratedError,
   NoOutputGeneratedError,
   Output,
+  type LanguageModelUsage,
 } from "ai";
 import type { z } from "zod";
+import type { AiModelId } from "./models";
 import { GENERATED_COPY_STYLE, normalizeGeneratedCopy } from "./copy-style";
 
 /** `messages` shape, taken straight from the SDK so vision parts type-check. */
@@ -15,6 +17,12 @@ type GenerateTextMessages = NonNullable<
 type GenerateTextProviderOptions = Parameters<
   typeof generateText
 >[0]["providerOptions"];
+
+/** Told about every model call, including retries and unusable output. */
+export type OnAiUsage = (
+  model: AiModelId,
+  usage: LanguageModelUsage,
+) => Promise<void>;
 
 interface GenerateStructuredArgs<T> {
   /** Apply the product's punctuation policy to generated prose. */
@@ -26,7 +34,7 @@ interface GenerateStructuredArgs<T> {
   /** Optional output description. */
   description?: string;
   /** Model id - pass an `AI_MODELS` value. */
-  model: string;
+  model: AiModelId;
   /** Sampling temperature (the services vary this - no default on purpose). */
   temperature?: number;
   /** Optional output ceiling for bounded classification jobs. */
@@ -35,6 +43,8 @@ interface GenerateStructuredArgs<T> {
   providerOptions?: GenerateTextProviderOptions;
   /** Extra attempts for empty, malformed, or schema-invalid output. */
   validationRetries?: number;
+  /** Records the usage. Leave out only for internal jobs with no user. */
+  onUsage?: OnAiUsage;
   /** Log prefix used when the model fails to produce a valid object. */
   logTag: string;
   /** Text-only prompt. Provide this OR `messages`, not both. */
@@ -60,6 +70,7 @@ export async function generateStructured<T>({
   maxOutputTokens,
   providerOptions,
   validationRetries = 0,
+  onUsage,
   logTag,
   prompt,
   messages,
@@ -75,6 +86,9 @@ export async function generateStructured<T>({
       maxOutputTokens,
       providerOptions,
       output: Output.object({ name, description, schema }),
+      // Runs before the output is parsed, so invalid output is recorded too.
+      onStepEnd: async (step: { usage: LanguageModelUsage }) =>
+        onUsage?.(model, step.usage),
     };
     try {
       const { output } = messages

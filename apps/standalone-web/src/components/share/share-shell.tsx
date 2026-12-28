@@ -3,6 +3,7 @@ import { Ghost } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { cn } from "@/components/ui/lib/utils";
+import { SwipeStatsMark } from "@/components/ui/SwipeStatsMark";
 
 /**
  * Shared chrome for the public `/share/*` pages. These are page-body pieces, so
@@ -85,5 +86,25 @@ export function ShareFooter({ className }: { className?: string }) {
         </p>
       </div>
     </footer>
+  );
+}
+
+/** Slim top bar for the public share pages: the wordmark, plus one action. */
+export function ShareTopBar({ right }: { right?: React.ReactNode }) {
+  return (
+    <header className="bg-background border-border border-b">
+      <div className="mx-auto flex h-16 max-w-[1600px] items-center justify-between gap-4 px-4 sm:px-6 lg:px-10">
+        <Link
+          href="/"
+          className="text-foreground flex items-center gap-2.5 transition hover:opacity-90"
+        >
+          <SwipeStatsMark tile className="size-[30px] shrink-0" />
+          <span className="text-[17px] font-bold tracking-[-0.02em]">
+            SwipeStats
+          </span>
+        </Link>
+        {right}
+      </div>
+    </header>
   );
 }

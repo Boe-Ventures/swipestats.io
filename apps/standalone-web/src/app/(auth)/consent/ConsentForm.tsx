@@ -21,6 +21,10 @@ const SCOPE_LABELS: Record<string, string> = {
   profile: "View your name and profile",
   email: "View your email address",
   offline_access: "Stay connected when you are away",
+  "profileCompare:read":
+    "Read your comparisons, saved Raya profile details, gallery photos and profile analyses",
+  "profileCompare:write":
+    "Read and edit your comparisons, access saved Raya details, add gallery photos, remove profile content and run AI analyses on your photos and text",
   "swipestats:all":
     "Access your SwipeStats analytics and read, create, edit, merge and delete your Love Stories people, encounters and journal entries",
   "swipestats:read":
@@ -95,7 +99,10 @@ export function ConsentForm() {
       <Separator />
       <CardContent className="space-y-4 pt-6">
         <ul className="space-y-3">
-          {(scopes.length ? scopes : ["swipestats:all"]).map((scope) => (
+          {(scopes.length
+            ? scopes
+            : ["swipestats:all", "profileCompare:write"]
+          ).map((scope) => (
             <li key={scope} className="flex items-start gap-3 text-sm">
               <CheckCircle2 className="text-muted-foreground mt-0.5 size-4 shrink-0" />
               <span>{SCOPE_LABELS[scope] ?? scope}</span>

@@ -1,9 +1,11 @@
+import { profileTool } from "../profile-tool";
 import { DomainError } from "@/server/domains/error";
 import { z } from "zod";
 import { and, eq, isNull } from "drizzle-orm";
 
 import { aiProcedure } from "../procedure";
 import { attachmentTable } from "@/server/db/schema";
+import { withAiBudget } from "@/server/services/ai-usage.service";
 import { analyzePhoto } from "@/server/services/photo-analysis.service";
 import {
   METADATA_ANALYSIS_KEY,
@@ -19,6 +21,15 @@ export const photoAnalysisRouter = {
    * photo, so each call stays small and independently retryable.
    */
   analyze: aiProcedure
+    .meta(
+      profileTool({
+        name: "analyzeProfilePhoto",
+        access: "edit",
+        description:
+          "Send one owned gallery photo for AI analysis and save the result on the attachment, replacing prior analysis. Requires AI access.",
+        openWorld: true,
+      }),
+    )
     .input(
       z.object({
         attachmentId: z.string(),
@@ -31,6 +42,7 @@ export const photoAnalysisRouter = {
       const attachment = await ctx.db.query.attachmentTable.findFirst({
         where: and(
           eq(attachmentTable.id, input.attachmentId),
+          eq(attachmentTable.resourceType, "user_photo"),
           isNull(attachmentTable.deletedAt),
         ),
       });
@@ -47,10 +59,9 @@ export const photoAnalysisRouter = {
         });
       }
 
-      const result = await analyzePhoto({
-        url: attachment.url,
-        steer: input.steer,
-      });
+      const result = await withAiBudget(ctx.user, "photo_analysis", (onUsage) =>
+        analyzePhoto({ url: attachment.url, steer: input.steer, onUsage }),
+      );
 
       const analysis: PhotoAnalysis = {
         ...result,

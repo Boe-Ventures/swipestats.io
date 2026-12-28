@@ -5,12 +5,45 @@ import type {
 import { isNewPhotoFormat } from "@/lib/interfaces/TinderDataJSON";
 import {
   anonymizedTinderDataSchema,
+  anonymizedUsageSchema,
   fullTinderDataSchema,
   type FullTinderDataParsed,
+  type TinderMessageReaction,
 } from "@/lib/interfaces/TinderDataJSON.schema";
 import { isRecord } from "@/lib/utils/guards";
+import { z } from "zod";
 
+import { parseWithoutOddFields } from "./provider-boundary-validation";
+import { withExtras } from "./saved-extras";
 import { deriveTinderProfileIdFromExport } from "./tinder-profile-id";
+
+const REQUIRED_USER_FIELDS: PropertyKey[] = [
+  "birth_date",
+  "create_date",
+  "gender",
+  "gender_filter",
+  "interested_in",
+];
+const OPTIONAL_MESSAGE_FIELDS: PropertyKey[] = [
+  "message",
+  "type",
+  "fixed_height",
+  "reactions",
+];
+
+/** An odd value here is left out of the import instead of rejecting it. */
+function optionalTinderField(path: PropertyKey[]): PropertyKey[] | null {
+  const [section, field, , , messageField] = path;
+  if (section === "User" && field && !REQUIRED_USER_FIELDS.includes(field))
+    return path.slice(0, 2);
+  if (
+    section === "Messages" &&
+    messageField &&
+    OPTIONAL_MESSAGE_FIELDS.includes(messageField)
+  )
+    return path.slice(0, 5);
+  return null;
+}
 
 /**
  * Validate that Tinder JSON has required fields
@@ -164,6 +197,36 @@ function sanitizeCountry(
   return undefined;
 }
 
+/** "You" is the uploader; any other author label is the match. */
+const rawReactionSchema = z.object({
+  emoji: z.string().min(1).max(32),
+  count: z.number().int().min(0).max(1000),
+  by: z.array(z.string()),
+});
+
+/**
+ * Keep each reaction's emoji, count and reacting side. Reactor labels
+ * ("You", "Match N") become "user" or "match" like `from`. Malformed entries
+ * are dropped rather than failing the upload.
+ */
+function anonymizedReactions(
+  reactions: unknown,
+): { reactions: TinderMessageReaction[] } | undefined {
+  if (!Array.isArray(reactions)) return undefined;
+  const kept = reactions.flatMap((reaction): TinderMessageReaction[] => {
+    const parsed = rawReactionSchema.safeParse(reaction);
+    if (!parsed.success) return [];
+    return [
+      {
+        emoji: parsed.data.emoji,
+        count: parsed.data.count,
+        by: parsed.data.by.map(tinderMessageSenderFromRaw),
+      },
+    ];
+  });
+  return kept.length > 0 ? { reactions: kept } : undefined;
+}
+
 export function tinderMessageSenderFromRaw(from: string): "user" | "match" {
   return from === "You" ? "user" : "match";
 }
@@ -184,10 +247,10 @@ function createAnonymizedTinderData(
     country?: unknown;
   };
   const activeTime = tinderJson.User.active_time;
-  // REVIEW(provider assumption): exports before July 2026 hold only the
+  // REVIEW(provider assumption): exports before late 2026 hold only the
   // uploader's messages, so every `from` is "You" and the export says nothing
   // about whether matches replied. Senders are recorded only when the export
-  // holds at least one message from a match; otherwise they stay unknown.
+  // holds at least one message from a match; otherwise rows stay unknown.
   const isTwoSidedExport = tinderJson.Messages.some((match) =>
     match.messages.some(
       (message) => tinderMessageSenderFromRaw(message.from) === "match",
@@ -255,6 +318,9 @@ function createAnonymizedTinderData(
     },
     Messages: tinderJson.Messages.map((match) => ({
       match_id: match.match_id,
+      // Late-2026 exports carry both sides of a conversation. Keep every
+      // message with its direction only; the "Match N" author label is
+      // dropped.
       messages: match.messages.map((message) => ({
         to: message.to,
         ...(isTwoSidedExport
@@ -264,6 +330,11 @@ function createAnonymizedTinderData(
         sent_date: message.sent_date,
         type: message.type,
         fixed_height: message.fixed_height,
+        ...(typeof message.gif_description === "string" &&
+        message.gif_description.length <= 500
+          ? { gif_description: message.gif_description }
+          : undefined),
+        ...anonymizedReactions(message.reactions),
       })),
     })),
     Photos: isNewPhotoFormat(tinderJson.Photos)
@@ -275,7 +346,25 @@ function createAnonymizedTinderData(
       : tinderJson.Photos,
   };
 
-  return anonymizedTinderDataSchema.parse(candidate);
+  return parseWithoutOddFields(
+    anonymizedTinderDataSchema,
+    candidate,
+    optionalTinderField,
+  );
+}
+
+/**
+ * Usage days are renamed to plain dates while parsing, so the raw day maps
+ * would look like unknown fields.
+ */
+function withoutUsageDays(parsedJson: unknown): unknown {
+  if (!isRecord(parsedJson) || !isRecord(parsedJson.Usage)) return parsedJson;
+  const otherUsage = Object.fromEntries(
+    Object.entries(parsedJson.Usage).filter(
+      ([key]) => !Object.hasOwn(anonymizedUsageSchema.shape, key),
+    ),
+  );
+  return { ...parsedJson, Usage: otherUsage };
 }
 
 /**
@@ -286,15 +375,21 @@ export async function extractTinderData(
 ): Promise<SwipestatsProfilePayload> {
   try {
     const parsedJson: unknown = JSON.parse(jsonString);
-    const fullDataResult = fullTinderDataSchema.safeParse(parsedJson);
-    if (!fullDataResult.success) {
-      const issue = fullDataResult.error.issues[0];
+    let tinderJson: FullTinderDataParsed;
+    try {
+      tinderJson = parseWithoutOddFields(
+        fullTinderDataSchema,
+        parsedJson,
+        optionalTinderField,
+      );
+    } catch (error) {
+      if (!(error instanceof z.ZodError)) throw error;
+      const issue = error.issues[0];
       throw new Error(
         `Tinder data validation failed: ${issue?.path.join(".") || "unknown"}: ${issue?.message ?? "invalid export data"}`,
       );
     }
-    const createDateInferred = !fullDataResult.data.User.create_date;
-    const tinderJson = fullDataResult.data;
+    const createDateInferred = !tinderJson.User.create_date;
 
     const [jsonDataIsValid, invalidKeysAndValues] =
       isValidTinderJson(tinderJson);
@@ -353,11 +448,15 @@ export async function extractTinderData(
       console.log(`  - Spotify connected: ${spotifyConnected ? "Yes" : "No"}`);
     }
 
-    // Construct a strict allowlisted payload instead of maintaining a PII
-    // denylist. Unknown provider fields never enter the public blob.
-    const anonymizedTinderJson = createAnonymizedTinderData(
+    // The fields we use come from an allowlist. Everything else is kept apart
+    // under `extra`, without personal fields, so files can be read again later.
+    const allowlisted = createAnonymizedTinderData(
       tinderJson,
       createDateInferred,
+    );
+    const anonymizedTinderJson = withExtras(
+      withoutUsageDays(parsedJson),
+      allowlisted,
     );
 
     const profileId =

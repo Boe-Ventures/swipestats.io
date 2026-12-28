@@ -121,8 +121,13 @@ export const eventRouter = {
 
       const [updatedEvent] = await ctx.db
         .update(eventTable)
-        .set(updates)
-        .where(eq(eventTable.id, id))
+        .set({ ...updates, updatedAt: new Date() })
+        .where(
+          and(
+            eq(eventTable.id, id),
+            eq(eventTable.userId, ctx.session.user.id),
+          ),
+        )
         .returning();
 
       if (!updatedEvent) {

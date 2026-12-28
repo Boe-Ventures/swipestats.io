@@ -1,19 +1,11 @@
 "use client";
 
 import { useState } from "react";
-import { Loader2 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
-import {
-  DialogRoot,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
+import { Dialog } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { Field, FieldLabel } from "@/components/ui/form-new";
+import { Field, FieldLabel, FieldDescription } from "@/components/ui/form-new";
 import { toast } from "@/components/ui/toast";
 
 import { useDomain } from "@/domain/react";
@@ -27,8 +19,12 @@ interface PublishDialogProps {
   shareKey: string;
   selectedPhotos: string[];
   dataProvider: DataProvider;
+  /** Who the version goes to, for the title. Null when the share has no name. */
+  ownerName: string | null;
   onSuccess: () => void;
 }
+
+const FORM_ID = "friend-publish-form";
 
 export function PublishDialog({
   open,
@@ -36,6 +32,7 @@ export function PublishDialog({
   shareKey,
   selectedPhotos,
   dataProvider,
+  ownerName,
   onSuccess,
 }: PublishDialogProps) {
   const domain = useDomain();
@@ -46,7 +43,6 @@ export function PublishDialog({
   const createColumnMutation = useMutation(
     domain.profileCompare.createFriendColumn.mutationOptions({
       onSuccess: () => {
-        toast.success("Your profile version has been published!");
         setName("");
         setIsCreatingSession(false);
         onOpenChange(false);
@@ -56,7 +52,7 @@ export function PublishDialog({
         onSuccess();
       },
       onError: (error) => {
-        toast.error(error.message || "Failed to publish column");
+        toast.error(error.message || "Failed to send your version");
         setIsCreatingSession(false);
       },
     }),
@@ -126,56 +122,51 @@ export function PublishDialog({
     createColumnMutation.isPending;
 
   return (
-    <DialogRoot open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-md">
-        <DialogHeader>
-          <DialogTitle>Publish Your Version</DialogTitle>
-          <DialogDescription>
-            Enter your name to publish your version of this profile.
-          </DialogDescription>
-        </DialogHeader>
-        <form onSubmit={handleSubmit}>
-          <div className="space-y-4 py-4">
-            <Field>
-              <FieldLabel htmlFor="name">Your Name</FieldLabel>
-              <Input
-                id="name"
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                placeholder="Enter your name"
-                disabled={isLoading}
-                autoFocus
-                maxLength={100}
-              />
-            </Field>
-            <p className="text-muted-foreground text-xs">
-              You&apos;re creating an anonymous account. Your name will only be
-              visible to the profile owner. Your version will be named &quot;
-              {name.trim() || "Your"}&apos;s Version&quot;.
-            </p>
-          </div>
-          <DialogFooter>
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => onOpenChange(false)}
-              disabled={isLoading}
-            >
-              Cancel
-            </Button>
-            <Button type="submit" disabled={isLoading || !name.trim()}>
-              {isLoading ? (
-                <>
-                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                  Publishing...
-                </>
-              ) : (
-                "Publish"
-              )}
-            </Button>
-          </DialogFooter>
-        </form>
-      </DialogContent>
-    </DialogRoot>
+    <Dialog
+      title={ownerName ? `Send to ${ownerName}` : "Send your version"}
+      description="Add your name so they know whose version it is."
+      open={open}
+      onOpenChange={onOpenChange}
+      size="sm"
+      footer={
+        <div className="flex justify-end gap-2">
+          <Button
+            type="button"
+            variant="ghost"
+            onClick={() => onOpenChange(false)}
+            disabled={isLoading}
+          >
+            Cancel
+          </Button>
+          <Button
+            type="submit"
+            form={FORM_ID}
+            loading={isLoading}
+            disabled={!name.trim()}
+          >
+            Send
+          </Button>
+        </div>
+      }
+    >
+      <form id={FORM_ID} onSubmit={handleSubmit}>
+        <Field>
+          <FieldLabel htmlFor="friend-name">Your name</FieldLabel>
+          <Input
+            id="friend-name"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            placeholder="Your first name"
+            disabled={isLoading}
+            autoFocus
+            maxLength={100}
+          />
+          <FieldDescription>
+            This makes a guest account, no sign-up. Your version is called
+            &quot;{name.trim() || "Your"}&apos;s Version&quot;.
+          </FieldDescription>
+        </Field>
+      </form>
+    </Dialog>
   );
 }

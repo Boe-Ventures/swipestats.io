@@ -125,9 +125,8 @@ export function PhotoSummaryItem({ photo }: PhotoSummaryItemProps) {
                 </div>
                 <Button
                   variant="ghost"
-                  size="sm"
+                  size="xs"
                   onClick={() => setCommentsExpanded(!commentsExpanded)}
-                  className="h-7"
                 >
                   {commentsExpanded ? (
                     <>

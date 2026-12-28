@@ -77,41 +77,36 @@ export default async function CatalogListingPage({ params }: ListingPageProps) {
     .join("");
 
   return (
-    <main className="dark:bg-card dark:text-foreground min-h-screen bg-white text-gray-900">
-      <div className="dark:border-border border-b border-gray-200">
-        <div className="dark:text-muted-foreground mx-auto flex max-w-7xl flex-wrap items-center gap-2 px-6 py-5 font-mono text-[12px] text-gray-500 lg:px-8">
-          <Link
-            href="/dating-services"
-            className="hover:text-rose-600 dark:hover:text-rose-400"
-          >
+    <main className="dark:bg-card text-foreground min-h-screen bg-white">
+      <div className="border-border border-b">
+        <div className="text-muted-foreground mx-auto flex max-w-7xl flex-wrap items-center gap-2 px-6 py-5 font-mono text-[12px] lg:px-8">
+          <Link href="/dating-services" className="hover:text-primary">
             Services
           </Link>
           <span>/</span>
           <Link
             href={"/dating-services/" + category.slug}
-            className="hover:text-rose-600 dark:hover:text-rose-400"
+            className="hover:text-primary"
           >
             {category.label}
           </Link>
           <span>/</span>
-          <span className="dark:text-foreground text-gray-800">
-            {entry.name}
-          </span>
+          <span className="text-foreground">{entry.name}</span>
         </div>
       </div>
 
       <div className="mx-auto grid max-w-7xl lg:grid-cols-[minmax(0,1fr)_380px]">
-        <article className="dark:lg:border-border px-6 py-12 lg:border-r lg:border-gray-200 lg:px-8 lg:py-16">
+        <article className="lg:border-border px-6 py-12 lg:border-r lg:px-8 lg:py-16">
           <header className="flex flex-col gap-6 sm:flex-row sm:items-start">
             {entry.data.imageUrl ? (
               // eslint-disable-next-line @next/next/no-img-element -- catalog URLs are editorially curated and may be external
               <img
                 src={entry.data.imageUrl}
                 alt=""
-                className="dark:border-border h-28 w-28 rounded-3xl border border-gray-200 object-cover"
+                className="border-border h-28 w-28 rounded-3xl border object-cover"
               />
             ) : (
-              <div className="dark:border-border dark:bg-background dark:text-muted-foreground grid h-28 w-28 flex-none place-items-center rounded-3xl border border-gray-200 bg-gray-50 font-mono text-xl font-semibold text-gray-400">
+              <div className="dark:bg-background dark:text-muted-foreground border-border bg-muted text-muted-foreground/70 grid h-28 w-28 flex-none place-items-center rounded-3xl border font-mono text-xl font-semibold">
                 {initials}
               </div>
             )}
@@ -120,14 +115,14 @@ export default async function CatalogListingPage({ params }: ListingPageProps) {
                 {entry.name}
               </h1>
               {entry.data.descriptor && (
-                <p className="dark:text-muted-foreground mt-3 text-lg text-gray-600">
+                <p className="text-muted-foreground mt-3 text-lg">
                   {entry.data.descriptor}
                   {entry.data.organizationName
                     ? " · " + entry.data.organizationName
                     : ""}
                 </p>
               )}
-              <div className="dark:text-muted-foreground mt-3 flex flex-wrap gap-x-4 gap-y-2 text-sm text-gray-500">
+              <div className="text-muted-foreground mt-3 flex flex-wrap gap-x-4 gap-y-2 text-sm">
                 {entry.data.serviceAreaIds?.map((placeId) => (
                   <span
                     key={placeId}
@@ -154,21 +149,21 @@ export default async function CatalogListingPage({ params }: ListingPageProps) {
             </div>
           </header>
 
-          <section className="mt-12 border-l-[3px] border-rose-600 pl-6">
-            <div className="font-mono text-[11px] font-medium tracking-[0.09em] text-rose-600 uppercase dark:text-rose-400">
+          <section className="border-primary mt-12 border-l-[3px] pl-6">
+            <div className="text-primary font-mono text-[11px] font-medium tracking-[0.09em] uppercase">
               SwipeStats editorial
             </div>
-            <p className="dark:text-muted-foreground mt-3 text-[18px] leading-8 text-gray-700">
+            <p className="text-muted-foreground mt-3 text-[18px] leading-8">
               {entry.data.editorialSummary}
             </p>
           </section>
 
           {entry.data.providerSummary && (
             <section className="mt-10">
-              <div className="dark:text-muted-foreground font-mono text-[11px] font-medium tracking-[0.09em] text-gray-500 uppercase">
+              <div className="text-muted-foreground font-mono text-[11px] font-medium tracking-[0.09em] uppercase">
                 From the provider
               </div>
-              <p className="dark:text-muted-foreground mt-3 text-[16px] leading-7 text-gray-600">
+              <p className="text-muted-foreground mt-3 text-[16px] leading-7">
                 {entry.data.providerSummary}
               </p>
             </section>
@@ -185,7 +180,7 @@ export default async function CatalogListingPage({ params }: ListingPageProps) {
                     key={signal.placeId}
                     className="rounded-xl border border-violet-100 bg-violet-50/40 p-4 dark:border-violet-800 dark:bg-violet-950/40"
                   >
-                    <div className="dark:text-foreground font-semibold text-gray-900">
+                    <div className="text-foreground font-semibold">
                       {CATALOG_PLACES[signal.placeId].shortName}
                     </div>
                     <div className="mt-1 font-mono text-[11px] text-violet-700 uppercase dark:text-violet-400">
@@ -193,7 +188,7 @@ export default async function CatalogListingPage({ params }: ListingPageProps) {
                       {signal.asOf ? ` · ${signal.asOf}` : ""}
                     </div>
                     {signal.note && (
-                      <p className="dark:text-muted-foreground mt-2 text-sm leading-6 text-gray-600">
+                      <p className="text-muted-foreground mt-2 text-sm leading-6">
                         {signal.note}
                       </p>
                     )}
@@ -210,7 +205,7 @@ export default async function CatalogListingPage({ params }: ListingPageProps) {
                 {serviceTags.map((service) => (
                   <span
                     key={service}
-                    className="dark:border-border dark:bg-background dark:text-muted-foreground rounded-lg border border-gray-200 bg-gray-50 px-3 py-1.5 font-mono text-[12px] text-gray-600"
+                    className="dark:bg-background border-border bg-muted text-muted-foreground rounded-lg border px-3 py-1.5 font-mono text-[12px]"
                   >
                     {formatCatalogTag(service)}
                   </span>
@@ -228,7 +223,7 @@ export default async function CatalogListingPage({ params }: ListingPageProps) {
                 <h2 className="font-bold tracking-[-0.02em]">
                   Also available as a Profile Compare voice
                 </h2>
-                <p className="dark:text-muted-foreground mt-1.5 text-sm leading-6 text-gray-600">
+                <p className="text-muted-foreground mt-1.5 text-sm leading-6">
                   SwipeStats can apply this creator&apos;s documented
                   perspective as an AI review lens. The listing and prompt stay
                   separate, connected by the source key{" "}
@@ -242,7 +237,7 @@ export default async function CatalogListingPage({ params }: ListingPageProps) {
           )}
         </article>
 
-        <aside className="dark:bg-background bg-gray-50 px-6 py-10 lg:px-8 lg:py-16">
+        <aside className="dark:bg-background bg-muted px-6 py-10 lg:px-8 lg:py-16">
           <div className="sticky top-28 space-y-5">
             <Panel className="shadow-none">
               {entry.data.priceLabel && (
@@ -251,7 +246,7 @@ export default async function CatalogListingPage({ params }: ListingPageProps) {
                 </div>
               )}
               {entry.data.priceDetail && (
-                <p className="dark:text-muted-foreground mt-1 text-sm text-gray-500">
+                <p className="text-muted-foreground mt-1 text-sm">
                   {entry.data.priceDetail}
                 </p>
               )}
@@ -293,7 +288,7 @@ export default async function CatalogListingPage({ params }: ListingPageProps) {
                 />
               </div>
 
-              <p className="dark:text-muted-foreground mt-5 text-center font-mono text-[10.5px] leading-5 text-gray-400">
+              <p className="dark:text-muted-foreground text-muted-foreground/70 mt-5 text-center font-mono text-[10.5px] leading-5">
                 {primaryLink
                   ? "External booking does not require a SwipeStats account."
                   : "Your request stays private and does not require a SwipeStats account."}
@@ -306,7 +301,7 @@ export default async function CatalogListingPage({ params }: ListingPageProps) {
             {entry.data.links && entry.data.links.length > 0 && (
               <Panel className="shadow-none">
                 <h2 className="flex items-center gap-2 text-sm font-bold">
-                  <Link2 className="dark:text-muted-foreground h-4 w-4 text-gray-400" />
+                  <Link2 className="dark:text-muted-foreground text-muted-foreground/70 h-4 w-4" />
                   Links
                 </h2>
                 <div className="mt-4 grid gap-3">
@@ -320,7 +315,7 @@ export default async function CatalogListingPage({ params }: ListingPageProps) {
                           ? "noopener noreferrer sponsored"
                           : "noopener noreferrer"
                       }
-                      className="dark:text-muted-foreground flex items-center justify-between gap-3 text-sm text-gray-600 hover:text-rose-600 dark:hover:text-rose-400"
+                      className="text-muted-foreground hover:text-primary flex items-center justify-between gap-3 text-sm"
                     >
                       <span>{link.label ?? formatCatalogTag(link.type)}</span>
                       <ArrowUpRight className="h-3.5 w-3.5" />
@@ -333,10 +328,10 @@ export default async function CatalogListingPage({ params }: ListingPageProps) {
             {!entry.claimedAt && (
               <Panel className="border-dashed shadow-none">
                 <div className="flex items-center gap-2 text-sm font-bold">
-                  <ShieldCheck className="dark:text-muted-foreground h-4 w-4 text-gray-400" />
+                  <ShieldCheck className="dark:text-muted-foreground text-muted-foreground/70 h-4 w-4" />
                   Is this your listing?
                 </div>
-                <p className="dark:text-muted-foreground mt-2 text-sm leading-6 text-gray-500">
+                <p className="text-muted-foreground mt-2 text-sm leading-6">
                   Verified owners can manage provider-supplied details while
                   SwipeStats keeps its editorial notes independent.
                 </p>
@@ -352,7 +347,7 @@ export default async function CatalogListingPage({ params }: ListingPageProps) {
               </Panel>
             )}
 
-            <div className="dark:text-muted-foreground flex items-start gap-2 px-1 text-xs leading-5 text-gray-400">
+            <div className="dark:text-muted-foreground text-muted-foreground/70 flex items-start gap-2 px-1 text-xs leading-5">
               <CalendarDays className="mt-0.5 h-3.5 w-3.5 flex-none" />
               Listings are reviewed editorially and may not reflect every
               provider&apos;s latest availability.

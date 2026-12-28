@@ -9,10 +9,9 @@ import { ClientAuthForm } from "../../../components/auth/ClientAuthForm";
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Loader2, Mail, UserCircle2 } from "lucide-react";
+import { Loader2 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Field, FieldLabel } from "@/components/ui/form-new";
@@ -22,7 +21,6 @@ import { generateUniqueAnonymousEmail } from "@/lib/utils/auth";
 import { getAuthPageHref, getCallbackURL } from "@/lib/auth-utils";
 import { useUsernameAvailability } from "@/hooks/useUsernameAvailability";
 import { UsernameField } from "@/components/auth/UsernameField";
-import { CollapsibleEmailField } from "@/components/auth/CollapsibleEmailField";
 
 export function SignUpForm() {
   const router = useRouter();
@@ -100,207 +98,175 @@ export function SignUpForm() {
   };
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="text-center text-2xl">Create account</CardTitle>
-        <p className="dark:text-muted-foreground text-center text-sm text-gray-600">
-          Get started with SwipeStats
-        </p>
-      </CardHeader>
-      <CardContent className="space-y-4">
-        {error && (
-          <Alert variant="destructive">
-            <AlertDescription>{error}</AlertDescription>
-          </Alert>
-        )}
+    <div className="flex flex-col gap-6">
+      <div className="flex flex-col gap-3">
+        <h1 className="ss-title text-[34px] sm:text-[40px]">Create account</h1>
+      </div>
 
-        <ClientAuthForm
-          noValidate
-          onSubmit={form.handleSubmit(handleSignUp)}
-          className="flex flex-col gap-5"
-        >
-          <UsernameField
-            form={form}
-            disabled={isLoading}
-            isChecking={checkingUsername}
-            isAvailable={usernameAvailable}
-          />
+      {error && (
+        <Alert variant="destructive">
+          <AlertDescription>{error}</AlertDescription>
+        </Alert>
+      )}
 
-          <Field>
-            <FieldLabel htmlFor="password">Password</FieldLabel>
-            <Input
-              id="password"
-              type="password"
-              autoComplete="new-password"
-              {...form.register("password")}
-              aria-invalid={!!form.formState.errors.password}
-              aria-describedby={
-                form.formState.errors.password ? "password-error" : undefined
-              }
-              required
-              minLength={8}
-              placeholder="At least 8 characters"
-              disabled={isLoading}
-            />{" "}
-            {form.formState.errors.password && (
-              <span
-                id="password-error"
-                className="text-destructive text-sm"
-                role="alert"
-              >
-                {form.formState.errors.password.message}
-              </span>
-            )}
-          </Field>
+      <ClientAuthForm
+        noValidate
+        onSubmit={form.handleSubmit(handleSignUp)}
+        className="flex flex-col gap-5"
+      >
+        <UsernameField
+          form={form}
+          disabled={isLoading}
+          isChecking={checkingUsername}
+          isAvailable={usernameAvailable}
+          showEmail={showEmailField}
+          onShowEmailChange={setShowEmailField}
+        />
 
-          <Field>
-            <FieldLabel htmlFor="name">
-              Name{" "}
-              <span className="text-muted-foreground font-normal">
-                (optional)
-              </span>
-            </FieldLabel>
-            <Input
-              id="name"
-              type="text"
-              autoComplete="nickname"
-              {...form.register("name")}
-              aria-invalid={!!form.formState.errors.name}
-              aria-describedby={
-                form.formState.errors.name ? "name-error" : undefined
-              }
-              placeholder="Your name"
-              disabled={isLoading}
-            />{" "}
-            {form.formState.errors.name && (
-              <span
-                id="name-error"
-                className="text-destructive text-sm"
-                role="alert"
-              >
-                {form.formState.errors.name.message}
-              </span>
-            )}
-          </Field>
-
-          <CollapsibleEmailField
-            form={form}
-            showEmailField={showEmailField}
-            onShowEmailFieldChange={setShowEmailField}
-            disabled={isLoading}
-          />
-
-          <label className="border-border has-[:checked]:border-primary flex cursor-pointer items-start gap-3 rounded-lg border p-4">
-            <Controller
-              control={form.control}
-              name="termsAccepted"
-              render={({ field }) => (
-                <Checkbox
-                  checked={field.value}
-                  ref={field.ref}
-                  onBlur={field.onBlur}
-                  onCheckedChange={(checked) =>
-                    field.onChange(checked === true)
-                  }
-                  className="mt-0.5 shrink-0"
-                />
-              )}
-            />
-            <span className="flex flex-col gap-1">
-              <span className="text-sm font-semibold">
-                I agree to the Terms and Conditions
-              </span>
-              <span className="text-muted-foreground text-[13px] leading-[18px]">
-                By creating an account you agree to our{" "}
-                <Link
-                  href="/tos"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="text-primary hover:underline"
-                  onClick={(e) => e.stopPropagation()}
-                >
-                  terms
-                </Link>{" "}
-                and{" "}
-                <Link
-                  href="/privacy"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="text-primary hover:underline"
-                  onClick={(e) => e.stopPropagation()}
-                >
-                  privacy policy
-                </Link>
-                .
-              </span>
-            </span>
-          </label>
-
-          <Button
-            type="submit"
-            className="w-full bg-rose-600 hover:bg-rose-500"
-            disabled={
-              isLoading ||
-              checkingUsername ||
-              usernameAvailable === false ||
-              !termsAccepted
+        <Field>
+          <FieldLabel htmlFor="password">Password</FieldLabel>
+          <Input
+            id="password"
+            type="password"
+            autoComplete="new-password"
+            {...form.register("password")}
+            aria-invalid={!!form.formState.errors.password}
+            aria-describedby={
+              form.formState.errors.password ? "password-error" : undefined
             }
-          >
-            {isLoading ? (
-              <>
-                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                Creating account...
-              </>
-            ) : (
-              <>
-                <Mail className="mr-2 h-4 w-4" />
-                Create Account
-              </>
-            )}
-          </Button>
-        </ClientAuthForm>
-
-        <div className="relative">
-          <div className="absolute inset-0 flex items-center">
-            <div className="dark:border-border w-full border-t border-gray-200" />
-          </div>
-          <div className="relative flex justify-center text-sm">
-            <span className="dark:bg-card dark:text-muted-foreground bg-white px-4 text-gray-500">
-              or continue without account
+            required
+            minLength={8}
+            placeholder="At least 8 characters"
+            disabled={isLoading}
+          />{" "}
+          {form.formState.errors.password && (
+            <span
+              id="password-error"
+              className="text-destructive text-sm"
+              role="alert"
+            >
+              {form.formState.errors.password.message}
             </span>
-          </div>
-        </div>
+          )}
+        </Field>
+
+        <Field>
+          <FieldLabel htmlFor="name">
+            Name{" "}
+            <span className="text-muted-foreground font-normal">
+              (optional)
+            </span>
+          </FieldLabel>
+          <Input
+            id="name"
+            type="text"
+            autoComplete="nickname"
+            {...form.register("name")}
+            aria-invalid={!!form.formState.errors.name}
+            aria-describedby={
+              form.formState.errors.name ? "name-error" : undefined
+            }
+            placeholder="Your name"
+            disabled={isLoading}
+          />{" "}
+          {form.formState.errors.name && (
+            <span
+              id="name-error"
+              className="text-destructive text-sm"
+              role="alert"
+            >
+              {form.formState.errors.name.message}
+            </span>
+          )}
+        </Field>
+
+        <label className="border-border has-[:checked]:border-primary flex cursor-pointer items-start gap-3 rounded-lg border p-4">
+          <Controller
+            control={form.control}
+            name="termsAccepted"
+            render={({ field }) => (
+              <Checkbox
+                checked={field.value}
+                ref={field.ref}
+                onBlur={field.onBlur}
+                onCheckedChange={(checked) => field.onChange(checked === true)}
+                className="mt-0.5 shrink-0"
+              />
+            )}
+          />
+          <span className="flex flex-col gap-1">
+            <span className="text-sm font-semibold">
+              I agree to the Terms and Conditions
+            </span>
+            <span className="text-muted-foreground text-[13px] leading-[18px]">
+              By creating an account you agree to our{" "}
+              <Link
+                href="/tos"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="ss-link"
+                onClick={(e) => e.stopPropagation()}
+              >
+                terms
+              </Link>{" "}
+              and{" "}
+              <Link
+                href="/privacy"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="ss-link"
+                onClick={(e) => e.stopPropagation()}
+              >
+                privacy policy
+              </Link>
+              .
+            </span>
+          </span>
+        </label>
 
         <Button
-          type="button"
-          variant="outline"
+          type="submit"
+          size="lg"
           className="w-full"
-          onClick={handleAnonymousSignIn}
-          disabled={isAnonymousLoading}
+          disabled={
+            isLoading ||
+            checkingUsername ||
+            usernameAvailable === false ||
+            !termsAccepted
+          }
         >
-          {isAnonymousLoading ? (
+          {isLoading ? (
             <>
               <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-              Loading...
+              Creating account...
             </>
           ) : (
-            <>
-              <UserCircle2 className="mr-2 h-4 w-4" />
-              Continue as Guest
-            </>
+            "Create account"
           )}
         </Button>
+      </ClientAuthForm>
 
-        <div className="dark:text-muted-foreground text-center text-sm text-gray-600">
-          Already have an account?{" "}
-          <Link
-            href={getAuthPageHref("/signin", searchParams)}
-            className="text-rose-600 hover:text-rose-500 hover:underline dark:text-rose-400"
-          >
-            Sign in
-          </Link>
-        </div>
-      </CardContent>
-    </Card>
+      <p className="text-muted-foreground text-sm leading-[22px]">
+        Already have an account?{" "}
+        <Link
+          href={getAuthPageHref("/signin", searchParams)}
+          className="ss-link"
+        >
+          Sign in
+        </Link>
+        . Just looking?{" "}
+        <button
+          type="button"
+          onClick={handleAnonymousSignIn}
+          disabled={isAnonymousLoading}
+          className="ss-link inline-flex items-center gap-1"
+        >
+          {isAnonymousLoading && (
+            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+          )}
+          Continue as a guest
+        </button>
+      </p>
+    </div>
   );
 }

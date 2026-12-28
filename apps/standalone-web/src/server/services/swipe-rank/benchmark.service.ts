@@ -8,6 +8,7 @@ import {
   SWIPE_RANK_ELIGIBILITY_VERSION,
   evaluateSwipeRankEligibility,
   getSwipeRankEligibility,
+  swipeRankProfileStruckSql,
 } from "./eligibility";
 import { SWIPE_RANK_METRIC_VERSION } from "./constants";
 import { swipeRankCountryFilterSql } from "./country-filter";
@@ -69,6 +70,7 @@ interface BenchmarkRow extends Record<string, unknown> {
   quality_flags: string[] | null;
   has_quality_anomaly: boolean | null;
   is_swipe_rank_excluded: boolean;
+  profile_struck?: boolean;
   target_computed_at: Date | string | null;
   cohort_as_of: Date | string | null;
   cohort_size: NumericDatabaseValue;
@@ -262,7 +264,9 @@ export function assembleSwipeRankBenchmark(
   const targetEligibility = evaluateSwipeRankEligibility({
     periodKind: input.period.kind,
     rateDenominator: numberOrZero(row.match_rate_denominator),
+    rateNumerator: numberOrZero(row.match_rate_numerator),
     activeDays: numberOrZero(row.active_days),
+    profileStruck: row.profile_struck === true,
   });
   const targetRankEligible =
     targetEligibility.eligible && !row.is_swipe_rank_excluded;
@@ -456,6 +460,7 @@ export async function getTinderSwipeRankBenchmark(
       JOIN swipe_rank_profile profile ON profile.id = entry.profile_id
       WHERE profile.is_synthetic = false
         AND profile.is_swipe_rank_excluded = false
+        AND NOT ${swipeRankProfileStruckSql(sql`profile.id`, SWIPE_RANK_METRIC_VERSION)}
         ${filterSql}
     ),
     distribution AS (
@@ -551,6 +556,8 @@ export async function getTinderSwipeRankBenchmark(
       target_fact.quality_flags,
       target_fact.has_quality_anomaly,
       target.is_swipe_rank_excluded,
+      ${swipeRankProfileStruckSql(sql`target.id`, SWIPE_RANK_METRIC_VERSION)}
+        AS profile_struck,
       target_fact.computed_at AS target_computed_at,
       distribution.*,
       target_placement.*

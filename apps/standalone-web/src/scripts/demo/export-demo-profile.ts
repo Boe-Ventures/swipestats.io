@@ -1,8 +1,10 @@
 /**
- * Script to export demo profile data for marketing page showcase
- * Run with: bun run src/scripts/export-demo-profile.ts
+ * Exports the demo profile that the marketing pages show. The file is public:
+ * toDemoJson decides which fields go in it.
+ * Run with: bun run src/scripts/demo/export-demo-profile.ts
  */
 
+import { toDemoJson } from "@/lib/demo-profile";
 import { db } from "@/server/db";
 import { eq, desc } from "drizzle-orm";
 import {
@@ -39,41 +41,32 @@ async function exportDemoProfile() {
   console.log(`Found ${usage.length} usage records`);
 
   // Fetch profile meta
-  const profileMeta = await db.query.profileMetaTable.findMany({
+  const meta = await db.query.profileMetaTable.findFirst({
     where: eq(profileMetaTable.tinderProfileId, DEMO_PROFILE_ID),
   });
 
-  console.log(`Found ${profileMeta.length} profile meta records`);
+  if (!meta) {
+    throw new Error(`Profile ${DEMO_PROFILE_ID} has no computed meta`);
+  }
 
   // Fetch events for the user who owns this profile
   const events = profile.userId
     ? await db.query.eventTable.findMany({
         where: eq(eventTable.userId, profile.userId),
         orderBy: [desc(eventTable.startDate)],
-        with: {
-          location: true,
-        },
       })
     : [];
 
-  // Combine into the expected shape
-  const demoData = {
-    profile: {
-      ...profile,
-      usage,
-      profileMeta,
-    },
-    events,
-  };
-
   // Write to file
   const outputPath = join(process.cwd(), "public/demo-profile.json");
-  writeFileSync(outputPath, JSON.stringify(demoData, null, 2));
+  writeFileSync(
+    outputPath,
+    JSON.stringify(toDemoJson({ profile, usage, meta, events })),
+  );
 
   console.log(`✅ Demo profile exported to ${outputPath}`);
   console.log(`   Profile: ${profile.tinderId}`);
   console.log(`   Usage records: ${usage.length}`);
-  console.log(`   Meta records: ${profileMeta.length}`);
   console.log(`   Events: ${events.length}`);
 }
 

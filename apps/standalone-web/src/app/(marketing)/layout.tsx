@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 
+import { InsightsChatShell } from "@/components/assistant/InsightsChatShell";
+
 import Footer from "./Footer";
 import { MarketingHeader } from "./MarketingHeader";
 
@@ -41,10 +43,14 @@ export default function MarketingLayout({
   children: React.ReactNode;
 }) {
   return (
-    <div className="bg-background">
-      <MarketingHeader />
-      <main className="isolate">{children}</main>
-      <Footer />
-    </div>
+    <InsightsChatShell>
+      <div className="bg-background">
+        <MarketingHeader />
+        <main className="bg-background relative isolate z-10 shadow-[0_36px_90px_-24px_oklch(0_0_0/0.35)]">
+          {children}
+        </main>
+        <Footer />
+      </div>
+    </InsightsChatShell>
   );
 }

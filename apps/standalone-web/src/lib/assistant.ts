@@ -1,0 +1,88 @@
+import { z } from "zod";
+
+export const assistantProfileContextSchema = z
+  .object({
+    provider: z.enum(["TINDER", "HINGE"]),
+    profileId: z.string().min(1).max(100),
+  })
+  .strict();
+export type AssistantProfileContext = z.infer<
+  typeof assistantProfileContextSchema
+>;
+
+/** What the user is looking at when they ask. A hint, verified server-side. */
+export const assistantPageContextSchema = z.discriminatedUnion("kind", [
+  assistantProfileContextSchema.extend({ kind: z.literal("profile") }).strict(),
+  z
+    .object({
+      kind: z.literal("comparison"),
+      comparisonId: z.string().min(1).max(100),
+      columnId: z.string().min(1).max(100).optional(),
+    })
+    .strict(),
+]);
+export type AssistantPageContext = z.infer<typeof assistantPageContextSchema>;
+
+/** One panel conversation per page: a column switch keeps the same chat. */
+export function assistantPageKey(page: AssistantPageContext | null) {
+  if (!page) return "general";
+  return page.kind === "profile"
+    ? `profile:${page.provider}:${page.profileId}`
+    : `comparison:${page.comparisonId}`;
+}
+
+export const assistantRequestSchema = z
+  .object({
+    threadId: z.uuid(),
+    page: assistantPageContextSchema.optional(),
+    message: z.object({
+      id: z.string().min(1).max(100),
+      text: z.string().trim().min(1).max(8000),
+    }),
+  })
+  .strict();
+
+export const ASSISTANT_MAX_MESSAGES = 100;
+
+/** The questions a new chat offers, for the page it is opened on. */
+export function assistantStarters(page?: AssistantPageContext | null) {
+  if (page?.kind === "comparison")
+    return [
+      {
+        label: "What should I change first?",
+        prompt:
+          "Look at this profile and its feedback. What is the one change that would help most, and why?",
+      },
+      {
+        label: "Rewrite my prompts with me",
+        prompt:
+          "Help me rewrite my prompt answers. Suggest two options for each, in my voice, then ask which to save.",
+      },
+      {
+        label: "Pick my photo order",
+        prompt:
+          "Which photo should lead, and what order would you use for the rest? Use the roast if there is one.",
+      },
+    ];
+  const app = page ? (page.provider === "TINDER" ? "Tinder" : "Hinge") : null;
+  return [
+    {
+      label: "What stands out in my stats?",
+      prompt: `What stands out in my ${app ?? "dating"} stats? Give me the big picture and one useful next step.`,
+    },
+    {
+      label: "Which opening lines should I use again?",
+      prompt: `Which of my ${app ?? "Tinder and Hinge"} opening lines should I use again? Evaluate continued conversation, depth and consistency together.`,
+    },
+    page
+      ? {
+          label: "Where's my biggest opportunity?",
+          prompt: `Looking at my ${app} data, where is my biggest opportunity to improve? Suggest one practical experiment.`,
+        }
+      : {
+          label: "Help me improve my profile",
+          prompt:
+            "Look at my Profile Compare profiles and tell me the one change that would help most.",
+        },
+  ];
+}

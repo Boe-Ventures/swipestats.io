@@ -1,4 +1,3 @@
-import { unstable_cache } from "next/cache";
 import { z } from "zod";
 import { DomainError } from "@/server/domains/error";
 
@@ -6,9 +5,11 @@ import { genderEnum } from "@/server/db/schema";
 import { assertClosedSwipeRankPeriod } from "@/server/services/swipe-rank/periods";
 import { getTinderSwipeRankBenchmark } from "@/server/services/swipe-rank/benchmark.service";
 import {
-  getPublicSwipeRankLeaderboard,
-  listPublicSwipeRankPeriods,
-} from "@/server/services/swipe-rank/public.service";
+  cachedPublicSwipeRankDistribution,
+  cachedPublicSwipeRankLeaderboard,
+  cachedPublicSwipeRankPeriods,
+} from "@/server/services/swipe-rank/public-cached";
+import { getOwnerSwipeRankBoard } from "@/server/services/swipe-rank/public.service";
 import {
   getAdminSwipeRankLeaderboard,
   getTinderSwipeRankPlacement,
@@ -16,10 +17,6 @@ import {
   listTinderSwipeRankProfilePeriods,
   listAdminSwipeRankPeriods,
 } from "@/server/services/swipe-rank/product.service";
-import {
-  SWIPE_RANK_PUBLIC_CACHE_NAMESPACE,
-  SWIPE_RANK_PUBLIC_CACHE_TAG,
-} from "@/server/services/swipe-rank/public-cache";
 import {
   listTinderSwipeRankExclusions,
   setTinderSwipeRankExclusion,
@@ -81,16 +78,13 @@ const periodSchema = z
     }
   });
 
-const cachedPublicSwipeRankLeaderboard = unstable_cache(
-  getPublicSwipeRankLeaderboard,
-  ["swipe-rank-public-leaderboard-v8", SWIPE_RANK_PUBLIC_CACHE_NAMESPACE],
-  { revalidate: 60, tags: [SWIPE_RANK_PUBLIC_CACHE_TAG] },
-);
-const cachedPublicSwipeRankPeriods = unstable_cache(
-  listPublicSwipeRankPeriods,
-  ["swipe-rank-public-periods-v4", SWIPE_RANK_PUBLIC_CACHE_NAMESPACE],
-  { revalidate: 300, tags: [SWIPE_RANK_PUBLIC_CACHE_TAG] },
-);
+/** The only filters the public board offers; the distribution reuses them. */
+const publicFiltersSchema = z
+  .object({
+    gender: z.enum(["MALE", "FEMALE"]).optional(),
+    ageBand: z.enum(["18-24", "25-34", "35-44", "45-54", "55+"]).optional(),
+  })
+  .strict();
 
 export const swipeRankRouter = {
   /** Private: the owner may read their latest Tinder placements. */
@@ -108,6 +102,24 @@ export const swipeRankRouter = {
     .input(z.object({ period: periodSchema }))
     .handler(async ({ input }) => {
       return getTinderSwipeRankPlacement(input.tinderId, input.period);
+    }),
+
+  /** Private: the public board with the owner's own row marked. */
+  ownerBoard: tinderProfileOwnerProcedure
+    .input(
+      z.object({
+        period: periodSchema,
+        view: z.enum(["top", "around", "peers"]),
+        gender: z.enum(["MALE", "FEMALE"]).optional(),
+      }),
+    )
+    .handler(async ({ input }) => {
+      return getOwnerSwipeRankBoard({
+        providerProfileId: input.tinderId,
+        period: input.period,
+        view: input.view,
+        gender: input.gender,
+      });
     }),
 
   /** Private: period-correct distributions for the owner and a chosen field. */
@@ -132,21 +144,25 @@ export const swipeRankRouter = {
       z.object({
         period: periodSchema,
         page: z.number().int().min(1).max(10_000).default(1),
-        filters: z
-          .object({
-            gender: z.enum(["MALE", "FEMALE"]).optional(),
-            ageBand: z
-              .enum(["18-24", "25-34", "35-44", "45-54", "55+"])
-              .optional(),
-          })
-          .strict()
-          .optional(),
+        filters: publicFiltersSchema.optional(),
       }),
     )
     .handler(async ({ input }) => {
       return cachedPublicSwipeRankLeaderboard({
         ...input,
       });
+    }),
+
+  /** Public: binned match rates of the same rows the board shows. */
+  publicDistribution: publicProcedure
+    .input(
+      z.object({
+        period: periodSchema,
+        filters: publicFiltersSchema.optional(),
+      }),
+    )
+    .handler(async ({ input }) => {
+      return cachedPublicSwipeRankDistribution(input);
     }),
 
   /** Public: aggregate-only observed periods whose comparison field is safe. */

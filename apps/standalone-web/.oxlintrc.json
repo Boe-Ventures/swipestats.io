@@ -16,6 +16,7 @@
     "node_modules/**",
     ".velite/**",
     ".context/**",
+    ".migration/**",
     "temp/**",
     "ds-bundle/**",
     ".design-sync/**",

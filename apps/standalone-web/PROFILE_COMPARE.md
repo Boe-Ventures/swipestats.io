@@ -50,8 +50,7 @@ Relations defined ~1504-1565. `dataProvider` enum values (schema:15): `TINDER, H
 **Comparisons:** `list`, `get`, `getPublic` (public), `create`, `update`, `delete`
 **Columns:** `addColumn`, `updateColumn`
 **Content:** `addContentToColumn`, `reorderContent`, `updateContent`, `deleteContent`
-**Content (LEGACY - see cleanup):** `addPhotoToColumn`, `reorderPhotos`, `deletePhoto`
-**Feedback:** `createFeedback`, `updateFeedback`, `deleteFeedback`, `getFeedback` (public), `getFeedbackForAttachment` (public)
+**Feedback:** `createFeedback`, `getFeedback` (public)
 **Anonymous / friends:** `updateAnonymousUserName`, `getForFriendCreation` (public), `createFriendColumn`
 **Ranking:** `getPhotoSummary`
 
@@ -106,16 +105,10 @@ the friend-column creation workflow.
 
 ## Known gaps / cleanup
 
-1. **Legacy vs generic content endpoints coexist.** `addPhotoToColumn` /
-   `reorderPhotos` / `deletePhoto` (photo-only) sit alongside the newer
-   `addContentToColumn` / `reorderContent` / `deleteContent` (photo-or-prompt).
-   Looks like a photo→content migration that was started but the old wrappers
-   were never removed. **TODO:** confirm nothing still calls the legacy three,
-   then delete them.
-2. **Editor flow not verified end-to-end.** Because the dashboard is gated,
+1. **Editor flow not verified end-to-end.** Because the dashboard is gated,
    the create → add columns → add photos/prompts → publish → share path hasn't
    been exercised recently. Needs a manual walkthrough.
-3. **Gate also hides the working dashboard.** Removing `ComingSoonWrapper`
+2. **Gate also hides the working dashboard.** Removing `ComingSoonWrapper`
    exposes `ProfileCompareDashboardContent` (already built: grid, thumbnails,
    public/private toggle, share link, delete).
 
@@ -125,8 +118,6 @@ the friend-column creation workflow.
 
 - [ ] Walk the authenticated editor flow end-to-end (create → columns →
       content → publish → public share → feedback → photo summary/ranking).
-- [ ] Remove the legacy photo endpoints (`addPhotoToColumn`, `reorderPhotos`,
-      `deletePhoto`) after confirming no callers.
 - [ ] Decide rating scale UX (schema allows -1..5 - confirm what the UI sends).
 - [ ] Remove / flip the `ComingSoonWrapper` gate in
       `src/app/app/profile-compare/page.tsx` (and check

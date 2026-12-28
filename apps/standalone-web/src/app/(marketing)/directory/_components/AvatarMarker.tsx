@@ -1,6 +1,6 @@
 "use client";
 
-import { Flame, Heart } from "lucide-react";
+import { AppLogo } from "@/components/AppLogo";
 import { cn } from "@/components/ui/index";
 import type { DirectoryProfile } from "@/lib/types/directory";
 
@@ -63,18 +63,10 @@ export function AvatarMarker({
         </div>
 
         {/* Platform badge */}
-        <div
-          className={cn(
-            "absolute -right-1 -bottom-1 flex h-5 w-5 items-center justify-center rounded-full border-2 border-white shadow-sm",
-            profile.platform === "tinder" ? "bg-pink-600" : "bg-purple-600",
-          )}
-        >
-          {profile.platform === "tinder" ? (
-            <Flame className="h-3 w-3 text-white" />
-          ) : (
-            <Heart className="h-3 w-3 text-white" />
-          )}
-        </div>
+        <AppLogo
+          app={profile.platform}
+          className="absolute -right-1 -bottom-1 size-5 rounded-md outline-2 outline-white"
+        />
       </div>
 
       {/* Pulse effect when hovered */}

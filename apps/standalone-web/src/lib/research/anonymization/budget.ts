@@ -16,8 +16,7 @@ export class JevBudget {
       !Number.isFinite(total) ||
       total < 0 ||
       !Number.isFinite(cap) ||
-      cap <= 0 ||
-      cap > 30
+      cap <= 0
     )
       throw new Error("Invalid Jev total or cap");
   }

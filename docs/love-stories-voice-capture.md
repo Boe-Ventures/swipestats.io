@@ -6,6 +6,8 @@ tools. There is no separate Love Stories permission choice or per-save approval
 flow in SwipeStats. The client still controls its own tool confirmations.
 Existing analytics-only connections stay read-only until reconnected with the
 new grant. Personal API keys retain their selected read/write permissions.
+API keys have no application-imposed request rate limit. Authentication,
+expiry, revocation, ownership and permission checks still apply on every call.
 
 ## Capture contract
 
@@ -22,9 +24,27 @@ transcript was captured. Once capture is requested, save directly and briefly
 report success. Do not require a review screen or an ingestion-session workflow.
 
 `listLoveStoryPeople` accepts an optional `query` matching names and aliases.
-Its result includes aliases, location context, first-meeting year and current
-version. `getLoveStoryPerson` reads full details before updates. Keep reads
-paginated and mutations singular so the assistant can compose its own workflow.
+Each result is the full public person record, in the same shape as
+`getLoveStoryPerson`, including notes, structured fields and current version.
+Internal capture request IDs and hashes are omitted. Prefer a small page such
+as `limit: 10` during conversation; profiles can contain long narrative notes.
+Keep reads paginated and mutations singular so the assistant can compose its
+own workflow.
+
+For routine capture, search once, identify the right person, and pass that
+result's ID and version to `updateLoveStoryPerson`. There is no need to fetch
+the same person again first. Person, encounter and self-profile writes return
+the full saved record and current version. Use the successful response to
+confirm the save and as the starting point for another update. Do not add a
+verification read after every successful write. For partial updates, send only
+changed fields; when replacing narrative text, preserve the existing account.
+
+Use `getLoveStoryPerson` when only an ID is known, the information may have
+changed, or a version conflict needs reconciliation. A `CONFLICT` still requires
+a fresh read and reconciliation; never retry by merely incrementing the version.
+An interrupted or ambiguous write response also requires checking what actually
+persisted before retrying. A successful response from an earlier moment does not
+guarantee that no other client has edited the record since then.
 
 ## Merging duplicate people
 

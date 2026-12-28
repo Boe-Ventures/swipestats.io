@@ -1,14 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import {
-  Sparkles,
-  Loader2,
-  Plus,
-  Wand2,
-  ArrowRight,
-  RefreshCw,
-} from "lucide-react";
+import { Sparkles, Plus, Wand2, ArrowRight, RefreshCw } from "lucide-react";
 import { useMutation } from "@tanstack/react-query";
 
 import { useDomain } from "@/domain/react";
@@ -21,6 +14,7 @@ import { cn } from "@/components/ui/lib/utils";
 import { useSubscription } from "@/hooks/useSubscription";
 import { useUpgrade } from "@/contexts/UpgradeContext";
 import type { SuggestMode } from "@/server/services/prompt-suggest.service";
+import { Spinner } from "@/components/ui/spinner";
 
 // Toggle labels per mode, checked against SuggestMode.
 const MODE_OPTIONS = [
@@ -120,7 +114,7 @@ export function PromptSuggestions({
             : openUpgradeModal({ feature: "aiRoast" })
         }
         disabled={isPaid && suggestMutation.isPending}
-        className="w-full bg-rose-600 text-white hover:bg-rose-500"
+        className="bg-primary hover:bg-primary w-full text-white"
       >
         {!isPaid ? (
           <>
@@ -129,7 +123,7 @@ export function PromptSuggestions({
           </>
         ) : suggestMutation.isPending ? (
           <>
-            <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+            <Spinner className="mr-2 h-4 w-4" />
             Thinking…
           </>
         ) : (
@@ -258,7 +252,7 @@ function SuggestionCard({
         {isFull ? (
           <Button size="sm" onClick={handleAdd} disabled={adding || busy}>
             {adding ? (
-              <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
+              <Spinner className="mr-1.5 h-3.5 w-3.5" />
             ) : (
               <Plus className="mr-1.5 h-3.5 w-3.5" />
             )}
@@ -309,7 +303,7 @@ function SuggestionCard({
             disabled={!steer.trim() || busy}
           >
             {busy ? (
-              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              <Spinner className="h-3.5 w-3.5" />
             ) : (
               <RefreshCw className="h-3.5 w-3.5" />
             )}

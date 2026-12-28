@@ -1,9 +1,10 @@
+import { RESEARCH_PROVIDERS } from "../record-id";
 import { z } from "zod";
 import type { ReviewHints } from "./hints";
 
 export const textProfileSchema = z.object({
   profileId: z.string().min(1),
-  provider: z.enum(["TINDER", "HINGE"]),
+  provider: z.enum(RESEARCH_PROVIDERS),
   conversations: z.array(
     z.object({
       id: z.string().min(1),

@@ -1,4 +1,4 @@
-import { XMarkIcon } from "@heroicons/react/20/solid";
+import { X } from "lucide-react";
 import Link from "next/link";
 
 import { cn } from "@/components/ui/lib/utils";
@@ -74,7 +74,7 @@ export function Banner({
       </div>
       <div
         className={cn(
-          "flex min-w-0 flex-1 flex-col items-start gap-2 sm:flex-none sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-4",
+          "flex min-w-0 flex-1 flex-col items-start gap-2 sm:flex-initial sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-4",
           compactMobile && "gap-0.5",
         )}
       >
@@ -168,7 +168,7 @@ export function Banner({
             )}
           >
             <span className="sr-only">Dismiss</span>
-            <XMarkIcon
+            <X
               aria-hidden="true"
               className="dark:text-foreground size-5 text-gray-900"
             />

@@ -2,6 +2,8 @@ import "server-only";
 
 import { env } from "@/env";
 import {
+  PROFILE_COMPARE_SCOPE,
+  PROFILE_COMPARE_READ_SCOPE,
   SWIPESTATS_ACCOUNT_SCOPE,
   SWIPESTATS_LEGACY_READ_SCOPE,
 } from "@/lib/mcp-permissions";
@@ -13,10 +15,12 @@ export const SWIPESTATS_OAUTH_SCOPES = [
   "email",
   "offline_access",
   SWIPESTATS_MCP_SCOPE,
+  PROFILE_COMPARE_SCOPE,
 ] as const;
 // Existing read-only clients can reconnect without gaining write access.
 export const SWIPESTATS_SUPPORTED_OAUTH_SCOPES = [
   ...SWIPESTATS_OAUTH_SCOPES,
+  PROFILE_COMPARE_READ_SCOPE,
   SWIPESTATS_LEGACY_READ_SCOPE,
 ];
 

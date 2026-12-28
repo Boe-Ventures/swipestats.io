@@ -1,22 +1,19 @@
 "use client";
 
+import type { ReactNode } from "react";
 import {
   ExternalLink,
   Crown,
   Sparkles,
   CreditCard,
-  Calendar,
   AlertCircle,
-  Check,
-  Infinity as InfinityIcon,
 } from "lucide-react";
+import { aiResetDay } from "@/lib/ai/usage";
 import { Button, ButtonLink } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useDomain } from "@/domain/react";
 import { useQuery } from "@tanstack/react-query";
 import { useUpgrade } from "@/contexts/UpgradeContext";
-import { cn } from "@/components/ui/lib/utils";
 
 export function SubscriptionCard() {
   const domain = useDomain();
@@ -34,229 +31,240 @@ export function SubscriptionCard() {
     return null;
   }
 
-  const { tier, isLifetime, currentPeriodEnd, subscription } = billingStatus;
+  const { tier, isLifetime, currentPeriodEnd, subscription, aiUsage } =
+    billingStatus;
+  const aiLine = aiUsage && (
+    <p className="text-sm">
+      {aiUsage.percentLeft}% of this month&apos;s AI left.{" "}
+      <span className="text-ink-muted-foreground">
+        It resets on {aiResetDay(aiUsage.resetsAt)}.
+      </span>
+    </p>
+  );
+  const planName = `SwipeStats ${tier === "ELITE" ? "Elite" : "Plus"}`;
 
   // FREE tier - show upgrade CTA
   if (tier === "FREE") {
     return (
-      <div className="space-y-4">
-        <div className="flex items-center gap-3">
-          <Badge variant="secondary" className="text-sm">
-            Free Plan
-          </Badge>
-        </div>
-        <p className="text-muted-foreground text-sm">
-          Upgrade to SwipeStats Plus or Elite to unlock demographic comparisons,
-          premium guides, and more.
-        </p>
-        <Button
-          onClick={() => openUpgradeModal()}
-          className="bg-linear-to-r from-pink-600 to-rose-600 hover:from-pink-700 hover:to-rose-700"
-        >
-          <Sparkles className="mr-2 h-4 w-4" />
-          Upgrade Now
-        </Button>
-      </div>
+      <PlanCard
+        icon={<Sparkles className="size-[19px]" aria-hidden="true" />}
+        title="Free plan"
+        line="Upgrade to SwipeStats Plus or Elite to unlock demographic comparisons, premium guides, and more."
+        aside={
+          <Button onClick={() => openUpgradeModal()}>
+            <Sparkles aria-hidden="true" />
+            Upgrade now
+          </Button>
+        }
+      />
     );
   }
 
   // Lifetime subscription
   if (isLifetime) {
     return (
-      <div className="space-y-6">
-        <div className="flex flex-col gap-6 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex items-start gap-4">
-            <div className="flex size-12 shrink-0 items-center justify-center rounded-2xl border border-rose-100 bg-rose-50 text-rose-600 dark:border-rose-800 dark:bg-rose-950/40 dark:text-rose-400">
-              <Crown className="size-6" aria-hidden="true" />
-            </div>
-            <div>
-              <h3 className="dark:text-foreground text-2xl leading-tight font-bold tracking-tight text-gray-900 sm:text-3xl">
-                SwipeStats {tier === "ELITE" ? "Elite" : "Plus"}
-              </h3>
-              <p className="dark:text-muted-foreground mt-2 max-w-md text-sm leading-relaxed text-gray-600">
-                All your {tier === "ELITE" ? "Elite" : "Plus"} features, yours
-                for good. Thank you for supporting SwipeStats.
-              </p>
-            </div>
-          </div>
-          <span className="dark:bg-card inline-flex w-fit shrink-0 items-center gap-2 rounded-full border border-rose-200 bg-white px-3 py-1.5 text-xs font-semibold text-rose-700 dark:border-rose-800 dark:text-rose-400">
-            <InfinityIcon className="size-4" aria-hidden="true" />
-            Lifetime access
-          </span>
-        </div>
-        <dl className="dark:border-border/80 dark:bg-card/80 grid gap-4 rounded-2xl border border-gray-200/80 bg-white/80 p-5 sm:grid-cols-2 sm:gap-6">
-          <div>
-            <dt className="dark:text-muted-foreground text-xs font-medium text-gray-500">
-              Plan status
-            </dt>
-            <dd className="dark:text-foreground mt-2 flex items-center gap-2 text-sm font-semibold text-gray-900">
-              <Check
-                className="size-4 text-emerald-600 dark:text-emerald-400"
-                aria-hidden="true"
-              />
-              Active for life
-            </dd>
-          </div>
-          <div>
-            <dt className="dark:text-muted-foreground text-xs font-medium text-gray-500">
-              Billing
-            </dt>
-            <dd className="dark:text-foreground mt-2 text-sm font-semibold text-gray-900">
-              No recurring charges
-            </dd>
-          </div>
-        </dl>
-      </div>
+      <PlanCard
+        title={planName}
+        line="Lifetime access. Thank you for supporting SwipeStats."
+        aside={
+          <PlanStats
+            stats={[
+              { label: "Status", value: "Active for life" },
+              { label: "Billing", value: "None recurring" },
+            ]}
+          />
+        }
+        footer={aiLine}
+      />
     );
   }
 
   // Recurring subscription with LemonSqueezy details
   if (subscription) {
     const isCancelled = subscription.cancelled;
-    const statusColor =
-      {
-        active:
-          "bg-green-100 text-green-800 dark:bg-green-950/40 dark:text-green-200",
-        on_trial:
-          "bg-blue-100 text-blue-800 dark:bg-blue-950/40 dark:text-blue-200",
-        cancelled:
-          "bg-yellow-100 text-yellow-800 dark:bg-yellow-950/40 dark:text-yellow-200",
-        past_due:
-          "bg-red-100 text-red-800 dark:bg-red-950/40 dark:text-red-200",
-        paused: "bg-gray-100 text-gray-800 dark:bg-muted dark:text-foreground",
-        expired: "bg-red-100 text-red-800 dark:bg-red-950/40 dark:text-red-200",
-      }[subscription.status] ||
-      "bg-gray-100 text-gray-800 dark:bg-muted dark:text-foreground";
+    const formatDate = (date: string | Date) =>
+      new Date(date).toLocaleDateString("en-US", {
+        month: "long",
+        day: "numeric",
+        year: "numeric",
+      });
+    const billing = isCancelled
+      ? `Access until ${subscription.endsAt ? formatDate(subscription.endsAt) : "end of billing period"}`
+      : subscription.renewsAt
+        ? `Renews ${formatDate(subscription.renewsAt)}`
+        : "Recurring";
 
     return (
-      <div className="space-y-4">
-        {/* Status & Plan */}
-        <div className="flex flex-wrap items-center gap-3">
-          <Badge className="bg-linear-to-r from-pink-500 to-rose-500 text-white">
-            <Crown className="mr-1 h-3 w-3" />
-            {tier}
-          </Badge>
-          <Badge className={cn("font-medium", statusColor)}>
-            {subscription.statusFormatted}
-          </Badge>
-        </div>
-
-        {/* Billing Info */}
-        <div className="space-y-2">
-          {/* Card Info */}
-          {subscription.cardBrand && subscription.cardLastFour && (
-            <div className="text-muted-foreground flex items-center gap-2 text-sm">
-              <CreditCard className="h-4 w-4" />
+      <PlanCard
+        title={planName}
+        line={
+          subscription.cardBrand && subscription.cardLastFour ? (
+            <span className="inline-flex items-center gap-1.5">
+              <CreditCard className="size-4" aria-hidden="true" />
               <span className="capitalize">{subscription.cardBrand}</span>
-              <span>ending in {subscription.cardLastFour}</span>
-            </div>
-          )}
-
-          {/* Renewal/Expiry Info */}
-          {isCancelled ? (
-            <div className="flex items-center gap-2 text-sm text-yellow-600 dark:text-yellow-400">
-              <AlertCircle className="h-4 w-4" />
-              <span>
-                Access until{" "}
-                {subscription.endsAt
-                  ? new Date(subscription.endsAt).toLocaleDateString("en-US", {
-                      month: "long",
-                      day: "numeric",
-                      year: "numeric",
-                    })
-                  : "end of billing period"}
-              </span>
-            </div>
+              ending in {subscription.cardLastFour}
+            </span>
           ) : (
-            subscription.renewsAt && (
-              <div className="text-muted-foreground flex items-center gap-2 text-sm">
-                <Calendar className="h-4 w-4" />
-                <span>
-                  Renews on{" "}
-                  {new Date(subscription.renewsAt).toLocaleDateString("en-US", {
-                    month: "long",
-                    day: "numeric",
-                    year: "numeric",
-                  })}
-                </span>
+            "Thank you for supporting SwipeStats."
+          )
+        }
+        aside={
+          <PlanStats
+            stats={[
+              { label: "Status", value: subscription.statusFormatted },
+              { label: "Billing", value: billing },
+            ]}
+          />
+        }
+        footer={
+          (aiLine ||
+            subscription.customerPortalUrl ||
+            subscription.updatePaymentMethodUrl ||
+            isCancelled) && (
+            <>
+              {aiLine}
+              {isCancelled && (
+                <p className="text-ink-muted-foreground flex items-start gap-2 text-sm">
+                  <AlertCircle
+                    className="mt-0.5 size-4 shrink-0 text-amber-400"
+                    aria-hidden="true"
+                  />
+                  Your subscription has been cancelled but you still have access
+                  until the end of your billing period. You can reactivate
+                  anytime from the customer portal.
+                </p>
+              )}
+              <div className="flex flex-wrap gap-2">
+                {subscription.customerPortalUrl && (
+                  <ButtonLink
+                    href={subscription.customerPortalUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    size="sm"
+                    className="bg-ink-foreground text-ink hover:bg-ink-foreground/90"
+                  >
+                    Manage subscription
+                    <ExternalLink aria-hidden="true" />
+                  </ButtonLink>
+                )}
+                {subscription.updatePaymentMethodUrl && (
+                  <ButtonLink
+                    href={subscription.updatePaymentMethodUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    variant="ghost"
+                    size="sm"
+                    className="text-ink-foreground hover:text-ink-foreground hover:bg-ink-border"
+                  >
+                    Update payment method
+                  </ButtonLink>
+                )}
               </div>
-            )
-          )}
-        </div>
-
-        {/* Actions */}
-        <div className="flex flex-wrap gap-3">
-          {subscription.customerPortalUrl && (
-            <ButtonLink
-              href={subscription.customerPortalUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              variant="outline"
-            >
-              Manage Subscription
-              <ExternalLink className="h-4 w-4" />
-            </ButtonLink>
-          )}
-          {subscription.updatePaymentMethodUrl && (
-            <ButtonLink
-              href={subscription.updatePaymentMethodUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              variant="ghost"
-            >
-              Update Payment Method
-            </ButtonLink>
-          )}
-        </div>
-
-        {/* Cancelled notice */}
-        {isCancelled && (
-          <div className="rounded-lg border border-yellow-200 bg-yellow-50 p-3 text-sm dark:border-yellow-900 dark:bg-yellow-950/20">
-            <p className="text-yellow-800 dark:text-yellow-200">
-              Your subscription has been cancelled but you still have access
-              until the end of your billing period. You can reactivate anytime
-              from the customer portal.
-            </p>
-          </div>
-        )}
-      </div>
+            </>
+          )
+        }
+      />
     );
   }
 
   // Fallback for recurring subscription without LemonSqueezy details
   return (
-    <div className="space-y-4">
-      <div className="flex items-center gap-3">
-        <Badge className="bg-linear-to-r from-pink-500 to-rose-500 text-white">
-          <Crown className="mr-1 h-3 w-3" />
-          {tier}
-        </Badge>
+    <PlanCard
+      title={planName}
+      line="Thank you for supporting SwipeStats."
+      aside={
+        currentPeriodEnd && (
+          <PlanStats
+            stats={[
+              { label: "Status", value: "Active" },
+              {
+                label: "Billing",
+                value: `Active until ${new Date(
+                  currentPeriodEnd,
+                ).toLocaleDateString("en-US", {
+                  month: "long",
+                  day: "numeric",
+                  year: "numeric",
+                })}`,
+              },
+            ]}
+          />
+        )
+      }
+      footer={aiLine}
+    />
+  );
+}
+
+/** The dark plan band: mark, name, one line, then stats or an action. */
+function PlanCard({
+  icon = <Crown className="size-[19px]" aria-hidden="true" />,
+  title,
+  line,
+  aside,
+  footer,
+}: {
+  icon?: ReactNode;
+  title: ReactNode;
+  line: ReactNode;
+  aside?: ReactNode;
+  footer?: ReactNode;
+}) {
+  return (
+    <div className="bg-ink text-ink-foreground border-ink-border relative overflow-hidden rounded-[18px] border px-6 py-[22px]">
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute -top-36 -right-24 size-[300px] rounded-full bg-[radial-gradient(circle,color-mix(in_oklab,var(--primary)_35%,transparent),transparent_65%)]"
+      />
+      <div className="relative flex flex-col gap-5 sm:flex-row sm:items-center">
+        <div className="flex min-w-0 flex-1 items-center gap-5">
+          <span className="bg-primary text-primary-foreground flex size-[42px] shrink-0 items-center justify-center rounded-xl">
+            {icon}
+          </span>
+          <div className="min-w-0">
+            <p className="text-xl leading-7 font-bold tracking-[-0.02em]">
+              {title}
+            </p>
+            <p className="text-ink-muted-foreground mt-0.5 text-sm">{line}</p>
+          </div>
+        </div>
+        {aside}
       </div>
-      {currentPeriodEnd && (
-        <p className="text-muted-foreground text-sm">
-          Active until{" "}
-          {new Date(currentPeriodEnd).toLocaleDateString("en-US", {
-            month: "long",
-            day: "numeric",
-            year: "numeric",
-          })}
-        </p>
+      {footer && (
+        <div className="border-ink-border relative mt-5 space-y-3 border-t pt-4">
+          {footer}
+        </div>
       )}
     </div>
   );
 }
 
+function PlanStats({
+  stats,
+}: {
+  stats: readonly { label: string; value: string }[];
+}) {
+  return (
+    <dl className="flex flex-wrap gap-x-7 gap-y-3">
+      {stats.map((stat) => (
+        <div key={stat.label}>
+          <dt className="ss-label text-ink-muted-foreground text-[11px]">
+            {stat.label}
+          </dt>
+          <dd className="mt-0.5 text-base font-semibold">{stat.value}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
 function SubscriptionCardSkeleton() {
   return (
-    <div className="space-y-4">
-      <div className="flex items-center gap-3">
-        <Skeleton className="h-6 w-24" />
-        <Skeleton className="h-6 w-16" />
-      </div>
-      <Skeleton className="h-4 w-48" />
-      <Skeleton className="h-4 w-36" />
-      <div className="flex gap-3">
-        <Skeleton className="h-9 w-40" />
+    <div className="bg-ink border-ink-border flex items-center gap-5 rounded-[18px] border px-6 py-[22px]">
+      <Skeleton className="bg-ink-border size-[42px] rounded-xl" />
+      <div className="flex-1 space-y-2">
+        <Skeleton className="bg-ink-border h-5 w-48" />
+        <Skeleton className="bg-ink-border h-4 w-72 max-w-full" />
       </div>
     </div>
   );

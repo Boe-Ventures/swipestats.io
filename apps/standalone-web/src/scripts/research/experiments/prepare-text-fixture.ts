@@ -1,3 +1,4 @@
+import { RESEARCH_PROVIDERS } from "@/lib/research/record-id";
 import { mkdir, readFile, writeFile, rename } from "node:fs/promises";
 import path from "node:path";
 import { neon } from "@neondatabase/serverless";
@@ -17,7 +18,7 @@ const cohort = z
     z.object({
       sourceId: z.string().min(1),
       profileId: z.string().min(1),
-      provider: z.enum(["TINDER", "HINGE"]),
+      provider: z.enum(RESEARCH_PROVIDERS),
     }),
   )
   .parse(JSON.parse(await readFile(cohortFile, "utf8")))
@@ -34,7 +35,9 @@ for (const member of cohort) {
   const present =
     member.provider === "TINDER"
       ? await sql`SELECT 1 FROM tinder_profile WHERE tinder_id = ${member.sourceId}`
-      : await sql`SELECT 1 FROM hinge_profile WHERE hinge_id = ${member.sourceId}`;
+      : member.provider === "HINGE"
+        ? await sql`SELECT 1 FROM hinge_profile WHERE hinge_id = ${member.sourceId}`
+        : await sql`SELECT 1 FROM raya_profile WHERE raya_id = ${member.sourceId}`;
   if (present.length !== 1)
     throw new Error("Cohort profile is missing from source database");
   const rows = await sql`
@@ -45,6 +48,7 @@ for (const member of cohort) {
     FROM match m LEFT JOIN message msg ON msg.match_id = m.id
     WHERE (${member.provider} = 'TINDER' AND m.tinder_profile_id = ${member.sourceId})
        OR (${member.provider} = 'HINGE' AND m.hinge_profile_id = ${member.sourceId})
+       OR (${member.provider} = 'RAYA' AND m.raya_profile_id = ${member.sourceId})
     GROUP BY m.id, m."order" ORDER BY m."order", m.id`;
   profiles.push(
     textProfileSchema.parse({

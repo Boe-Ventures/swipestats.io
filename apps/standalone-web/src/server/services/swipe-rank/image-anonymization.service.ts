@@ -1,4 +1,4 @@
-import { eq, sql } from "drizzle-orm";
+import { and, eq, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 
 import { generateStructured } from "@/lib/ai/generate-structured";
@@ -6,9 +6,14 @@ import { AI_MODELS } from "@/lib/ai/models";
 import { db, withTransaction } from "@/server/db";
 import { mediaTable } from "@/server/db/schema";
 import { deleteBlob, uploadBlob } from "@/server/services/blob.service";
+import {
+  BROWSER_BLUR_MODEL,
+  deleteBlurredCopies,
+} from "@/server/services/profile/blurred-photo.service";
 import { anonymizeImageBuffer } from "@/server/services/image-anonymization.service";
 
 import { SWIPE_RANK_METRIC_VERSION } from "./constants";
+import { swipeRankProfileStruckSql } from "./eligibility";
 import type { ClosedSwipeRankPeriodBounds } from "./periods";
 
 const MAX_PROFILE_IMAGES = 9;
@@ -62,9 +67,11 @@ export function isCompletedSwipeRankPrivacyHold(input: {
   return input.needsReviewImageCount > 0 && input.pendingImageCount === 0;
 }
 
-interface SourceMediaRow extends Record<string, unknown> {
+export interface SourceMediaRow extends Record<string, unknown> {
   id: string;
   url: string;
+  /** The uploader's browser blurred this copy, and they saw it. */
+  seenBlurred: boolean;
 }
 
 class SourceImagePreparationError extends Error {
@@ -86,14 +93,16 @@ class NoAccessibleSourceImagesError extends Error {
   }
 }
 
-function isUnavailableSourceReason(reason: string) {
+export function isUnavailableSourceReason(reason: string) {
   return /HTTP (400|401|403|404|410)\b/.test(reason);
 }
 
 export interface PreparedSwipeRankImage {
   mediaId: string;
   buffer: Buffer;
-  faceCount: number;
+  faceCount: number | null;
+  /** Where this copy is stored already, so approving it uploads nothing. */
+  storedUrl?: string;
 }
 
 export interface SwipeRankImageAnonymizationResult {
@@ -146,7 +155,6 @@ export async function listLatestSwipeRankImageTargets(limit: number) {
         WHERE media.tinder_profile_id = profile.provider_profile_id
           AND media.type IN ('image', 'photo')
           AND media.swipe_rank_image_review_status IS NULL
-          AND media.swipe_rank_anonymized_url IS NULL
       )
     ORDER BY
       tinder.created_at DESC,
@@ -198,13 +206,16 @@ export async function listSwipeRankPeriodImageTargets(
       JOIN swipe_rank_profile profile ON profile.id = entry.profile_id
       LEFT JOIN LATERAL (
         SELECT
-          count(*)::integer AS source_image_count,
+          count(*) FILTER (
+            WHERE media.swipe_rank_image_review_status
+              IS DISTINCT FROM 'OWNER_ONLY'
+          )::integer AS source_image_count,
           count(*) FILTER (
             WHERE media.swipe_rank_image_review_status IS NULL
-              AND media.swipe_rank_anonymized_url IS NULL
           )::integer AS pending_image_count,
-          count(media.swipe_rank_anonymized_url)::integer
-            AS approved_image_count,
+          count(*) FILTER (
+            WHERE media.swipe_rank_image_review_status = 'APPROVED'
+          )::integer AS approved_image_count,
           count(*) FILTER (
             WHERE media.swipe_rank_image_review_status = 'NEEDS_REVIEW'
           )::integer AS needs_review_image_count,
@@ -217,6 +228,7 @@ export async function listSwipeRankPeriodImageTargets(
       ) profile_media ON true
       WHERE profile.is_synthetic = false
         AND profile.is_swipe_rank_excluded = false
+        AND NOT ${swipeRankProfileStruckSql(sql`profile.id`, SWIPE_RANK_METRIC_VERSION)}
     ), ranked AS (
       SELECT
         field.*,
@@ -244,24 +256,32 @@ export async function listUnfinishedSwipeRankSourceMedia(
   providerProfileId: string,
 ) {
   const result = await db.execute<SourceMediaRow>(sql`
-    SELECT id, url
+    -- A copy the uploader's browser already face-blurred is the better
+    -- source: provider URLs expire.
+    SELECT id, COALESCE(swipe_rank_anonymized_url, url) AS url,
+      swipe_rank_anonymization_model IS NOT DISTINCT FROM ${BROWSER_BLUR_MODEL}
+        AS "seenBlurred"
     FROM media
     WHERE tinder_profile_id = ${providerProfileId}
       AND type IN ('image', 'photo')
       AND swipe_rank_image_review_status IS NULL
-      AND swipe_rank_anonymized_url IS NULL
     ORDER BY id
     LIMIT ${MAX_PROFILE_IMAGES}
   `);
   return result.rows;
 }
 
-async function downloadImage(url: string) {
-  const parsed = new URL(url);
-  if (parsed.protocol !== "https:" && parsed.protocol !== "http:") {
-    throw new Error(`Unsupported media URL protocol: ${parsed.protocol}`);
-  }
-  const response = await fetch(parsed, {
+/** Any https link, but not localhost or a plain IP address. */
+export function isFetchablePhotoUrl(value: string) {
+  if (!URL.canParse(value)) return false;
+  const { protocol, hostname } = new URL(value);
+  return protocol === "https:" && /\.[a-z][a-z0-9-]*$/.test(hostname);
+}
+
+export async function downloadImage(url: string) {
+  // A redirect could lead to any address, so it counts as a failure.
+  const response = await fetch(url, {
+    redirect: "manual",
     signal: AbortSignal.timeout(DOWNLOAD_TIMEOUT_MS),
   });
   if (!response.ok) {
@@ -278,24 +298,51 @@ async function downloadImage(url: string) {
   return buffer;
 }
 
+/**
+ * Blurs one photo, or records that its source is gone and returns null. A copy
+ * the uploader saw stays as they saw it: a second blur would smear the photo.
+ */
+async function prepareSourceImage(
+  row: SourceMediaRow,
+): Promise<PreparedSwipeRankImage | null> {
+  if (!isFetchablePhotoUrl(row.url)) {
+    await saveSourceUnavailable(row, "The photo link can't be fetched.");
+    return null;
+  }
+  let source: Buffer;
+  try {
+    source = await downloadImage(row.url);
+  } catch (error) {
+    const reason = error instanceof Error ? error.message : "";
+    if (!isUnavailableSourceReason(reason)) throw error;
+    await saveSourceUnavailable(row, reason);
+    return null;
+  }
+  if (row.seenBlurred) {
+    return {
+      mediaId: row.id,
+      buffer: source,
+      faceCount: null,
+      storedUrl: row.url,
+    };
+  }
+  const anonymized = await anonymizeImageBuffer(source);
+  return {
+    mediaId: row.id,
+    buffer: anonymized.buffer,
+    faceCount: anonymized.faces.length,
+  };
+}
+
 async function prepareImages(rows: SourceMediaRow[]) {
   const prepared: PreparedSwipeRankImage[] = [];
   for (const [index, row] of rows.entries()) {
     try {
-      const source = await downloadImage(row.url);
-      const anonymized = await anonymizeImageBuffer(source);
-      prepared.push({
-        mediaId: row.id,
-        buffer: anonymized.buffer,
-        faceCount: anonymized.faces.length,
-      });
+      const image = await prepareSourceImage(row);
+      if (image) prepared.push(image);
     } catch (error) {
       const reason =
         error instanceof Error ? error.message : "Unknown preparation error.";
-      if (isUnavailableSourceReason(reason)) {
-        await saveSourceUnavailable(row.id, reason);
-        continue;
-      }
       throw new SourceImagePreparationError(
         `Could not prepare source image ${index + 1} (${row.id}).`,
         row.id,
@@ -307,7 +354,7 @@ async function prepareImages(rows: SourceMediaRow[]) {
   return prepared;
 }
 
-async function saveSourceUnavailable(mediaId: string, reason: string) {
+async function saveSourceUnavailable(row: SourceMediaRow, reason: string) {
   await db
     .update(mediaTable)
     .set({
@@ -315,7 +362,12 @@ async function saveSourceUnavailable(mediaId: string, reason: string) {
       swipeRankImageReviewNote: reason.slice(0, 1_000),
       swipeRankAnonymizedAt: new Date(),
     })
-    .where(eq(mediaTable.id, mediaId));
+    .where(
+      and(
+        eq(mediaTable.id, row.id),
+        isNull(mediaTable.swipeRankImageReviewStatus),
+      ),
+    );
 }
 
 export function imageAuditChunks<T>(items: T[], size = AUDIT_CHUNK_SIZE) {
@@ -445,30 +497,38 @@ export function approvedImageIndexes(audit: ImagePrivacyAudit) {
 }
 
 async function saveReviewedImages(
-  profileId: string,
+  directory: string,
   images: PreparedSwipeRankImage[],
   audit: ImagePrivacyAudit,
 ) {
-  const uploadedUrls = new Map<number, string>();
+  const urls = new Map<number, string>();
+  const uploadedUrls: string[] = [];
+  const unusedUrls: string[] = [];
+  let savedCount = 0;
   const approvedIndexes = approvedImageIndexes(audit);
   try {
     for (const [index, image] of images.entries()) {
       if (!approvedIndexes.has(index)) continue;
-      const result = await uploadBlob(
-        `swipe-rank/anonymized/${profileId}/${image.mediaId}.jpg`,
+      if (image.storedUrl) {
+        urls.set(index, image.storedUrl);
+        continue;
+      }
+      const { url } = await uploadBlob(
+        `${directory}/${image.mediaId}.jpg`,
         image.buffer,
         {
           access: "public",
-          addRandomSuffix: false,
+          addRandomSuffix: true,
           contentType: "image/jpeg",
         },
       );
-      uploadedUrls.set(index, result.url);
+      urls.set(index, url);
+      uploadedUrls.push(url);
     }
     const completedAt = new Date();
     await withTransaction(async (tx) => {
       for (const [index, image] of images.entries()) {
-        const anonymizedUrl = uploadedUrls.get(index);
+        const anonymizedUrl = urls.get(index);
         const approved = anonymizedUrl !== undefined;
         const imageAudit = audit.images[index];
         if (!imageAudit) {
@@ -486,7 +546,7 @@ async function saveReviewedImages(
               .filter(Boolean)
               .join(" ")
               .slice(0, 1_000);
-        await tx
+        const saved = await tx
           .update(mediaTable)
           .set({
             swipeRankAnonymizedUrl: anonymizedUrl ?? null,
@@ -496,16 +556,28 @@ async function saveReviewedImages(
             swipeRankImageReviewStatus: approved ? "APPROVED" : "NEEDS_REVIEW",
             swipeRankImageReviewNote: note,
           })
-          .where(eq(mediaTable.id, image.mediaId));
+          .where(
+            and(
+              eq(mediaTable.id, image.mediaId),
+              // The owner can stop sharing during the review.
+              isNull(mediaTable.swipeRankImageReviewStatus),
+            ),
+          )
+          .returning({ id: mediaTable.id });
+        if (approved && saved.length > 0) {
+          savedCount += 1;
+        } else {
+          const unused = anonymizedUrl ?? image.storedUrl;
+          if (unused) unusedUrls.push(unused);
+        }
       }
     });
   } catch (error) {
-    await Promise.allSettled(
-      [...uploadedUrls.values()].map((url) => deleteBlob(url)),
-    );
+    await Promise.allSettled(uploadedUrls.map((url) => deleteBlob(url)));
     throw error;
   }
-  return uploadedUrls.size;
+  await deleteBlurredCopies(unusedUrls).catch(() => undefined);
+  return savedCount;
 }
 
 export async function anonymizeSwipeRankProfileImages(input: {
@@ -534,19 +606,9 @@ export async function reviewAndSavePreparedSwipeRankImages(input: {
     throw new Error(`Profile ${input.profileId} has no prepared images.`);
   }
   const { images } = input;
-  const audit = await auditImages(images);
-  if (
-    audit.images.length !== images.length ||
-    audit.images.some((image, index) => image.imageNumber !== index + 1)
-  ) {
-    throw new Error(
-      `Sonnet returned image numbers [${audit.images.map((image) => image.imageNumber).join(", ")}]; expected 1 through ${images.length}.`,
-    );
-  }
-  const savedImageCount = await saveReviewedImages(
-    input.profileId,
+  const { audit, savedImageCount } = await reviewAndSaveImages(
     images,
-    audit,
+    `swipe-rank/anonymized/${input.profileId}`,
   );
   const approved = savedImageCount === images.length;
   return {
@@ -556,6 +618,26 @@ export async function reviewAndSavePreparedSwipeRankImages(input: {
     sourceImageCount: images.length,
     savedImageCount,
     summary: audit.summary,
+  };
+}
+
+/** Reviews blurred photos and stores the approved ones under `directory`. */
+export async function reviewAndSaveImages(
+  images: PreparedSwipeRankImage[],
+  directory: string,
+) {
+  const audit = await auditImages(images);
+  if (
+    audit.images.length !== images.length ||
+    audit.images.some((image, index) => image.imageNumber !== index + 1)
+  ) {
+    throw new Error(
+      `Sonnet returned image numbers [${audit.images.map((image) => image.imageNumber).join(", ")}]; expected 1 through ${images.length}.`,
+    );
+  }
+  return {
+    audit,
+    savedImageCount: await saveReviewedImages(directory, images, audit),
   };
 }
 

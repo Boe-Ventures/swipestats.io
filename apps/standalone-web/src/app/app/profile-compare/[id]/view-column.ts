@@ -11,7 +11,7 @@ export type ViewColumn = {
   bio: string | null;
   content: (Pick<
     ContentItem,
-    "id" | "type" | "caption" | "prompt" | "answer"
+    "id" | "type" | "caption" | "crop" | "prompt" | "answer"
   > & {
     attachment: Pick<NonNullable<ContentItem["attachment"]>, "url"> | null;
   })[];

@@ -13,6 +13,7 @@ import {
   personListInput,
   mergePeopleInput,
   importTranscriptInput,
+  exportPageInput,
 } from "@/lib/love-stories/model";
 import { loveStoriesService as service } from "@/server/services/love-stories/service";
 
@@ -32,9 +33,14 @@ export const loveStoriesRouter = {
         service.updateSelfProfile(context.session.user.id, input),
       ),
   },
-  export: protectedProcedure.handler(({ context }) =>
-    service.exportData(context.session.user.id),
+  overview: protectedProcedure.handler(({ context }) =>
+    service.overview(context.session.user.id),
   ),
+  export: protectedProcedure
+    .input(exportPageInput)
+    .handler(({ context, input }) =>
+      service.exportPage(context.session.user.id, input),
+    ),
   person: {
     list: protectedProcedure
       .input(personListInput)

@@ -1,10 +1,11 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Button } from "@/components/ui/button";
-import { Field, FieldLabel } from "@/components/ui/form-new";
+import { Slider } from "@base-ui/react/slider";
 import { useDomain } from "@/domain/react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useSaveGroupEntry } from "./save-group";
+import { SaveStatus, SettingRow } from "./settings-ui";
 
 export function SelfAssessmentForm() {
   const domain = useDomain();
@@ -13,6 +14,7 @@ export function SelfAssessmentForm() {
 
   const [currentHotness, setCurrentHotness] = useState(5);
   const [currentHappiness, setCurrentHappiness] = useState(5);
+  const [touched, setTouched] = useState(false);
 
   const updateSelfAssessment = useMutation(
     domain.user.updateSelfAssessment.mutationOptions({
@@ -30,94 +32,91 @@ export function SelfAssessmentForm() {
     }
   }, [user]);
 
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
+  const save = () => {
     updateSelfAssessment.mutate({
       currentHotness,
       currentHappiness,
     });
   };
 
+  // Only after a slider moves, so the 5/10 shown for a never-set score is not
+  // saved along with another form in the card.
+  const dirty =
+    touched &&
+    !!user &&
+    (currentHotness !== user.currentHotness ||
+      currentHappiness !== user.currentHappiness);
+
+  useSaveGroupEntry({ dirty, pending: updateSelfAssessment.isPending, save });
+
   return (
-    <form onSubmit={handleSubmit} className="space-y-6">
-      <div className="space-y-4">
-        <Field className="space-y-3">
-          <div className="flex items-center justify-between">
-            <FieldLabel htmlFor="hotness">Current Hotness</FieldLabel>
-            <span className="text-lg font-semibold text-purple-600 dark:text-purple-400">
-              {currentHotness}/10
-            </span>
-          </div>
-          <input
-            id="hotness"
-            type="range"
-            min="1"
-            max="10"
-            value={currentHotness}
-            onChange={(e) => setCurrentHotness(Number(e.target.value))}
-            className="bg-muted h-2 w-full cursor-pointer appearance-none rounded-lg accent-purple-600"
-            style={{
-              background: `linear-gradient(to right, rgb(147 51 234) 0%, rgb(147 51 234) ${(currentHotness - 1) * 11.11}%, rgb(229 231 235) ${(currentHotness - 1) * 11.11}%, rgb(229 231 235) 100%)`,
-            }}
-          />
-          <div className="text-muted-foreground relative flex justify-between text-xs">
-            <span>1</span>
-            <span
-              className="absolute -translate-x-1/2"
-              style={{ left: `${((5 - 1) / (10 - 1)) * 100}%` }}
-            >
-              5
-            </span>
-            <span>10</span>
-          </div>
-        </Field>
+    <SettingRow
+      label="Self-assessment"
+      description="How you rate yourself, next to how you actually do."
+    >
+      <form
+        onSubmit={(event) => {
+          event.preventDefault();
+          save();
+        }}
+        className="flex max-w-[420px] flex-col gap-3.5"
+      >
+        <ScoreSlider
+          label="Hotness"
+          value={currentHotness}
+          onChange={(value) => {
+            setTouched(true);
+            setCurrentHotness(value);
+          }}
+        />
+        <ScoreSlider
+          label="Happiness"
+          value={currentHappiness}
+          onChange={(value) => {
+            setTouched(true);
+            setCurrentHappiness(value);
+          }}
+        />
+        <SaveStatus
+          success={updateSelfAssessment.isSuccess}
+          error={updateSelfAssessment.error}
+          successText="Self-assessment updated."
+        />
+      </form>
+    </SettingRow>
+  );
+}
 
-        <Field className="space-y-3">
-          <div className="flex items-center justify-between">
-            <FieldLabel htmlFor="happiness">Current Happiness</FieldLabel>
-            <span className="text-lg font-semibold text-pink-600 dark:text-pink-400">
-              {currentHappiness}/10
-            </span>
-          </div>
-          <input
-            id="happiness"
-            type="range"
-            min="1"
-            max="10"
-            value={currentHappiness}
-            onChange={(e) => setCurrentHappiness(Number(e.target.value))}
-            className="bg-muted h-2 w-full cursor-pointer appearance-none rounded-lg accent-pink-600"
-            style={{
-              background: `linear-gradient(to right, rgb(219 39 119) 0%, rgb(219 39 119) ${(currentHappiness - 1) * 11.11}%, rgb(229 231 235) ${(currentHappiness - 1) * 11.11}%, rgb(229 231 235) 100%)`,
-            }}
-          />
-          <div className="text-muted-foreground relative flex justify-between text-xs">
-            <span>1</span>
-            <span
-              className="absolute -translate-x-1/2"
-              style={{ left: `${((5 - 1) / (10 - 1)) * 100}%` }}
-            >
-              5
-            </span>
-            <span>10</span>
-          </div>
-        </Field>
-      </div>
-
-      <Button type="submit" disabled={updateSelfAssessment.isPending}>
-        {updateSelfAssessment.isPending ? "Saving..." : "Save Changes"}
-      </Button>
-
-      {updateSelfAssessment.isSuccess && (
-        <p className="text-sm text-green-600 dark:text-green-400">
-          Self assessment updated successfully!
-        </p>
-      )}
-      {updateSelfAssessment.isError && (
-        <p className="text-destructive text-sm">
-          Error: {updateSelfAssessment.error.message}
-        </p>
-      )}
-    </form>
+function ScoreSlider({
+  label,
+  value,
+  onChange,
+}: {
+  label: string;
+  value: number;
+  onChange: (value: number) => void;
+}) {
+  return (
+    <Slider.Root
+      value={value}
+      onValueChange={onChange}
+      min={1}
+      max={10}
+      step={1}
+      className="flex items-center gap-3.5"
+    >
+      <Slider.Label className="text-muted-foreground w-20 shrink-0 text-[13px]">
+        {label}
+      </Slider.Label>
+      <Slider.Control className="flex h-5 flex-1 cursor-pointer touch-none items-center select-none">
+        <Slider.Track className="bg-muted relative h-1.5 w-full rounded-full">
+          <Slider.Indicator className="bg-primary rounded-full" />
+          <Slider.Thumb className="bg-background border-primary focus-visible:ring-ring/50 size-4 rounded-full border-2 shadow-xs outline-none focus-visible:ring-[3px]" />
+        </Slider.Track>
+      </Slider.Control>
+      <span className="ss-mono w-10 shrink-0 text-right text-[13px]">
+        {value}/10
+      </span>
+    </Slider.Root>
   );
 }

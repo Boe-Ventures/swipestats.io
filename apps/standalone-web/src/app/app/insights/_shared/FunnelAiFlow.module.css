@@ -1,0 +1,102 @@
+.demo {
+  /* The Insights viewBox ends 120 units below the messages bubble. */
+  position: relative;
+  margin-top: -12%;
+  scroll-margin-bottom: 16px;
+  padding-bottom: 8px;
+  overflow: hidden;
+  overflow-anchor: none;
+}
+
+.flow {
+  display: block;
+  width: 100%;
+  font-variant-numeric: tabular-nums;
+}
+
+.demo[data-expanded="false"] {
+  height: clamp(148px, 30cqw, 192px);
+  background: radial-gradient(
+    ellipse at 50% 110%,
+    color-mix(in oklch, var(--primary) 8%, transparent),
+    transparent 72%
+  );
+}
+
+.demo[data-expanded="false"] .flow {
+  position: absolute;
+  inset: 0 0 auto;
+}
+
+.demo:not([data-phase="ready"]) .flow {
+  mask-image: linear-gradient(black, transparent 42%);
+}
+
+.demo:not([data-phase="ready"]) .outcome {
+  filter: blur(6px);
+  opacity: 0.36;
+}
+
+.demo[data-phase="loading"] .flow path {
+  fill: var(--primary);
+  animation: pulse 600ms ease-in-out infinite alternate;
+}
+
+.demo[data-phase="ready"] .flow {
+  mask-image: linear-gradient(black 42%, transparent 50%);
+  mask-size: 100% 240%;
+  mask-repeat: no-repeat;
+  animation: grow 1300ms linear both;
+}
+
+.demo[data-phase="ready"] .outcome {
+  animation: appear 260ms ease-out both;
+}
+
+.action {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+@keyframes pulse {
+  from {
+    fill-opacity: 0.15;
+  }
+  to {
+    fill-opacity: 0.56;
+  }
+}
+
+@keyframes grow {
+  from {
+    mask-position: 0 86%;
+  }
+  to {
+    mask-position: 0 0;
+  }
+}
+
+@keyframes appear {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .demo .flow,
+  .demo .outcome {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+/* Inter's tabular figures also space out hyphens ("two - way"). */
+.label {
+  font-variant-numeric: normal;
+}

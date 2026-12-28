@@ -7,19 +7,37 @@ import { pipeline } from "node:stream/promises";
 import { createGunzip, createGzip } from "node:zlib";
 import { resolve } from "node:path";
 import { z } from "zod";
+import { ID_FIELDS, RESEARCH_PROVIDERS } from "../record-id";
 import { profileHints, unresolved } from "../anonymization/hints";
 
+const provider = z.enum(RESEARCH_PROVIDERS);
 const profileRow = z.looseObject({
+  provider: provider.optional(),
   type: z.literal("profile"),
-  profile: z.looseObject({ tinderId: z.string().min(1) }),
+  profile: z.looseObject({
+    tinderId: z.string().min(1).optional(),
+    hingeId: z.string().min(1).optional(),
+    rayaId: z.string().min(1).optional(),
+  }),
+  conversationCount: z.number().int().min(0).optional(),
   matchCount: z
     .union([z.number(), z.string()])
     .refine((n) => Number.isInteger(Number(n)) && Number(n) >= 0),
 });
+// The same stored ID can occur in different apps. Older Tinder files omit provider.
+function profileKey({ provider, profile }: z.infer<typeof profileRow>) {
+  const apps = RESEARCH_PROVIDERS.filter(
+    (app) => profile[ID_FIELDS[app].id] !== undefined,
+  );
+  const [app] = apps;
+  if (!app || apps.length !== 1 || (provider && provider !== app))
+    throw new Error("Expected one profile ID matching the provider");
+  return `${app}:${profile[ID_FIELDS[app].id]}`;
+}
 const conversation = z.object({
   type: z.literal("conversation"),
   profileId: z.string(),
-  provider: z.literal("TINDER"),
+  provider,
   conversationId: z.string(),
   kept: z.array(z.string()).optional(),
   messages: z.array(
@@ -86,7 +104,7 @@ export async function* mergeMessageDataset(
     const row = z.record(z.string(), z.unknown()).parse(value);
     if (row.type === "profile") {
       const parsed = profileRow.parse(row);
-      const id = parsed.profile.tinderId;
+      const id = profileKey(parsed);
       if (profiles.has(id)) throw new Error("Duplicate dataset profile");
       if ("matches" in row)
         throw new Error("Expected a quantitative dataset without messages");
@@ -106,6 +124,7 @@ export async function* mergeMessageDataset(
   const profileCount = profiles.size;
   for (const row of headers) yield row;
   let current: z.infer<typeof profileRow> | undefined;
+  let currentKey: string | undefined;
   let matches: {
     match: { id: string };
     messages: {
@@ -123,7 +142,12 @@ export async function* mergeMessageDataset(
     manifest = false,
     summary = false;
   const finishProfile = () => {
-    if (!current || matches.length !== Number(current.matchCount))
+    // Files before version 1.1 are Tinder only, where the two are the same.
+    if (
+      !current ||
+      matches.length !==
+        (current.conversationCount ?? Number(current.matchCount))
+    )
       throw new Error(
         "Message coverage does not match the quantitative profile",
       );
@@ -154,17 +178,19 @@ export async function* mergeMessageDataset(
     if (!manifest) throw new Error("Missing sanitized supplement manifest");
     if (row.type === "profile") {
       if (current) yield finishProfile();
-      if (row.provider !== "TINDER" || typeof row.profileId !== "string")
-        throw new Error("Expected an existing Tinder profile ID");
-      current = profiles.get(row.profileId);
+      if (typeof row.profileId !== "string")
+        throw new Error("Expected an existing profile ID");
+      currentKey = `${provider.parse(row.provider)}:${row.profileId}`;
+      current = profiles.get(currentKey);
       if (!current) throw new Error("Unknown or repeated supplement profile");
-      profiles.delete(row.profileId);
+      profiles.delete(currentKey);
       matches = [];
       matchIds = new Set();
     } else if (row.type === "conversation") {
       const item = conversation.parse(row);
       if (
-        item.profileId !== current?.profile.tinderId ||
+        !current ||
+        `${item.provider}:${item.profileId}` !== currentKey ||
         matchIds.has(item.conversationId)
       )
         throw new Error(

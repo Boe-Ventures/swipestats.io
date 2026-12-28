@@ -1,7 +1,10 @@
 import { z } from "zod";
 
 import { AI_MODELS } from "@/lib/ai/models";
-import { generateStructured } from "@/lib/ai/generate-structured";
+import {
+  generateStructured,
+  type OnAiUsage,
+} from "@/lib/ai/generate-structured";
 import { getProviderMeta } from "./providers";
 
 /**
@@ -44,6 +47,7 @@ export interface ComposePhotoInput {
 }
 
 export async function composeProfilePhotos(input: {
+  onUsage: OnAiUsage;
   providerKey: string;
   /** Indexed in this exact order; `photoOrder` refers back to these indexes. */
   photos: ComposePhotoInput[];
@@ -84,6 +88,7 @@ Then write a short ${provider}-style bio for this person.`;
       "An ordered selection of the best photos for a dating app plus a short bio.",
     model: COMPOSE_MODEL,
     temperature: 0.7,
+    onUsage: input.onUsage,
     logTag: "[compose-profile]",
     prompt,
   });

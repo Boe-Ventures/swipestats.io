@@ -2,11 +2,7 @@ import { and, desc, eq } from "drizzle-orm";
 import { z } from "zod";
 import { auth } from "@/server/better-auth";
 import { apiKeyTable, userTable } from "@/server/db/schema";
-import {
-  apiKeyPermissions,
-  loveStoriesAccess,
-  LOVE_STORIES_ACCESS,
-} from "@/lib/api-keys";
+import { apiKeyPermissions, keyAccess, KEY_ACCESS } from "@/lib/api-keys";
 import { protectedProcedure } from "../procedure";
 import { DomainError } from "../error";
 
@@ -50,14 +46,16 @@ export const apiKeysRouter = {
       .orderBy(desc(apiKeyTable.createdAt));
     return keys.map(({ permissions, ...key }) => ({
       ...key,
-      loveStoriesAccess: loveStoriesAccess(permissions),
+      loveStoriesAccess: keyAccess(permissions, "loveStories"),
+      profileCompareAccess: keyAccess(permissions, "profileCompare"),
     }));
   }),
   create: accountProcedure
     .input(
       z.strictObject({
         name: z.string().trim().min(1).max(80),
-        loveStoriesAccess: z.enum(LOVE_STORIES_ACCESS).default("write"),
+        loveStoriesAccess: z.enum(KEY_ACCESS).default("write"),
+        profileCompareAccess: z.enum(KEY_ACCESS).default("none"),
         expiresInDays: z
           .union([z.literal(30), z.literal(90), z.literal(365)])
           .nullable()
@@ -73,7 +71,10 @@ export const apiKeysRouter = {
             input.expiresInDays === null
               ? null
               : input.expiresInDays * 24 * 60 * 60,
-          permissions: apiKeyPermissions(input.loveStoriesAccess),
+          permissions: apiKeyPermissions(
+            input.loveStoriesAccess,
+            input.profileCompareAccess,
+          ),
         },
       });
       // Only creation returns the plaintext credential. Lists never select its hash.

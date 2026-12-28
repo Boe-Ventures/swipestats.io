@@ -87,6 +87,10 @@ const personSections: Section[] = [
     names: [
       "ageAtFirstMeeting",
       "myAgeAtFirstMeeting",
+      "ageRangeAtFirstMeeting",
+      "myAgeRangeAtFirstMeeting",
+      "ageEstimate",
+      "myAgeEstimate",
       "firstMetYear",
       "ageIsEstimated",
       "myAgeIsEstimated",

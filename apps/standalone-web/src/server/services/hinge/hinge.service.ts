@@ -1,14 +1,22 @@
 import { syncHingeSubscriptionEvents } from "./hinge-subscription-events";
+import {
+  fillUserIdentity,
+  identityFromHinge,
+} from "@/server/services/user-identity.service";
 import { hingeCsvUploadMetrics } from "@/lib/hinge/csv-activity";
-import { eq, inArray, or } from "drizzle-orm";
+import { eq, inArray } from "drizzle-orm";
 import type {
   AnonymizedHingeDataJSON,
   PromptEntry,
 } from "@/lib/interfaces/HingeDataJSON";
 import { withTransaction, db } from "@/server/db";
 import {
+  applyPhotoChoiceInTx,
+  deleteBlurredCopies,
+  deleteMediaRowsInTx,
+} from "@/server/services/profile/blurred-photo.service";
+import {
   hingeProfileTable,
-  userTable,
   matchTable,
   mediaTable,
   messageTable,
@@ -102,6 +110,7 @@ export async function createHingeProfile(data: {
   timezone?: string;
   country?: string;
   consentPhotos?: boolean;
+  consentBlurred?: boolean;
   consentWork?: boolean;
   consumeBlob?: boolean;
   verifiedJson?: AnonymizedHingeDataJSON;
@@ -222,18 +231,27 @@ export async function createHingeProfile(data: {
     if (!profile) {
       throw new Error(`Failed to insert Hinge profile ${data.hingeId}.`);
     }
+    await fillUserIdentity(tx, profile.userId, identityFromHinge(profile));
     console.log(`   ✓ Profile inserted (${Date.now() - profileStart}ms)`);
 
     // Insert photos/media (respects consent - Media will be empty array if filtered)
     const mediaInput = transformHingeMediaToDb(
       anonymizedHingeJson.Media ?? [],
       data.hingeId,
+      data.userId,
     );
     if (mediaInput.length > 0) {
       const mediaInsertStart = Date.now();
       await tx.insert(mediaTable).values(mediaInput);
       console.log(
         `   ✓ ${mediaInput.length} photos inserted (${Date.now() - mediaInsertStart}ms)`,
+      );
+      await applyPhotoChoiceInTx(
+        tx,
+        "hinge",
+        data.hingeId,
+        data.consentBlurred,
+        [],
       );
     } else {
       console.log(`   ✓ No photos to insert (user may not have consented)`);
@@ -368,6 +386,7 @@ export async function createHingeProfile(data: {
   const mediaInput = transformHingeMediaToDb(
     anonymizedHingeJson.Media ?? [],
     data.hingeId,
+    data.userId,
   );
 
   console.log(`\n🎉 Hinge profile creation complete for ${data.hingeId}`);
@@ -405,8 +424,8 @@ export async function updateHingeProfile(data: {
   consumeBlob?: boolean;
   verifiedJson?: AnonymizedHingeDataJSON;
   consentPhotos?: boolean;
+  consentBlurred?: boolean;
   consentWork?: boolean;
-  requireAnonymousOwner?: boolean;
   transientUpload?: TransientUploadBinding;
 }): Promise<HingeProfileResult> {
   const startTime = Date.now();
@@ -475,6 +494,7 @@ export async function updateHingeProfile(data: {
   // 5. Execute transaction to update all data
   const txStart = Date.now();
   console.log(`\n💾 [5/5] Starting database transaction...`);
+  const orphanedCopies: string[] = [];
   const profile = await withTransaction(async (tx) => {
     await lockTransientUploadForMutationInTx(tx, data.transientUpload);
     await lockHingeProviderMutationsInTx(tx);
@@ -487,17 +507,6 @@ export async function updateHingeProfile(data: {
       throw new Error(
         `Failed to replace Hinge profile ${data.hingeId}: ownership changed before processing.`,
       );
-    }
-    if (data.requireAnonymousOwner) {
-      const owner = await tx.query.userTable.findFirst({
-        where: eq(userTable.id, data.userId),
-        columns: { isAnonymous: true },
-      });
-      if (owner?.isAnonymous !== true) {
-        throw new Error(
-          "Guest account changed before replacement. Refresh and try again.",
-        );
-      }
     }
     const archive = await archiveHingeUploadInTx(tx, {
       ...data,
@@ -534,18 +543,19 @@ export async function updateHingeProfile(data: {
 
     // message.match_id is not cascading. Include historical rows whose direct
     // profile pointer is absent but whose match belongs to this profile.
+    // Two deletes, because one with OR reads the whole message table.
+    await tx
+      .delete(messageTable)
+      .where(eq(messageTable.hingeProfileId, data.hingeId));
     await tx
       .delete(messageTable)
       .where(
-        or(
-          eq(messageTable.hingeProfileId, data.hingeId),
-          inArray(
-            messageTable.matchId,
-            tx
-              .select({ id: matchTable.id })
-              .from(matchTable)
-              .where(eq(matchTable.hingeProfileId, data.hingeId)),
-          ),
+        inArray(
+          messageTable.matchId,
+          tx
+            .select({ id: matchTable.id })
+            .from(matchTable)
+            .where(eq(matchTable.hingeProfileId, data.hingeId)),
         ),
       );
     await tx
@@ -557,9 +567,11 @@ export async function updateHingeProfile(data: {
     await tx
       .delete(hingeInteractionTable)
       .where(eq(hingeInteractionTable.hingeProfileId, data.hingeId));
-    await tx
-      .delete(mediaTable)
-      .where(eq(mediaTable.hingeProfileId, data.hingeId));
+    await deleteMediaRowsInTx(
+      tx,
+      eq(mediaTable.hingeProfileId, data.hingeId),
+      orphanedCopies,
+    );
     await tx
       .delete(profileMetaTable)
       .where(eq(profileMetaTable.hingeProfileId, data.hingeId));
@@ -588,12 +600,20 @@ export async function updateHingeProfile(data: {
     const mediaInput = transformHingeMediaToDb(
       anonymizedHingeJson.Media ?? [],
       data.hingeId,
+      data.userId,
     );
     if (mediaInput.length > 0) {
       const mediaInsertStart = Date.now();
       await tx.insert(mediaTable).values(mediaInput);
       console.log(
         `   ✓ ${mediaInput.length} photos inserted (${Date.now() - mediaInsertStart}ms)`,
+      );
+      await applyPhotoChoiceInTx(
+        tx,
+        "hinge",
+        data.hingeId,
+        data.consentBlurred,
+        orphanedCopies,
       );
     } else {
       console.log(`   ✓ No photos to insert (user may not have consented)`);
@@ -716,6 +736,7 @@ export async function updateHingeProfile(data: {
     );
     return profile;
   });
+  await deleteBlurredCopies(orphanedCopies);
   await cleanupCommittedTransientUpload(data.transientUpload?.id);
 
   console.log(`\n✅ Transaction completed in ${Date.now() - txStart}ms`);
@@ -725,6 +746,7 @@ export async function updateHingeProfile(data: {
   const mediaInput = transformHingeMediaToDb(
     anonymizedHingeJson.Media ?? [],
     data.hingeId,
+    data.userId,
   );
 
   console.log(`\n🎉 Hinge profile update complete for ${data.hingeId}`);

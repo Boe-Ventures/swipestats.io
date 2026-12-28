@@ -58,7 +58,6 @@ const formSchema = z.object({
       "Height must be a positive number",
     ),
   city: z.string().optional(),
-  nationality: z.string().optional(),
   hometown: z.string().optional(),
   defaultBio: z.string().optional(),
   columns: z
@@ -87,7 +86,6 @@ export function CreateComparisonDialog({
       age: "",
       heightCm: "",
       city: "",
-      nationality: "",
       hometown: "",
       defaultBio: "",
       columns: ["TINDER", "HINGE"],
@@ -141,20 +139,22 @@ export function CreateComparisonDialog({
   };
 
   const onSubmit = (data: FormValues) => {
+    // Every profile starts from the same details; each can differ later.
+    const fields = {
+      heightCm: data.heightCm ? parseInt(data.heightCm, 10) : null,
+      city: data.city?.trim() || null,
+      hometown: data.hometown?.trim() || null,
+    };
     const columnsData = data.columns.map((app) => ({
       dataProvider: app,
-      bio: undefined,
+      bio: data.defaultBio?.trim() || undefined,
+      fields,
     }));
 
     createMutation.mutate({
       name: data.name || undefined,
       profileName: data.profileName?.trim() || undefined,
       age: data.age ? parseInt(data.age, 10) : undefined,
-      heightCm: data.heightCm ? parseInt(data.heightCm, 10) : undefined,
-      city: data.city?.trim() || undefined,
-      nationality: data.nationality?.trim() || undefined,
-      hometown: data.hometown?.trim() || undefined,
-      defaultBio: data.defaultBio || undefined,
       columns: columnsData,
     });
   };
@@ -373,23 +373,6 @@ export function CreateComparisonDialog({
               />
               <Controller
                 control={form.control}
-                name="nationality"
-                render={({ field, fieldState }) => (
-                  <Field data-invalid={fieldState.invalid}>
-                    <Input
-                      placeholder="Nationality"
-                      {...field}
-                      id={field.name}
-                      aria-invalid={fieldState.invalid}
-                    />
-                    {fieldState.invalid && (
-                      <FieldError errors={[fieldState.error]} />
-                    )}
-                  </Field>
-                )}
-              />
-              <Controller
-                control={form.control}
                 name="hometown"
                 render={({ field, fieldState }) => (
                   <Field data-invalid={fieldState.invalid}>
@@ -407,8 +390,8 @@ export function CreateComparisonDialog({
               />
             </div>
             <FieldDescription className="mt-2">
-              Shared across all your app profiles - shown in the previews and on
-              your share page.
+              Copied into every profile to start. You can change them per app
+              later.
             </FieldDescription>
           </div>
 

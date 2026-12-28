@@ -47,8 +47,13 @@ export function DeleteAccountButton() {
     <AlertDialog>
       <AlertDialogTrigger
         render={
-          <Button variant="destructive" disabled={isDeleting}>
-            Delete Account
+          <Button
+            variant="outline"
+            size="sm"
+            className="border-destructive/40 text-destructive hover:bg-destructive/10 hover:text-destructive dark:border-destructive/50"
+            disabled={isDeleting}
+          >
+            Delete account
           </Button>
         }
       />

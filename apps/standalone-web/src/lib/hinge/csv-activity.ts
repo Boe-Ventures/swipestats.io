@@ -75,6 +75,8 @@ export const hingeCsvActivitySchema = z
             conversationId: digest.optional(),
             charCount: z.number().int().min(0).max(10_000_000).optional(),
             hasComment: z.boolean().optional(),
+            /** The uploader's own words. Never in the public projection. */
+            comment: z.string().optional(),
           })
           .strict(),
       )
@@ -115,8 +117,12 @@ export function mergeHingeCsvActivity(
   if (!incoming) return retained ?? null;
   if (!retained) return incoming;
   const events = new Map(retained.events.map((event) => [event.id, event]));
-  for (const event of incoming.events)
-    if (!events.has(event.id)) events.set(event.id, event);
+  for (const event of incoming.events) {
+    const saved = events.get(event.id);
+    // Files read before 25 December 2026 lost the text of comments.
+    if (!saved || (event.comment && !saved.comment))
+      events.set(event.id, event);
+  }
   return {
     version: 1,
     tables: [...new Set([...retained.tables, ...incoming.tables])],
@@ -179,7 +185,7 @@ export function summarizeHingeCsvActivity(activity: HingeCsvActivity) {
         (conversations.get(event.conversationId) ?? 0) + 1,
       );
     if (event.kind === "MESSAGE_SENT") charactersSent += event.charCount ?? 0;
-    if (event.kind === "LIKE" && event.hasComment) likesWithComments++;
+    if (event.hasComment) likesWithComments++;
   }
   return {
     counts,

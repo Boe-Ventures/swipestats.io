@@ -58,9 +58,7 @@ function VerifyEmailContent() {
   return (
     <Card className="w-full max-w-md">
       <CardHeader>
-        <CardTitle className="dark:text-foreground text-center text-2xl text-gray-900">
-          Email Verification
-        </CardTitle>
+        <CardTitle className="text-center">Email Verification</CardTitle>
       </CardHeader>
       <CardContent className="space-y-6">
         {!token ? (
@@ -167,9 +165,7 @@ export default function VerifyEmailPage() {
         fallback={
           <Card className="w-full max-w-md">
             <CardHeader>
-              <CardTitle className="dark:text-foreground text-center text-2xl text-gray-900">
-                Email Verification
-              </CardTitle>
+              <CardTitle className="text-center">Email Verification</CardTitle>
             </CardHeader>
             <CardContent className="space-y-6">
               <div className="space-y-4 text-center">

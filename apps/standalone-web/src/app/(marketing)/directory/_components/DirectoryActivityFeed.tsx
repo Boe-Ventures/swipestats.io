@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { formatDistanceToNow } from "date-fns";
-import { Flame, Heart, MapPin, Calendar, Users } from "lucide-react";
+import { MapPin, Calendar, Users } from "lucide-react";
 import type { DirectoryProfile } from "@/lib/types/directory";
 import { AvatarMarker } from "./AvatarMarker";
 
@@ -95,11 +95,6 @@ export function DirectoryActivityFeed({
                   <span className="text-foreground text-sm font-medium">
                     {getGenderLabel(profile.gender)} user
                   </span>
-                  {profile.platform === "tinder" ? (
-                    <Flame className="h-3.5 w-3.5 text-pink-500" />
-                  ) : (
-                    <Heart className="h-3.5 w-3.5 text-purple-500" />
-                  )}
                 </div>
 
                 {profile.country && (

@@ -1,10 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import {
-  SparklesIcon,
-  LockClosedIcon,
-  BoltIcon,
-} from "@heroicons/react/20/solid";
+import { Sparkles, Lock, Zap } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   GoldenAppHeader,
@@ -33,7 +29,7 @@ export default function GoldenDashboardPage() {
       <div className="mx-auto max-w-[1216px] px-6 py-10 lg:px-8">
         {/* preview banner */}
         <div className="mb-8 rounded-xl border border-amber-200 bg-amber-50 px-4 py-2 text-center text-[12.5px] font-medium text-amber-800 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
-          <LockClosedIcon className="mr-1 inline h-3.5 w-3.5" />
+          <Lock className="mr-1 inline h-3.5 w-3.5" />
           Golden insights - preview composed entirely from the golden primitives
           (noindex). The live dashboard is unchanged.
         </div>
@@ -69,7 +65,7 @@ export default function GoldenDashboardPage() {
           />
           <Panel className="flex flex-col items-start gap-3">
             <PanelHeader title="Your standing" meta="vs men, your age" />
-            <CohortBadge tier="top" icon={<SparklesIcon />}>
+            <CohortBadge tier="top" icon={<Sparkles />}>
               Top 10% of men
             </CohortBadge>
             <p className="dark:text-muted-foreground text-[13px] leading-[1.6] text-gray-600">
@@ -160,7 +156,7 @@ export default function GoldenDashboardPage() {
         {/* upsell */}
         <UpsellCard
           className="mt-5"
-          icon={<BoltIcon />}
+          icon={<Zap />}
           title="Go deeper with SwipeStats+"
           description="Unlock full percentile rankings, message sentiment, and side-by-side profile comparisons."
           action={<Button size="sm">Upgrade</Button>}

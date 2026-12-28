@@ -1,0 +1,49 @@
+import { and, eq, isNull } from "drizzle-orm";
+import sharp from "sharp";
+
+import { env } from "@/env";
+import { db } from "@/server/db";
+import { mediaTable } from "@/server/db/schema";
+import {
+  deleteBlob,
+  isTrustedVercelBlobUrl,
+  uploadPrivateBlob,
+} from "@/server/services/blob.service";
+import {
+  downloadImage,
+  isFetchablePhotoUrl,
+} from "@/server/services/swipe-rank/image-anonymization.service";
+
+const FORMATS = ["jpeg", "png", "webp", "gif", "avif", "heif"];
+
+/**
+ * Keeps our own private copy of an original photo the uploader included. The
+ * export holds only the dating app's link, and those expire. An upload without
+ * originals has no such links, so nothing is fetched.
+ */
+export async function storeOriginal(photo: { id: string; url: string }) {
+  if (
+    !env.BLOB_PRIVATE_READ_WRITE_TOKEN ||
+    isTrustedVercelBlobUrl(photo.url) ||
+    !isFetchablePhotoUrl(photo.url)
+  ) {
+    return;
+  }
+  const source = await downloadImage(photo.url);
+  const { format } = await sharp(source).metadata();
+  if (!FORMATS.includes(format)) return;
+  const file = await uploadPrivateBlob(
+    `originals/${photo.id}.${format}`,
+    source,
+    `image/${format}`,
+  );
+  const saved = await db
+    .update(mediaTable)
+    .set({ privateOriginalUrl: file.url })
+    .where(
+      and(eq(mediaTable.id, photo.id), isNull(mediaTable.privateOriginalUrl)),
+    )
+    .returning({ id: mediaTable.id });
+  // The photo was withdrawn in the meantime.
+  if (saved.length === 0) await deleteBlob(file.url);
+}

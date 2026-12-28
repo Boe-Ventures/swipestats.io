@@ -12,13 +12,14 @@ import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { admin, anonymous, username } from "better-auth/plugins";
 import { nextCookies } from "better-auth/next-js";
-import { createAuthMiddleware } from "better-auth/api";
+import { APIError, createAuthMiddleware } from "better-auth/api";
 import { render } from "@react-email/components";
 
 import { env } from "@/env";
 import { oneOf } from "@/lib/utils/guards";
 import { type FieldsMatch, userAdditionalFields } from "./user-fields";
 import { db } from "@/server/db";
+import { DomainError } from "@/server/domains/error";
 import * as schema from "@/server/db/schema";
 import {
   aliasServerUser,
@@ -313,7 +314,8 @@ export const auth = betterAuth({
       enableSessionForAPIKeys: false,
       // The domain supplies 90 days by default; explicit null means never.
       keyExpiration: { defaultExpiresIn: null },
-      rateLimit: { enabled: true, timeWindow: 60_000, maxRequests: 120 },
+      // Applies to existing keys too, including stored legacy request limits.
+      rateLimit: { enabled: false },
     }),
     username({
       usernameValidator: (username) => {
@@ -380,6 +382,9 @@ export const auth = betterAuth({
           // Never complete a conversion that lost its application data. With
           // native anonymous deletion disabled, the old account remains intact
           // and the user can safely retry.
+          if (error instanceof DomainError) {
+            throw new APIError("CONFLICT", { message: error.message });
+          }
           throw error;
         }
       },

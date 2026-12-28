@@ -9,14 +9,17 @@ ignored `temp/`. Only fictional examples belong in Git.
 Uploads invalidate receipts in `src/server/services/research/queue.ts` in
 the same transaction as the source update. An operator runs the worker
 separately. The CLI requires an explicit `TEXT_REDACTION_DATABASE_URL`.
-The web request never invokes a model.
+The web request never invokes a model. A match without a receipt
+(`match.text_redaction` is null) is the only to-do marker.
 
 - `bun run privacy:research-text plan` counts the selection without inference.
 - `bun run privacy:research-text run --write` processes it with Jev and Codex.
 - `bun run privacy:research-text export` validates the fixed cohort and writes
   the requested export. Standard paid datasets continue to omit messages.
 
-Supply `--output` and either `--pending` or `--cohort` for planning and processing.
+Supply `--output` and either `--pending --since YYYY-MM-DD` or `--cohort` for
+planning and processing. `--since` keeps the run to people who uploaded on or
+after that day, so older uploads wait for their own cohort run.
 Only fixed cohorts support cumulative conversation limits and export.
 Use the same output directory to resume a job with its original settings.
 The Jev cap applies to that directory across restarts.
@@ -36,7 +39,7 @@ Each profile gains `matches`, using the existing offline export nesting:
 ```json
 {
   "type": "profile",
-  "profile": { "tinderId": "existing-profile-id" },
+  "profile": { "tinderId": "demo-tinder-id" },
   "meta": {},
   "usage": [],
   "matchCount": 1,
@@ -61,7 +64,7 @@ Existing quantitative values and IDs stay intact. Message content is sanitized;
 raw text and processing receipts are excluded. Matches without messages remain
 present, and profiles without matches receive an empty array. Metadata declares
 `includesMessageContent: true`, `messageContent: "anonymized"` and the outgoing-only
-scope. Profile records follow supplement order; join by the stable profile ID.
+scope. Profile records follow supplement order; join by provider and stored profile ID.
 
 ## Convert an existing supplement
 
@@ -74,7 +77,7 @@ bun run privacy:attach-research-text \
 
 Inputs accept JSONL or gzipped JSONL; output is gzipped JSONL. Use the existing
 quantitative dataset and a trusted v2 supplement from the validated database
-export. File conversion cannot independently verify database receipts. This is a file-only conversion with no database calls
+export. Both files must use matching provider and profile IDs. File conversion cannot independently verify database receipts. This is a file-only conversion with no database calls
 or model calls. It checks profile ownership, match coverage and supplement totals
 before publishing the local output. A failed conversion leaves no final file.
 The converter holds quantitative rows plus one profile's messages in memory.
@@ -91,9 +94,10 @@ bun --env-file=.env.research-text.local run privacy:research-text export \
 ```
 
 The result is `dataset-with-messages.jsonl.gz`. The dataset must contain exactly
-the selected cohort with the same match counts. The standard quantitative export
-currently supports Tinder, so this combined export also requires Tinder profiles.
-A future Hinge quantitative format needs an explicit matching contract.
+the selected cohort, from Tinder, Hinge or Raya, with the same number of
+conversations (`conversationCount`, or `matchCount` in files before version 1.1).
+A Raya conversation is one day of messages, because its export does not say who
+a message went to.
 
 `--supplement` explicitly selects the older separate `messages.jsonl.gz` format.
 The standalone converter and direct export share the same serializer. Database

@@ -78,6 +78,7 @@ export function MediaGalleryCard({ media }: MediaGalleryCardProps) {
                     {item.type === "photo" || item.type === "image" ? (
                       <Image
                         src={item.url}
+                        unoptimized
                         alt={`Photo ${index + 1}`}
                         fill
                         className="object-cover transition-transform group-hover:scale-105"
@@ -189,6 +190,7 @@ export function MediaGalleryCard({ media }: MediaGalleryCardProps) {
                 selectedMedia.item.type === "image" ? (
                   <Image
                     src={selectedMedia.url}
+                    unoptimized
                     alt={selectedMedia.label}
                     fill
                     className="object-contain"

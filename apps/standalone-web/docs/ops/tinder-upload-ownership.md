@@ -27,12 +27,10 @@ recovery path intentionally targets legacy IDs, not new owner-scoped guest IDs.
 The upload context is advisory and exposes only the current owner's profile;
 recovery occurs only after the authenticated upload mutation validates the export.
 
-Repeat exports retain the current profile ID and previous accepted source files.
-As before, the current analytical projection is rebuilt from the submitted
-complete export. Older sources are retained, but are not automatically unioned
-into that projection. A distinct newer Tinder account may be merged only within
-the current SwipeStats owner, with birth-date and chronological checks. Older or
-mismatched accounts fail without a deletion workaround.
+A person has one profile per app, and its ID never changes. Every later file adds
+to it, also a file from another Tinder account of theirs, older or newer. The
+newest account and file describe the person. A file with a different birth date
+is refused.
 
 ## Original-session sign-in
 
@@ -50,7 +48,9 @@ outputs and user-defined cohorts are retained.
 
 These cases fail closed, preserving both accounts for support review:
 
-- Both accounts already hold a profile for the same dating app.
+- Both accounts hold a profile for the same dating app and the ages don't match.
+  When they match, the guest's files are added to the saved profile
+  (`guest-uploads.service.ts`).
 - The source guest has any paid tier, lifetime entitlement, or subscription
   metadata. Provider renewal and refund webhooks still refer to its original
   user ID and need separate billing reconciliation.

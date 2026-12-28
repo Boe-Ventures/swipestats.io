@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { photoCropSchema } from "@/lib/photo-crop";
 
 /**
  * Canonical zod schemas + inferred types for the roast `ai_output` payloads.
@@ -65,6 +66,10 @@ export const persistedProfileRoastSchema = z.object({
       caption: z.string(),
       title: z.string(),
       body: z.string(),
+      // Optional advice beside the verdict: a better frame for the app's
+      // card, and the slot to move the photo to. Absent on older roasts.
+      suggestedCrop: photoCropSchema.nullable().optional(),
+      moveTo: z.number().int().min(1).nullable().optional(),
     }),
   ),
   prompts: z.array(
@@ -91,3 +96,31 @@ export const persistedProfileRoastSchema = z.object({
 
 /** Profile-roast `output` payload - shape stored for kind="profile_roast" rows. */
 export type ProfileRoastResult = z.infer<typeof persistedProfileRoastSchema>;
+
+// ---- DATING LIFE ROAST (kind="dating_life_roast") ------------------
+//
+// One read across every profile in a comparison: a verdict on the person,
+// not on an app. Keyed by content and column ids; photo URLs are resolved
+// live on read, like the profile roast.
+export const persistedDatingLifeRoastSchema = z.object({
+  you: z.object({
+    tagline: z.string(),
+    headline: z.string(),
+    verdict: z.string(),
+  }),
+  strongestPhotos: z.array(
+    z.object({ contentId: z.string(), why: z.string() }),
+  ),
+  bestProfile: z.object({ columnId: z.string(), why: z.string() }).nullable(),
+  /** Missing on roasts made before it existed. */
+  fixFirst: z.object({ columnId: z.string(), why: z.string() }).nullish(),
+  differences: z.array(z.string()),
+  fixes: z.array(
+    z.object({ title: z.string(), detail: z.string().optional() }),
+  ),
+});
+
+/** Dating-life roast `output` payload, stored for kind="dating_life_roast". */
+export type DatingLifeRoastResult = z.infer<
+  typeof persistedDatingLifeRoastSchema
+>;

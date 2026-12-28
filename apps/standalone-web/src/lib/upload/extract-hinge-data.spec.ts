@@ -1,6 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import { extractHingeData } from "./extract-hinge-data";
-import type {} from "@/lib/interfaces/HingeDataJSON";
+import { parseAnonymizedHingeBlob } from "./hinge-runtime-schema";
 function userFile(age = 30) {
   return {
     preferences: {},
@@ -44,7 +44,7 @@ describe("extractHingeData", () => {
       JSON.stringify([
         { like: [{ timestamp: "2026-01-01T00:00:00.000Z", like: [] }] },
       ]),
-      JSON.stringify([{ plan: "sensitive-subscription" }]),
+      JSON.stringify([{ plan: "premium", receipt: "sensitive-receipt" }]),
     ]);
     expect(result.anonymizedHingeJson.User.identity).not.toHaveProperty("fbid");
     expect(result.anonymizedHingeJson.User.devices?.[0]).not.toHaveProperty(
@@ -62,10 +62,17 @@ describe("extractHingeData", () => {
     expect(result.anonymizedHingeJson.User.profile).not.toHaveProperty(
       "first_name",
     );
-    expect(result.anonymizedHingeJson).not.toHaveProperty("Subscriptions");
+    expect(result.anonymizedHingeJson.extra).toEqual({
+      Subscriptions: [{ plan: "premium" }],
+    });
     const serialized = JSON.stringify(result.anonymizedHingeJson);
     expect(serialized).not.toContain("person@example.com");
     expect(serialized).not.toContain("sensitive-network-name");
-    expect(serialized).not.toContain("sensitive-subscription");
+    expect(serialized).not.toContain("sensitive-facebook-id");
+    expect(serialized).not.toContain("sensitive-user-agent");
+    expect(parseAnonymizedHingeBlob(JSON.parse(serialized))).toHaveProperty(
+      "extra",
+    );
+    expect(serialized).not.toContain("sensitive-receipt");
   });
 });

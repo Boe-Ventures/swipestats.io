@@ -14,12 +14,14 @@ import {
   DATASET_PRODUCTS,
   isPurchasableDatasetTier,
 } from "@/server/services/lemonSqueezy.service";
-import { datasetCheckoutSurfaceSchema } from "@/lib/validators";
+import {
+  datasetCheckoutSurfaceSchema,
+  PURCHASABLE_DATASET_TIERS,
+} from "@/lib/validators";
 import {
   ensureDatasetExportForLicense,
   generateDatasetForExport,
   assertDatasetAvailability,
-  getStandardDatasetAvailability,
 } from "@/server/services/datasetExport.service";
 import { trackServerEvent } from "@/server/services/analytics.service";
 
@@ -30,30 +32,22 @@ import { publicProcedure, adminProcedure } from "../procedure";
 // NOTE: If you change the export format (filename, content-type, compression),
 // also update the download route at src/app/api/download/route.ts
 export const researchRouter = {
-  availability: publicProcedure.handler(() => getStandardDatasetAvailability()),
   // Generate checkout URL for dataset purchase
   createCheckout: publicProcedure
     .input(
       z.object({
-        tier: z.enum(["STARTER", "STANDARD", "FRESH", "PREMIUM"]),
+        tier: z.enum(PURCHASABLE_DATASET_TIERS),
         email: z.string().email().optional(),
-        quantity: z.number().int().min(1).max(12).default(1),
         surface: datasetCheckoutSurfaceSchema.optional(),
       }),
     )
     .handler(async ({ context: ctx, input }) => {
       try {
-        if (input.tier !== "STANDARD" && input.quantity !== 1) {
-          throw new Error(
-            "Larger quantities are available for the Standard dataset.",
-          );
-        }
-        await assertDatasetAvailability(input.tier, input.quantity);
+        await assertDatasetAvailability(input.tier);
         const checkout = await createDatasetCheckout(
           input.tier,
           input.email,
           input.surface,
-          input.quantity,
         );
 
         trackServerEvent(

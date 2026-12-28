@@ -44,6 +44,8 @@ export type UseNewsletterReturn = {
 
   // Metadata
   userState: UserState;
+  /** The signed-in account's email, only for a registered (not guest) user. */
+  accountEmail?: string;
 };
 
 // =====================================================
@@ -154,40 +156,21 @@ export function useNewsletter(
       source: NewsletterSource;
     }): Promise<void> => {
       const { email: emailParam, topic, source } = params;
-
-      if (isRealUser) {
-        // Real user: API only (use session email)
-        const userEmail = session?.user?.email;
-        if (!userEmail) {
-          throw new Error("No email found for user");
-        }
-
-        await subscribeMutation.mutateAsync({
-          email: userEmail,
-          topic,
-          source,
-          path:
-            typeof window !== "undefined"
-              ? window.location.pathname
-              : undefined,
-        });
-      } else {
-        // Logged-out/anonymous: Save email to localStorage for pre-filling
-        if (emailParam) {
-          setLocalData({ email: emailParam });
-
-          // Call API to subscribe
-          await subscribeMutation.mutateAsync({
-            email: emailParam,
-            topic,
-            source,
-            path:
-              typeof window !== "undefined"
-                ? window.location.pathname
-                : undefined,
-          });
-        }
-      }
+      // Whatever was typed wins; a signed-in user may leave it empty to use
+      // the account email.
+      const email = emailParam || (isRealUser ? session?.user?.email : "");
+      if (!email) throw new Error("Enter your email to subscribe.");
+      setLocalData({ email });
+      const result = await subscribeMutation.mutateAsync({
+        email,
+        topic,
+        source,
+        path:
+          typeof window !== "undefined" ? window.location.pathname : undefined,
+      });
+      // The server reports a failed signup in its answer, not as an error.
+      if (!result.success)
+        throw new Error("We couldn't save your email. Please try again.");
     },
     [isRealUser, session?.user?.email, subscribeMutation, setLocalData],
   );
@@ -218,5 +201,6 @@ export function useNewsletter(
     subscribe,
     unsubscribe,
     userState,
+    accountEmail: isRealUser ? (session?.user?.email ?? undefined) : undefined,
   };
 }

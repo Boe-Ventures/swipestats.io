@@ -26,6 +26,7 @@ export function mapHingeGender(hingeGender: string): Gender {
     female: "FEMALE",
     nonbinary: "OTHER",
     "non-binary": "OTHER",
+    other: "OTHER",
   };
   return genderMap[hingeGender.trim().toLowerCase()] ?? "UNKNOWN";
 }

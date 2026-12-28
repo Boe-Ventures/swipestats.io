@@ -26,7 +26,13 @@ test("nested dataset preserves quantitative rows and refuses incomplete or misow
     usage: [],
     matchCount: "1",
   };
-  const empty = { ...profile, profile: { tinderId: "empty" }, matchCount: 0 };
+  // Same stored ID on Raya, four matches and no day with messages.
+  const empty = {
+    ...profile,
+    profile: { rayaId: "p" },
+    matchCount: 4,
+    conversationCount: 0,
+  };
   const dataset = [
     { type: "metadata", profileCount: 2, includesMessageContent: false },
     profile,
@@ -56,7 +62,7 @@ test("nested dataset preserves quantitative rows and refuses incomplete or misow
         },
       ],
     },
-    { type: "profile", profileId: "empty", provider: "TINDER" },
+    { type: "profile", profileId: "p", provider: "RAYA" },
     { type: "summary", profiles: 2, conversations: 1, messages: 1 },
   ];
   const output = await collect(
@@ -108,6 +114,9 @@ test("nested dataset preserves quantitative rows and refuses incomplete or misow
           : row,
       ),
       supplement.slice(0, -1),
+      supplement.map((row) =>
+        row.type === "conversation" ? { ...row, provider: "RAYA" } : row,
+      ),
       supplement.map((row) =>
         row.type === "conversation" ? { ...row, profileId: "other" } : row,
       ),

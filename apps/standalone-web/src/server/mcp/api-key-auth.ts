@@ -21,7 +21,7 @@ export async function verifyMcpApiKey(
     },
   });
   if (!verified.valid || !verified.key) {
-    return { status: verified.error?.code === "RATE_LIMITED" ? 429 : 401 };
+    return { status: 401 };
   }
   return {
     authInfo: {

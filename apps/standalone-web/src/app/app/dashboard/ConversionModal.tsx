@@ -1,26 +1,35 @@
 "use client";
-
 import { Controller } from "react-hook-form";
 import {
   useCreateAccount,
   type CreateAccount,
+  signInWithPassword,
   useSignIn,
   type SignIn,
   accountDefaults,
 } from "@/components/auth/account-forms";
-import Link from "next/link";
+import { SWIPE_RANK_LIVE } from "@/lib/swipe-rank/launch";
+
 import { ClientAuthForm } from "../../../components/auth/ClientAuthForm";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { AlertCircle, Check, Mail, Sparkles, Users } from "lucide-react";
+import {
+  AlertCircle,
+  CalendarDays,
+  ChartColumn,
+  Columns2,
+  Loader2,
+  Trophy,
+} from "lucide-react";
+import Link from "next/link";
 
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Field, FieldLabel } from "@/components/ui/form-new";
-import { Dialog } from "@/components/ui/dialog";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { DialogRoot, DialogContent, DialogTitle } from "@/components/ui/dialog";
+import { cn } from "@/components/ui/lib/utils";
 import { authClient } from "@/server/better-auth/client";
 import { useDomain } from "@/domain/react";
 import { useMutation } from "@tanstack/react-query";
@@ -30,19 +39,41 @@ import {
 } from "@/lib/utils/auth";
 import { useUsernameAvailability } from "@/hooks/useUsernameAvailability";
 import { UsernameField } from "@/components/auth/UsernameField";
-import { CollapsibleEmailField } from "@/components/auth/CollapsibleEmailField";
 
 interface ConversionModalProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onConverted?: () => void | Promise<void>;
   initialEmail?: string; // Pre-fill email if provided (e.g., from newsletter signup)
+  /** Which side opens first: a new account, or signing in to an existing one. */
+  initialTab?: "create" | "signin";
+  title?: string;
 }
 
-const BENEFITS = [
-  { icon: Check, text: "Keep all your saved profiles" },
-  { icon: Users, text: "Access from any device" },
-  { icon: Sparkles, text: "Unlock premium features" },
+/** What transferAnonymousUserData moves into the new or existing account. */
+const MOVES = [
+  {
+    icon: ChartColumn,
+    title: "Tinder, Hinge and Raya uploads",
+    detail: "Insights, messages, cohort rank",
+  },
+  {
+    icon: CalendarDays,
+    title: "Life events and love stories",
+    detail: "Everything on your charts",
+  },
+  {
+    icon: Columns2,
+    title: "Profile comparisons",
+    detail: "Photos, votes and feedback",
+  },
+  {
+    icon: Trophy,
+    title: SWIPE_RANK_LIVE ? "Your SwipeRank spot" : "Anything you bought",
+    detail: SWIPE_RANK_LIVE
+      ? "And anything you bought"
+      : "Your plan comes along",
+  },
 ];
 
 export function ConversionModal({
@@ -50,13 +81,16 @@ export function ConversionModal({
   onOpenChange,
   initialEmail,
   onConverted,
+  initialTab = "create",
+  title = "Save your results",
 }: ConversionModalProps) {
   const router = useRouter();
   const { data: _session } = authClient.useSession();
-  const [activeTab, setActiveTab] = useState<"create" | "signin">("create");
+  const [activeTab, setActiveTab] = useState<"create" | "signin">(initialTab);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  // Create account form fields
   const form = useCreateAccount(initialEmail);
   const username = form.watch("username");
   const termsAccepted = form.watch("termsAccepted");
@@ -127,18 +161,12 @@ export function ConversionModal({
     }
   };
 
-  const handleSignIn = async ({
-    username: signinUsername,
-    password: signinPassword,
-  }: SignIn) => {
+  const handleSignIn = async (values: SignIn) => {
     setIsLoading(true);
     setError(null);
 
     try {
-      const { data, error: signInError } = await authClient.signIn.username({
-        username: signinUsername,
-        password: signinPassword,
-      });
+      const { data, error: signInError } = await signInWithPassword(values);
 
       if (signInError) {
         setError(signInError.message ?? "Failed to sign in");
@@ -167,64 +195,107 @@ export function ConversionModal({
     setError(null);
     form.reset(accountDefaults(initialEmail));
     signIn.reset();
-    setActiveTab("create");
-    setIsLoading(false);
+    setActiveTab(initialTab);
 
     setShowEmailField(!!initialEmail);
 
     onOpenChange(false);
   };
+
   return (
-    <Dialog
+    <DialogRoot
       open={open}
-      onOpenChange={handleClose}
-      title="Create a free account"
-      description="Save your profiles and access them from any device"
-      size="sm"
+      onOpenChange={(next) => (next ? onOpenChange(true) : handleClose())}
     >
-      <div className="space-y-6 py-2">
-        {/* Error alert */}
-        {error && (
-          <Alert variant="destructive">
-            <AlertCircle className="h-4 w-4" />
-            <AlertDescription>{error}</AlertDescription>
-          </Alert>
-        )}
+      <DialogContent
+        size="xl"
+        dimParent
+        className="gap-0 overflow-x-hidden p-0 sm:max-w-[880px] md:flex-row"
+      >
+        <div className="flex min-w-0 flex-col gap-5 pt-6 pb-7 md:flex-[1_1_400px] md:px-8 md:pt-7">
+          <div className="flex flex-col gap-2.5 pr-10">
+            <p className="ss-label">Guest account</p>
+            <DialogTitle className="ss-heading justify-start text-left text-[28px] leading-[34px]">
+              {title}
+            </DialogTitle>
+          </div>
 
-        {/* Benefits list */}
-        <div className="space-y-3">
-          {BENEFITS.map((benefit, index) => (
-            <div key={index} className="flex items-center gap-3">
-              <div className="bg-primary/10 text-primary flex h-8 w-8 items-center justify-center rounded-full">
-                <benefit.icon className="h-4 w-4" />
-              </div>
-              <span className="text-muted-foreground text-sm">
-                {benefit.text}
-              </span>
-            </div>
-          ))}
-        </div>
+          <div
+            role="group"
+            aria-label="Account"
+            className="bg-muted flex gap-1 rounded-md p-1"
+          >
+            {(
+              [
+                ["create", "New account"],
+                ["signin", "I have an account"],
+              ] as const
+            ).map(([tab, label]) => (
+              <button
+                key={tab}
+                type="button"
+                aria-pressed={activeTab === tab}
+                onClick={() => {
+                  setActiveTab(tab);
+                  setError(null);
+                }}
+                className={cn(
+                  "min-h-9 flex-1 rounded-[6px] px-3 text-sm font-medium",
+                  activeTab === tab
+                    ? "bg-background text-foreground shadow-sm"
+                    : "text-muted-foreground hover:text-foreground",
+                )}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
 
-        {/* Tabs for Create Account / Sign In */}
-        <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v)}>
-          <TabsList className="grid w-full grid-cols-2">
-            <TabsTrigger value="create">Create Account</TabsTrigger>
-            <TabsTrigger value="signin">Sign In</TabsTrigger>
-          </TabsList>
+          {error && (
+            <Alert variant="destructive">
+              <AlertCircle className="h-4 w-4" />
+              <AlertDescription>{error}</AlertDescription>
+            </Alert>
+          )}
 
-          {/* Create Account Tab */}
-          <TabsContent value="create" className="mt-4 space-y-4">
+          {activeTab === "create" ? (
             <ClientAuthForm
               noValidate
               onSubmit={form.handleSubmit(handleCreateAccount)}
               className="flex flex-col gap-4"
             >
+              <p className="ss-body text-[15px] leading-6">
+                Pick a username and password. Everything from this session moves
+                to the new account, and you can sign in from any device.
+              </p>
               <UsernameField
                 form={form}
                 disabled={isLoading}
                 isChecking={checkingUsername}
                 isAvailable={usernameAvailable}
-              />
+                showEmail={showEmailField}
+                onShowEmailChange={setShowEmailField}
+              >
+                <label className="flex items-center gap-2">
+                  <Controller
+                    control={form.control}
+                    name="subscribeNewsletter"
+                    render={({ field }) => (
+                      <Checkbox
+                        checked={field.value}
+                        ref={field.ref}
+                        onBlur={field.onBlur}
+                        onCheckedChange={(checked) =>
+                          field.onChange(checked === true)
+                        }
+                      />
+                    )}
+                  />
+                  <span className="text-muted-foreground text-xs">
+                    Subscribe to SwipeStats newsletter
+                  </span>
+                </label>
+              </UsernameField>
 
               <Field>
                 <FieldLabel htmlFor="password">Password</FieldLabel>
@@ -285,33 +356,6 @@ export function ConversionModal({
                 )}
               </Field>
 
-              <CollapsibleEmailField
-                form={form}
-                showEmailField={showEmailField}
-                onShowEmailFieldChange={setShowEmailField}
-                disabled={isLoading}
-              >
-                <label className="flex items-center gap-2">
-                  <Controller
-                    control={form.control}
-                    name="subscribeNewsletter"
-                    render={({ field }) => (
-                      <Checkbox
-                        checked={field.value}
-                        ref={field.ref}
-                        onBlur={field.onBlur}
-                        onCheckedChange={(checked) =>
-                          field.onChange(checked === true)
-                        }
-                      />
-                    )}
-                  />
-                  <span className="text-muted-foreground text-xs">
-                    Subscribe to SwipeStats newsletter
-                  </span>
-                </label>
-              </CollapsibleEmailField>
-
               <label className="text-muted-foreground flex cursor-pointer items-start gap-2.5 text-[13px] leading-5">
                 <Controller
                   control={form.control}
@@ -330,19 +374,11 @@ export function ConversionModal({
                 />
                 <span>
                   I agree to the{" "}
-                  <Link
-                    href="/tos"
-                    target="_blank"
-                    className="text-primary hover:underline"
-                  >
+                  <Link href="/tos" target="_blank" className="ss-link">
                     terms
                   </Link>{" "}
                   and{" "}
-                  <Link
-                    href="/privacy"
-                    target="_blank"
-                    className="text-primary hover:underline"
-                  >
+                  <Link href="/privacy" target="_blank" className="ss-link">
                     privacy policy
                   </Link>
                   .
@@ -351,6 +387,7 @@ export function ConversionModal({
 
               <Button
                 type="submit"
+                size="lg"
                 className="w-full"
                 disabled={
                   isLoading ||
@@ -359,21 +396,24 @@ export function ConversionModal({
                   !termsAccepted
                 }
               >
-                <Mail className="mr-2 h-4 w-4" />
-                {isLoading ? "Creating..." : "Create Account"}
+                {isLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                Save my results
               </Button>
             </ClientAuthForm>
-          </TabsContent>
-
-          {/* Sign In Tab */}
-          <TabsContent value="signin" className="mt-4 space-y-4">
+          ) : (
             <ClientAuthForm
               noValidate
               onSubmit={signIn.handleSubmit(handleSignIn)}
               className="flex flex-col gap-4"
             >
+              <p className="ss-body text-[15px] leading-6">
+                Sign in and your guest results are added to what you already
+                have in that account.
+              </p>
               <Field>
-                <FieldLabel htmlFor="signin-username">Username</FieldLabel>
+                <FieldLabel htmlFor="signin-username">
+                  Username or email
+                </FieldLabel>
                 <Input
                   id="signin-username"
                   type="text"
@@ -386,7 +426,7 @@ export function ConversionModal({
                       : undefined
                   }
                   required
-                  placeholder="your username"
+                  placeholder="your username or email"
                   disabled={isLoading}
                 />{" "}
                 {signIn.formState.errors.username && (
@@ -426,21 +466,54 @@ export function ConversionModal({
                   </span>
                 )}
               </Field>
-              <Button type="submit" className="w-full" disabled={isLoading}>
-                {isLoading ? "Signing in..." : "Sign In"}
+
+              <Button
+                type="submit"
+                size="lg"
+                className="w-full"
+                disabled={isLoading}
+              >
+                {isLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                Sign in and move my results
               </Button>
             </ClientAuthForm>
-          </TabsContent>
-        </Tabs>
+          )}
 
-        {/* Skip option */}
-        <button
-          onClick={handleClose}
-          className="text-muted-foreground hover:text-foreground w-full text-center text-sm underline-offset-4 hover:underline"
-        >
-          Maybe later
-        </button>
-      </div>
-    </Dialog>
+          <button
+            type="button"
+            onClick={handleClose}
+            className="text-muted-foreground hover:text-foreground self-center text-sm underline-offset-4 hover:underline"
+          >
+            Maybe later
+          </button>
+        </div>
+
+        <aside className="ss-ink hidden min-w-0 flex-[1_1_300px] flex-col gap-5 p-8 md:flex">
+          <p className="ss-label text-[oklch(0.81_0.1_13)]">Moves with you</p>
+          <p className="ss-heading text-[26px] leading-8">
+            Everything from this session.
+          </p>
+          <ul className="flex flex-col">
+            {MOVES.map((m) => (
+              <li
+                key={m.title}
+                className="flex items-start gap-3 border-t border-[var(--ink-border)] py-3.5 last:border-b"
+              >
+                <m.icon
+                  aria-hidden="true"
+                  className="mt-0.5 size-4 shrink-0 text-[oklch(0.81_0.1_13)]"
+                />
+                <span className="flex flex-col gap-0.5">
+                  <span className="text-[15px] font-semibold">{m.title}</span>
+                  <span className="ss-mono text-xs text-[var(--ink-muted-foreground)]">
+                    {m.detail}
+                  </span>
+                </span>
+              </li>
+            ))}
+          </ul>
+        </aside>
+      </DialogContent>
+    </DialogRoot>
   );
 }

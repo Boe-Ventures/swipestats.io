@@ -2,9 +2,15 @@
 
 ## Current state
 
-Tinder exports are anonymized in the browser, uploaded to the existing public
-Vercel Blob store, then processed on the server. The accepted public Blob URL
-is retained in `original_anonymized_file`; raw JSON is not stored in Postgres.
+Tinder, Hinge and Raya exports are anonymized in the browser, uploaded to Vercel
+Blob, then processed on the server. The accepted Blob URL is retained in
+`original_anonymized_file`; raw JSON is not stored in Postgres.
+
+New files go to the private store when `BLOB_PRIVATE_READ_WRITE_TOKEN` is set
+(production), and to the public store otherwise. The access is fixed at build
+time, so redeploy after adding or removing the token. Files saved before that
+are still public, and every reader handles both. The rest of this document is
+about moving the old ones.
 
 The transient upload remains marked `COMMITTED`. Its cleanup worker checks for
 the matching Tinder `original_anonymized_file` pointer and keeps that archived

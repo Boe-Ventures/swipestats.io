@@ -2,7 +2,7 @@
  * Golden CHART theming - the cohesive data-viz palette for the golden surfaces.
  *
  * There are intentionally NO hand-rolled chart components here: charts are the
- * real, data-driven Recharts components (see InsightsShowcase and the insights
+ * real, data-driven Recharts components (see HeroDashboard and the insights
  * `_components/charts`). This module just provides the golden colour palette to
  * theme them with, so the golden look comes from the originals, not fakes.
  */

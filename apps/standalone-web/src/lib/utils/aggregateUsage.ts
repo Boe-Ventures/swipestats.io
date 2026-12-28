@@ -1,5 +1,19 @@
 import type { TinderUsage } from "@/server/db/schema";
 
+/** One provider day: Tinder usage rows, or Hinge days in the same shape. */
+export type DailyUsage = Pick<
+  TinderUsage,
+  | "dateStamp"
+  | "dateStampRaw"
+  | "matches"
+  | "swipeLikes"
+  | "swipePasses"
+  | "appOpens"
+  | "messagesSent"
+  | "messagesReceived"
+  | "swipesCombined"
+>;
+
 export type TimeGranularity =
   | "daily"
   | "weekly"
@@ -67,7 +81,7 @@ function utcDateToCalendarDateKey(date: Date): string {
  * values were serialized through local time and can point at the prior UTC
  * day, so the source key must win whenever it contains a valid date prefix.
  */
-function getUsageCalendarDateKey(day: TinderUsage): string {
+function getUsageCalendarDateKey(day: DailyUsage): string {
   const sourceDate = day.dateStampRaw?.slice(0, 10);
   if (sourceDate && isCalendarDateKey(sourceDate)) return sourceDate;
 
@@ -207,11 +221,11 @@ export function fillUsagePeriodRange(
  * Coarse buckets are then rebuilt on the target calendar, avoiding lossy
  * array-index pairing when adjacent windows cross different month boundaries.
  */
-export function alignUsageToComparisonPeriod(
-  usage: TinderUsage[],
+export function alignUsageToComparisonPeriod<T extends DailyUsage>(
+  usage: T[],
   sourceFrom: Date,
   targetFrom: Date,
-): TinderUsage[] {
+): T[] {
   const sourceStart = localDateToCalendarDateKey(sourceFrom);
   const targetStart = localDateToCalendarDateKey(targetFrom);
 
@@ -251,7 +265,7 @@ function formatCalendarDate(
  * Main aggregation function that dispatches to specific granularity handlers
  */
 export function aggregateUsageData(
-  usage: TinderUsage[],
+  usage: DailyUsage[],
   granularity: TimeGranularity,
 ): AggregatedUsageData[] {
   switch (granularity) {
@@ -285,11 +299,11 @@ function parseKeyParts(key: string, separator: string): [number, number] {
 /**
  * Daily aggregation - fills gaps with zero values to show accurate timeline
  */
-function aggregateToDaily(usage: TinderUsage[]): AggregatedUsageData[] {
+function aggregateToDaily(usage: DailyUsage[]): AggregatedUsageData[] {
   if (usage.length === 0) return [];
 
   // Build a map of existing days
-  const dailyMap = new Map<string, TinderUsage[]>();
+  const dailyMap = new Map<string, DailyUsage[]>();
   usage.forEach((day) => {
     const dateKey = getUsageCalendarDateKey(day);
     const existing = dailyMap.get(dateKey) ?? [];
@@ -333,10 +347,10 @@ function aggregateToDaily(usage: TinderUsage[]): AggregatedUsageData[] {
 /**
  * Weekly aggregation using ISO week numbers - fills gaps with zero values
  */
-function aggregateToWeekly(usage: TinderUsage[]): AggregatedUsageData[] {
+function aggregateToWeekly(usage: DailyUsage[]): AggregatedUsageData[] {
   if (usage.length === 0) return [];
 
-  const weeklyMap = new Map<string, TinderUsage[]>();
+  const weeklyMap = new Map<string, DailyUsage[]>();
 
   usage.forEach((day) => {
     const weekKey = getISOWeekKey(getUsageCalendarDateKey(day));
@@ -384,10 +398,10 @@ function aggregateToWeekly(usage: TinderUsage[]): AggregatedUsageData[] {
 /**
  * Monthly aggregation - fills gaps with zero values to show accurate timeline
  */
-function aggregateToMonthly(usage: TinderUsage[]): AggregatedUsageData[] {
+function aggregateToMonthly(usage: DailyUsage[]): AggregatedUsageData[] {
   if (usage.length === 0) return [];
 
-  const monthlyMap = new Map<string, TinderUsage[]>();
+  const monthlyMap = new Map<string, DailyUsage[]>();
 
   usage.forEach((day) => {
     const monthKey = getUsageCalendarDateKey(day).slice(0, 7); // "YYYY-MM"
@@ -432,10 +446,10 @@ function aggregateToMonthly(usage: TinderUsage[]): AggregatedUsageData[] {
 /**
  * Quarterly aggregation - fills gaps with zero values to show accurate timeline
  */
-function aggregateToQuarterly(usage: TinderUsage[]): AggregatedUsageData[] {
+function aggregateToQuarterly(usage: DailyUsage[]): AggregatedUsageData[] {
   if (usage.length === 0) return [];
 
-  const quarterlyMap = new Map<string, TinderUsage[]>();
+  const quarterlyMap = new Map<string, DailyUsage[]>();
 
   usage.forEach((day) => {
     const { year, month } = parseCalendarDateKey(getUsageCalendarDateKey(day));
@@ -477,10 +491,10 @@ function aggregateToQuarterly(usage: TinderUsage[]): AggregatedUsageData[] {
 /**
  * Yearly aggregation - fills gaps with zero values to show accurate timeline
  */
-function aggregateToYearly(usage: TinderUsage[]): AggregatedUsageData[] {
+function aggregateToYearly(usage: DailyUsage[]): AggregatedUsageData[] {
   if (usage.length === 0) return [];
 
-  const yearlyMap = new Map<string, TinderUsage[]>();
+  const yearlyMap = new Map<string, DailyUsage[]>();
 
   usage.forEach((day) => {
     const yearKey = getUsageCalendarDateKey(day).slice(0, 4); // "YYYY"
@@ -525,7 +539,7 @@ function aggregateToYearly(usage: TinderUsage[]): AggregatedUsageData[] {
  * Helper: Aggregate an array of daily usage into totals and calculated metrics
  */
 function aggregateDays(
-  days: TinderUsage[],
+  days: DailyUsage[],
 ): Omit<AggregatedUsageData, "period" | "periodDisplay"> {
   const totals = days.reduce(
     (acc, day) => ({
@@ -705,11 +719,11 @@ function emptyAggregation(): Omit<
 /**
  * Filter source calendar-day usage by a local UI date range (inclusive).
  */
-export function filterUsageByDateRange(
-  usage: TinderUsage[],
+export function filterUsageByDateRange<T extends DailyUsage>(
+  usage: T[],
   from: Date,
   to: Date,
-): TinderUsage[] {
+): T[] {
   const fromKey = localDateToCalendarDateKey(from);
   const toKey = localDateToCalendarDateKey(to);
   if (toKey < fromKey) return [];

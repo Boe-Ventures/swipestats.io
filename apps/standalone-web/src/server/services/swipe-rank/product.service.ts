@@ -10,6 +10,7 @@ import {
 import {
   SWIPE_RANK_ELIGIBILITY_VERSION,
   evaluateSwipeRankEligibility,
+  swipeRankProfileStruckSql,
   getSwipeRankEligibility,
 } from "./eligibility";
 import { SWIPE_RANK_METRIC_VERSION } from "./constants";
@@ -18,7 +19,10 @@ import {
   assertClosedSwipeRankPeriod,
   type SwipeRankPeriodBounds,
 } from "./periods";
-import { getSwipeRankFromFacts } from "./rank.service";
+import {
+  getSwipeRankFromFacts,
+  getUnrankedSwipeRankPlacement,
+} from "./rank.service";
 
 export interface SwipeRankFilters {
   gender?: Gender;
@@ -38,6 +42,9 @@ interface ProfilePeriodRow extends Record<string, unknown> {
   gender: Gender | null;
   interested_in: Gender | null;
   is_swipe_rank_excluded: boolean;
+  profile_struck: boolean;
+  ranked: boolean;
+  metric_numerator: number | string;
   metric_denominator: number | string;
   active_days: number | string | null;
 }
@@ -128,30 +135,71 @@ function filterSql(filters: SwipeRankFilters): SQL {
     : sql`AND ${sql.join(conditions, sql` AND `)}`;
 }
 
-/** Published closed seasons in which this owner has a frozen entry. */
+/**
+ * The owner's published closed seasons: every season with a frozen entry,
+ * plus seasons left out of the field for a reason the owner should see (more
+ * matches than right swipes, or a moderated profile). Low-sample seasons
+ * stay hidden, as before.
+ */
 export async function listTinderSwipeRankProfilePeriods(
   providerProfileId: string,
 ) {
   const result = await db.execute<ProfilePeriodRow>(sql`
+    WITH latest AS (
+      SELECT DISTINCT ON (snapshot.period_kind, snapshot.period_start)
+        snapshot.*
+      FROM swipe_rank_snapshot snapshot
+      WHERE snapshot.data_provider = 'TINDER'
+        AND snapshot.metric_version = ${SWIPE_RANK_METRIC_VERSION}
+        AND snapshot.status = 'PUBLISHED'
+      ORDER BY snapshot.period_kind, snapshot.period_start,
+        snapshot.published_at DESC, snapshot.id DESC
+    ), owner AS (
+      SELECT
+        profile.*,
+        ${swipeRankProfileStruckSql(sql`profile.id`, SWIPE_RANK_METRIC_VERSION)}
+          AS profile_struck
+      FROM swipe_rank_profile profile
+      WHERE profile.data_provider = 'TINDER'
+        AND profile.provider_profile_id = ${providerProfileId}
+        AND profile.is_synthetic = false
+    )
     SELECT
-      snapshot.period_start::text,
-      snapshot.period_end::text,
-      snapshot.period_kind,
-      snapshot.published_at,
-      profile.gender,
-      profile.interested_in,
-      profile.is_swipe_rank_excluded,
-      entry.metric_denominator,
-      entry.active_days
-    FROM swipe_rank_snapshot snapshot
-    JOIN swipe_rank_entry entry ON entry.snapshot_id = snapshot.id
-    JOIN swipe_rank_profile profile ON profile.id = entry.profile_id
-    WHERE snapshot.data_provider = 'TINDER'
-      AND snapshot.metric_version = ${SWIPE_RANK_METRIC_VERSION}
-      AND snapshot.status = 'PUBLISHED'
-      AND profile.provider_profile_id = ${providerProfileId}
-      AND profile.is_synthetic = false
-    ORDER BY snapshot.period_start DESC, snapshot.published_at DESC
+      latest.period_start::text,
+      latest.period_end::text,
+      latest.period_kind,
+      latest.published_at,
+      owner.gender,
+      owner.interested_in,
+      owner.is_swipe_rank_excluded,
+      owner.profile_struck,
+      entry.id IS NOT NULL AS ranked,
+      coalesce(entry.metric_numerator, fact.match_rate_numerator, 0)
+        AS metric_numerator,
+      coalesce(entry.metric_denominator, fact.match_rate_denominator, 0)
+        AS metric_denominator,
+      coalesce(entry.active_days, fact.active_days) AS active_days
+    FROM latest
+    CROSS JOIN owner
+    LEFT JOIN swipe_rank_entry entry
+      ON entry.snapshot_id = latest.id
+     AND entry.profile_id = owner.id
+    LEFT JOIN swipe_rank_period_fact fact
+      ON fact.profile_id = owner.id
+     AND fact.metric_version = latest.metric_version
+     AND fact.period_kind = latest.period_kind
+     AND fact.period_start = latest.period_start
+    WHERE entry.id IS NOT NULL
+      OR (
+        fact.match_rate_denominator >= latest.minimum_rate_denominator
+        AND fact.active_days >= latest.minimum_active_days
+        AND (
+          fact.match_rate_numerator > fact.match_rate_denominator
+          OR owner.profile_struck
+          OR owner.is_swipe_rank_excluded
+        )
+      )
+    ORDER BY latest.period_start DESC, latest.published_at DESC
   `);
 
   return {
@@ -168,7 +216,9 @@ export async function listTinderSwipeRankProfilePeriods(
       const eligibility = evaluateSwipeRankEligibility({
         periodKind: row.period_kind,
         rateDenominator: number(row.metric_denominator),
+        rateNumerator: number(row.metric_numerator),
         activeDays: number(row.active_days),
+        profileStruck: row.profile_struck,
       });
       return {
         period,
@@ -177,7 +227,8 @@ export async function listTinderSwipeRankProfilePeriods(
         interestedIn: row.interested_in,
         excludedFromSwipeRank: row.is_swipe_rank_excluded,
         eligibility,
-        rankEligible: eligibility.eligible && !row.is_swipe_rank_excluded,
+        rankEligible:
+          row.ranked && !row.is_swipe_rank_excluded && !row.profile_struck,
       };
     }),
   };
@@ -189,21 +240,35 @@ export async function getTinderSwipeRankPlacement(
 ) {
   assertClosedSwipeRankPeriod(period);
   const threshold = getSwipeRankEligibility(period.kind);
-  const placement = await getSwipeRankFromFacts({
+  const ranked = await getSwipeRankFromFacts({
     dataProvider: "TINDER",
     providerProfileId,
     period,
     ...threshold,
   });
+  // Not in the published field: the owner's own facts, unranked.
+  const unranked = ranked
+    ? null
+    : await getUnrankedSwipeRankPlacement({
+        dataProvider: "TINDER",
+        providerProfileId,
+        period,
+      });
+  const placement = ranked ?? unranked;
+  if (!placement) {
+    throw new Error("SwipeRank placement is missing.");
+  }
   return {
     ...placement,
     asOf: placement.computedAt,
     eligibility: evaluateSwipeRankEligibility({
       periodKind: period.kind,
       rateDenominator: placement.matchRateDenominator,
+      rateNumerator: placement.matchRateNumerator,
       activeDays: placement.activeDays,
+      profileStruck: unranked?.profileStruck ?? false,
     }),
-    rankEligible: true,
+    rankEligible: ranked !== null && !placement.excludedFromSwipeRank,
   };
 }
 
@@ -256,6 +321,7 @@ export async function listAdminSwipeRankPeriods(
     JOIN swipe_rank_profile profile ON profile.id = entry.profile_id
     WHERE profile.is_synthetic = false
       AND profile.is_swipe_rank_excluded = false
+      AND NOT ${swipeRankProfileStruckSql(sql`profile.id`, SWIPE_RANK_METRIC_VERSION)}
       ${conditions}
     GROUP BY snapshot.id, snapshot.period_kind, snapshot.period_start, snapshot.period_end,
       snapshot.published_at
@@ -347,13 +413,20 @@ export async function getAdminSwipeRankLeaderboard(
       JOIN swipe_rank_profile profile ON profile.id = entry.profile_id
       LEFT JOIN LATERAL (
         SELECT
+          -- Only reviewed copies are public. A browser-blurred copy waits
+          -- for review with a null status.
           array_agg(media.swipe_rank_anonymized_url ORDER BY media.id)
-            FILTER (WHERE media.swipe_rank_anonymized_url IS NOT NULL) AS photo_urls,
+            FILTER (
+              WHERE media.swipe_rank_image_review_status = 'APPROVED'
+                AND media.swipe_rank_anonymized_url IS NOT NULL
+            ) AS photo_urls,
           count(*)::bigint AS photo_count,
-          count(media.swipe_rank_anonymized_url)::bigint AS anonymized_photo_count,
+          count(*) FILTER (
+            WHERE media.swipe_rank_image_review_status = 'APPROVED'
+              AND media.swipe_rank_anonymized_url IS NOT NULL
+          )::bigint AS anonymized_photo_count,
           count(*) FILTER (
             WHERE media.swipe_rank_image_review_status IS NULL
-              AND media.swipe_rank_anonymized_url IS NULL
           )::bigint AS pending_photo_count,
           count(*) FILTER (
             WHERE media.swipe_rank_image_review_status = 'NEEDS_REVIEW'
@@ -376,6 +449,7 @@ export async function getAdminSwipeRankLeaderboard(
       ) ai_review ON true
       WHERE profile.is_synthetic = false
         AND profile.is_swipe_rank_excluded = false
+        AND NOT ${swipeRankProfileStruckSql(sql`profile.id`, SWIPE_RANK_METRIC_VERSION)}
         ${conditions}
         ${aiReviewCondition}
     ), ranked AS (

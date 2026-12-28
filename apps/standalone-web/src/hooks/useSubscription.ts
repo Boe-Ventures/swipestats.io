@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useMemo, useSyncExternalStore } from "react";
 
 import { authClient } from "@/server/better-auth/client";
 import type { SwipestatsTier } from "@/server/db/schema";
@@ -13,7 +13,15 @@ type SubscriptionState = {
 };
 
 export function useSubscription() {
-  const { data: session, ...sessionQuery } = authClient.useSession();
+  const { data, ...sessionQuery } = authClient.useSession();
+  // The browser can know the session before React has taken over the server's
+  // markup. Match the server until then, or React throws that markup away.
+  const hydrated = useSyncExternalStore(
+    () => () => undefined,
+    () => true,
+    () => false,
+  );
+  const session = hydrated ? data : null;
 
   const subscription = useMemo((): SubscriptionState => {
     if (!session?.user) {
@@ -54,6 +62,6 @@ export function useSubscription() {
     ...subscription,
     session,
     refetch: sessionQuery.refetch,
-    isLoading: sessionQuery.isPending,
+    isLoading: !hydrated || sessionQuery.isPending,
   };
 }

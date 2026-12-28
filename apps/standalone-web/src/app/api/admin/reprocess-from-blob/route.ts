@@ -1,4 +1,5 @@
-import { NextResponse } from "next/server";
+import { after, NextResponse } from "next/server";
+import { processUploadedPhotos } from "@/server/services/photo-review/photo-review.service";
 import { deriveTinderProfileIdFromExport } from "@/lib/upload/tinder-profile-id";
 import { fetchBlobJson } from "@/server/services/blob.service";
 import { parseAnonymizedTinderData } from "@/server/services/profile/validation.service";
@@ -110,6 +111,7 @@ export async function POST(request: Request) {
           timezone,
           country,
         });
+        after(() => processUploadedPhotos("tinder", result.profile.tinderId));
         return NextResponse.json({
           success: true,
           action: "updated",
@@ -129,6 +131,7 @@ export async function POST(request: Request) {
         timezone,
         country,
       });
+      after(() => processUploadedPhotos("tinder", result.profile.tinderId));
       return NextResponse.json({
         success: true,
         action: "created",
@@ -161,6 +164,7 @@ export async function POST(request: Request) {
         timezone,
         country,
       });
+      after(() => processUploadedPhotos("hinge", result.profile.hingeId));
       return NextResponse.json({
         success: true,
         action: "updated",
@@ -179,6 +183,7 @@ export async function POST(request: Request) {
       timezone,
       country,
     });
+    after(() => processUploadedPhotos("hinge", result.profile.hingeId));
     return NextResponse.json({
       success: true,
       action: "created",

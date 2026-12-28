@@ -1,83 +1,65 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useMemo, useState } from "react";
 import { useParams } from "next/navigation";
-import Link from "next/link";
-import { ExternalLink } from "lucide-react";
-import { formatDistanceToNow } from "date-fns";
+import { useMutation, useQuery } from "@tanstack/react-query";
 
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
-import { Button } from "@/components/ui/button";
+import { ButtonLink } from "@/components/ui/button";
+import { Dialog } from "@/components/ui/dialog";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-
+import { toast } from "@/components/ui/toast";
 import { useDomain } from "@/domain/react";
-import { useQuery } from "@tanstack/react-query";
 import { authClient } from "@/server/better-auth/client";
-import { getProviderConfig } from "@/app/app/profile-compare/[id]/provider-config";
-import { ViewOnlyColumn } from "./view-only-column";
-import { FeedbackTray } from "./feedback-tray";
-import { ComposeProfileCard } from "./compose-profile-card";
-import { AnonymousNamePrompt } from "./anonymous-name-prompt";
-import { ShareFooter, ShareNotFound } from "@/components/share/share-shell";
+import { ShareNotFound, ShareTopBar } from "@/components/share/share-shell";
+import { FeedbackPanel } from "./feedback-panel";
+import {
+  Landing,
+  Sent,
+  VersionWrap,
+  YourVersion,
+  type BuildResult,
+} from "./flow-screens";
+import { RateStage } from "./rate-stage";
+import {
+  buildVersions,
+  ensureGuest,
+  useFriendFeedback,
+  type SharePhoto,
+  type ShareVersion,
+} from "./use-friend-feedback";
 
+type Screen =
+  | { name: "land" }
+  | { name: "rate"; v: number; p: number }
+  | { name: "wrap"; v: number }
+  | { name: "build" }
+  | { name: "sent"; stack: SharePhoto[]; summary: string };
+
+/**
+ * The page a friend opens from a text: the versions side by side, then the
+ * photos one by one on a three-step scale, then their own version.
+ */
 export default function SharedComparisonPage() {
-  const params = useParams<{ shareKey: string }>();
-  const shareKey = params.shareKey;
-  const [showNamePrompt, setShowNamePrompt] = useState(false);
+  const { shareKey } = useParams<{ shareKey: string }>();
   const domain = useDomain();
-
-  const { data: session, isPending: isSessionLoading } =
-    authClient.useSession();
   const { data: comparison, isLoading } = useQuery(
-    domain.profileCompare.getPublic.queryOptions({
-      input: {
-        shareKey,
-      },
-    }),
+    domain.profileCompare.getPublic.queryOptions({ input: { shareKey } }),
   );
-
-  // Show name prompt on load if user has no session
-  useEffect(() => {
-    if (!isLoading && !isSessionLoading) {
-      if (session?.user) {
-        // Close prompt if session exists
-        setShowNamePrompt(false);
-      } else {
-        // Show prompt if no session
-        setShowNamePrompt(true);
-      }
-    }
-  }, [isLoading, isSessionLoading, session]);
 
   if (isLoading) {
     return (
       <div className="bg-background min-h-screen">
-        {/* Header Skeleton */}
-        <header className="from-muted/30 to-background border-b bg-linear-to-b">
-          <div className="container mx-auto px-4 py-6">
-            <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-              <div className="flex-1 space-y-2">
-                <Skeleton className="h-8 w-64" />
-                <Skeleton className="h-4 w-48" />
-              </div>
-              <Skeleton className="h-9 w-40" />
-            </div>
-          </div>
-        </header>
-
-        {/* Content Skeleton */}
-        <div className="container mx-auto px-4 py-8">
-          {/* Desktop skeleton */}
-          <div className="hidden gap-6 md:grid-cols-2 lg:grid lg:grid-cols-3">
-            {[1, 2, 3].map((i) => (
-              <Skeleton key={i} className="h-[600px]" />
+        <ShareTopBar />
+        <div className="px-[18px] pt-6 sm:px-6 lg:px-10">
+          <Skeleton className="h-5 w-48" />
+          <Skeleton className="mt-3 h-16 w-96 max-w-full" />
+          <div className="mt-6 flex gap-3 overflow-hidden">
+            {[1, 2, 3, 4].map((i) => (
+              <Skeleton
+                key={i}
+                className="aspect-[2/3] w-[min(64vw,250px)] shrink-0 rounded-[20px] lg:w-[300px]"
+              />
             ))}
-          </div>
-          {/* Mobile skeleton */}
-          <div className="lg:hidden">
-            <Skeleton className="mb-4 h-10 w-full" />
-            <Skeleton className="h-[600px] w-full" />
           </div>
         </div>
       </div>
@@ -93,182 +75,255 @@ export default function SharedComparisonPage() {
     );
   }
 
-  const displayBio = comparison.defaultBio || "";
+  return (
+    <FriendFlow
+      shareKey={shareKey}
+      comparisonId={comparison.id}
+      who={comparison.profileName || "Your friend"}
+      age={comparison.age}
+      versions={buildVersions(comparison)}
+      commentPanel={<FeedbackPanel comparison={comparison} />}
+    />
+  );
+}
 
-  // Public viewers can't act on an empty profile column, so we hide them here.
-  // This is purely a render-time filter - the columns still exist, so the
-  // moment the owner adds content they reappear on the next load.
-  const visibleColumns = comparison.columns.filter((c) => c.content.length > 0);
-  const [firstVisibleColumn] = visibleColumns;
+function FriendFlow({
+  shareKey,
+  comparisonId,
+  who,
+  age,
+  versions,
+  commentPanel,
+}: {
+  shareKey: string;
+  comparisonId: string;
+  who: string;
+  age: number | null;
+  versions: ShareVersion[];
+  commentPanel: React.ReactNode;
+}) {
+  const domain = useDomain();
+  const { data: session } = authClient.useSession();
+  const feedback = useFriendFeedback(shareKey, comparisonId);
+  const [screen, setScreen] = useState<Screen>({ name: "land" });
+  const [commentAllOpen, setCommentAllOpen] = useState(false);
+
+  const unique = useMemo(
+    () => versions.flatMap((v) => v.photos.filter((p) => p.isNew)),
+    [versions],
+  );
+  const ratedCount = unique.filter(
+    (p) => feedback.byPhoto.get(p.attachmentId)?.rating,
+  ).length;
+
+  // ---- Navigation: new photos only, version by version ----
+  const newIndexes = (v: number) =>
+    versions[v]!.photos.flatMap((p, i) => (p.isNew ? [i] : []));
+  const enterVersion = (v: number) => {
+    if (v >= versions.length) return setScreen({ name: "build" });
+    const first = newIndexes(v)[0];
+    setScreen(
+      first === undefined ? { name: "wrap", v } : { name: "rate", v, p: first },
+    );
+  };
+  const next = () => {
+    if (screen.name !== "rate") return;
+    const after = newIndexes(screen.v).find((i) => i > screen.p);
+    setScreen(
+      after === undefined
+        ? { name: "wrap", v: screen.v }
+        : { name: "rate", v: screen.v, p: after },
+    );
+  };
+  const prev = () => {
+    if (screen.name !== "rate") return;
+    const before = newIndexes(screen.v)
+      .filter((i) => i < screen.p)
+      .at(-1);
+    if (before !== undefined)
+      return setScreen({ name: "rate", v: screen.v, p: before });
+    setScreen(
+      screen.v > 0 ? { name: "wrap", v: screen.v - 1 } : { name: "land" },
+    );
+  };
+  const start = () => {
+    for (const [v, version] of versions.entries()) {
+      const p = version.photos.findIndex(
+        (photo) =>
+          photo.isNew && !feedback.byPhoto.get(photo.attachmentId)?.rating,
+      );
+      if (p >= 0) return setScreen({ name: "rate", v, p });
+    }
+    setScreen({ name: "build" });
+  };
+
+  // ---- Sending ----
+  const rename = useMutation(
+    domain.profileCompare.updateAnonymousUserName.mutationOptions(),
+  );
+  const createVersion = useMutation(
+    domain.profileCompare.createFriendColumn.mutationOptions(),
+  );
+  const [sending, setSending] = useState(false);
+  const send = async (result: BuildResult) => {
+    setSending(true);
+    try {
+      await ensureGuest();
+      const name = result.name.trim();
+      if (name && name !== guestName) {
+        await rename.mutateAsync({ name }).catch(() => undefined);
+      }
+      const note = result.note.trim();
+      if (note) {
+        await feedback.comment.mutateAsync({ comparisonId, body: note });
+      }
+      const withVersion = result.includeVersion && result.stack.length > 0;
+      if (withVersion) {
+        await createVersion.mutateAsync({
+          shareKey,
+          columnLabel: `${name || "A friend"}'s version`,
+          photoAttachmentIds: result.stack.map((p) => p.attachmentId),
+        });
+      }
+      const changes = feedback.verdicts.filter((v) => v.suggestion).length;
+      const parts = [
+        `${ratedCount} ${ratedCount === 1 ? "rating" : "ratings"}`,
+        changes > 0 &&
+          `${changes} suggested ${changes === 1 ? "change" : "changes"}`,
+        note && "your note",
+        withVersion && "your version of the profile",
+      ].filter(
+        (part): part is string => typeof part === "string" && part.length > 0,
+      );
+      setScreen({
+        name: "sent",
+        stack: withVersion ? result.stack : [],
+        summary: `${listJoin(parts)}.`,
+      });
+    } catch (error) {
+      toast.error(
+        error instanceof Error ? error.message : "Couldn't send that.",
+      );
+    } finally {
+      setSending(false);
+    }
+  };
+
+  if (screen.name === "rate") {
+    return (
+      <RateStage
+        versions={versions}
+        versionIndex={screen.v}
+        photoIndex={screen.p}
+        who={who}
+        feedback={feedback}
+        ratedCount={ratedCount}
+        totalPhotos={unique.length}
+        onGo={(v, p) => setScreen({ name: "rate", v, p })}
+        onNext={next}
+        onPrev={prev}
+        onWrap={() => setScreen({ name: "wrap", v: screen.v })}
+        onExit={() => setScreen({ name: "land" })}
+      />
+    );
+  }
+
+  // Guests start with a generated "Guest-1a2b3c4d" name; only a typed one counts.
+  const guestName =
+    session?.user.name && !/^(Guest-|Anonymous$)/.test(session.user.name)
+      ? session.user.name
+      : null;
 
   return (
-    <>
-      <AnonymousNamePrompt
-        open={showNamePrompt}
-        onOpenChange={setShowNamePrompt}
-        onSuccess={() => {
-          // Refresh session after successful name update
-          void authClient.getSession();
-        }}
+    <div className="bg-background flex min-h-dvh flex-col">
+      <ShareTopBar
+        right={
+          <div className="flex items-center gap-3">
+            <span className="text-muted-foreground font-mono text-xs">
+              {ratedCount} of {unique.length} rated
+            </span>
+            <ButtonLink
+              href="/profile-compare"
+              variant="outline"
+              size="sm"
+              className="hidden sm:inline-flex"
+            >
+              Make your own
+            </ButtonLink>
+          </div>
+        }
       />
-      <div className="bg-background min-h-screen">
-        {/* Header */}
-        <header className="from-muted/30 to-background border-b bg-linear-to-b">
-          <div className="container mx-auto px-4 py-6">
-            <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-              <div className="flex-1 space-y-2">
-                <div className="flex items-center gap-2">
-                  <h1 className="text-2xl font-bold sm:text-3xl">
-                    {comparison.name || "Profile Comparison"}
-                  </h1>
-                </div>
-                <div className="text-muted-foreground flex flex-wrap items-center gap-x-3 gap-y-2 text-sm">
-                  {comparison.profileName && (
-                    <span className="flex items-center gap-2">
-                      <Avatar className="h-6 w-6">
-                        <AvatarFallback className="bg-rose-500 text-[11px] text-white">
-                          {comparison.profileName.charAt(0).toUpperCase()}
-                        </AvatarFallback>
-                      </Avatar>
-                      <span className="text-foreground font-medium">
-                        {comparison.profileName}
-                      </span>
-                    </span>
-                  )}
-                  <span className="flex items-center gap-1">
-                    Shared via SwipeStats ·{" "}
-                    {formatDistanceToNow(new Date(comparison.createdAt), {
-                      addSuffix: true,
-                    })}
-                  </span>
-                  {comparison.age && (
-                    <span className="flex items-center gap-1">
-                      <span className="text-xs">🎂</span>
-                      {comparison.age} years old
-                    </span>
-                  )}
-                  {(comparison.city ||
-                    comparison.state ||
-                    comparison.country) && (
-                    <span className="flex items-center gap-1">
-                      <span className="text-xs">📍</span>
-                      {[comparison.city, comparison.state, comparison.country]
-                        .filter(Boolean)
-                        .join(", ")}
-                    </span>
-                  )}
-                </div>
-              </div>
-              <Link href="https://www.swipestats.io" target="_blank">
-                <Button
-                  variant="default"
-                  size="sm"
-                  className="whitespace-nowrap"
-                >
-                  <ExternalLink className="mr-2 h-4 w-4" />
-                  Create Your Own
-                </Button>
-              </Link>
-            </div>
-          </div>
-        </header>
+      {screen.name === "land" ? (
+        <Landing
+          versions={versions}
+          shareKey={shareKey}
+          who={who}
+          age={age}
+          ratedCount={ratedCount}
+          totalPhotos={unique.length}
+          onStart={start}
+          onOpenVersion={(v, p) =>
+            p === undefined
+              ? enterVersion(v)
+              : setScreen({ name: "rate", v, p })
+          }
+          onCommentAll={() => setCommentAllOpen(true)}
+          onBuild={() => setScreen({ name: "build" })}
+        />
+      ) : screen.name === "wrap" ? (
+        <VersionWrap
+          versions={versions}
+          versionIndex={screen.v}
+          byPhoto={feedback.byPhoto}
+          onBack={() => {
+            const last = newIndexes(screen.v).at(-1);
+            setScreen(
+              last === undefined
+                ? { name: "land" }
+                : { name: "rate", v: screen.v, p: last },
+            );
+          }}
+          onNext={() => enterVersion(screen.v + 1)}
+          onOpenPhoto={(p) => setScreen({ name: "rate", v: screen.v, p })}
+          onNote={(body) =>
+            feedback.comment.mutateAsync({
+              columnId: versions[screen.v]!.id,
+              body,
+            })
+          }
+        />
+      ) : screen.name === "build" ? (
+        <YourVersion
+          versions={versions}
+          byPhoto={feedback.byPhoto}
+          who={who}
+          guestName={guestName}
+          sending={sending}
+          onBack={() => setScreen({ name: "wrap", v: versions.length - 1 })}
+          onSend={(result) => void send(result)}
+        />
+      ) : (
+        <Sent
+          who={who}
+          stack={screen.stack}
+          summary={screen.summary}
+          onChange={() => setScreen({ name: "land" })}
+        />
+      )}
 
-        {/* Main Content - extra bottom padding leaves room for the sticky tray */}
-        <main className="container mx-auto px-4 py-8 pb-28">
-          {/* Desktop: Side-by-side columns */}
-          <div className="hidden gap-6 md:grid-cols-2 lg:grid lg:grid-cols-4">
-            {visibleColumns.map((column) => {
-              const providerConfig = getProviderConfig(column.dataProvider);
-              return (
-                <ViewOnlyColumn
-                  key={column.id}
-                  column={column}
-                  comparisonId={comparison.id}
-                  shareKey={shareKey}
-                  providerConfig={providerConfig}
-                  defaultBio={displayBio}
-                  profileName={comparison.profileName || undefined}
-                  age={comparison.age || undefined}
-                  heightCm={comparison.heightCm || undefined}
-                  educationLevel={comparison.educationLevel || undefined}
-                  hometown={comparison.hometown || undefined}
-                  city={comparison.city || undefined}
-                  nationality={comparison.nationality || undefined}
-                />
-              );
-            })}
-            {/* Always-present CTA to compose another version */}
-            <ComposeProfileCard
-              shareKey={shareKey}
-              profileName={comparison.profileName || undefined}
-            />
-          </div>
-
-          {/* Mobile: Tabs */}
-          <div className="lg:hidden">
-            {firstVisibleColumn ? (
-              <Tabs defaultValue={firstVisibleColumn.id}>
-                <TabsList className="w-full">
-                  {visibleColumns.map((column) => (
-                    <TabsTrigger
-                      key={column.id}
-                      value={column.id}
-                      className="flex-1"
-                    >
-                      {column.title ||
-                        getProviderConfig(column.dataProvider).name}
-                    </TabsTrigger>
-                  ))}
-                </TabsList>
-                {visibleColumns.map((column) => {
-                  const providerConfig = getProviderConfig(column.dataProvider);
-                  return (
-                    <TabsContent key={column.id} value={column.id}>
-                      <ViewOnlyColumn
-                        column={column}
-                        comparisonId={comparison.id}
-                        shareKey={shareKey}
-                        providerConfig={providerConfig}
-                        defaultBio={displayBio}
-                        profileName={comparison.profileName || undefined}
-                        age={comparison.age || undefined}
-                        heightCm={comparison.heightCm || undefined}
-                        educationLevel={comparison.educationLevel || undefined}
-                        hometown={comparison.hometown || undefined}
-                        city={comparison.city || undefined}
-                        nationality={comparison.nationality || undefined}
-                      />
-                    </TabsContent>
-                  );
-                })}
-              </Tabs>
-            ) : (
-              <div className="border-muted-foreground/25 flex items-center justify-center rounded-lg border-2 border-dashed py-12">
-                <div className="text-center">
-                  <p className="text-muted-foreground font-medium">
-                    No columns to display
-                  </p>
-                </div>
-              </div>
-            )}
-
-            {/* Always-present CTA to compose another version */}
-            <div className="mt-6">
-              <ComposeProfileCard
-                shareKey={shareKey}
-                profileName={comparison.profileName || undefined}
-                fullWidth
-              />
-            </div>
-          </div>
-        </main>
-
-        {/* Sticky feedback tray */}
-        <FeedbackTray comparison={comparison} />
-
-        {/* Footer - extra bottom padding clears the sticky tray */}
-        <ShareFooter className="pb-28" />
-      </div>
-    </>
+      <Dialog
+        open={commentAllOpen}
+        onOpenChange={setCommentAllOpen}
+        size="sheet"
+        title="Comment on everything"
+      >
+        <div className="-mx-5 flex h-[60vh] flex-col">{commentPanel}</div>
+      </Dialog>
+    </div>
   );
+}
+
+function listJoin(parts: string[]) {
+  if (parts.length <= 1) return parts.join("");
+  return `${parts.slice(0, -1).join(", ")} and ${parts.at(-1)}`;
 }

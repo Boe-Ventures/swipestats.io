@@ -12,6 +12,7 @@ import { db } from "@/server/db";
 import type { Gender } from "@/server/db/schema";
 
 import { SWIPE_RANK_METRIC_VERSION } from "./constants";
+import { swipeRankProfileStruckSql } from "./eligibility";
 import {
   assertClosedSwipeRankPeriod,
   type SwipeRankPeriodBounds,
@@ -38,7 +39,22 @@ export interface PublicSwipeRankEntry {
   seasonsRanked: number;
   observedHistoryDays: number;
   photoCount: number;
+  /**
+   * Face-blurred copies that passed the privacy review, in source order.
+   * Source photos are never exposed; an empty list means none are ready.
+   */
+  blurredPhotoUrls: string[];
 }
+
+/** A board row for its owner's view: also the rank within the rows shown. */
+export interface OwnerSwipeRankEntry extends PublicSwipeRankEntry {
+  /** Rank within the rows this board shows (ties share a rank). */
+  fieldRank: number;
+}
+
+type OwnerSwipeRankBoardSlice = Omit<PublicSwipeRankLeaderboard, "entries"> & {
+  entries: OwnerSwipeRankEntry[];
+};
 
 export interface PublicSwipeRankLeaderboard {
   ready: boolean;
@@ -61,6 +77,7 @@ interface LeaderboardRow extends Record<string, unknown> {
   snapshot_id: string;
   profile_id: string | null;
   rank: number | string | null;
+  field_rank: number | string | null;
   top_share: number | string | null;
   field_size: number | string;
   matching_count?: number | string;
@@ -78,6 +95,7 @@ interface LeaderboardRow extends Record<string, unknown> {
   seasons_ranked: number | string | null;
   observed_history_days: number | string | null;
   photo_count: number | string | null;
+  blurred_photo_urls: string[] | null;
   as_of: string | Date;
   minimum_rate_denominator: number | string;
   minimum_active_days: number | string;
@@ -128,22 +146,72 @@ export function getPublicSwipeRankPseudonym(
   };
 }
 
+/**
+ * Which ranked rows the public may see, shared by the board and its
+ * distribution so the two can never disagree. Expects `profile` (the
+ * swipe_rank_profile) and `entry` (the swipe_rank_entry) in scope.
+ */
+/**
+ * The public filters, plus the owner's exact peer field. `interestedIn` is
+ * never accepted from a public caller: only the owner board sets it, to the
+ * owner's own gender + interested-in field.
+ */
+type BoardFilters = Omit<PublicLeaderboardFilters, "gender"> & {
+  gender?: Gender;
+  interestedIn?: Gender | null;
+};
+
+function publicFieldConditions(filters: BoardFilters) {
+  const ageBand = filters.ageBand
+    ? PUBLIC_AGE_BANDS[filters.ageBand]
+    : undefined;
+  return sql`profile.is_synthetic = false
+    AND profile.is_swipe_rank_excluded = false
+    AND NOT ${swipeRankProfileStruckSql(sql`profile.id`, SWIPE_RANK_METRIC_VERSION)}
+    ${filters.gender ? sql`AND profile.gender = ${filters.gender}` : sql``}
+    ${ageBand ? sql`AND entry.age_in_period BETWEEN ${ageBand.min} AND ${ageBand.max}` : sql``}
+    ${filters.interestedIn !== undefined ? sql`AND profile.interested_in IS NOT DISTINCT FROM ${filters.interestedIn}` : sql``}`;
+}
+
 export async function getPublicSwipeRankLeaderboard(input: {
   period: SwipeRankPeriodBounds;
   page: number;
   filters?: PublicLeaderboardFilters;
   metricVersion?: string;
 }): Promise<PublicSwipeRankLeaderboard> {
-  assertClosedSwipeRankPeriod(input.period);
   if (!Number.isSafeInteger(input.page) || input.page < 1) {
     throw new Error("SwipeRank page must be a positive integer.");
   }
-  const filters = input.filters ?? {};
-  const ageBand = filters.ageBand
-    ? PUBLIC_AGE_BANDS[filters.ageBand]
-    : undefined;
+  const board = await readSwipeRankBoard({
+    period: input.period,
+    filters: input.filters ?? {},
+    metricVersion: input.metricVersion,
+    offset: (input.page - 1) * SWIPE_RANK_PUBLIC_PAGE_SIZE,
+    limit: SWIPE_RANK_PUBLIC_PAGE_SIZE,
+    page: input.page,
+  });
+  // The public contract stays exactly the public fields.
+  return {
+    ...board,
+    entries: board.entries.map(({ fieldRank, ...entry }) => {
+      void fieldRank;
+      return entry;
+    }),
+  };
+}
+
+/** A slice of the published board, in board order. */
+async function readSwipeRankBoard(input: {
+  period: SwipeRankPeriodBounds;
+  filters: BoardFilters;
+  metricVersion?: string;
+  offset: number;
+  limit: number;
+  page: number;
+}): Promise<OwnerSwipeRankBoardSlice> {
+  assertClosedSwipeRankPeriod(input.period);
+  const { filters, offset } = input;
   const metricVersion = input.metricVersion ?? SWIPE_RANK_METRIC_VERSION;
-  const offset = (input.page - 1) * SWIPE_RANK_PUBLIC_PAGE_SIZE;
   const result = await db.execute<LeaderboardRow>(sql`
     WITH selected_snapshot AS (
       SELECT snapshot.*
@@ -177,21 +245,26 @@ export async function getPublicSwipeRankLeaderboard(input: {
         profile.country,
         season_counts.seasons_ranked,
         profile_media.photo_count,
-        row_number() OVER (ORDER BY entry.rank, entry.profile_id) AS row_number
+        profile_media.blurred_photo_urls,
+        row_number() OVER (ORDER BY entry.rank, entry.profile_id) AS row_number,
+        rank() OVER (ORDER BY entry.metric_value DESC) AS field_rank
       FROM selected_snapshot snapshot
       JOIN swipe_rank_entry entry ON entry.snapshot_id = snapshot.id
       JOIN swipe_rank_profile profile ON profile.id = entry.profile_id
       JOIN season_counts ON season_counts.profile_id = entry.profile_id
       LEFT JOIN LATERAL (
-        SELECT count(*)::bigint AS photo_count
+        SELECT
+          count(*)::bigint AS photo_count,
+          array_agg(media.swipe_rank_anonymized_url ORDER BY media.id)
+            FILTER (
+              WHERE media.swipe_rank_image_review_status = 'APPROVED'
+                AND media.swipe_rank_anonymized_url IS NOT NULL
+            ) AS blurred_photo_urls
         FROM media
         WHERE media.tinder_profile_id = profile.provider_profile_id
           AND media.type IN ('image', 'photo')
       ) profile_media ON true
-      WHERE profile.is_synthetic = false
-        AND profile.is_swipe_rank_excluded = false
-        ${filters.gender ? sql`AND profile.gender = ${filters.gender}` : sql``}
-        ${ageBand ? sql`AND entry.age_in_period BETWEEN ${ageBand.min} AND ${ageBand.max}` : sql``}
+      WHERE ${publicFieldConditions(filters)}
     ), stats AS (
       SELECT
         snapshot.id AS snapshot_id,
@@ -209,13 +282,14 @@ export async function getPublicSwipeRankLeaderboard(input: {
       FROM field CROSS JOIN stats
       WHERE stats.field_size >= ${SWIPE_RANK_PUBLIC_MINIMUM_FIELD_SIZE}
       ORDER BY field.row_number
-      LIMIT ${SWIPE_RANK_PUBLIC_PAGE_SIZE}
+      LIMIT ${input.limit}
       OFFSET ${offset}
     )
     SELECT
       stats.*,
       paged.profile_id,
       paged.rank,
+      paged.field_rank,
       paged.top_share,
       paged.metric_value,
       paged.metric_numerator,
@@ -230,7 +304,8 @@ export async function getPublicSwipeRankLeaderboard(input: {
       paged.country,
       paged.seasons_ranked,
       paged.observed_history_days,
-      paged.photo_count
+      paged.photo_count,
+      paged.blurred_photo_urls
     FROM stats
     LEFT JOIN paged ON true
     ORDER BY paged.row_number NULLS LAST
@@ -277,7 +352,9 @@ export async function getPublicSwipeRankLeaderboard(input: {
             seasonsRanked: Number(row.seasons_ranked ?? 1),
             observedHistoryDays: Number(row.observed_history_days ?? 0),
             photoCount: Number(row.photo_count ?? 0),
-          } satisfies PublicSwipeRankEntry,
+            blurredPhotoUrls: row.blurred_photo_urls ?? [],
+            fieldRank: Number(row.field_rank ?? row.rank),
+          } satisfies OwnerSwipeRankEntry,
         ];
       });
 
@@ -298,6 +375,117 @@ export async function getPublicSwipeRankLeaderboard(input: {
       ? 0
       : Math.ceil(matchingCount / SWIPE_RANK_PUBLIC_PAGE_SIZE),
     entries,
+  };
+}
+
+export type OwnerSwipeRankBoardView = "top" | "around" | "peers";
+
+const OWNER_BOARD_TOP_ROWS = 8;
+const OWNER_BOARD_PEER_ROWS = 3;
+const OWNER_BOARD_AROUND = 3;
+
+/**
+ * The public board as its owner sees it: the same rows anyone can read, plus
+ * which one is theirs. "around" is the owner's row with three either side;
+ * "peers" narrows the board to the owner's own gender + interested-in field.
+ */
+export async function getOwnerSwipeRankBoard(input: {
+  providerProfileId: string;
+  period: SwipeRankPeriodBounds;
+  view: OwnerSwipeRankBoardView;
+  gender?: "MALE" | "FEMALE";
+  metricVersion?: string;
+}) {
+  assertClosedSwipeRankPeriod(input.period);
+  const metricVersion = input.metricVersion ?? SWIPE_RANK_METRIC_VERSION;
+  const owner = await db.execute<{
+    id: string;
+    gender: Gender | null;
+    interested_in: Gender | null;
+  }>(sql`
+    SELECT profile.id, profile.gender, profile.interested_in
+    FROM swipe_rank_profile profile
+    WHERE profile.data_provider = 'TINDER'
+      AND profile.provider_profile_id = ${input.providerProfileId}
+      AND profile.is_synthetic = false
+    LIMIT 1
+  `);
+  const me = owner.rows[0] ?? null;
+  const filters: BoardFilters =
+    input.view === "peers"
+      ? me?.gender
+        ? { gender: me.gender, interestedIn: me.interested_in }
+        : {}
+      : { gender: input.gender };
+
+  // Where the owner's row sits in this board, if it is on it at all.
+  const placed = me
+    ? await db.execute<{ position: number | string }>(sql`
+        WITH selected_snapshot AS (
+          SELECT snapshot.id
+          FROM swipe_rank_snapshot snapshot
+          WHERE snapshot.data_provider = 'TINDER'
+            AND snapshot.metric_key = 'MATCH_YIELD'
+            AND snapshot.metric_version = ${metricVersion}
+            AND snapshot.period_kind = ${input.period.kind}
+            AND snapshot.period_start = ${input.period.start}::date
+            AND snapshot.period_end = ${input.period.end}::date
+            AND snapshot.status = 'PUBLISHED'
+          ORDER BY snapshot.published_at DESC, snapshot.id DESC
+          LIMIT 1
+        ), field AS (
+          SELECT
+            entry.profile_id,
+            row_number() OVER (ORDER BY entry.rank, entry.profile_id) AS position
+          FROM selected_snapshot snapshot
+          JOIN swipe_rank_entry entry ON entry.snapshot_id = snapshot.id
+          JOIN swipe_rank_profile profile ON profile.id = entry.profile_id
+          WHERE ${publicFieldConditions(filters)}
+        )
+        SELECT position FROM field WHERE profile_id = ${me.id}
+      `)
+    : null;
+  const position = placed?.rows[0] ? Number(placed.rows[0].position) : null;
+
+  const read = (offset: number, limit: number) =>
+    readSwipeRankBoard({
+      period: input.period,
+      filters,
+      metricVersion,
+      offset,
+      limit,
+      page: 1,
+    });
+
+  const head =
+    input.view === "around" && position !== null
+      ? await read(
+          Math.max(0, position - 1 - OWNER_BOARD_AROUND),
+          OWNER_BOARD_AROUND * 2 + 1,
+        )
+      : await read(
+          0,
+          input.view === "peers" ? OWNER_BOARD_PEER_ROWS : OWNER_BOARD_TOP_ROWS,
+        );
+  const youKey = me
+    ? getPublicSwipeRankPseudonym(me.id, publicIdentitySecret()).entryKey
+    : null;
+  const inHead = head.entries.some((entry) => entry.entryKey === youKey);
+  const pinned =
+    position !== null && !inHead
+      ? ((await read(position - 1, 1)).entries[0] ?? null)
+      : null;
+
+  return {
+    ready: head.ready,
+    countsSuppressed: head.countsSuppressed,
+    fieldSize: head.fieldSize,
+    matchingCount: head.matchingCount,
+    youKey: position === null ? null : youKey,
+    youPosition: position,
+    entries: head.entries,
+    /** The owner's row when it is not already among `entries`. */
+    pinned,
   };
 }
 
@@ -341,5 +529,210 @@ export async function listPublicSwipeRankPeriods(
       minimumActiveDays: Number(row.minimum_active_days),
       fieldSize: Number(row.field_size),
     })),
+  };
+}
+
+/**
+ * Where each band of the distribution starts, in percent. Match rates bunch up
+ * near zero with a long thin tail, so the bands widen as they go: even bands
+ * put most of the field in two bars and leave the rest nearly empty.
+ */
+const SWIPE_RANK_DISTRIBUTION_BANDS = [0, 1, 2, 5, 10, 20, 40] as const;
+
+export interface PublicSwipeRankDistributionBin {
+  fromPercent: number;
+  /** Null on the last bin, which holds every rate at or above fromPercent. */
+  toPercent: number | null;
+  count: number;
+}
+
+export interface PublicSwipeRankDistributionShape {
+  bins: PublicSwipeRankDistributionBin[];
+  medianPercent: number;
+  /** The lowest match rate inside the top 10% of the field. */
+  top10FromPercent: number;
+}
+
+/** Medians of one group of ranked profiles in a season. */
+export interface SwipeRankGroupMedians {
+  rightSwipes: number;
+  activeDays: number;
+  photos: number;
+}
+
+export interface PublicSwipeRankDistribution extends Partial<PublicSwipeRankDistributionShape> {
+  /** The whole filtered field next to its top 10% by match rate. */
+  medians?: {
+    field: SwipeRankGroupMedians;
+    top10: SwipeRankGroupMedians & { count: number };
+  };
+  ready: boolean;
+  metricVersion: string;
+  period: SwipeRankPeriodBounds;
+  asOf: string | null;
+  minimumPublicFieldSize: number;
+  fieldSize: number | null;
+  matchingCount: number | null;
+  suppressed: boolean;
+}
+
+interface DistributionRow extends Record<string, unknown> {
+  snapshot_id: string;
+  as_of: string | Date;
+  field_size: number | string;
+  metric_values: (number | string)[] | null;
+  field_right_swipes: number | string | null;
+  field_active_days: number | string | null;
+  field_photos: number | string | null;
+  top10_right_swipes: number | string | null;
+  top10_active_days: number | string | null;
+  top10_photos: number | string | null;
+  top10_count: number | string | null;
+}
+
+function roundPercent(value: number) {
+  return Math.round(value * 10) / 10;
+}
+
+/** Counts observed match rates (fractions) into the fixed bands. */
+export function buildSwipeRankDistribution(
+  matchYields: readonly number[],
+): PublicSwipeRankDistributionShape {
+  if (matchYields.length === 0) {
+    throw new Error("A SwipeRank distribution needs at least one rate.");
+  }
+  const ascending = matchYields
+    .map((value) => value * 100)
+    .sort((a, b) => a - b);
+  const n = ascending.length;
+
+  return {
+    bins: SWIPE_RANK_DISTRIBUTION_BANDS.map((fromPercent, index) => {
+      const toPercent = SWIPE_RANK_DISTRIBUTION_BANDS[index + 1] ?? null;
+      return {
+        fromPercent,
+        toPercent,
+        count: ascending.filter(
+          (percent) =>
+            percent >= fromPercent &&
+            (toPercent === null || percent < toPercent),
+        ).length,
+      };
+    }),
+    medianPercent: roundPercent(ascending[Math.ceil(n * 0.5) - 1]!),
+    top10FromPercent: roundPercent(
+      ascending[n - Math.max(1, Math.ceil(n * 0.1))]!,
+    ),
+  };
+}
+
+/**
+ * The shape of a published season's public field. Every rate in it is
+ * already on the public board under the same filters, so the counts add
+ * nothing a visitor could not total by paging the board. Fields below the
+ * public minimum stay hidden, filtered or not.
+ */
+export async function getPublicSwipeRankDistribution(input: {
+  period: SwipeRankPeriodBounds;
+  filters?: PublicLeaderboardFilters;
+  metricVersion?: string;
+}): Promise<PublicSwipeRankDistribution> {
+  assertClosedSwipeRankPeriod(input.period);
+  const filters = input.filters ?? {};
+  const metricVersion = input.metricVersion ?? SWIPE_RANK_METRIC_VERSION;
+  const result = await db.execute<DistributionRow>(sql`
+    WITH selected_snapshot AS (
+      SELECT snapshot.*
+      FROM swipe_rank_snapshot snapshot
+      WHERE snapshot.data_provider = 'TINDER'
+        AND snapshot.metric_key = 'MATCH_YIELD'
+        AND snapshot.metric_version = ${metricVersion}
+        AND snapshot.period_kind = ${input.period.kind}
+        AND snapshot.period_start = ${input.period.start}::date
+        AND snapshot.period_end = ${input.period.end}::date
+        AND snapshot.status = 'PUBLISHED'
+      ORDER BY snapshot.published_at DESC, snapshot.id DESC
+      LIMIT 1
+    ), field AS (
+      SELECT
+        entry.metric_value,
+        entry.metric_denominator,
+        entry.active_days,
+        profile_media.photo_count,
+        cume_dist() OVER (ORDER BY entry.metric_value DESC) AS from_top
+      FROM selected_snapshot snapshot
+      JOIN swipe_rank_entry entry ON entry.snapshot_id = snapshot.id
+      JOIN swipe_rank_profile profile ON profile.id = entry.profile_id
+      LEFT JOIN LATERAL (
+        SELECT count(*)::bigint AS photo_count
+        FROM media
+        WHERE media.tinder_profile_id = profile.provider_profile_id
+          AND media.type IN ('image', 'photo')
+      ) profile_media ON true
+      WHERE entry.rank IS NOT NULL
+        AND entry.metric_value IS NOT NULL
+        AND ${publicFieldConditions(filters)}
+    )
+    SELECT
+      snapshot.id AS snapshot_id,
+      snapshot.published_at AS as_of,
+      snapshot.field_size::bigint AS field_size,
+      groups.*
+    FROM selected_snapshot snapshot
+    CROSS JOIN LATERAL (
+      SELECT
+        array_agg(metric_value ORDER BY metric_value) AS metric_values,
+        percentile_disc(0.5) WITHIN GROUP (ORDER BY metric_denominator)
+          AS field_right_swipes,
+        percentile_disc(0.5) WITHIN GROUP (ORDER BY active_days)
+          AS field_active_days,
+        percentile_disc(0.5) WITHIN GROUP (ORDER BY photo_count)
+          AS field_photos,
+        percentile_disc(0.5) WITHIN GROUP (ORDER BY metric_denominator)
+          FILTER (WHERE from_top <= 0.1) AS top10_right_swipes,
+        percentile_disc(0.5) WITHIN GROUP (ORDER BY active_days)
+          FILTER (WHERE from_top <= 0.1) AS top10_active_days,
+        percentile_disc(0.5) WITHIN GROUP (ORDER BY photo_count)
+          FILTER (WHERE from_top <= 0.1) AS top10_photos,
+        count(*) FILTER (WHERE from_top <= 0.1) AS top10_count
+      FROM field
+    ) groups
+  `);
+
+  const row = result.rows[0];
+  const base = {
+    ready: Boolean(row?.snapshot_id),
+    metricVersion,
+    period: input.period,
+    asOf: iso(row?.as_of ?? null),
+    minimumPublicFieldSize: SWIPE_RANK_PUBLIC_MINIMUM_FIELD_SIZE,
+  };
+  const fieldSize = row ? Number(row.field_size) : 0;
+  const values = (row?.metric_values ?? []).map(Number);
+  if (
+    fieldSize < SWIPE_RANK_PUBLIC_MINIMUM_FIELD_SIZE ||
+    values.length < SWIPE_RANK_PUBLIC_MINIMUM_FIELD_SIZE
+  ) {
+    return { ...base, fieldSize: null, matchingCount: null, suppressed: true };
+  }
+  return {
+    ...base,
+    fieldSize,
+    matchingCount: values.length,
+    suppressed: false,
+    ...buildSwipeRankDistribution(values),
+    medians: {
+      field: {
+        rightSwipes: Number(row!.field_right_swipes),
+        activeDays: Number(row!.field_active_days),
+        photos: Number(row!.field_photos),
+      },
+      top10: {
+        rightSwipes: Number(row!.top10_right_swipes),
+        activeDays: Number(row!.top10_active_days),
+        photos: Number(row!.top10_photos),
+        count: Number(row!.top10_count),
+      },
+    },
   };
 }

@@ -59,7 +59,7 @@ export function MarketingHeader() {
       {showCatalogBar && (
         <CatalogListingBar onDismiss={() => setCatalogDismissed(true)} />
       )}
-      <Header container showBanner={showBanner} />
+      <Header showBanner={showBanner} />
     </>
   );
 }
