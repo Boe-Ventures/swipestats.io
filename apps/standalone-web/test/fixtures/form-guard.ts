@@ -9,13 +9,26 @@ import { drizzle } from "drizzle-orm/pglite";
 import * as schema from "@/server/db/schema";
 import type { DomainContext } from "@/server/domains/context";
 
-const missingSecret = process.argv[2] === "missing-secret";
-process.env.VERCEL = "1";
-process.env.VERCEL_ENV = missingSecret ? "production" : "preview";
-process.env.NEXT_PUBLIC_BASE_URL = "https://www.example.org";
+const mode = process.argv[2];
+const missingSecret = mode === "missing-secret";
+/** Off Vercel without keys, so env falls back to Cloudflare's test secret. */
+const testKey = mode === "test-key-local" || mode === "test-key-public";
+if (testKey) {
+  delete process.env.VERCEL;
+  delete process.env.VERCEL_ENV;
+} else {
+  process.env.VERCEL = "1";
+  process.env.VERCEL_ENV = missingSecret ? "production" : "preview";
+}
+process.env.NEXT_PUBLIC_BASE_URL =
+  mode === "test-key-local"
+    ? "http://localhost:3000"
+    : mode === "test-key-public"
+      ? "https://www.swipestats.io"
+      : "https://www.example.org";
 process.env.BETTER_AUTH_SECRET = "fictional-form-guard-secret";
 process.env.RESEND_API_KEY = "re_fictional";
-if (missingSecret) delete process.env.TURNSTILE_SECRET_KEY;
+if (missingSecret || testKey) delete process.env.TURNSTILE_SECRET_KEY;
 else process.env.TURNSTILE_SECRET_KEY = "0x4AAAAAAAfictional";
 
 // Limits count per clock window, so a real clock could split a case in two.
@@ -34,7 +47,9 @@ await mock.module("@/server/db", () => ({
 
 /** Stands in for Cloudflare: a token is "<site>|<form>|<anything unique>". */
 const used = new Set<string>();
-let turnstileDown = false;
+/** Tokens for which Cloudflare is having trouble. */
+const outages = new Map<string, (init?: RequestInit) => Promise<Response>>();
+let testAnswer: object = { result_with_testing_key: true };
 let checks = 0;
 let resendCalls = 0;
 const fakeFetch = async (
@@ -44,8 +59,19 @@ const fakeFetch = async (
   const url = new URL(input instanceof Request ? input.url : input);
   if (url.hostname === "challenges.cloudflare.com") {
     checks++;
-    if (turnstileDown) throw new Error("Turnstile is down");
     assert(init?.body instanceof URLSearchParams);
+    const outage = outages.get(init.body.get("response") ?? "");
+    if (outage) return outage(init);
+    // What Cloudflare really answers to its always-passes test secret.
+    if (testKey) {
+      assert.match(init.body.get("secret") ?? "", /^1x0+AA$/);
+      return Response.json({
+        success: true,
+        "error-codes": [],
+        hostname: "example.com",
+        metadata: testAnswer,
+      });
+    }
     assert.equal(init.body.get("secret"), "0x4AAAAAAAfictional");
     const token = init.body.get("response") ?? "";
     const [hostname, action, id] = token.split("|");
@@ -70,6 +96,7 @@ const fakeFetch = async (
   resendCalls++;
   return Response.json({ id: "fictional", data: [] });
 };
+const realFetch = globalThis.fetch;
 globalThis.fetch = Object.assign(fakeFetch, { preconnect: () => undefined });
 
 const { inquiryRouter } = await import("@/server/domains/inquiry/router");
@@ -84,6 +111,7 @@ const token = (action: string, site = "www.example.org") =>
 const context = (
   ip: string,
   user?: { email: string; emailVerified: boolean },
+  extra: Record<string, string> = {},
 ): DomainContext =>
   // The test database speaks the same Drizzle API as Neon.
   ({
@@ -93,12 +121,17 @@ const context = (
       // What a visitor can send themselves; it must not matter.
       "x-forwarded-for": `${tokens}.9.9.9`,
       "x-client-ip": `${tokens}.9.9.9`,
+      ...extra,
     }),
     session: user
       ? { user: { id: "user", ...user }, session: { id: "session" } }
       : null,
   }) as unknown as DomainContext;
-const inquiry = (ip: string, turnstileToken: string) =>
+const inquiry = (
+  ip: string,
+  turnstileToken: string,
+  extra?: Record<string, string>,
+) =>
   call(
     inquiryRouter.submit,
     {
@@ -109,7 +142,7 @@ const inquiry = (ip: string, turnstileToken: string) =>
       message: "A fictional message.",
       sourcePath: "/contact",
     },
-    { context: context(ip) },
+    { context: context(ip, undefined, extra) },
   );
 const inquiries = async () =>
   (await db.select().from(schema.inquiryTable)).length;
@@ -129,6 +162,70 @@ if (missingSecret) {
     "SERVICE_UNAVAILABLE",
   );
   assert.equal(await inquiries(), 0);
+  process.exit(0);
+}
+
+// A test key lets every bot through, so it only counts for local work.
+if (testKey) {
+  const from = async (headers: Record<string, string>) => {
+    // Off Vercel everyone is one visitor, so start each case at zero.
+    await deleteExpiredFormLimits(new Date("2026-12-31T00:00:00Z"));
+    return code(inquiry("192.0.2.1", "any-token", headers));
+  };
+  const local = {
+    host: "localhost:3000",
+    "x-forwarded-host": "localhost:3000",
+  };
+  if (mode === "test-key-public") {
+    // A public server off Vercel: a visitor can write any host they like.
+    assert.equal(await from(local), "SERVICE_UNAVAILABLE");
+    assert.equal(checks, 0);
+    assert.equal(await inquiries(), 0);
+    process.exit(0);
+  }
+  assert.equal(await from({ host: "localhost" }), "OK");
+  assert.equal(await from(local), "OK");
+  // The address `dev:local` gives a checkout.
+  assert.equal(
+    await from({ host: "abc123.swipestats-draupnir.localhost:1355" }),
+    "OK",
+  );
+  const [stored, asked] = [await inquiries(), checks];
+  const elsewhere: Record<string, string>[] = [
+    {},
+    { host: "swipestats-git-branch-team.vercel.app" },
+    { host: "swipestats.io" },
+    { host: "www.swipestats.io" },
+    { host: "localhost.swipestats.io" },
+    { host: "localhost.evil.example" },
+    { host: "evil-localhost" },
+    { host: "www.swipestats.io", "x-forwarded-host": "localhost" },
+    { host: "localhost", "x-forwarded-host": "www.swipestats.io" },
+    { host: "localhost", "x-forwarded-host": "localhost, www.swipestats.io" },
+    { ...local, "x-vercel-id": "fra1::fictional" },
+  ];
+  for (const headers of elsewhere)
+    assert.equal(
+      await from(headers),
+      "SERVICE_UNAVAILABLE",
+      JSON.stringify(headers),
+    );
+  // On Vercel no host helps, forged or not.
+  for (const name of ["VERCEL", "VERCEL_ENV"]) {
+    process.env[name] = name === "VERCEL" ? "1" : "preview";
+    for (const headers of [local, ...elsewhere])
+      assert.equal(
+        await from(headers),
+        "SERVICE_UNAVAILABLE",
+        `${name} ${JSON.stringify(headers)}`,
+      );
+    delete process.env[name];
+  }
+  assert.equal(checks, asked);
+  // An answer that does not say it came from a test key does not count.
+  for (testAnswer of [{}, { result_with_testing_key: false }])
+    assert.equal(await from(local), "SERVICE_UNAVAILABLE");
+  assert.equal(await inquiries(), stored);
   process.exit(0);
 }
 
@@ -218,9 +315,54 @@ assert.equal(
   "FORBIDDEN",
 );
 assert.equal(await code(inquiry(ip, token("newsletter"))), "FORBIDDEN");
-turnstileDown = true;
-assert.equal(await code(inquiry(ip, token("inquiry"))), "SERVICE_UNAVAILABLE");
-turnstileDown = false;
+
+// No usable answer from Cloudflare within five seconds: the form closes.
+const silent = Bun.serve({
+  port: 0,
+  hostname: "127.0.0.1",
+  fetch: (request) =>
+    new URL(request.url).pathname === "/half"
+      ? new Response(
+          new ReadableStream({
+            start: (stream) => stream.enqueue('{"success":true,'),
+          }),
+        )
+      : new Promise<Response>(() => undefined),
+});
+const answer = (body: string, status = 200) =>
+  Promise.resolve(new Response(body, { status }));
+const troubles: [string, (init?: RequestInit) => Promise<Response>][] = [
+  ["no connection", () => Promise.reject(new Error("Turnstile is down"))],
+  ["never answers", (init) => realFetch(new URL("/", silent.url), init)],
+  ["stops halfway", (init) => realFetch(new URL("/half", silent.url), init)],
+  ["error page", () => answer("<html>502 Bad gateway</html>", 502)],
+  ["error status", () => answer('{"success":true}', 500)],
+  ["unreadable JSON", () => answer('{"success":')],
+  ["no verdict", () => answer("{}")],
+  [
+    "internal error",
+    () => answer('{"success":false,"error-codes":["internal-error"]}'),
+  ],
+];
+await Promise.all(
+  troubles.map(async ([name, trouble], index) => {
+    const turnstileToken = token("inquiry");
+    outages.set(turnstileToken, trouble);
+    const started = performance.now();
+    await assert.rejects(
+      inquiry(`192.0.2.${100 + index}`, turnstileToken),
+      { code: "SERVICE_UNAVAILABLE", message: /isn't working right now/ },
+      name,
+    );
+    const seconds = (performance.now() - started) / 1000;
+    const waits = name === "never answers" || name === "stops halfway";
+    assert(
+      waits ? seconds > 4.5 && seconds < 6.5 : seconds < 4,
+      `${name} took ${seconds} s`,
+    );
+  }),
+);
+await silent.stop(true);
 assert.equal(await code(inquiry(ip, token("inquiry", "example.org"))), "OK");
 assert.equal(await inquiries(), 2);
 

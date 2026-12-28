@@ -21,6 +21,17 @@ test("Production stays closed without a Turnstile secret", async () => {
   expect(await child.exited, errors).toBe(0);
 }, 60_000);
 
+// Preview addresses are public: a test key there would let every bot through.
+test.each(["test-key-local", "test-key-public"])(
+  "Test keys only count for local work (%s)",
+  async (mode) => {
+    const child = run(["test/fixtures/form-guard.ts", mode]);
+    const errors = await new Response(child.stderr).text();
+    expect(await child.exited, errors).toBe(0);
+  },
+  60_000,
+);
+
 // A release with missing or test keys must stop at the build, which loads env.
 test("Production does not build without real Turnstile keys", async () => {
   const build = async (key: string, secret: string) => {

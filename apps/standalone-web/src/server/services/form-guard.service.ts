@@ -21,6 +21,8 @@ import { DomainError } from "@/server/domains/error";
 
 const SITEVERIFY_URL =
   "https://challenges.cloudflare.com/turnstile/v0/siteverify";
+/** Longest wait for Cloudflare, reading the answer included. */
+const SITEVERIFY_TIMEOUT_MS = 5000;
 const LIMIT_IDENTIFIER = "form-limit";
 const MINUTE = 60;
 const HOUR = 60 * MINUTE;
@@ -44,6 +46,9 @@ const siteverifySchema = z.object({
   hostname: z.string().optional(),
   action: z.string().optional(),
   "error-codes": z.array(z.string()).optional(),
+  metadata: z
+    .object({ result_with_testing_key: z.boolean().optional() })
+    .nullish(),
 });
 
 function unavailable(reason: string, cause?: unknown) {
@@ -141,15 +146,39 @@ async function countTry(
 
 const withoutWww = (host: string) => host.toLowerCase().replace(/^www\./, "");
 
+/** localhost, and the names `dev:local` gives each checkout. */
+function isTestAddress(host: string) {
+  return /^(?:(?:[a-z0-9-]+\.)*swipestats-draupnir\.)?localhost(?::\d+)?$/i.test(
+    host.trim(),
+  );
+}
+
+/**
+ * A test key lets every bot through, so it only counts for local work. Never on
+ * Vercel, whose Preview addresses are public. A visitor can forge the host
+ * headers, so the site's own address must be local as well. Every condition
+ * only narrows this: no setting can open it elsewhere.
+ */
+function testKeyAllowed(headers: Headers) {
+  if (process.env.VERCEL || process.env.VERCEL_ENV) return false;
+  if (headers.has("x-vercel-id")) return false;
+  const forwarded = headers.get("x-forwarded-host");
+  return [
+    new URL(env.NEXT_PUBLIC_BASE_URL).hostname,
+    headers.get("host") ?? "",
+    ...(forwarded === null ? [] : forwarded.split(",")),
+  ].every(isTestAddress);
+}
+
 async function checkToken(input: {
+  headers: Headers;
   token: string | undefined;
   action: BotCheckAction;
   ip: string | undefined;
 }) {
   const secret = env.TURNSTILE_SECRET_KEY;
   const usesTestKey = !!secret && isTurnstileTestKey(secret);
-  // The build already stops on this. Never let everyone through if it did not.
-  if (!secret || (env.NEXT_PUBLIC_IS_PRODUCTION && usesTestKey)) {
+  if (!secret || (usesTestKey && !testKeyAllowed(input.headers))) {
     throw unavailable("TURNSTILE_SECRET_KEY is missing or a test key");
   }
   if (!input.token) throw refused("no token");
@@ -161,21 +190,32 @@ async function checkToken(input: {
     const response = await fetch(SITEVERIFY_URL, {
       method: "POST",
       body,
-      signal: AbortSignal.timeout(8000),
+      signal: AbortSignal.timeout(SITEVERIFY_TIMEOUT_MS),
     });
     result = siteverifySchema.parse(await response.json());
+    // A secret Cloudflare does not know also answers with an error status.
+    if (!response.ok) {
+      const codes = result["error-codes"]?.join(", ");
+      throw new Error(`Turnstile answered ${response.status} (${codes})`);
+    }
   } catch (error) {
-    throw unavailable("Could not reach Turnstile", error);
+    throw unavailable("No usable answer from Turnstile", error);
   }
 
   const errors = result["error-codes"] ?? [];
   if (errors.some((code) => code.endsWith("-input-secret"))) {
     throw unavailable("Turnstile does not accept TURNSTILE_SECRET_KEY");
   }
+  if (errors.includes("internal-error")) {
+    throw unavailable("Turnstile has an internal error");
+  }
   // Turnstile accepts each token once, so a reused one fails here too.
   if (!result.success) throw refused(errors.join(", ") || "not successful");
   // Test keys answer with a made-up site and no action.
-  if (usesTestKey) return;
+  if (usesTestKey) {
+    if (result.metadata?.result_with_testing_key === true) return;
+    throw unavailable("A test key got an answer that is not a test answer");
+  }
   const site = withoutWww(new URL(env.NEXT_PUBLIC_BASE_URL).hostname);
   if (!result.hostname || withoutWww(result.hostname) !== site) {
     throw refused(`token from another site (${result.hostname})`);
@@ -198,7 +238,12 @@ export async function guardPublicForm(input: {
     ip ? visitorNetwork(ip) : "unknown",
     VISITOR_LIMITS,
   );
-  await checkToken({ token: input.token, action: input.action, ip });
+  await checkToken({
+    headers: input.context.headers,
+    token: input.token,
+    action: input.action,
+    ip,
+  });
 }
 
 /** Call after the bot check, so bots cannot use up someone else's tries. */

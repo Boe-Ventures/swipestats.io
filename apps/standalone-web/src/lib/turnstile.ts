@@ -13,8 +13,9 @@ export const BOT_CHECK_ACTIONS = [
 export type BotCheckAction = (typeof BOT_CHECK_ACTIONS)[number];
 
 /**
- * Cloudflare's public test pair: every check passes. Local and Preview builds
- * use it unless they set their own; production refuses it.
+ * Cloudflare's public test pair: every check passes. Any build but production
+ * falls back to it, but the server accepts it only for local work (see
+ * form-guard.service.ts). On a Preview address the forms stay closed.
  */
 export const TURNSTILE_TEST_SITE_KEY = "1x00000000000000000000AA";
 export const TURNSTILE_TEST_SECRET_KEY = "1x0000000000000000000000000000000AA";

@@ -8,7 +8,10 @@ import {
 
 const isProductionDeployment = process.env.VERCEL_ENV === "production";
 
-/** Production needs a real key; elsewhere runtimeEnv fills in a test key. */
+/**
+ * Production needs a real key. Elsewhere runtimeEnv fills in a test key so the
+ * build succeeds, but the form guard accepts that one only for local work.
+ */
 function turnstileKey(name: string) {
   const message = `${name} must be a real Cloudflare Turnstile key in production. Without it the public forms would be open to bots or dead.`;
   return z
