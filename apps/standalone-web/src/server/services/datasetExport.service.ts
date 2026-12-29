@@ -4,6 +4,7 @@ import { createGzip } from "node:zlib";
 import { PassThrough, Readable, Transform } from "node:stream";
 import { pipeline } from "node:stream/promises";
 
+import { privateBlobStore } from "./blob.service";
 import { db } from "@/server/db";
 import {
   serializeResearchProfile,
@@ -160,7 +161,7 @@ export async function generateDatasetForExport(
       `[dataset-export] ${exportId} - streaming gzip upload to blob...`,
     );
     const uploadPromise = put(pathname, uploadBody, {
-      access: "public",
+      ...privateBlobStore(),
       contentType: "application/gzip",
       addRandomSuffix: false,
       allowOverwrite: true,

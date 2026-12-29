@@ -12,13 +12,15 @@ let tier = "STANDARD";
 let remaining = 1;
 let storageFails = false;
 let whereSql = "";
+let firstDownloadParams: unknown[] = [];
+const dialect = new PgDialect({ casing: "snake_case" });
 const record = {
   id: "export-one",
   tier: "STANDARD",
   status: "READY",
   profileCount: 1000,
   blobUrl:
-    "https://source-store.public.blob.vercel-storage.com/datasets/one.jsonl.gz",
+    "https://source-store.private.blob.vercel-storage.com/datasets/one.jsonl.gz",
   blobSize: 4,
   downloadCount: 0,
   maxDownloads: 1,
@@ -43,11 +45,14 @@ const fakeDb = {
     },
   },
   update: () => ({
-    set: () => ({
+    set: (values: {
+      firstDownloadedAt: Parameters<PgDialect["sqlToQuery"]>[0];
+    }) => ({
       where: (condition: Parameters<PgDialect["sqlToQuery"]>[0]) => {
-        whereSql = new PgDialect({ casing: "snake_case" }).sqlToQuery(
-          condition,
-        ).sql;
+        whereSql = dialect.sqlToQuery(condition).sql;
+        firstDownloadParams = dialect.sqlToQuery(
+          values.firstDownloadedAt,
+        ).params;
         return {
           returning: async () =>
             remaining-- > 0 ? [{ id: record.id, downloadCount: 1 }] : [],
@@ -77,6 +82,7 @@ await mock.module("@/server/services/lemonSqueezy.service", () => ({
   },
   createDatasetCheckout: async () => ({}),
   getOrderFromLicenseKey: async () => null,
+  isPurchasableDatasetTier: (value: string) => value === "STANDARD",
   isDatasetVariant: () => true,
   getDatasetTierFromVariant: () => "STANDARD",
 }));
@@ -197,6 +203,8 @@ expect(await failure.text()).not.toContain("private credentials");
 storageFails = false;
 const responses = await Promise.all([POST(request()), POST(request())]);
 expect(responses.map((r) => r.status).sort()).toEqual([200, 403]);
+// A raw JS Date inside SQL bypasses Drizzle's timestamp encoder and fails on postgres.js.
+expect(firstDownloadParams).toEqual([expect.any(String)]);
 const success = responses.find((r) => r.status === 200)!;
 expect(success.headers.get("cache-control")).toBe("private, no-store");
 expect(await success.text()).toBe("data");
