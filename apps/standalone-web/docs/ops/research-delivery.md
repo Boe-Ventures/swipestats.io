@@ -23,11 +23,17 @@ Export inventory requires a verified admin and returns no customer emails, licen
 
 Post-payment redirects prefill the license using a URL fragment. The receipt button uses the plain `/research/download` URL because Lemon Squeezy rejects the license-key fragment in `receipt_link_url`, although it accepts it in `redirect_url`. Customers following the receipt button paste the license key from their receipt. Do not move the credential into a query string to satisfy the provider. Client instrumentation removes license fragments before analytics initialization; old query-string receipts remain supported and are scrubbed too. Lookup and downloads use POST bodies. The download server streams bytes with `private, no-store` headers, preserving legacy JSON and compressed JSONL formats. A reusable native POST target waits for a response acknowledgement before allowing another request. The page reports download initiation; the browser reports transfer progress. Status refreshes preserve the visible export and remain scoped to its license. While the page is open, it polls every three seconds during PENDING or GENERATING and stops on completion or error. File-transfer progress does not trigger polling. Generation and download reservations use conditional database updates.
 
-## Storage plan
+## Storage and migration
 
-This PR keeps the existing public Blob store and server-side streaming download route. The route validates entitlement before reading the file and does not return its storage URL. Anyone who already has a public source URL can still read that object directly.
+New generated datasets require `BLOB_PRIVATE_READ_WRITE_TOKEN`. Generation
+fails when it is missing. The download route checks the license, tier,
+expiration and download limit before opening either a legacy public or a
+private object. It streams the file without exposing its URL. A failed
+private read never falls back to public storage.
 
-Private storage configuration, migration tooling and source retirement are deferred to the broader [private Blob rollout plan](private-tinder-export-blob-handoff.md). This PR adds no private-store environment variable or migration command.
+Anyone with a legacy public URL can still read that file until the public
+source is retired. See the [pilot and migration handoff](private-tinder-export-blob-handoff.md)
+before changing any stored URL.
 
 ## Manual export and anonymization
 

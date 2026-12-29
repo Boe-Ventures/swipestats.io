@@ -80,16 +80,16 @@ function isPrivateBlobUrl(value: string) {
   );
 }
 
-function privateToken() {
+export function privateBlobStore() {
   const token = env.BLOB_PRIVATE_READ_WRITE_TOKEN;
   if (!token) throw new Error("The private Blob store is not configured.");
-  return token;
+  return { access: "private" as const, token };
 }
 
 /** Which store a file is in, as options for any `@vercel/blob` call. */
 export function blobStoreFor(url: string) {
   return isPrivateBlobUrl(url)
-    ? { access: "private" as const, token: privateToken() }
+    ? privateBlobStore()
     : { access: "public" as const, token: undefined };
 }
 
@@ -111,19 +111,25 @@ export async function uploadPrivateBlob(
   contentType: string,
 ) {
   return put(pathname, data, {
-    access: "private",
+    ...privateBlobStore(),
     addRandomSuffix: true,
     contentType,
-    token: privateToken(),
   });
 }
 
 /** Callers check who may see the file first. Null when it is gone. */
-export async function readPrivateBlob(url: string) {
+export async function readPrivateBlob(
+  url: string,
+  { useCache = true }: { useCache?: boolean } = {},
+) {
   if (!isPrivateBlobUrl(url)) throw new Error("Not a private Blob URL.");
-  const file = await get(url, { access: "private", token: privateToken() });
+  const file = await get(url, { ...privateBlobStore(), useCache });
   return file?.statusCode === 200
-    ? { stream: file.stream, contentType: file.blob.contentType }
+    ? {
+        stream: file.stream,
+        contentType: file.blob.contentType,
+        size: file.blob.size,
+      }
     : null;
 }
 
