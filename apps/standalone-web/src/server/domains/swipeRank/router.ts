@@ -34,6 +34,7 @@ const filtersSchema = z
   .object({
     gender: z.enum(genderEnum.enumValues).optional(),
     interestedIn: z.enum(genderEnum.enumValues).optional(),
+    orientation: z.enum(["STRAIGHT", "GAY"]).optional(),
     ageMin: z.number().int().min(18).max(100).optional(),
     ageMax: z.number().int().min(18).max(100).optional(),
     country: z.string().trim().min(1).max(100).optional(),
@@ -196,6 +197,7 @@ export const swipeRankRouter = {
             "EXCLUDE_RECOMMENDED",
           ])
           .default("ALL"),
+        hasMedia: z.boolean().default(false),
         page: z.number().int().min(1).default(1),
         limit: z.number().int().min(1).max(100).default(50),
       }),

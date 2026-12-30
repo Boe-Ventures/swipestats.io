@@ -30,11 +30,8 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Select } from "@/components/ui/select";
+import { adminPhotoUrl } from "@/lib/admin-photo-url";
 import type { Media } from "@/server/db/schema";
-
-function isValidImageUrl(url: string): boolean {
-  return url.startsWith("http://") || url.startsWith("https://");
-}
 
 export default function AdminMediaReviewPage() {
   const domain = useDomain();
@@ -120,9 +117,10 @@ export default function AdminMediaReviewPage() {
           <div className="space-y-6">
             {data.profiles.map((profile, idx) => {
               const globalIndex = (data.page - 1) * limit + idx;
-              const validMedia = profile.media.filter((m) =>
-                isValidImageUrl(m.url),
-              );
+              const validMedia = profile.media.flatMap((m) => {
+                const url = adminPhotoUrl(m);
+                return url ? [{ ...m, url }] : [];
+              });
               const invalidCount = profile.media.length - validMedia.length;
 
               return (
@@ -162,7 +160,7 @@ export default function AdminMediaReviewPage() {
                           {invalidCount > 0 && (
                             <span className="text-yellow-600 dark:text-yellow-400">
                               {" "}
-                              ({invalidCount} invalid)
+                              ({invalidCount} file name only)
                             </span>
                           )}
                         </span>
@@ -227,7 +225,7 @@ export default function AdminMediaReviewPage() {
                       </div>
                     ) : (
                       <p className="dark:text-muted-foreground py-2 text-center text-xs text-gray-400">
-                        No displayable media (all URLs invalid)
+                        The export only gave file names
                       </p>
                     )}
                   </CardContent>

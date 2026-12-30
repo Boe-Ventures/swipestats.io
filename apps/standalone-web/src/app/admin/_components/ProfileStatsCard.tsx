@@ -2,6 +2,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { MapPin, Calendar as CalendarIcon } from "lucide-react";
 import { format, intervalToDuration, formatDuration } from "date-fns";
 import type { TinderProfile, ProfileMeta } from "@/server/db/schema";
+import { CopyId } from "./CopyId";
 
 function getGenderDisplay(gender: string) {
   switch (gender) {
@@ -135,15 +136,11 @@ export function ProfileStatsCard({ profile, meta }: ProfileStatsCardProps) {
           <div className="space-y-2 text-sm">
             <div className="flex justify-between">
               <span className="text-muted-foreground">Tinder ID</span>
-              <code className="dark:bg-muted rounded bg-gray-100 px-2 py-0.5 text-xs">
-                {profile.tinderId.slice(0, 12)}...
-              </code>
+              <CopyId id={profile.tinderId} />
             </div>
             <div className="flex justify-between">
               <span className="text-muted-foreground">User ID</span>
-              <code className="dark:bg-muted rounded bg-gray-100 px-2 py-0.5 text-xs">
-                {profile.userId?.slice(0, 12)}...
-              </code>
+              {profile.userId ? <CopyId id={profile.userId} /> : "N/A"}
             </div>
             <div className="flex justify-between">
               <span className="text-muted-foreground">Created</span>

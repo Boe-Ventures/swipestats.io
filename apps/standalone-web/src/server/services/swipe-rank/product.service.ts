@@ -8,6 +8,11 @@ import {
   SWIPE_RANK_AI_REVIEW_VERSION,
 } from "./ai-review.contract";
 import {
+  adminPhotosSql,
+  viewablePhotoSql,
+  type AdminPhoto,
+} from "./admin-photos";
+import {
   SWIPE_RANK_ELIGIBILITY_VERSION,
   evaluateSwipeRankEligibility,
   swipeRankProfileStruckSql,
@@ -32,6 +37,11 @@ export interface SwipeRankFilters {
   country?: string;
   region?: string;
   city?: string;
+}
+
+export interface AdminSwipeRankFilters extends SwipeRankFilters {
+  /** As labelled by `formatSwipeRankOrientation`. */
+  orientation?: "STRAIGHT" | "GAY";
 }
 
 interface ProfilePeriodRow extends Record<string, unknown> {
@@ -66,7 +76,7 @@ interface LeaderboardRow extends Record<string, unknown> {
   city: string | null;
   region: string | null;
   country: string | null;
-  photo_urls: string[] | null;
+  photos: AdminPhoto[] | null;
   photo_count: number | string;
   anonymized_photo_count: number | string;
   pending_photo_count: number | string;
@@ -107,11 +117,20 @@ function asDate(value: Date | string): Date {
   return value instanceof Date ? value : new Date(value);
 }
 
-function filterSql(filters: SwipeRankFilters): SQL {
+function filterSql(filters: AdminSwipeRankFilters): SQL {
   const conditions: SQL[] = [];
   if (filters.gender) conditions.push(sql`profile.gender = ${filters.gender}`);
   if (filters.interestedIn) {
     conditions.push(sql`profile.interested_in = ${filters.interestedIn}`);
+  }
+  if (filters.orientation) {
+    conditions.push(sql`profile.gender IN ('MALE', 'FEMALE')`);
+    conditions.push(sql`profile.interested_in IN ('MALE', 'FEMALE')`);
+    conditions.push(
+      filters.orientation === "GAY"
+        ? sql`profile.interested_in = profile.gender`
+        : sql`profile.interested_in <> profile.gender`,
+    );
   }
   if (filters.ageMin !== undefined) {
     conditions.push(sql`entry.age_in_period >= ${filters.ageMin}`);
@@ -284,7 +303,7 @@ export async function getTinderSwipeRankSummary(providerProfileId: string) {
 }
 
 export async function listAdminSwipeRankPeriods(
-  filters: SwipeRankFilters = {},
+  filters: AdminSwipeRankFilters = {},
 ) {
   const conditions = filterSql(filters);
   const result = await db.execute<PeriodRow>(sql`
@@ -347,13 +366,15 @@ export async function listAdminSwipeRankPeriods(
 
 export interface AdminSwipeRankLeaderboardInput {
   period: SwipeRankPeriodBounds;
-  filters?: SwipeRankFilters;
+  filters?: AdminSwipeRankFilters;
   aiReview?:
     | "ALL"
     | "UNREVIEWED"
     | "CLEAR"
     | "NEEDS_REVIEW"
     | "EXCLUDE_RECOMMENDED";
+  /** Only profiles with a photo an admin can open. */
+  hasMedia?: boolean;
   page: number;
   limit: number;
 }
@@ -370,6 +391,10 @@ export async function getAdminSwipeRankLeaderboard(
       : input.aiReview === "UNREVIEWED"
         ? sql`AND ai_review.id IS NULL`
         : sql`AND ai_review.verdict = ${input.aiReview}::"SwipeRankAiReviewVerdict"`;
+  // Some exports list photos by file name only, so the URL has to be a link.
+  const hasMediaCondition = input.hasMedia
+    ? sql`AND profile_media.viewable_photo_count > 0`
+    : sql``;
   const offset = (input.page - 1) * input.limit;
   const result = await db.execute<LeaderboardRow>(sql`
     WITH selected_snapshot AS (
@@ -393,7 +418,6 @@ export async function getAdminSwipeRankLeaderboard(
         profile.city,
         profile.region,
         profile.country,
-        profile_media.photo_urls,
         profile_media.photo_count,
         profile_media.anonymized_photo_count,
         profile_media.pending_photo_count,
@@ -413,14 +437,10 @@ export async function getAdminSwipeRankLeaderboard(
       JOIN swipe_rank_profile profile ON profile.id = entry.profile_id
       LEFT JOIN LATERAL (
         SELECT
-          -- Only reviewed copies are public. A browser-blurred copy waits
-          -- for review with a null status.
-          array_agg(media.swipe_rank_anonymized_url ORDER BY media.id)
-            FILTER (
-              WHERE media.swipe_rank_image_review_status = 'APPROVED'
-                AND media.swipe_rank_anonymized_url IS NOT NULL
-            ) AS photo_urls,
           count(*)::bigint AS photo_count,
+          count(*) FILTER (
+            WHERE ${viewablePhotoSql}
+          )::bigint AS viewable_photo_count,
           count(*) FILTER (
             WHERE media.swipe_rank_image_review_status = 'APPROVED'
               AND media.swipe_rank_anonymized_url IS NOT NULL
@@ -452,6 +472,7 @@ export async function getAdminSwipeRankLeaderboard(
         AND NOT ${swipeRankProfileStruckSql(sql`profile.id`, SWIPE_RANK_METRIC_VERSION)}
         ${conditions}
         ${aiReviewCondition}
+        ${hasMediaCondition}
     ), ranked AS (
       SELECT
         field.*,
@@ -472,7 +493,8 @@ export async function getAdminSwipeRankLeaderboard(
       LIMIT ${input.limit}
       OFFSET ${offset}
     )
-    SELECT stats.*, paged.*
+    SELECT stats.*, paged.*,
+      ${adminPhotosSql(sql`paged.provider_profile_id`, 5)} AS photos
     FROM stats
     LEFT JOIN paged ON true
     ORDER BY paged.filtered_rank, paged.provider_profile_id
@@ -517,7 +539,7 @@ export async function getAdminSwipeRankLeaderboard(
           city: row.city,
           region: row.region,
           country: row.country,
-          anonymizedPhotoUrls: row.photo_urls ?? [],
+          photos: row.photos ?? [],
           photoCount: number(row.photo_count),
           anonymizedPhotoCount: number(row.anonymized_photo_count),
           pendingPhotoCount: number(row.pending_photo_count),
