@@ -1,8 +1,15 @@
 "use client";
 
-import { Fragment, useEffect, useMemo, useState } from "react";
+import { Fragment, useMemo, useState } from "react";
 import Link from "next/link";
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useMutation, useQuery } from "@tanstack/react-query";
+import {
+  parseAsBoolean,
+  parseAsInteger,
+  parseAsString,
+  parseAsStringLiteral,
+  useQueryStates,
+} from "nuqs";
 import {
   AlertTriangle,
   ArrowRight,
@@ -30,7 +37,6 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { Badge } from "@/components/ui/badge";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button, ButtonLink } from "@/components/ui/button";
 import {
   Card,
@@ -39,6 +45,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { CheckboxField } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import {
   Select,
@@ -57,6 +64,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Textarea } from "@/components/ui/textarea";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { cn } from "@/components/ui/lib/utils";
 import { GENDERS } from "@/server/db/constants";
 import {
@@ -68,6 +76,8 @@ import {
 import { formatSwipeRankOrientation } from "@/lib/swipe-rank/orientation";
 import { useDomain, type RouterInputs } from "@/domain/react";
 
+import { AdminPhotoStack } from "../_components/AdminPhotoStack";
+import { CopyId } from "../_components/CopyId";
 import { resolveLeaderboardQuickJumps } from "../../(marketing)/leaderboard/period-options";
 
 type AdminFilters = NonNullable<
@@ -101,6 +111,31 @@ const EMPTY_FILTERS: DraftFilters = {
   city: "",
 };
 
+/** The cohort filters in the URL, named as the API takes them. */
+const COHORT_PARAMS = {
+  gender: parseAsStringLiteral(GENDERS),
+  interestedIn: parseAsStringLiteral(GENDERS),
+  orientation: parseAsStringLiteral(["STRAIGHT", "GAY"] as const),
+  ageMin: parseAsInteger,
+  ageMax: parseAsInteger,
+  country: parseAsString,
+  region: parseAsString,
+  city: parseAsString,
+};
+
+const VIEW_PARAMS = {
+  period: parseAsString,
+  review: parseAsStringLiteral([
+    "ALL",
+    "UNREVIEWED",
+    "CLEAR",
+    "NEEDS_REVIEW",
+    "EXCLUDE_RECOMMENDED",
+  ] as const).withDefault("ALL"),
+  media: parseAsBoolean.withDefault(false),
+  page: parseAsInteger.withDefault(1),
+};
+
 const PERCENTILE_BANDS = [1, 5, 10, 25, 50, 100] as const;
 
 function percentileBand(rank: number, fieldSize: number): number {
@@ -111,28 +146,44 @@ function percentileBand(rank: number, fieldSize: number): number {
   );
 }
 
-function normalizedFilters(draft: DraftFilters): AdminFilters {
+function normalizedFilters(draft: DraftFilters) {
   return {
-    gender: draft.gender === "ALL" ? undefined : draft.gender,
-    interestedIn: draft.interestedIn === "ALL" ? undefined : draft.interestedIn,
-    ageMin: draft.ageMin ? Number(draft.ageMin) : undefined,
-    ageMax: draft.ageMax ? Number(draft.ageMax) : undefined,
-    country: draft.country.trim() || undefined,
-    region: draft.region.trim() || undefined,
-    city: draft.city.trim() || undefined,
+    gender: draft.gender === "ALL" ? null : draft.gender,
+    interestedIn: draft.interestedIn === "ALL" ? null : draft.interestedIn,
+    ageMin: draft.ageMin ? Number(draft.ageMin) : null,
+    ageMax: draft.ageMax ? Number(draft.ageMax) : null,
+    country: draft.country.trim() || null,
+    region: draft.region.trim() || null,
+    city: draft.city.trim() || null,
   };
 }
 
 export default function AdminSwipeRankPage() {
   const domain = useDomain();
-  const [draft, setDraft] = useState<DraftFilters>(EMPTY_FILTERS);
-  const [filters, setFilters] = useState<AdminFilters>({});
+  const [cohort, setCohort] = useQueryStates(COHORT_PARAMS);
+  const [view, setView] = useQueryStates(VIEW_PARAMS);
+  const { review: aiReview, media: hasMedia, page } = view;
+  const filters: AdminFilters = {
+    gender: cohort.gender ?? undefined,
+    interestedIn: cohort.interestedIn ?? undefined,
+    orientation: cohort.orientation ?? undefined,
+    ageMin: cohort.ageMin ?? undefined,
+    ageMax: cohort.ageMax ?? undefined,
+    country: cohort.country ?? undefined,
+    region: cohort.region ?? undefined,
+    city: cohort.city ?? undefined,
+  };
+  // What is typed in the form. It reaches the URL on Apply.
+  const [draft, setDraft] = useState<DraftFilters>({
+    gender: cohort.gender ?? "ALL",
+    interestedIn: cohort.interestedIn ?? "ALL",
+    ageMin: cohort.ageMin?.toString() ?? "",
+    ageMax: cohort.ageMax?.toString() ?? "",
+    country: cohort.country ?? "",
+    region: cohort.region ?? "",
+    city: cohort.city ?? "",
+  });
   const [filterError, setFilterError] = useState<string | null>(null);
-  const [selectedPeriodKey, setSelectedPeriodKey] = useState("");
-  const [aiReview, setAiReview] = useState<
-    "ALL" | "UNREVIEWED" | "CLEAR" | "NEEDS_REVIEW" | "EXCLUDE_RECOMMENDED"
-  >("ALL");
-  const [page, setPage] = useState(1);
   const [moderationTarget, setModerationTarget] =
     useState<ModerationTarget | null>(null);
   const [exclusionReason, setExclusionReason] = useState("");
@@ -143,41 +194,27 @@ export default function AdminSwipeRankPage() {
   );
 
   const periodsQuery = useQuery(
-    domain.swipeRank.adminAvailablePeriods.queryOptions({ input: { filters } }),
+    domain.swipeRank.adminAvailablePeriods.queryOptions({
+      input: { filters },
+      placeholderData: keepPreviousData,
+    }),
   );
   const periods = periodsQuery.data?.periods ?? [];
 
-  useEffect(() => {
-    const [firstPeriod] = periods;
-    if (!firstPeriod) {
-      setSelectedPeriodKey("");
-      return;
-    }
-
-    const selectionExists = periods.some(
-      (item) => swipeRankPeriodKey(item.period) === selectedPeriodKey,
-    );
-    if (!selectionExists) {
-      const preferredPeriod =
-        periods.find(
-          (item) =>
-            item.period.kind === DEFAULT_SWIPE_RANK_PERIOD_KIND &&
-            item.eligibleCount > 0,
-        ) ??
-        periods.find((item) => item.eligibleCount > 0) ??
-        firstPeriod;
-      setSelectedPeriodKey(swipeRankPeriodKey(preferredPeriod.period));
-      setPage(1);
-    }
-  }, [periods, selectedPeriodKey]);
-
-  const selectedPeriod = useMemo(
-    () =>
-      periods.find(
-        (item) => swipeRankPeriodKey(item.period) === selectedPeriodKey,
-      ),
-    [periods, selectedPeriodKey],
-  );
+  // The period in the URL, or the best default when there is none or it isn't
+  // available for these filters.
+  const selectedPeriod =
+    periods.find((item) => swipeRankPeriodKey(item.period) === view.period) ??
+    periods.find(
+      (item) =>
+        item.period.kind === DEFAULT_SWIPE_RANK_PERIOD_KIND &&
+        item.eligibleCount > 0,
+    ) ??
+    periods.find((item) => item.eligibleCount > 0) ??
+    periods[0];
+  const selectedPeriodKey = selectedPeriod
+    ? swipeRankPeriodKey(selectedPeriod.period)
+    : "";
   const quickJumps = useMemo(
     () =>
       resolveLeaderboardQuickJumps(
@@ -196,10 +233,13 @@ export default function AdminSwipeRankPage() {
         },
         filters,
         aiReview,
+        hasMedia,
         page,
         limit,
       },
-      ...{ enabled: Boolean(selectedPeriod) },
+      enabled: Boolean(selectedPeriod),
+      // The list stays up, and the page in place, while a filter loads.
+      placeholderData: keepPreviousData,
     }),
   );
 
@@ -247,8 +287,8 @@ export default function AdminSwipeRankPage() {
   function applyFilters() {
     const next = normalizedFilters(draft);
     if (
-      next.ageMin !== undefined &&
-      next.ageMax !== undefined &&
+      next.ageMin !== null &&
+      next.ageMax !== null &&
       next.ageMin > next.ageMax
     ) {
       setFilterError("Minimum age cannot be greater than maximum age.");
@@ -256,18 +296,19 @@ export default function AdminSwipeRankPage() {
     }
 
     setFilterError(null);
-    setFilters(next);
-    setPage(1);
+    void setCohort(next);
+    void setView({ page: null });
   }
 
   function clearFilters() {
     setDraft(EMPTY_FILTERS);
-    setFilters({});
+    void setCohort(null);
     setFilterError(null);
-    setPage(1);
+    void setView({ page: null });
   }
 
-  const leaderboard = leaderboardQuery.data;
+  // Without a period, the kept data belongs to the previous filters.
+  const leaderboard = selectedPeriod ? leaderboardQuery.data : undefined;
 
   return (
     <div className="space-y-6">
@@ -375,41 +416,28 @@ export default function AdminSwipeRankPage() {
                 className="flex flex-col gap-3 rounded-lg border bg-amber-50/50 p-3 sm:flex-row sm:items-center sm:justify-between dark:bg-amber-950/50"
               >
                 <div className="flex min-w-0 items-start gap-3">
-                  {entry.photoUrls.length > 0 && (
+                  {entry.photos.length > 0 && (
                     <div className="shrink-0">
                       <p className="dark:text-muted-foreground mb-1 text-[10px] font-medium tracking-wide text-gray-500 uppercase">
                         Originals
                       </p>
-                      <div className="flex -space-x-2">
-                        {entry.photoUrls.map((photoUrl, photoIndex) => (
-                          <Link
-                            key={photoUrl}
-                            href={`/admin/insights/tinder/${entry.providerProfileId}`}
-                            target="_blank"
-                            aria-label={`Open held profile from original image ${photoIndex + 1}`}
-                          >
-                            <Avatar className="dark:bg-muted h-14 w-14 rounded-lg border-2 border-white bg-gray-100 shadow-sm">
-                              <AvatarImage
-                                src={photoUrl}
-                                alt=""
-                                className="rounded-md object-cover"
-                              />
-                              <AvatarFallback className="rounded-md font-mono text-[9px]">
-                                Source
-                              </AvatarFallback>
-                            </Avatar>
-                          </Link>
-                        ))}
-                      </div>
+                      <AdminPhotoStack
+                        photos={entry.photos}
+                        tinderId={entry.providerProfileId}
+                      />
                     </div>
                   )}
                   <div className="min-w-0">
-                    <Link
-                      href={`/admin/insights/tinder/${entry.providerProfileId}`}
-                      className="block truncate font-mono text-xs text-blue-700 hover:underline dark:text-blue-400"
-                    >
-                      {entry.providerProfileId}
-                    </Link>
+                    <div className="flex items-center gap-1.5">
+                      {" "}
+                      <Link
+                        href={`/admin/insights/tinder/${entry.providerProfileId}`}
+                        className="block truncate font-mono text-xs text-blue-700 hover:underline dark:text-blue-400"
+                      >
+                        {entry.providerProfileId}
+                      </Link>
+                      <CopyId id={entry.providerProfileId} iconOnly />
+                    </div>
                     <p className="dark:text-foreground mt-1 text-sm text-gray-800">
                       {entry.reason}
                     </p>
@@ -468,8 +496,7 @@ export default function AdminSwipeRankPage() {
                         "border-rose-300 bg-rose-50/60 dark:border-rose-800 dark:bg-rose-950/60",
                     )}
                     onClick={() => {
-                      setSelectedPeriodKey(key);
-                      setPage(1);
+                      void setView({ period: key, page: null });
                     }}
                   >
                     <span
@@ -497,7 +524,7 @@ export default function AdminSwipeRankPage() {
         )}
         <CardContent className="flex flex-wrap items-end justify-between gap-4 p-5">
           <div className="flex flex-wrap gap-4">
-            <div className="min-w-[280px]">
+            <div>
               <label
                 htmlFor="swipe-rank-period"
                 className="dark:text-muted-foreground mb-2 block text-sm font-medium text-gray-700"
@@ -508,13 +535,15 @@ export default function AdminSwipeRankPage() {
                 value={selectedPeriodKey}
                 onValueChange={(value) => {
                   if (value === null) return;
-                  setSelectedPeriodKey(value);
-                  setPage(1);
+                  void setView({ period: value, page: null });
                 }}
                 disabled={periods.length === 0}
               >
                 <SelectTrigger id="swipe-rank-period">
-                  <SelectValue placeholder="Select a period" />
+                  <SelectValue placeholder="Select a period">
+                    {selectedPeriod &&
+                      formatSwipeRankPeriodLabel(selectedPeriod.period)}
+                  </SelectValue>
                 </SelectTrigger>
                 <SelectContent>
                   {periods.map((item) => (
@@ -530,7 +559,7 @@ export default function AdminSwipeRankPage() {
                 </SelectContent>
               </SelectRoot>
             </div>
-            <div className="min-w-[220px]">
+            <div>
               <label
                 htmlFor="swipe-rank-ai-review"
                 className="dark:text-muted-foreground mb-2 block text-sm font-medium text-gray-700"
@@ -541,8 +570,7 @@ export default function AdminSwipeRankPage() {
                 value={aiReview}
                 onValueChange={(value) => {
                   if (value === null) return;
-                  setAiReview(value);
-                  setPage(1);
+                  void setView({ review: value, page: null });
                 }}
                 id="swipe-rank-ai-review"
                 options={[
@@ -557,6 +585,39 @@ export default function AdminSwipeRankPage() {
                 ]}
               />
             </div>
+            <QuickFilter
+              label="Gender"
+              value={cohort.gender}
+              options={[
+                { value: "MALE", label: "Men" },
+                { value: "FEMALE", label: "Women" },
+              ]}
+              onChange={(gender) => {
+                setDraft((value) => ({ ...value, gender: gender ?? "ALL" }));
+                void setCohort({ gender });
+                void setView({ page: null });
+              }}
+            />
+            <QuickFilter
+              label="Orientation"
+              value={cohort.orientation}
+              options={[
+                { value: "STRAIGHT", label: "Straight" },
+                { value: "GAY", label: "Gay" },
+              ]}
+              onChange={(orientation) => {
+                void setCohort({ orientation });
+                void setView({ page: null });
+              }}
+            />
+            <CheckboxField
+              label="Has media"
+              className="self-end"
+              checked={hasMedia}
+              onCheckedChange={(checked) => {
+                void setView({ media: checked, page: null });
+              }}
+            />
           </div>
 
           {leaderboard && (
@@ -708,58 +769,30 @@ export default function AdminSwipeRankPage() {
                           </TableCell>
                           <TableCell>
                             <div className="flex min-w-56 items-center gap-3">
-                              <div className="flex shrink-0 -space-x-2">
-                                {(entry.anonymizedPhotoUrls.length > 0
-                                  ? entry.anonymizedPhotoUrls.slice(0, 3)
-                                  : [null]
-                                ).map((photoUrl, photoIndex) => (
+                              <AdminPhotoStack
+                                photos={entry.photos}
+                                tinderId={entry.providerProfileId}
+                              />
+                              <div className="min-w-0">
+                                <div className="flex items-center gap-1.5">
+                                  {" "}
                                   <Link
-                                    key={photoUrl ?? "no-image"}
                                     href={`/admin/insights/tinder/${entry.providerProfileId}`}
                                     target="_blank"
-                                    className="relative"
-                                    aria-label={`Open profile inspector${photoUrl ? ` from image ${photoIndex + 1}` : ""}`}
+                                    className="inline-flex max-w-48 items-center gap-1 truncate font-mono text-xs text-blue-700 hover:underline dark:text-blue-400"
                                   >
-                                    <Avatar className="dark:bg-muted h-12 w-12 rounded-lg border-2 border-white bg-gray-100 shadow-sm">
-                                      {photoUrl && (
-                                        <AvatarImage
-                                          src={photoUrl}
-                                          alt=""
-                                          className="rounded-md"
-                                        />
-                                      )}
-                                      <AvatarFallback className="rounded-md font-mono text-[10px]">
-                                        {entry.photoCount > 0
-                                          ? entry.privacyHoldPhotoCount > 0
-                                            ? "Held"
-                                            : entry.unavailablePhotoCount > 0
-                                              ? "Unavailable"
-                                              : "Pending"
-                                          : "No source"}
-                                      </AvatarFallback>
-                                    </Avatar>
+                                    {entry.providerProfileId}
+                                    <ExternalLink className="h-3 w-3 shrink-0" />
                                   </Link>
-                                ))}
-                              </div>
-                              <div className="min-w-0">
-                                <Link
-                                  href={`/admin/insights/tinder/${entry.providerProfileId}`}
-                                  target="_blank"
-                                  className="inline-flex max-w-48 items-center gap-1 truncate font-mono text-xs text-blue-700 hover:underline dark:text-blue-400"
-                                >
-                                  {entry.providerProfileId}
-                                  <ExternalLink className="h-3 w-3 shrink-0" />
-                                </Link>
+                                  <CopyId
+                                    id={entry.providerProfileId}
+                                    iconOnly
+                                  />
+                                </div>
                                 <p className="dark:text-muted-foreground mt-1 text-xs text-gray-500">
-                                  {entry.anonymizedPhotoCount > 0
-                                    ? `${entry.anonymizedPhotoCount.toLocaleString()} of ${entry.photoCount.toLocaleString()} images admin-safe`
-                                    : entry.privacyHoldPhotoCount > 0
-                                      ? `${entry.privacyHoldPhotoCount.toLocaleString()} of ${entry.photoCount.toLocaleString()} images held for privacy review`
-                                      : entry.unavailablePhotoCount > 0
-                                        ? `${entry.unavailablePhotoCount.toLocaleString()} of ${entry.photoCount.toLocaleString()} source images unavailable`
-                                        : entry.photoCount > 0
-                                          ? `${entry.photoCount.toLocaleString()} stored images awaiting anonymization`
-                                          : "No stored images in export"}
+                                  {entry.photoCount > 0
+                                    ? `${entry.photoCount.toLocaleString()} photos, ${entry.anonymizedPhotoCount.toLocaleString()} blurred for SwipeRank`
+                                    : "No photos in the export"}
                                 </p>
                               </div>
                             </div>
@@ -937,7 +970,7 @@ export default function AdminSwipeRankPage() {
               variant="outline"
               size="sm"
               disabled={page <= 1}
-              onClick={() => setPage((value) => Math.max(1, value - 1))}
+              onClick={() => void setView({ page: Math.max(1, page - 1) })}
             >
               <ChevronLeft className="h-4 w-4" />
               Previous
@@ -946,7 +979,7 @@ export default function AdminSwipeRankPage() {
               variant="outline"
               size="sm"
               disabled={page >= leaderboard.totalPages}
-              onClick={() => setPage((value) => value + 1)}
+              onClick={() => void setView({ page: page + 1 })}
             >
               Next
               <ChevronRight className="h-4 w-4" />
@@ -1044,6 +1077,39 @@ function ButtonLinkBack() {
         Back to Dashboard
       </Button>
     </Link>
+  );
+}
+
+/** Applies on click. Clicking the active choice shows everyone again. */
+function QuickFilter<Value extends string>({
+  label,
+  value,
+  options,
+  onChange,
+}: {
+  label: string;
+  value: string | null;
+  options: { value: Value; label: string }[];
+  onChange: (value: Value | null) => void;
+}) {
+  return (
+    <div>
+      <p className="dark:text-muted-foreground mb-2 text-sm font-medium text-gray-700">
+        {label}
+      </p>
+      <ToggleGroup<Value>
+        variant="outline"
+        aria-label={label}
+        value={options.flatMap((o) => (o.value === value ? [o.value] : []))}
+        onValueChange={([next]) => onChange(next ?? null)}
+      >
+        {options.map((option) => (
+          <ToggleGroupItem key={option.value} value={option.value}>
+            {option.label}
+          </ToggleGroupItem>
+        ))}
+      </ToggleGroup>
+    </div>
   );
 }
 

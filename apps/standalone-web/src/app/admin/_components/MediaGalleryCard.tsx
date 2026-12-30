@@ -11,6 +11,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { X, Image as ImageIcon } from "lucide-react";
+import { adminPhotoUrl } from "@/lib/admin-photo-url";
 import type { Media } from "@/server/db/schema";
 
 interface MediaGalleryCardProps {
@@ -26,25 +27,19 @@ interface SelectedMedia {
   anonymized: boolean;
 }
 
-function isValidImageUrl(url: string): boolean {
-  try {
-    // Check if it's a valid URL (starts with http:// or https://)
-    return url.startsWith("http://") || url.startsWith("https://");
-  } catch {
-    return false;
-  }
-}
-
 export function MediaGalleryCard({ media }: MediaGalleryCardProps) {
   const [selectedMedia, setSelectedMedia] = useState<SelectedMedia | null>(
     null,
   );
 
-  // Split media into valid and invalid URLs
-  const validMedia = media.filter((item) => isValidImageUrl(item.url));
-  const invalidMedia = media.filter((item) => !isValidImageUrl(item.url));
+  // An export can name a photo without linking to it.
+  const validMedia = media.flatMap((item) => {
+    const url = adminPhotoUrl(item);
+    return url ? [{ item, url }] : [];
+  });
+  const invalidMedia = media.filter((item) => !adminPhotoUrl(item));
   const anonymizedMedia = media.flatMap((item) =>
-    item.swipeRankAnonymizedUrl && isValidImageUrl(item.swipeRankAnonymizedUrl)
+    item.swipeRankAnonymizedUrl
       ? [{ item, url: item.swipeRankAnonymizedUrl }]
       : [],
   );
@@ -60,14 +55,14 @@ export function MediaGalleryCard({ media }: MediaGalleryCardProps) {
             </CardHeader>
             <CardContent>
               <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
-                {validMedia.map((item, index) => (
+                {validMedia.map(({ item, url }, index) => (
                   <div
                     key={item.id}
                     className="group dark:bg-muted relative aspect-square cursor-pointer overflow-hidden rounded-lg border bg-gray-100 transition-all hover:shadow-lg"
                     onClick={() =>
                       setSelectedMedia({
                         item,
-                        url: item.url,
+                        url,
                         label: "Original photo",
                         index: index + 1,
                         total: validMedia.length,
@@ -77,7 +72,7 @@ export function MediaGalleryCard({ media }: MediaGalleryCardProps) {
                   >
                     {item.type === "photo" || item.type === "image" ? (
                       <Image
-                        src={item.url}
+                        src={url}
                         unoptimized
                         alt={`Photo ${index + 1}`}
                         fill
@@ -116,7 +111,7 @@ export function MediaGalleryCard({ media }: MediaGalleryCardProps) {
       <Card className="border-violet-200 bg-violet-50/30 dark:border-violet-800 dark:bg-violet-950/30">
         <CardHeader>
           <CardTitle>
-            SwipeRank anonymized images ({anonymizedMedia.length})
+            Blurred copies for SwipeRank ({anonymizedMedia.length})
           </CardTitle>
         </CardHeader>
         <CardContent>
@@ -130,7 +125,7 @@ export function MediaGalleryCard({ media }: MediaGalleryCardProps) {
                     setSelectedMedia({
                       item,
                       url,
-                      label: "Anonymized photo",
+                      label: "Blurred copy",
                       index: index + 1,
                       total: anonymizedMedia.length,
                       anonymized: true,
@@ -139,16 +134,11 @@ export function MediaGalleryCard({ media }: MediaGalleryCardProps) {
                 >
                   <Image
                     src={url}
-                    alt={`Anonymized photo ${index + 1}`}
+                    alt={`Blurred copy ${index + 1}`}
                     fill
                     className="object-cover transition-transform group-hover:scale-105"
                     sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw"
                   />
-                  <div className="absolute top-2 left-2">
-                    <Badge className="bg-violet-700 text-xs text-white">
-                      Admin-safe #{index + 1}
-                    </Badge>
-                  </div>
                 </div>
               ))}
             </div>
@@ -156,7 +146,7 @@ export function MediaGalleryCard({ media }: MediaGalleryCardProps) {
             <div className="flex flex-col items-center justify-center py-8 text-center">
               <ImageIcon className="mb-2 h-12 w-12 text-violet-300" />
               <p className="text-muted-foreground text-sm">
-                No approved SwipeRank derivatives saved for this profile
+                No approved blurred copies for this profile
               </p>
             </div>
           )}
@@ -210,7 +200,7 @@ export function MediaGalleryCard({ media }: MediaGalleryCardProps) {
                   <Badge>{selectedMedia.item.type}</Badge>
                   {selectedMedia.anonymized && (
                     <Badge className="bg-violet-700 text-white">
-                      SwipeRank admin-safe
+                      Blurred copy
                     </Badge>
                   )}
                   {selectedMedia.item.fromSoMe && (
@@ -289,13 +279,12 @@ export function MediaGalleryCard({ media }: MediaGalleryCardProps) {
         <Card className="border-yellow-200 bg-yellow-50 dark:border-yellow-800 dark:bg-yellow-950/40">
           <CardHeader>
             <CardTitle className="flex items-center gap-2 text-yellow-900 dark:text-yellow-200">
-              <span>⚠️ Invalid Media URLs ({invalidMedia.length})</span>
+              <span>File name only ({invalidMedia.length})</span>
             </CardTitle>
           </CardHeader>
           <CardContent>
             <p className="mb-3 text-sm text-yellow-800 dark:text-yellow-200">
-              These media entries have relative file paths instead of absolute
-              URLs. They cannot be displayed.
+              The export only gave these names, so there is no picture to show.
             </p>
             <div className="space-y-2">
               {invalidMedia.map((item, index) => (
