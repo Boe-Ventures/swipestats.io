@@ -147,8 +147,6 @@ export function Message({
 
 /** What a reply read or changed. Finished tools not listed here stay hidden. */
 const toolTitles: Record<string, [string, LucideIcon]> = {
-  assistant_profiles: ["Connected profiles", Users],
-  assistant_insights: ["Your dating stats", BarChart3],
   assistant_activity: ["Monthly activity", Clock],
   assistant_days: ["Daily activity", Clock],
   assistant_matches: ["Your matches", Users],
