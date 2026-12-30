@@ -307,7 +307,8 @@ export default function AdminSwipeRankPage() {
     void setView({ page: null });
   }
 
-  const leaderboard = leaderboardQuery.data;
+  // Without a period, the kept data belongs to the previous filters.
+  const leaderboard = selectedPeriod ? leaderboardQuery.data : undefined;
 
   return (
     <div className="space-y-6">
