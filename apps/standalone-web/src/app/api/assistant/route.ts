@@ -112,6 +112,9 @@ export async function POST(request: Request) {
       }))
       .filter((message) => message.parts.length > 0);
     const interrupted = (error: unknown) => {
+      // A tool that refuses says why, so the reply can explain it.
+      if (error instanceof DomainError || error instanceof ORPCError)
+        return error.message;
       console.error("[assistant] reply failed", error);
       const detail =
         process.env.NODE_ENV === "development" && error instanceof Error

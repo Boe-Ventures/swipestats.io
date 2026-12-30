@@ -13,6 +13,7 @@ import * as schema from "@/server/db/schema";
 import type { DomainContext } from "@/server/domains/context";
 import { assistantRequestSchema } from "@/lib/assistant";
 import { AI_BUDGET_MICROS } from "@/lib/ai/usage";
+import type { HingeCsvKind } from "@/lib/hinge/csv-activity";
 
 const connectionString = process.env.ASSISTANT_TEST_DATABASE_URL;
 assert.ok(connectionString);
@@ -287,19 +288,7 @@ try {
     { context: owner },
   );
   assert.equal(insight.metrics, null);
-  await denied(
-    () =>
-      call(
-        assistantRouter.openingLines,
-        { provider: "TINDER", profileId: "private-profile" },
-        { context: context("other") },
-      ),
-    "FORBIDDEN",
-  );
-  await db
-    .update(schema.userTable)
-    .set({ swipestatsTier: "ELITE" })
-    .where(eq(schema.userTable.id, "other"));
+  // Plus includes opening lines, so only ownership stops this account.
   for (const provider of ["TINDER", "HINGE"] as const) {
     await denied(
       () =>
@@ -353,6 +342,129 @@ try {
   assert.equal(openers.recurringCandidates[0]?.sustainedConversations, 3);
   assert.equal(openers.excludedOpeners, 1);
   assert.equal(JSON.stringify(openers).includes("PRIVATE LATER BODY"), false);
+  // Profile meta skips Hinge CSV exports, so its zeros must not reach the chat.
+  const conversationId = "a".repeat(64);
+  const csvEvent = (n: number, kind: HingeCsvKind) => ({
+    id: `${String(n).repeat(64)}:0`,
+    kind,
+    timestamp: `2026-12-0${n}T12:00:00.000Z`,
+    ...(kind === "LIKE" ? {} : { conversationId }),
+  });
+  await db.insert(schema.hingeProfileTable).values({
+    hingeId: "csv-profile",
+    userId: "owner",
+    birthDate: new Date("1995-01-01"),
+    ageAtUpload: 31,
+    createDate: date,
+    heightCentimeters: 180,
+    gender: "MALE",
+    genderStr: "M",
+    genderIdentity: "Man",
+    genderIdentityDisplayed: true,
+    ethnicitiesDisplayed: false,
+    religionsDisplayed: false,
+    workplacesDisplayed: false,
+    jobTitle: "",
+    jobTitleDisplayed: false,
+    schoolsDisplayed: false,
+    hometownsDisplayed: false,
+    smoking: false,
+    smokingDisplayed: false,
+    drinking: false,
+    drinkingDisplayed: false,
+    marijuana: false,
+    marijuanaDisplayed: false,
+    drugs: false,
+    drugsDisplayed: false,
+    children: "",
+    childrenDisplayed: false,
+    familyPlans: "",
+    familyPlansDisplayed: false,
+    educationAttained: "",
+    politics: "",
+    politicsDisplayed: false,
+    instagramDisplayed: false,
+    datingIntention: "",
+    datingIntentionDisplayed: false,
+    languagesSpoken: "",
+    languagesSpokenDisplayed: false,
+    relationshipType: "",
+    relationshipTypeDisplayed: false,
+    selfieVerified: false,
+    distanceMilesMax: 50,
+    ageMin: 25,
+    ageMax: 35,
+    ageDealbreaker: false,
+    heightMin: 150,
+    heightMax: 200,
+    heightDealbreaker: false,
+    genderPreference: "Women",
+    ethnicityDealbreaker: false,
+    religionDealbreaker: false,
+    csvActivity: {
+      version: 1,
+      tables: ["user", "match_likes", "chat_message"],
+      events: [
+        csvEvent(1, "LIKE"),
+        csvEvent(2, "MESSAGE_SENT"),
+        csvEvent(3, "MESSAGE_RECEIVED"),
+      ],
+    },
+  });
+  await db.insert(schema.matchTable).values({
+    id: "csv-match",
+    order: 0,
+    hingeProfileId: "csv-profile",
+    hingeConversationId: conversationId,
+    initialMessageAt: new Date("2026-12-02T12:00:00Z"),
+    lastMessageAt: new Date("2026-12-03T12:00:00Z"),
+    totalMessageCount: 2,
+    userMessageCount: 1,
+    matchMessageCount: 1,
+    textCount: 2,
+    gifCount: 0,
+    gestureCount: 0,
+    otherMessageTypeCount: 0,
+  });
+  const csvProfile = {
+    provider: "HINGE" as const,
+    profileId: "csv-profile",
+  };
+  const csvInsight = await call(assistantRouter.insights, csvProfile, {
+    context: owner,
+  });
+  assert.equal(csvInsight.metrics, null);
+  assert.deepEqual(csvInsight.csvMetrics, {
+    activeDays: 3,
+    likesSent: 1,
+    rosesSent: null,
+    skips: null,
+    conversations: 1,
+    messagesSent: 1,
+    messagesReceived: 1,
+  });
+  assert.equal(csvInsight.available.matchRecords.firstStartedOn, "2026-12-02");
+  const inRange = await call(
+    assistantRouter.matches,
+    { ...csvProfile, from: "2026-12-02", to: "2026-12-02" },
+    { context: owner },
+  );
+  assert.equal(inRange.total, 1);
+  assert.equal(inRange.matches[0]?.startedOn, "2026-12-02");
+  assert.equal(inRange.matches[0]?.received, 1);
+  assert.equal(
+    (
+      await call(
+        assistantRouter.matches,
+        { ...csvProfile, from: "2026-12-03" },
+        { context: owner },
+      )
+    ).total,
+    0,
+  );
+  await db
+    .delete(schema.matchTable)
+    .where(eq(schema.matchTable.id, "csv-match"));
   // Timeline events belong to one account.
   const { eventRouter } = await import("@/server/domains/event/router");
   const other = { context: context("other") };
@@ -450,6 +562,13 @@ try {
     (await call(assistantRouter.access, {}, { context: free }))
       .freeReplyAvailable,
     false,
+  );
+  const retried = await startAssistantReply("free", freeRequest);
+  assert.equal(retried.kind, "upgrade");
+  assert.equal(
+    retried.messages.length,
+    2,
+    "Retrying must not replace the free answer with the upgrade card",
   );
   await call(assistantRouter.delete, { id: freeId }, { context: free });
   const afterDelete = { ...freeRequest, threadId: secondId };

@@ -123,7 +123,13 @@ export function ChatSession({
     messages.at(-1)?.parts.some((part) => part.type === "data-upgrade");
   const outOfAi = access.data?.usage?.percentLeft === 0;
   const canRetry =
-    !busy && !upgradeShown && !outOfAi && messages.length > 0 && !error;
+    !busy &&
+    !upgradeShown &&
+    !outOfAi &&
+    messages.length > 0 &&
+    !error &&
+    // Once the free reply is used, a retry only gets the upgrade card.
+    Boolean(access.data?.paid || access.data?.freeReplyAvailable);
   // Saved replies can share an empty id, so the latest one is found by index.
   const lastReply = messages.reduce(
     (last, m, index) => (m.role === "assistant" ? index : last),

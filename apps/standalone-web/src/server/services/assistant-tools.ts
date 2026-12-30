@@ -77,6 +77,7 @@ const ALWAYS_LOADED = new Set([
   "assistant_openingLines",
   "profileCompare_list",
   "profileCompare_get",
+  "profileCompare_listPhotos",
   "roast_getProfileRoast",
 ]);
 
