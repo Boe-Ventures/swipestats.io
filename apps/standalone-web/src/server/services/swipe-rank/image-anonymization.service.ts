@@ -5,7 +5,11 @@ import { generateStructured } from "@/lib/ai/generate-structured";
 import { AI_MODELS } from "@/lib/ai/models";
 import { db, withTransaction } from "@/server/db";
 import { mediaTable } from "@/server/db/schema";
-import { deleteBlob, uploadBlob } from "@/server/services/blob.service";
+import {
+  deleteBlob,
+  readPrivateBlob,
+  uploadBlob,
+} from "@/server/services/blob.service";
 import {
   BROWSER_BLUR_MODEL,
   deleteBlurredCopies,
@@ -70,6 +74,8 @@ export function isCompletedSwipeRankPrivacyHold(input: {
 export interface SourceMediaRow extends Record<string, unknown> {
   id: string;
   url: string;
+  /** Our own copy of the original, when there is no blurred copy yet. */
+  privateOriginalUrl: string | null;
   /** The uploader's browser blurred this copy, and they saw it. */
   seenBlurred: boolean;
 }
@@ -259,6 +265,8 @@ export async function listUnfinishedSwipeRankSourceMedia(
     -- A copy the uploader's browser already face-blurred is the better
     -- source: provider URLs expire.
     SELECT id, COALESCE(swipe_rank_anonymized_url, url) AS url,
+      CASE WHEN swipe_rank_anonymized_url IS NULL THEN private_original_url END
+        AS "privateOriginalUrl",
       swipe_rank_anonymization_model IS NOT DISTINCT FROM ${BROWSER_BLUR_MODEL}
         AS "seenBlurred"
     FROM media
@@ -298,6 +306,17 @@ export async function downloadImage(url: string) {
   return buffer;
 }
 
+/** The photo from our own private copy, or else from the dating app's link. */
+export async function downloadPhoto(photo: {
+  url: string;
+  privateOriginalUrl: string | null;
+}) {
+  if (!photo.privateOriginalUrl) return downloadImage(photo.url);
+  const file = await readPrivateBlob(photo.privateOriginalUrl);
+  if (!file) throw new Error("The stored original is missing.");
+  return Buffer.from(await new Response(file.stream).arrayBuffer());
+}
+
 /**
  * Blurs one photo, or records that its source is gone and returns null. A copy
  * the uploader saw stays as they saw it: a second blur would smear the photo.
@@ -305,13 +324,13 @@ export async function downloadImage(url: string) {
 async function prepareSourceImage(
   row: SourceMediaRow,
 ): Promise<PreparedSwipeRankImage | null> {
-  if (!isFetchablePhotoUrl(row.url)) {
+  if (!row.privateOriginalUrl && !isFetchablePhotoUrl(row.url)) {
     await saveSourceUnavailable(row, "The photo link can't be fetched.");
     return null;
   }
   let source: Buffer;
   try {
-    source = await downloadImage(row.url);
+    source = await downloadPhoto(row);
   } catch (error) {
     const reason = error instanceof Error ? error.message : "";
     if (!isUnavailableSourceReason(reason)) throw error;
