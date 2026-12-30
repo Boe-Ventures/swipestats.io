@@ -6,62 +6,24 @@
 <style>
   *, *::before, *::after { box-sizing: border-box; }
   body { margin: 0; font-family: "Inter Tight", -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; color: #ffffff; -webkit-font-smoothing: antialiased; }
+  .row { display:grid; grid-template-columns:14px 1fr; gap:12px; align-items:start; font-size:21px; line-height:1.4; }
+  .dot { width:9px; height:9px; border-radius:50%; margin-top:10px; }
+  .card { border-radius:20px; background:#1a1020; border:1px solid #2a1220; }
+  text { font-family: inherit; }
 </style>
 </head>
 <body>
-<div id="infographic" style="width:1200px; height:740px; background:radial-gradient(60% 50% at 12% 6%, rgba(255,70,148,0.20) 0%, rgba(0,0,0,0) 62%), #120810; display:flex; flex-direction:column; padding:52px 60px 0;">
-
+<div id="infographic" style="width:1200px; height:840px; background:radial-gradient(55% 45% at 12% 8%, rgba(255,70,148,0.18) 0%, rgba(0,0,0,0) 60%), #120810; display:flex; flex-direction:column; padding:48px 64px 0;">
   <div style="display:flex; flex-direction:column; gap:10px;">
-    <div style="font-size:13px; font-weight:800; letter-spacing:0.10em; text-transform:uppercase; color:#ff80b5;">Bumble statistics 2026</div>
-    <div style="font-size:46px; font-weight:800; color:#ffffff; line-height:1.12; letter-spacing:-0.01em;">The numbers behind the swipes</div>
-    <div style="font-size:19px; color:#c4a0b0; line-height:1.4;">Who is on Bumble, how hard they swipe, and how often it lands.</div>
+    <div style="font-size:14px; font-weight:700; letter-spacing:0.12em; text-transform:uppercase; color:#ff80b5;">Bumble statistics 2027</div>
+    <div style="font-size:42px; font-weight:800; line-height:1.15;">Six Bumble numbers with a source</div>
+    <div style="font-size:20px; color:#c4a0b0; line-height:1.4;">Total users, match rate and gender split are not published by Bumble.</div>
   </div>
-
-  <div style="flex:1; display:grid; grid-template-columns:1.15fr 1fr 1fr; grid-template-rows:1fr 1fr; gap:20px; padding:32px 0 0; align-content:start;">
-
-    <div style="background:linear-gradient(135deg,#E11D48,#ff4694); border-radius:22px; padding:26px 30px; display:flex; flex-direction:column; justify-content:center; gap:4px;">
-      <div style="font-size:13px; font-weight:800; letter-spacing:0.08em; text-transform:uppercase; color:rgba(255,255,255,0.82);">Monthly active users</div>
-      <div style="font-size:64px; font-weight:800; color:#ffffff; line-height:1.05;">50<span style="font-size:30px; font-weight:700; color:rgba(255,255,255,0.85);"> million+</span></div>
-      <div style="font-size:16px; color:rgba(255,255,255,0.9); line-height:1.35;">More people than live in Spain.</div>
-    </div>
-
-    <div style="background:#2a1220; border-radius:22px; padding:26px 30px; display:flex; flex-direction:column; justify-content:center; gap:6px;">
-      <div style="font-size:13px; font-weight:800; letter-spacing:0.08em; text-transform:uppercase; color:#c4a0b0;">Swipes per day</div>
-      <div style="font-size:44px; font-weight:800; color:#ffffff; line-height:1.05;">80 <span style="font-size:22px; font-weight:700; color:#c4a0b0;">million+</span></div>
-      <div style="font-size:16px; color:#c4a0b0; line-height:1.35;">About 110 per user, per day.</div>
-    </div>
-
-    <div style="background:#2a1220; border-radius:22px; padding:26px 30px; display:flex; flex-direction:column; justify-content:center; gap:6px;">
-      <div style="font-size:13px; font-weight:800; letter-spacing:0.08em; text-transform:uppercase; color:#c4a0b0;">Total matches</div>
-      <div style="font-size:44px; font-weight:800; color:#ffffff; line-height:1.05;">2 <span style="font-size:22px; font-weight:700; color:#c4a0b0;">billion</span></div>
-      <div style="font-size:16px; color:#c4a0b0; line-height:1.35;">Made since the 2014 launch.</div>
-    </div>
-
-    <div style="background:#2a1220; border-radius:22px; padding:26px 30px; display:flex; flex-direction:column; justify-content:center; gap:6px;">
-      <div style="font-size:13px; font-weight:800; letter-spacing:0.08em; text-transform:uppercase; color:#c4a0b0;">Match rate gap</div>
-      <div style="font-size:44px; font-weight:800; color:#ffffff; line-height:1.05;">45% <span style="font-size:22px; font-weight:700; color:#c4a0b0;">vs 3%</span></div>
-      <div style="font-size:16px; color:#c4a0b0; line-height:1.35;">Women, then men. Same app.</div>
-    </div>
-
-    <div style="background:#2a1220; border-radius:22px; padding:26px 30px; display:flex; flex-direction:column; justify-content:center; gap:6px;">
-      <div style="font-size:13px; font-weight:800; letter-spacing:0.08em; text-transform:uppercase; color:#c4a0b0;">Under 35</div>
-      <div style="font-size:44px; font-weight:800; color:#ffffff; line-height:1.05;">72<span style="font-size:22px; font-weight:700; color:#c4a0b0;">%</span></div>
-      <div style="font-size:16px; color:#c4a0b0; line-height:1.35;">Average user is around 26.</div>
-    </div>
-
-    <div style="background:#2a1220; border-radius:22px; padding:26px 30px; display:flex; flex-direction:column; justify-content:center; gap:6px;">
-      <div style="font-size:13px; font-weight:800; letter-spacing:0.08em; text-transform:uppercase; color:#c4a0b0;">Female users</div>
-      <div style="font-size:44px; font-weight:800; color:#ffffff; line-height:1.05;">59<span style="font-size:22px; font-weight:700; color:#c4a0b0;">%</span></div>
-      <div style="font-size:16px; color:#c4a0b0; line-height:1.35;">One of the highest ratios anywhere.</div>
-    </div>
-
+  <div style="flex:1; padding:24px 0 0;"><div style="display:grid; grid-template-columns:1fr 1fr; gap:22px;"><div class="card" style="padding:26px 30px; background:#c22a6b;"><div style="font-size:52px; font-weight:800; line-height:1.1;">2 million</div><div style="font-size:20px; line-height:1.4; color:#fff; margin-top:8px;">people pay for Bumble, down 15% in a year (Bumble, Q3 2026)</div></div><div class="card" style="padding:26px 30px; background:#c22a6b;"><div style="font-size:52px; font-weight:800; line-height:1.1;">29.2 million</div><div style="font-size:20px; line-height:1.4; color:#fff; margin-top:8px;">downloads in 2025, down 19% (AppTweak)</div></div><div class="card" style="padding:26px 30px; "><div style="font-size:52px; font-weight:800; line-height:1.1;">$167M</div><div style="font-size:20px; line-height:1.4; color:#e6d3dc; margin-top:8px;">app revenue, July to September 2026</div></div><div class="card" style="padding:26px 30px; "><div style="font-size:52px; font-weight:800; line-height:1.1;">27%</div><div style="font-size:20px; line-height:1.4; color:#e6d3dc; margin-top:8px;">of US adults under 30 have used it (Pew, 2022)</div></div><div class="card" style="padding:26px 30px; "><div style="font-size:52px; font-weight:800; line-height:1.1;">1.1 million</div><div style="font-size:20px; line-height:1.4; color:#e6d3dc; margin-top:8px;">UK adults visited in May 2025 (Ofcom)</div></div><div class="card" style="padding:26px 30px; "><div style="font-size:52px; font-weight:800; line-height:1.1;">72 hours</div><div style="font-size:20px; line-height:1.4; color:#e6d3dc; margin-top:8px;">to answer a first message, from men or women, since August 2026</div></div></div></div>
+  <div style="display:flex; align-items:center; justify-content:space-between; border-top:1px solid #2a1220; padding:20px 0 24px;">
+    <img src="../../logo/swipestats-logo.png" alt="SwipeStats" style="height:28px; width:auto;">
+    <div style="font-size:16px; font-weight:600; color:#c4a0b0;">swipestats.io/blog/bumble-statistics</div>
   </div>
-
-  <div style="display:flex; align-items:center; justify-content:space-between; border-top:1px solid #2a1220; padding:20px 0 26px;">
-    <img src="/home/pawvej/Developer/paw-server/kit/brands/swipestats/logo.png" alt="SwipeStats" style="height:28px; width:auto;">
-    <div style="font-size:15px; font-weight:600; color:#c4a0b0;">swipestats.io/blog/bumble-statistics</div>
-  </div>
-
 </div>
 </body>
 </html>
