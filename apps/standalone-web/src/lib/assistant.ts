@@ -25,7 +25,9 @@ export const assistantPageContextSchema = z.discriminatedUnion("kind", [
 export type AssistantPageContext = z.infer<typeof assistantPageContextSchema>;
 
 /** The page a full-screen chat link carries along, and how to read it back. */
-export function assistantPageParams(page?: AssistantPageContext | null) {
+export function assistantPageParams(
+  page?: AssistantPageContext | null,
+): Record<string, string> {
   if (!page) return {};
   if (page.kind === "profile")
     return { provider: page.provider, profileId: page.profileId };
