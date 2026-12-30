@@ -23,7 +23,11 @@ import {
 import { Input } from "@/components/ui/input";
 import { cn } from "@/components/ui/lib/utils";
 import { Spinner } from "@/components/ui/spinner";
-import { PHOTO_TAG_LABELS, readPhotoAnalysis } from "@/lib/photo-analysis";
+import {
+  PHOTO_TAG_LABELS,
+  photoVerdict,
+  readPhotoAnalysis,
+} from "@/lib/photo-analysis";
 import type { GalleryPhoto } from "../_hooks/usePhotoActions";
 
 interface PhotoGalleryCardProps {
@@ -54,6 +58,7 @@ export function PhotoGalleryCard({
   const isImage = photo.mimeType.startsWith("image/");
   const analysis = readPhotoAnalysis(photo.metadata);
   const name = analysis?.name ?? photo.originalFilename;
+  const verdict = photoVerdict(analysis?.score);
   const selected = position !== undefined;
 
   return (
@@ -143,6 +148,18 @@ export function PhotoGalleryCard({
         <h3 className="line-clamp-1 text-sm font-semibold">{name}</h3>
         {analysis ? (
           <>
+            {verdict && (
+              <p className="flex items-center gap-1.5 text-[13px] leading-5 font-medium">
+                <Sparkles
+                  aria-hidden
+                  className="text-primary size-3.5 flex-none"
+                />
+                <span>
+                  <span className="text-muted-foreground">AI verdict:</span>{" "}
+                  {verdict}
+                </span>
+              </p>
+            )}
             <p className="text-muted-foreground line-clamp-2 text-[13px] leading-5">
               {analysis.description}
             </p>

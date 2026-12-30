@@ -1,6 +1,6 @@
 import { profileTool } from "../profile-tool";
 import { photoCropSchema } from "@/lib/photo-crop";
-import { readPhotoAnalysis } from "@/lib/photo-analysis";
+import { photoVerdict, readPhotoAnalysis } from "@/lib/photo-analysis";
 import { DomainError } from "@/server/domains/error";
 import { and, isNull, eq } from "drizzle-orm";
 import { z } from "zod";
@@ -77,6 +77,7 @@ export const profileCompareRouter = {
             name: analysis.name,
             description: analysis.description,
             score: analysis.score,
+            verdict: photoVerdict(analysis.score),
           },
         };
       });
