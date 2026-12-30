@@ -59,8 +59,10 @@ function metadata(url: string) {
 }
 await mock.module("@vercel/blob", () => ({
   get: async () => null,
-  list: async () => ({
-    blobs: [...blobs.keys()].map(metadata),
+  list: async ({ prefix }: { prefix: string }) => ({
+    blobs: [...blobs.keys()]
+      .filter((url) => new URL(url).pathname.startsWith("/" + prefix))
+      .map(metadata),
     hasMore: false,
   }),
   del: async (urls: string | string[]) => {
@@ -262,6 +264,20 @@ try {
     userId: "old-guest",
     tinderProfileId: old.profile.tinderId,
   });
+  // A targeted cleanup check cannot catch a cron page filled with
+  // archives. The next expired upload must still be reclaimed.
+  const unused = await upload("old-guest");
+  await db
+    .update(schema.transientUploadTable)
+    .set({ expiresAt: new Date(Date.now() + 120_000) })
+    .where(eq(schema.transientUploadTable.id, unused.transientUpload.id));
+  const batch = await cleanupTransientUploadsBatch({
+    limit: 1,
+    now: new Date(Date.now() + 180_000),
+  });
+  assert.equal(batch.cleaned, 1);
+  assert.ok(!blobs.has(unused.blobUrl));
+  assert.ok(blobs.has(oldUpload.blobUrl));
   const oldState = await state();
   const newUpload = await upload("new-guest");
   const fresh = await createTinderProfile({
