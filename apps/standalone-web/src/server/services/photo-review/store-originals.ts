@@ -16,12 +16,20 @@ import {
 
 const FORMATS = ["jpeg", "png", "webp", "gif", "avif", "heif"];
 
+/** MP4 and QuickTime files both name their type in the first `ftyp` box. */
+const isVideo = (file: Buffer) =>
+  file.subarray(4, 8).toString("latin1") === "ftyp";
+
 /**
- * Keeps our own private copy of an original photo the uploader included. The
- * export holds only the dating app's link, and those expire. An upload without
+ * Keeps our own private copy of an original photo or video the uploader
+ * included. The export holds only the dating app's link, and those expire. An upload without
  * originals has no such links, so nothing is fetched.
  */
-export async function storeOriginal(photo: { id: string; url: string }) {
+export async function storeOriginal(photo: {
+  id: string;
+  type: string;
+  url: string;
+}) {
   if (
     !env.BLOB_PRIVATE_READ_WRITE_TOKEN ||
     isTrustedVercelBlobUrl(photo.url) ||
@@ -30,12 +38,13 @@ export async function storeOriginal(photo: { id: string; url: string }) {
     return;
   }
   const source = await downloadImage(photo.url);
-  const { format } = await sharp(source).metadata();
-  if (!FORMATS.includes(format)) return;
+  const video = photo.type === "video";
+  const format = video ? "mp4" : (await sharp(source).metadata()).format;
+  if (video ? !isVideo(source) : !FORMATS.includes(format)) return;
   const file = await uploadPrivateBlob(
     `originals/${photo.id}.${format}`,
     source,
-    `image/${format}`,
+    `${video ? "video" : "image"}/${format}`,
   );
   const saved = await db
     .update(mediaTable)

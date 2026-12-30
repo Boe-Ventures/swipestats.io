@@ -42,6 +42,17 @@ await mock.module("@/server/services/blob.service", () => ({
     return Promise.resolve();
   },
 }));
+// The face model needs the network; its own spec covers it.
+let serverBlurs = 0;
+let blurDown = false;
+await mock.module("@/server/services/image-anonymization.service", () => ({
+  anonymizeImageBuffer: (input: Uint8Array) => {
+    serverBlurs += 1;
+    return blurDown
+      ? Promise.reject(new Error("no model"))
+      : Promise.resolve({ buffer: Buffer.from(input), faces: [] });
+  },
+}));
 let unsafe = false;
 let claudeCalls = 0;
 let duringReview: () => Promise<unknown> = () => Promise.resolve();
@@ -174,7 +185,8 @@ for (const blurredUrl of [
   );
 
 // Blurred and originals: others get the copy, the original is kept privately.
-// A photo without a copy, and one from an unknown host, stay with their owner.
+// When blurring fails everywhere, or the host is unknown, only the owner sees it.
+blurDown = true;
 const copyA = await stored();
 const firstUpload = await upload(
   [
@@ -195,6 +207,7 @@ assert.equal(firstUpload[2]!.privateOriginalUrl, null);
 assert.ok(!fetched.some((url) => url.includes("evil")));
 assert.equal(claudeCalls, 0, "Claude sees only what Jev flags");
 assert.equal(jevCalls, 1);
+assert.equal(serverBlurs, 1, "only the stored photo without a copy");
 
 // The next upload fills in a missing copy and keeps an approved one.
 const [spareA, copyB] = [await stored(), await stored()];
@@ -295,6 +308,46 @@ assert.equal(only[0]!.privateOriginalUrl, null);
 assert.ok(deleted.includes(original));
 assert.deepEqual(fetched, [copyF]);
 assert.equal((await open(only[0]!.id)).status, 404, "no original stored");
+
+// A photo the browser could not blur is blurred here, from our own copy of it,
+// and Claude checks it because nobody has seen it.
+blurDown = false;
+claudeCalls = 0;
+jevCalls = 0;
+const [late] = await upload([{ url: link("late") }], true);
+assert.equal(late!.swipeRankImageReviewStatus, "APPROVED");
+assert.match(late!.swipeRankAnonymizedUrl!, /\/photos\/reviewed\//);
+assert.ok(late!.privateOriginalUrl);
+assert.deepEqual([claudeCalls, jevCalls], [1, 0]);
+
+// Not when the uploader keeps the photos to themselves.
+serverBlurs = 0;
+await upload([{ url: link("late") }], false);
+assert.equal(serverBlurs, 0);
+
+// A video is kept as it is and never blurred or shared. A web page is not kept.
+const video = async (name: string, body: string) => {
+  const real = globalThis.fetch;
+  globalThis.fetch = Object.assign(() => Promise.resolve(new Response(body)), {
+    preconnect: () => undefined,
+  });
+  await db.insert(media).values({
+    id: name,
+    type: "video",
+    prompt: "",
+    url: `https://media.hingenexus.com/${name}.mp4`,
+    hingeProfileId: "V",
+  });
+  await processUploadedPhotos("hinge", "V");
+  globalThis.fetch = real;
+  return db.query.mediaTable.findFirst({ where: eq(media.id, name) });
+};
+const page = await video("page", "<!doctype html>");
+assert.equal(page!.privateOriginalUrl, null);
+const clip = await video("clip", "\0\0\0\x18ftypmp42");
+assert.match(clip!.privateOriginalUrl!, /originals\/clip\.mp4/);
+assert.equal(clip!.swipeRankAnonymizedUrl, null);
+assert.equal(serverBlurs, 0);
 
 // No photos at all removes everything.
 const none = planMediaReconciliation([copyF], [], false);
