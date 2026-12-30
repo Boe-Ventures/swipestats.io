@@ -15,7 +15,10 @@ import {
   getTinderProfile,
   replaceTinderProfileRevision,
 } from "@/server/services/profile/profile.service";
-import { storeBlurredPhoto } from "@/server/services/profile/blurred-photo.service";
+import {
+  storeBlurredPhoto,
+  storeOriginalPhoto,
+} from "@/server/services/profile/blurred-photo.service";
 import { processUploadedPhotos } from "@/server/services/photo-review/photo-review.service";
 import { resolveTinderUploadTarget } from "@/server/services/profile/tinder-upload-target";
 import { additiveUpdateProfile } from "@/server/services/profile/additive.service";
@@ -210,6 +213,13 @@ export const profileRouter = {
     .input(z.object({ jpegBase64: z.string().min(1).max(14_000_000) }))
     .handler(({ context: ctx, input }) =>
       storeBlurredPhoto(ctx.session.user.id, input.jpegBase64),
+    ),
+
+  /** Stores one original the export has only as a file, before the upload. */
+  storeOriginalPhoto: protectedProcedure
+    .input(z.object({ imageBase64: z.string().min(1).max(14_000_000) }))
+    .handler(({ context: ctx, input }) =>
+      storeOriginalPhoto(ctx.session.user.id, input.imageBase64),
     ),
 
   // Context is advisory. Mutations verify the export before resolving ownership.

@@ -1,4 +1,5 @@
 import { eq } from "drizzle-orm";
+import { isPrivateBlobUrl } from "@/server/services/blob.service";
 import { waitUntil } from "@vercel/functions";
 
 import { env, envSelect } from "@/env";
@@ -266,9 +267,10 @@ async function sendSlackMessageAsync(params: {
 function buildImageContextBlock(imageUrls?: string[]): ContextBlock | null {
   if (!imageUrls || imageUrls.length === 0) return null;
 
-  // Defensive: skip empty/invalid URLs
+  // Slack refuses the whole message over an image it can't open, such as an
+  // original in our private store.
   const validUrls = imageUrls.filter(
-    (url) => url && typeof url === "string" && url.trim().length > 0,
+    (url) => /^https?:\/\//.test(url) && !isPrivateBlobUrl(url),
   );
 
   if (validUrls.length === 0) return null;

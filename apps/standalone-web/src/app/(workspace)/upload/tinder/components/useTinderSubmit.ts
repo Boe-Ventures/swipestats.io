@@ -20,6 +20,7 @@ import {
   storeBlurredPhotos,
   type BlurredUpload,
 } from "../../_components/storeBlurredPhotos";
+import { storeOriginalPhotos } from "../../_components/storeOriginalPhotos";
 
 export type SubmitPhase =
   | "idle"
@@ -70,6 +71,7 @@ export function useTinderSubmit({
   } | null>(null);
   // Blurred files already stored, so a retry doesn't store them twice.
   const storedCopies = useRef(new Map<File, string>());
+  const storedOriginals = useRef(new Map<string, string>());
 
   const saveMutation = useMutation(
     domain.profile.saveProfile.mutationOptions({
@@ -143,6 +145,15 @@ export function useTinderSubmit({
           !consent.originals &&
           photoCount > 0 &&
           filtered.anonymizedTinderJson.Photos.length === 0;
+      }
+      if (consent.originals) {
+        setPhase("uploading");
+        filtered.anonymizedTinderJson.Photos = await storeOriginalPhotos(
+          filtered.anonymizedTinderJson.Photos.map((photo) =>
+            typeof photo === "string" ? { url: photo } : photo,
+          ),
+          storedOriginals.current,
+        );
       }
       const serializedPayload = JSON.stringify(filtered.anonymizedTinderJson);
       const reusable =

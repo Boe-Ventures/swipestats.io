@@ -7,6 +7,8 @@
  * `swipeRankImageReviewStatus` stays null and only the owner sees the photo.
  */
 
+import { createHash } from "node:crypto";
+
 import { and, eq, inArray, isNotNull, isNull, or, type SQL } from "drizzle-orm";
 import sharp from "sharp";
 
@@ -15,8 +17,11 @@ import { mediaTable, type MediaInsert } from "@/server/db/schema";
 import { DomainError } from "@/server/domains/error";
 import {
   deleteBlob,
+  isPrivateBlobUrl,
   isTrustedVercelBlobUrl,
+  listPrivateBlobUrls,
   uploadBlob,
+  uploadPrivateBlob,
 } from "@/server/services/blob.service";
 
 export const BROWSER_BLUR_MODEL = "browser-mediapipe";
@@ -64,6 +69,22 @@ export function blurredCopyFields(
     : {};
 }
 
+const OWN_ORIGINAL_PATH = "originals/uploads/";
+
+/**
+ * The original of a photo the export only had as a file, stored below. Only
+ * this user's own files count, so an upload can't point at someone else's.
+ */
+export function uploadedOriginalFields(
+  url: string,
+  userId: string,
+): { privateOriginalUrl?: string } {
+  return isPrivateBlobUrl(url) &&
+    new URL(url).pathname.startsWith(`/${OWN_ORIGINAL_PATH}${userId}/`)
+    ? { privateOriginalUrl: url }
+    : {};
+}
+
 export function planMediaReconciliation(
   existingUrls: Iterable<string>,
   incoming: MediaInsert[],
@@ -108,8 +129,8 @@ export function planMediaReconciliation(
 }
 
 /** Re-encodes so only plain JPEG pixels are stored, with no metadata. */
-async function cleanJpeg(jpegBase64: string): Promise<Buffer> {
-  const source = Buffer.from(jpegBase64, "base64");
+async function cleanJpeg(imageBase64: string): Promise<Buffer> {
+  const source = Buffer.from(imageBase64, "base64");
   if (source.byteLength === 0 || source.byteLength > MAX_IMAGE_BYTES) {
     throw new DomainError({ code: "BAD_REQUEST", message: "Invalid image" });
   }
@@ -134,6 +155,26 @@ export async function storeBlurredPhoto(userId: string, jpeg: string) {
     { access: "public", addRandomSuffix: true, contentType: "image/jpeg" },
   );
   return { url: blob.url };
+}
+
+/**
+ * Keeps an original that is only in the export, privately. The path comes from
+ * the photo itself, so uploading it again gives the same URL and no second row.
+ */
+export async function storeOriginalPhoto(userId: string, imageBase64: string) {
+  const hash = createHash("sha256").update(imageBase64).digest("hex");
+  const blob = await uploadPrivateBlob(
+    `${OWN_ORIGINAL_PATH}${userId}/${hash}.jpg`,
+    await cleanJpeg(imageBase64),
+    "image/jpeg",
+    { fixedPath: true },
+  );
+  return { url: blob.url };
+}
+
+/** Also finds originals whose upload never finished, so no row has them. */
+export function listUploadedOriginals(userId: string) {
+  return listPrivateBlobUrls(`${OWN_ORIGINAL_PATH}${userId}/`);
 }
 
 /**

@@ -14,6 +14,7 @@ import {
   getBrowserTimezone,
   getCountryFromTimezone,
 } from "@/lib/utils/timezone";
+import { isPhotoFileLink } from "@/lib/upload/tinder-photo-files";
 import { isGenderDataUnknown } from "@/lib/utils/gender";
 import { authClient } from "@/server/better-auth/client";
 
@@ -26,6 +27,7 @@ import {
 } from "../_components/GenderQuestion";
 import {
   NO_SAVE_CHOICE,
+  Notice,
   saveBlockedReason,
   SavedProfileNotice,
 } from "../_components/Notice";
@@ -40,6 +42,7 @@ import {
   applyGenderAnswer,
   needsGenderAnswer,
   photoList,
+  plural,
   summarizeTinderPayload,
   withoutBrokenPhotos,
 } from "./tinder-upload-summary";
@@ -67,8 +70,12 @@ export function TinderUploadPage({ isDebug }: { isDebug: boolean }) {
     new Map(),
   );
 
-  const reader = useTinderFileReader(({ payload, photoFiles }) => {
+  const [missingPhotos, setMissingPhotos] = useState(0);
+
+  const reader = useTinderFileReader((result) => {
+    const { payload, photoFiles } = result;
     setPayload(payload);
+    setMissingPhotos(result.missingPhotos);
     setPhotoFiles(photoFiles);
     setAnswer(NO_GENDER_ANSWER);
     setChoice(NO_SAVE_CHOICE);
@@ -163,7 +170,9 @@ export function TinderUploadPage({ isDebug }: { isDebug: boolean }) {
     ? photoList(finalPayload.anonymizedTinderJson.Photos).flatMap((photo) => {
         const name = photo.url.split("?")[0]?.split("/").pop() ?? "";
         const file = photoFiles.get(name);
-        return file ? [{ key: photo.url, file }] : [];
+        return file || isPhotoFileLink(photo.url)
+          ? [{ key: photo.url, file }]
+          : [];
       })
     : [];
   const blur = useBlurredPhotos(photoSources, consent.blurred);
@@ -256,6 +265,17 @@ export function TinderUploadPage({ isDebug }: { isDebug: boolean }) {
                 disabled={submitter.busy}
               />
             ) : null}
+            {missingPhotos > 0 && (
+              <Notice
+                tone="soft"
+                title={`${plural(missingPhotos, "photo")} left out`}
+              >
+                <p className="text-muted-foreground">
+                  This file only has their names. Add the whole zip to include
+                  them.
+                </p>
+              </Notice>
+            )}
             <TinderChoices
               askGender={askGender}
               answer={answer}

@@ -73,7 +73,7 @@ export function isTrustedVercelBlobUrl(value: string): boolean {
   }
 }
 
-function isPrivateBlobUrl(value: string) {
+export function isPrivateBlobUrl(value: string) {
   return (
     isTrustedVercelBlobUrl(value) &&
     new URL(value).hostname.endsWith(".private.blob.vercel-storage.com")
@@ -93,6 +93,20 @@ export function blobStoreFor(url: string) {
     : { access: "public" as const, token: undefined };
 }
 
+/** Every private file under a path. Empty where no private store is set up. */
+export async function listPrivateBlobUrls(prefix: string) {
+  const token = env.BLOB_PRIVATE_READ_WRITE_TOKEN;
+  const urls: string[] = [];
+  if (!token) return urls;
+  let cursor: string | undefined;
+  do {
+    const page = await list({ prefix, cursor, token });
+    urls.push(...page.blobs.map((blob) => blob.url));
+    cursor = page.hasMore ? page.cursor : undefined;
+  } while (cursor);
+  return urls;
+}
+
 /**
  * Where new upload data files go: the private store, or the public one where
  * no private store is set up (local and preview). Older files stay public.
@@ -109,10 +123,13 @@ export async function uploadPrivateBlob(
   pathname: string,
   data: Buffer,
   contentType: string,
+  /** Storing the same path again replaces the file. */
+  { fixedPath = false }: { fixedPath?: boolean } = {},
 ) {
   return put(pathname, data, {
     ...privateBlobStore(),
-    addRandomSuffix: true,
+    addRandomSuffix: !fixedPath,
+    allowOverwrite: fixedPath,
     contentType,
   });
 }

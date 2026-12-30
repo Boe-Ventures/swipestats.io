@@ -86,8 +86,8 @@ export function TinderFileStep({
         <DropZone
           label="Tinder export file"
           title="Drop the Tinder zip"
-          hint="Or the unzipped folder, or the data.json in it"
-          button={phase === "error" ? "Choose another file" : "Choose file"}
+          hint="The whole zip, as it came. If it's unzipped, drop the folder."
+          button={phase === "error" ? "Choose another file" : "Choose the zip"}
           accept={ACCEPT}
           onFiles={onFiles}
         />

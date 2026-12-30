@@ -67,8 +67,8 @@ const EMAIL_STEP = {
 };
 
 const ADD_STEP = {
-  title: "Add the zip here",
-  detail: "You get a preview before anything is uploaded",
+  title: "Add the whole zip here",
+  detail: "No need to unzip it. You get a preview before anything is uploaded",
 };
 
 const HOW_TO: Record<UploadApp, HowTo> = {
