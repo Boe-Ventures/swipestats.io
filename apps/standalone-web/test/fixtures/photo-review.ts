@@ -326,7 +326,7 @@ await upload([{ url: link("late") }], false);
 assert.equal(serverBlurs, 0);
 
 // A video is kept as it is and never blurred or shared. A web page is not kept.
-const video = async (name: string, body: string) => {
+const video = async (name: string, body: string | Uint8Array<ArrayBuffer>) => {
   const real = globalThis.fetch;
   globalThis.fetch = Object.assign(() => Promise.resolve(new Response(body)), {
     preconnect: () => undefined,
@@ -347,6 +347,8 @@ assert.equal(page!.privateOriginalUrl, null);
 const clip = await video("clip", "\0\0\0\x18ftypmp42");
 assert.match(clip!.privateOriginalUrl!, /originals\/clip\.mp4/);
 assert.equal(clip!.swipeRankAnonymizedUrl, null);
+const still = await video("still", new Uint8Array(jpeg));
+assert.match(still!.privateOriginalUrl!, /originals\/still\.jpeg/);
 assert.equal(serverBlurs, 0);
 
 // No photos at all removes everything.

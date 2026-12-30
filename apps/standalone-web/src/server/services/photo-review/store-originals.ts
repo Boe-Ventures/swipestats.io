@@ -16,31 +16,39 @@ import {
 
 const FORMATS = ["jpeg", "png", "webp", "gif", "avif", "heif"];
 
-/** MP4 and QuickTime files both name their type in the first `ftyp` box. */
+/** The `ftyp` box also starts AVIF and HEIF photos, so those names are out. */
 const isVideo = (file: Buffer) =>
-  file.subarray(4, 8).toString("latin1") === "ftyp";
+  /^ftyp(?!avif|avis|hei|hev|mif1|msf1)/.test(
+    file.subarray(4, 12).toString("latin1"),
+  );
+
+interface Original {
+  id: string;
+  url: string;
+}
 
 /**
  * Keeps our own private copy of an original photo or video the uploader
- * included. The export holds only the dating app's link, and those expire. An upload without
- * originals has no such links, so nothing is fetched.
+ * included. The export holds only the dating app's link, and those expire. An
+ * upload without originals has no such links, so nothing is fetched.
  */
-export async function storeOriginal(photo: {
-  id: string;
-  type: string;
-  url: string;
-}) {
+export async function storeOriginal(photo: Original) {
   if (
     !env.BLOB_PRIVATE_READ_WRITE_TOKEN ||
     isTrustedVercelBlobUrl(photo.url) ||
     !isFetchablePhotoUrl(photo.url)
   ) {
-    return;
+    return false;
   }
-  const source = await downloadImage(photo.url);
-  const video = photo.type === "video";
+  return saveOriginal(photo, await downloadImage(photo.url));
+}
+
+/** Stores the file itself. False when it is no photo or video we can keep. */
+export async function saveOriginal(photo: Original, source: Buffer) {
+  // Tinder gives a still image for some of its videos, so look at the file.
+  const video = isVideo(source);
   const format = video ? "mp4" : (await sharp(source).metadata()).format;
-  if (video ? !isVideo(source) : !FORMATS.includes(format)) return;
+  if (!video && !FORMATS.includes(format)) return false;
   const file = await uploadPrivateBlob(
     `originals/${photo.id}.${format}`,
     source,
@@ -55,4 +63,5 @@ export async function storeOriginal(photo: {
     .returning({ id: mediaTable.id });
   // The photo was withdrawn in the meantime.
   if (saved.length === 0) await deleteBlob(file.url);
+  return saved.length > 0;
 }
