@@ -6,6 +6,7 @@ import { useRef, useState } from "react";
 import { useAnalytics } from "@/contexts/AnalyticsProvider";
 import type { SwipestatsProfilePayload } from "@/lib/interfaces/TinderDataJSON";
 import { extractTinderData } from "@/lib/upload/extract-tinder-data";
+import { linkPhotoFiles } from "@/lib/upload/tinder-photo-files";
 import { findUniqueTinderDataJsonPath } from "@/lib/upload/tinder-zip";
 import { isGenderDataUnknown } from "@/lib/utils/gender";
 
@@ -31,6 +32,8 @@ export interface ReadResult {
   payload: SwipestatsProfilePayload;
   /** The export's own photo files, by file name, for blurring in the browser. */
   photoFiles: ReadonlyMap<string, File>;
+  /** Photos the export only names, and whose files weren't added. */
+  missingPhotos: number;
 }
 
 /** Photo files in a Tinder export (your_photos/), by file name. */
@@ -51,7 +54,7 @@ async function readPhotoFiles(entries: ExportFile[]) {
 }
 
 const EXPORT_HINT =
-  "Tinder's export is a zip called myData.zip, with a data.json inside. Choose that zip, or the data.json in it.";
+  "Choose the whole myData.zip from Tinder's email. You don't need to unzip it.";
 
 function describeError(message: string): ReadError {
   if (message.includes("Could not find data.json")) {
@@ -141,6 +144,8 @@ export function useTinderFileReader(onRead: (result: ReadResult) => void) {
       const payload = await extractTinderData(jsonContent);
 
       const json = payload.anonymizedTinderJson;
+      const { photos, missing } = linkPhotoFiles(json.Photos, photoFiles);
+      json.Photos = photos;
       const photoCount = Array.isArray(json.Photos) ? json.Photos.length : 0;
       trackEvent("upload_preview_loaded", {
         provider: "tinder",
@@ -160,7 +165,7 @@ export function useTinderFileReader(onRead: (result: ReadResult) => void) {
       });
 
       setPhase("done");
-      onRead({ payload, photoFiles });
+      onRead({ payload, photoFiles, missingPhotos: missing });
     } catch (err) {
       console.error("Error processing Tinder file:", err);
       const message =

@@ -11,11 +11,13 @@ import type {
 } from "@/lib/interfaces/TinderDataJSON";
 import { assertTinderProfileIdMatchesExport } from "@/lib/upload/tinder-profile-id";
 import { withTransaction, db } from "@/server/db";
+import { isPrivateBlobUrl } from "@/server/services/blob.service";
 import {
   applyPhotoChoiceInTx,
   blurredCopyFields,
   deleteBlurredCopies,
   deleteMediaRowsInTx,
+  uploadedOriginalFields,
 } from "@/server/services/profile/blurred-photo.service";
 import { insertedRow } from "@/server/db/returning";
 import {
@@ -217,9 +219,14 @@ export function transformTinderPhotosToMedia(
 ): MediaInsert[] {
   if (!Array.isArray(photos)) return [];
 
-  return photos.map((photo, position) => {
+  return photos.flatMap((photo, position) => {
     const media: AnonymizedTinderPhoto =
       typeof photo === "string" ? { type: "photo", url: photo } : photo;
+    // A file name from the export is not a photo we can show.
+    if (!/^https?:\/\//.test(media.url)) return [];
+    const original = uploadedOriginalFields(media.url, userId);
+    // A private file that isn't this user's own.
+    if (isPrivateBlobUrl(media.url) && !original.privateOriginalUrl) return [];
     return {
       id: createId("media"),
       type: media.type || "photo",
@@ -230,6 +237,7 @@ export function transformTinderPhotosToMedia(
       fromSoMe: null,
       tinderProfileId,
       hingeProfileId: null,
+      ...original,
       ...blurredCopyFields(media, userId),
     };
   });

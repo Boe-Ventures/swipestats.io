@@ -49,9 +49,12 @@ leaves the device; only the cleaned copy does.
 - Takes a `.zip` or a `.json`. For a ZIP it loads the archive with JSZip and
   keeps only `data.json` (`findUniqueTinderDataJsonPath` in
   `src/lib/upload/tinder-zip.ts` rejects a ZIP with zero or several).
-- Everything else in the ZIP is ignored: `index.html` and the `your_photos/`
-  originals never get read. Photos come from the `url` fields in `data.json`,
-  which point at `images-ssl.gotinder.com`.
+- Photos come from the `url` fields in `data.json`, which usually point at
+  `images-ssl.gotinder.com`. The files in `your_photos/` are read to make the
+  blurred copies in the browser.
+- Some exports give a file name such as `10.jpeg` instead of a link. That photo
+  is taken from the ZIP by name, and its original goes to the private Blob
+  store (`profile.storeOriginalPhoto`). Without the file it is left out.
 - Fires `upload_file_processing_started`, then `upload_preview_loaded` (with
   counts, never content) or `upload_file_read_failed`.
 

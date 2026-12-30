@@ -132,14 +132,14 @@ export function HingeFileStep({
           hint={
             incomplete
               ? undefined
-              : "Or the unzipped folder, or the files in it"
+              : "The whole zip, as it came. If it's unzipped, drop the folder."
           }
           button={
             incomplete
               ? "Add files"
               : phase === "error"
                 ? "Choose another file"
-                : "Choose file"
+                : "Choose the zip"
           }
           accept={ACCEPT}
           onFiles={onFiles}

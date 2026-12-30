@@ -73,7 +73,7 @@ export function isTrustedVercelBlobUrl(value: string): boolean {
   }
 }
 
-function isPrivateBlobUrl(value: string) {
+export function isPrivateBlobUrl(value: string) {
   return (
     isTrustedVercelBlobUrl(value) &&
     new URL(value).hostname.endsWith(".private.blob.vercel-storage.com")
@@ -109,10 +109,13 @@ export async function uploadPrivateBlob(
   pathname: string,
   data: Buffer,
   contentType: string,
+  /** Storing the same path again replaces the file. */
+  { fixedPath = false }: { fixedPath?: boolean } = {},
 ) {
   return put(pathname, data, {
     ...privateBlobStore(),
-    addRandomSuffix: true,
+    addRandomSuffix: !fixedPath,
+    allowOverwrite: fixedPath,
     contentType,
   });
 }
