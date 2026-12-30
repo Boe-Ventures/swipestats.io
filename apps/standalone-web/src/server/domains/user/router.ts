@@ -15,7 +15,10 @@ import {
 } from "@/server/db/schema";
 import { protectedProcedure } from "../procedure";
 
-import { isBlurredOnlyUrl } from "@/server/services/profile/blurred-photo.service";
+import {
+  isBlurredOnlyUrl,
+  listUploadedOriginals,
+} from "@/server/services/profile/blurred-photo.service";
 import {
   BlobService,
   isTrustedVercelBlobUrl,
@@ -188,47 +191,50 @@ export const userRouter = {
     }
 
     // Resolve every user-owned blob before deleting the rows that reference it.
-    const [allFiles, attachments, blurredPhotos] = await Promise.all([
-      ctx.db.query.originalAnonymizedFileTable.findMany({
-        where: eq(originalAnonymizedFileTable.userId, userId),
-        columns: { blobUrl: true },
-      }),
-      ctx.db.query.attachmentTable.findMany({
-        where: eq(attachmentTable.uploadedBy, userId),
-        columns: { url: true },
-      }),
-      // Blurred copies and originals we stored for the user's profiles.
-      ctx.db
-        .select({
-          url: mediaTable.url,
-          copyUrl: mediaTable.swipeRankAnonymizedUrl,
-          originalUrl: mediaTable.privateOriginalUrl,
-        })
-        .from(mediaTable)
-        .leftJoin(
-          tinderProfileTable,
-          eq(tinderProfileTable.tinderId, mediaTable.tinderProfileId),
-        )
-        .leftJoin(
-          hingeProfileTable,
-          eq(hingeProfileTable.hingeId, mediaTable.hingeProfileId),
-        )
-        .leftJoin(
-          rayaProfileTable,
-          eq(rayaProfileTable.rayaId, mediaTable.rayaProfileId),
-        )
-        .where(
-          or(
-            eq(tinderProfileTable.userId, userId),
-            eq(hingeProfileTable.userId, userId),
-            eq(rayaProfileTable.userId, userId),
+    const [allFiles, attachments, uploadedOriginals, blurredPhotos] =
+      await Promise.all([
+        ctx.db.query.originalAnonymizedFileTable.findMany({
+          where: eq(originalAnonymizedFileTable.userId, userId),
+          columns: { blobUrl: true },
+        }),
+        ctx.db.query.attachmentTable.findMany({
+          where: eq(attachmentTable.uploadedBy, userId),
+          columns: { url: true },
+        }),
+        listUploadedOriginals(userId),
+        // Blurred copies and originals we stored for the user's profiles.
+        ctx.db
+          .select({
+            url: mediaTable.url,
+            copyUrl: mediaTable.swipeRankAnonymizedUrl,
+            originalUrl: mediaTable.privateOriginalUrl,
+          })
+          .from(mediaTable)
+          .leftJoin(
+            tinderProfileTable,
+            eq(tinderProfileTable.tinderId, mediaTable.tinderProfileId),
+          )
+          .leftJoin(
+            hingeProfileTable,
+            eq(hingeProfileTable.hingeId, mediaTable.hingeProfileId),
+          )
+          .leftJoin(
+            rayaProfileTable,
+            eq(rayaProfileTable.rayaId, mediaTable.rayaProfileId),
+          )
+          .where(
+            or(
+              eq(tinderProfileTable.userId, userId),
+              eq(hingeProfileTable.userId, userId),
+              eq(rayaProfileTable.userId, userId),
+            ),
           ),
-        ),
-    ]);
+      ]);
 
     // Delete all user's blobs from Vercel storage
     const blobUrls = [
       ...new Set([
+        ...uploadedOriginals,
         ...allFiles
           .map((file) => file.blobUrl)
           .filter((url): url is string => url !== null),

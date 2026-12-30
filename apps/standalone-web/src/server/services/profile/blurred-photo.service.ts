@@ -19,6 +19,7 @@ import {
   deleteBlob,
   isPrivateBlobUrl,
   isTrustedVercelBlobUrl,
+  listPrivateBlobUrls,
   uploadBlob,
   uploadPrivateBlob,
 } from "@/server/services/blob.service";
@@ -169,6 +170,11 @@ export async function storeOriginalPhoto(userId: string, imageBase64: string) {
     { fixedPath: true },
   );
   return { url: blob.url };
+}
+
+/** Also finds originals whose upload never finished, so no row has them. */
+export function listUploadedOriginals(userId: string) {
+  return listPrivateBlobUrls(`${OWN_ORIGINAL_PATH}${userId}/`);
 }
 
 /**
