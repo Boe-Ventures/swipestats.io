@@ -9,7 +9,7 @@ import {
   Trash2,
   X,
 } from "lucide-react";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
@@ -32,8 +32,9 @@ import { Welcome } from "./ChatWelcome";
 import { ChatSession } from "./ChatSession";
 import { DataScope } from "./ChatContext";
 import {
-  assistantProfileContextSchema,
-  type AssistantProfileContext,
+  assistantPageFromParams,
+  assistantPageParams,
+  type AssistantPageContext,
 } from "@/lib/assistant";
 import type { Thread } from "./types";
 
@@ -79,9 +80,7 @@ function relativeDay(value: Date | string) {
 
 export function ChatWorkspace() {
   const queryClient = useQueryClient();
-  const [profileContext, setProfileContext] = useState<
-    AssistantProfileContext | undefined
-  >();
+  const [page, setPage] = useState<AssistantPageContext | undefined>();
   const [active, setActive] = useState<Thread | null>(null);
   const [firstPrompt, setFirstPrompt] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
@@ -117,20 +116,11 @@ export function ChatWorkspace() {
       queryKey: domain.assistant.threads.key(),
     });
   }, [queryClient]);
-  const page = useMemo(
-    () =>
-      profileContext
-        ? { kind: "profile" as const, ...profileContext }
-        : undefined,
-    [profileContext],
-  );
-  const url = (id?: string, profile?: AssistantProfileContext) => {
-    const params = new URLSearchParams();
-    if (id) params.set("chat", id);
-    if (profile) {
-      params.set("provider", profile.provider);
-      params.set("profileId", profile.profileId);
-    }
+  const url = (id?: string, page?: AssistantPageContext) => {
+    const params = new URLSearchParams({
+      ...(id ? { chat: id } : {}),
+      ...assistantPageParams(page),
+    });
     window.history.replaceState(
       null,
       "",
@@ -138,8 +128,8 @@ export function ChatWorkspace() {
     );
   };
   const openThread = useCallback(
-    async (id: string, profile?: AssistantProfileContext) => {
-      setProfileContext(profile);
+    async (id: string, page?: AssistantPageContext) => {
+      setPage(page);
       setLoading(true);
       setError(null);
       setHistoryOpen(false);
@@ -147,7 +137,7 @@ export function ChatWorkspace() {
       try {
         const next = await domainClient.assistant.thread({ id });
         setActive(next);
-        url(id, profile);
+        url(id, page);
       } catch (e) {
         setError(
           e instanceof Error ? e.message : "Couldn't load this conversation.",
@@ -162,13 +152,9 @@ export function ChatWorkspace() {
     const params = new URLSearchParams(window.location.search);
     const id = params.get("chat");
     setBackFromCheckout(params.get("upgraded") === "true");
-    const parsed = assistantProfileContextSchema.safeParse({
-      provider: params.get("provider"),
-      profileId: params.get("profileId"),
-    });
-    const profile = parsed.success ? parsed.data : undefined;
-    setProfileContext(profile);
-    if (id && /^[0-9a-f-]{36}$/i.test(id)) void openThread(id, profile);
+    const page = assistantPageFromParams(params);
+    setPage(page);
+    if (id && /^[0-9a-f-]{36}$/i.test(id)) void openThread(id, page);
   }, [openThread]);
   async function start(prompt: string) {
     if (loading || !allowed) return;
@@ -180,7 +166,7 @@ export function ChatWorkspace() {
       });
       setFirstPrompt(prompt);
       setActive(thread);
-      url(thread.id, profileContext);
+      url(thread.id, page);
       refresh();
     } catch (e) {
       setError(
@@ -191,7 +177,7 @@ export function ChatWorkspace() {
     }
   }
   function newChat() {
-    setProfileContext(undefined);
+    setPage(undefined);
     setActive(null);
     setFirstPrompt(null);
     setError(null);
@@ -222,7 +208,7 @@ export function ChatWorkspace() {
     <DataScope
       profiles={profiles.data ?? []}
       loading={access.isPending || (profiles.isPending && allowed)}
-      activeProfileId={profileContext?.profileId}
+      activeProfileId={page?.kind === "profile" ? page.profileId : undefined}
     />
   );
 

@@ -19,7 +19,11 @@ import {
 import { Composer, FooterNote, UpgradeNotice } from "./ChatComposer";
 import { Message } from "./ChatTranscript";
 import { cn } from "@/components/ui/lib/utils";
-import { readNextSteps, type AssistantPageContext } from "@/lib/assistant";
+import {
+  assistantPageParams,
+  readNextSteps,
+  type AssistantPageContext,
+} from "@/lib/assistant";
 import type { Thread } from "./types";
 
 export function ChatSession({
@@ -138,9 +142,7 @@ export function ChatSession({
   const nextSteps = readNextSteps(messages[lastReply]);
   const returnTo = new URLSearchParams({
     chat: thread.id,
-    ...(page?.kind === "profile"
-      ? { provider: page.provider, profileId: page.profileId }
-      : {}),
+    ...assistantPageParams(page),
     upgraded: "true",
   });
   const pending = shouldShowPendingTurn({ status, messages });

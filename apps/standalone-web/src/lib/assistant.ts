@@ -24,6 +24,35 @@ export const assistantPageContextSchema = z.discriminatedUnion("kind", [
 ]);
 export type AssistantPageContext = z.infer<typeof assistantPageContextSchema>;
 
+/** The page a full-screen chat link carries along, and how to read it back. */
+export function assistantPageParams(page?: AssistantPageContext | null) {
+  if (!page) return {};
+  if (page.kind === "profile")
+    return { provider: page.provider, profileId: page.profileId };
+  return {
+    comparisonId: page.comparisonId,
+    ...(page.columnId ? { columnId: page.columnId } : {}),
+  };
+}
+
+export function assistantPageFromParams(params: URLSearchParams) {
+  const get = (key: string) => params.get(key) ?? undefined;
+  const parsed = assistantPageContextSchema.safeParse(
+    params.has("comparisonId")
+      ? {
+          kind: "comparison",
+          comparisonId: get("comparisonId"),
+          columnId: get("columnId"),
+        }
+      : {
+          kind: "profile",
+          provider: get("provider"),
+          profileId: get("profileId"),
+        },
+  );
+  return parsed.success ? parsed.data : undefined;
+}
+
 /** One panel conversation per page: a column switch keeps the same chat. */
 export function assistantPageKey(page: AssistantPageContext | null) {
   if (!page) return "general";
