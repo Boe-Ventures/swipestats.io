@@ -41,6 +41,11 @@ the existing `ANTHROPIC_API_KEY`. The assistant model is configured in
 
 ## Behavior and boundaries
 
+- Each reply ends with a `suggest_next_steps` call: two or three buttons for
+  what this person would likely ask next. The reply stops there, so the
+  buttons cost no extra model call.
+- An upgrade that starts from a chat returns to that chat. It waits for the
+  payment to reach the account, then answers the question that was held back.
 - Each message starts with the basics already in the instructions, read fresh:
   every uploaded profile with its overview stats, and in Profile Compare the
   comparison (or the column) in view. `assistant.profiles` and

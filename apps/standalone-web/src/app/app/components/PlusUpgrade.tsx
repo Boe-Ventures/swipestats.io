@@ -89,9 +89,11 @@ export function PlusFeatureList({ className }: { className?: string }) {
 export function PlusPlanPicker({
   surface,
   showFeatures = true,
+  returnTo,
 }: {
   surface: SubscriptionCheckoutSurface;
   showFeatures?: boolean;
+  returnTo?: string;
 }) {
   const router = useRouter();
   const pathname = usePathname();
@@ -133,7 +135,7 @@ export function PlusPlanPicker({
       return;
     }
     setError(null);
-    checkout.mutate({ tier: "PLUS", billingPeriod: period, surface });
+    checkout.mutate({ tier: "PLUS", billingPeriod: period, surface, returnTo });
   }
 
   return (

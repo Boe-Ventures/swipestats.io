@@ -1,3 +1,4 @@
+import type { UIMessage } from "ai";
 import { z } from "zod";
 
 export const assistantProfileContextSchema = z
@@ -85,4 +86,30 @@ export function assistantStarters(page?: AssistantPageContext | null) {
             "Look at my Profile Compare profiles and tell me the one change that would help most.",
         },
   ];
+}
+
+/** The tool the model ends a reply with, shown as buttons under it. */
+export const NEXT_STEPS_TOOL = "suggest_next_steps";
+
+export const nextStepsSchema = z.object({
+  steps: z.array(
+    z.object({
+      label: z.string().describe("The button text, at most 6 words."),
+      prompt: z
+        .string()
+        .describe("The full message sent when the user taps it."),
+    }),
+  ),
+});
+
+export function readNextSteps(message?: UIMessage) {
+  const call = message?.parts
+    .filter((part) => part.type === `tool-${NEXT_STEPS_TOOL}`)
+    .at(-1);
+  const parsed = nextStepsSchema.safeParse(
+    call && "input" in call ? call.input : undefined,
+  );
+  return parsed.success
+    ? parsed.data.steps.filter((s) => s.label && s.prompt).slice(0, 3)
+    : [];
 }

@@ -14,9 +14,10 @@ import {
   X,
   type LucideIcon,
 } from "lucide-react";
-import { useState, type ReactNode } from "react";
+import { useState, type ComponentProps, type ReactNode } from "react";
 import ReactMarkdown from "react-markdown";
 import { cn } from "@/components/ui/lib/utils";
+import { NEXT_STEPS_TOOL } from "@/lib/assistant";
 import { ChatUpgradeCard } from "./ChatUpgradeCard";
 
 type ActivityPart = Pick<ToolUIPart, "state"> & {
@@ -29,12 +30,14 @@ export function Message({
   streaming,
   compact = false,
   onRetry,
+  upgrade,
 }: {
   message: UIMessage;
   streaming: boolean;
   compact?: boolean;
   /** Shown on the latest reply when it can be regenerated. */
   onRetry?: () => void;
+  upgrade?: ComponentProps<typeof ChatUpgradeCard>;
 }) {
   const [copied, setCopied] = useState(false);
   const text = message.parts
@@ -56,13 +59,15 @@ export function Message({
         </div>
       </div>
     );
-  // Tool search only finds other tools; it read none of the user's data. A
+  // Tool search only finds other tools; it read none of the user's data. Next
+  // steps are shown as buttons under the reply. A
   // finished step without a title has nothing to say.
   const tools = message.parts
     .filter(isToolUIPart)
     .filter(
       (part) =>
         !toolName(part).includes("tool_search") &&
+        toolName(part) !== NEXT_STEPS_TOOL &&
         (part.state !== "output-available" || toolName(part) in toolTitles),
     );
   if (
@@ -77,7 +82,8 @@ export function Message({
       {tools.length > 0 && <Sources parts={tools} />}
       <div className="space-y-3">
         {message.parts.map((part, i) => {
-          if (part.type === "data-upgrade") return <ChatUpgradeCard key={i} />;
+          if (part.type === "data-upgrade")
+            return <ChatUpgradeCard key={i} {...upgrade} />;
           if (part.type === "text" && part.text.trim())
             return (
               <div

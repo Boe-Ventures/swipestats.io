@@ -27,6 +27,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { domain, domainClient, type RouterOutputs } from "@/domain/react";
 import { cn } from "@/components/ui/lib/utils";
+import { useSubscription } from "@/hooks/useSubscription";
 import { Welcome } from "./ChatWelcome";
 import { ChatSession } from "./ChatSession";
 import { DataScope } from "./ChatContext";
@@ -89,7 +90,20 @@ export function ChatWorkspace() {
   const [deleteId, setDeleteId] = useState<string | null>(null);
   const [search, setSearch] = useState("");
   const threads = useQuery(domain.assistant.threads.queryOptions());
-  const access = useQuery(domain.assistant.access.queryOptions({ input: {} }));
+  const [backFromCheckout, setBackFromCheckout] = useState(false);
+  const access = useQuery({
+    ...domain.assistant.access.queryOptions({ input: {} }),
+    // The payment reaches the account moments after the buyer does.
+    refetchInterval: ({ state }) =>
+      backFromCheckout && !state.data?.paid && state.dataUpdateCount < 60
+        ? 2000
+        : false,
+  });
+  const activating = backFromCheckout && !access.data?.paid;
+  const { refetch: refetchPlan } = useSubscription();
+  useEffect(() => {
+    if (backFromCheckout && access.data?.paid) void refetchPlan();
+  }, [backFromCheckout, access.data?.paid, refetchPlan]);
   const allowed = access.data?.allowed ?? false;
   const profiles = useQuery({
     ...domain.assistant.profiles.queryOptions({ input: {} }),
@@ -147,6 +161,7 @@ export function ChatWorkspace() {
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const id = params.get("chat");
+    setBackFromCheckout(params.get("upgraded") === "true");
     const parsed = assistantProfileContextSchema.safeParse({
       provider: params.get("provider"),
       profileId: params.get("profileId"),
@@ -397,6 +412,7 @@ export function ChatWorkspace() {
               allowed={allowed}
               page={page}
               scope={scope}
+              activating={activating}
             />
           ) : (
             <Welcome

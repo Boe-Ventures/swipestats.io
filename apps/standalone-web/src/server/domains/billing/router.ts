@@ -49,6 +49,8 @@ export const billingRouter = {
         tier: paidTierSchema,
         billingPeriod: billingPeriodSchema,
         surface: subscriptionCheckoutSurfaceSchema.optional(),
+        // Where a purchase returns to when it started in a chat.
+        returnTo: z.string().startsWith("/app/chat?").max(300).optional(),
       }),
     )
     .handler(async ({ context: ctx, input }) => {
@@ -79,6 +81,7 @@ export const billingRouter = {
         input.tier,
         input.billingPeriod,
         input.surface,
+        input.returnTo,
       );
 
       trackServerEvent(
