@@ -1,6 +1,9 @@
 import { expect, mock } from "bun:test";
 import { PgDialect } from "drizzle-orm/pg-core";
 import { gunzipSync } from "node:zlib";
+await mock.module("@/env", () => ({
+  env: { BLOB_PRIVATE_READ_WRITE_TOKEN: "fixture-private" },
+}));
 let state = "PENDING";
 let uploads = 0;
 let encoded = Buffer.alloc(0);
@@ -70,14 +73,31 @@ await mock.module("@/server/services/lemonSqueezy.service", () => ({
 await mock.module("@/server/services/analytics.service", () => ({
   trackServerEvent: () => undefined,
 }));
+const unexpected = () => {
+  throw new Error("Unexpected storage call");
+};
 await mock.module("@vercel/blob", () => ({
-  put: async (_path: string, stream: AsyncIterable<Uint8Array>) => {
+  copy: unexpected,
+  del: unexpected,
+  head: unexpected,
+  list: unexpected,
+  get: unexpected,
+  put: async (
+    _path: string,
+    stream: AsyncIterable<Uint8Array>,
+    options: unknown,
+  ) => {
+    expect(options).toMatchObject({
+      access: "private",
+      token: "fixture-private",
+      multipart: true,
+    });
     uploads++;
     const parts: Uint8Array[] = [];
     for await (const part of stream) parts.push(part);
     encoded = Buffer.concat(parts);
     return {
-      url: "https://fixture.public.blob.vercel-storage.com/datasets/fixture.jsonl.gz",
+      url: "https://fixture.private.blob.vercel-storage.com/datasets/fixture.jsonl.gz",
     };
   },
 }));

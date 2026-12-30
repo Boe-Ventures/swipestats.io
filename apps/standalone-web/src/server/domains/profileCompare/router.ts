@@ -1,5 +1,6 @@
 import { profileTool } from "../profile-tool";
 import { photoCropSchema } from "@/lib/photo-crop";
+import { photoVerdict, readPhotoAnalysis } from "@/lib/photo-analysis";
 import { DomainError } from "@/server/domains/error";
 import { and, isNull, eq } from "drizzle-orm";
 import { z } from "zod";
@@ -42,7 +43,7 @@ export const profileCompareRouter = {
         name: "listProfilePhotos",
         access: "read",
         description:
-          "List your gallery images by attachment ID, newest first. Use these IDs to add photos to a column or analyze a photo.",
+          "List your gallery images by attachment ID, newest first, with the name, description and score of analyzed ones. Use these IDs to add photos to a column or analyze a photo.",
       }),
     )
     .input(
@@ -51,18 +52,36 @@ export const profileCompareRouter = {
         offset: z.number().int().nonnegative().default(0),
       }),
     )
-    .handler(({ context, input }) =>
-      context.db.query.attachmentTable.findMany({
+    .handler(async ({ context, input }) => {
+      const photos = await context.db.query.attachmentTable.findMany({
         where: and(
           eq(attachmentTable.uploadedBy, context.session.user.id),
           eq(attachmentTable.resourceType, "user_photo"),
           isNull(attachmentTable.deletedAt),
         ),
-        columns: { id: true, url: true, mimeType: true, createdAt: true },
+        columns: {
+          id: true,
+          url: true,
+          mimeType: true,
+          createdAt: true,
+          metadata: true,
+        },
         orderBy: (t, { desc }) => [desc(t.createdAt), desc(t.id)],
         ...input,
-      }),
-    ),
+      });
+      return photos.map(({ metadata, ...photo }) => {
+        const analysis = readPhotoAnalysis(metadata);
+        return {
+          ...photo,
+          analysis: analysis && {
+            name: analysis.name,
+            description: analysis.description,
+            score: analysis.score,
+            verdict: photoVerdict(analysis.score),
+          },
+        };
+      });
+    }),
 
   // List user's comparisons
   list: protectedProcedure

@@ -180,6 +180,7 @@ export async function createUpgradeCheckout(
   billingPeriod: BillingPeriod,
   surface: BillingSurface = "unknown",
   attribution: Record<string, string> = {},
+  returnTo = "/app/dashboard?upgraded=true",
 ): Promise<CheckoutResult> {
   const variantId = LEMON_SQUEEZY_CONFIG.variants[tier][billingPeriod];
   const checkoutAttemptId = createId("chk");
@@ -207,7 +208,7 @@ export async function createUpgradeCheckout(
         }, // Passed to webhooks
       },
       productOptions: {
-        redirectUrl: `${env.NEXT_PUBLIC_BASE_URL}/app/dashboard?upgraded=true`,
+        redirectUrl: `${env.NEXT_PUBLIC_BASE_URL}${returnTo}`,
       },
     },
   );

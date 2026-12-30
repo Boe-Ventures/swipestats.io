@@ -19,20 +19,12 @@ import {
 import { Composer, FooterNote, UpgradeNotice } from "./ChatComposer";
 import { Message } from "./ChatTranscript";
 import { cn } from "@/components/ui/lib/utils";
-import type { AssistantPageContext } from "@/lib/assistant";
+import {
+  assistantPageParams,
+  readNextSteps,
+  type AssistantPageContext,
+} from "@/lib/assistant";
 import type { Thread } from "./types";
-
-const FOLLOW_UPS = [
-  {
-    label: "What should I try next?",
-    prompt: "What is the single most useful thing I should try next?",
-  },
-  {
-    label: "What might the data be missing?",
-    prompt:
-      "What are the limitations of this data? What should I avoid concluding?",
-  },
-];
 
 export function ChatSession({
   thread,
@@ -42,6 +34,7 @@ export function ChatSession({
   compact = false,
   page,
   scope,
+  activating = false,
 }: {
   thread: Thread;
   firstPrompt: string | null;
@@ -51,6 +44,8 @@ export function ChatSession({
   page?: AssistantPageContext;
   /** Data scope chips for the composer (full page only). */
   scope?: ReactNode;
+  /** Back from checkout, waiting for the paid plan to arrive. */
+  activating?: boolean;
 }) {
   const queryClient = useQueryClient();
   const access = useQuery(domain.assistant.access.queryOptions({ input: {} }));
@@ -118,17 +113,38 @@ export function ChatSession({
     clearError();
     void regenerate();
   }
-  const upgradeShown =
-    !access.data?.paid &&
-    messages.at(-1)?.parts.some((part) => part.type === "data-upgrade");
+  const paid = access.data?.paid;
   const outOfAi = access.data?.usage?.percentLeft === 0;
+  const unanswered = messages
+    .at(-1)
+    ?.parts.some((part) => part.type === "data-upgrade");
+  const upgradeShown = !paid && unanswered;
+  // Paying answers the question that was stopped by the upgrade card.
+  const resumed = useRef(false);
+  useEffect(() => {
+    if (!paid || !unanswered || outOfAi || busy || resumed.current) return;
+    resumed.current = true;
+    void regenerate();
+  }, [paid, unanswered, outOfAi, busy, regenerate]);
   const canRetry =
-    !busy && !upgradeShown && !outOfAi && messages.length > 0 && !error;
+    !busy &&
+    !upgradeShown &&
+    !outOfAi &&
+    messages.length > 0 &&
+    !error &&
+    // Once the free reply is used, a retry only gets the upgrade card.
+    Boolean(access.data?.paid || access.data?.freeReplyAvailable);
   // Saved replies can share an empty id, so the latest one is found by index.
   const lastReply = messages.reduce(
     (last, m, index) => (m.role === "assistant" ? index : last),
     -1,
   );
+  const nextSteps = readNextSteps(messages[lastReply]);
+  const returnTo = new URLSearchParams({
+    chat: thread.id,
+    ...assistantPageParams(page),
+    upgraded: "true",
+  });
   const pending = shouldShowPendingTurn({ status, messages });
   const working = shouldShowMidTurnShimmer({ status, messages });
   return (
@@ -159,6 +175,7 @@ export function ChatSession({
               compact={compact}
               streaming={busy && message.id === messages.at(-1)?.id}
               onRetry={canRetry && index === lastReply ? retry : undefined}
+              upgrade={{ returnTo: `/app/chat?${returnTo}`, activating }}
             />
           ))}
           {(pending || working) && (
@@ -194,10 +211,10 @@ export function ChatSession({
           {!busy &&
             !upgradeShown &&
             !outOfAi &&
-            messages.some((m) => m.role === "assistant") &&
+            nextSteps.length > 0 &&
             !error && (
               <div className="flex flex-wrap gap-2">
-                {FOLLOW_UPS.map(({ label, prompt }) => (
+                {nextSteps.map(({ label, prompt }) => (
                   <button
                     key={label}
                     type="button"
@@ -234,7 +251,9 @@ export function ChatSession({
         )}
         {upgradeShown ? (
           <p className="text-muted-foreground text-center text-xs">
-            Your conversation is saved. Choose a plan above to continue.
+            {activating
+              ? "Activating your plan..."
+              : "Your conversation is saved. Choose a plan above to continue."}
           </p>
         ) : !allowed ? (
           <UpgradeNotice />

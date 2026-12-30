@@ -41,11 +41,21 @@ the existing `ANTHROPIC_API_KEY`. The assistant model is configured in
 
 ## Behavior and boundaries
 
-- All model tools are generated from registered oRPC assistant procedures.
+- Each reply ends with a `suggest_next_steps` call: two or three buttons for
+  what this person would likely ask next. The reply stops there, so the
+  buttons cost no extra model call.
+- An upgrade that starts from a chat returns to that chat. It waits for the
+  payment to reach the account, then answers the question that was held back.
+- Each message starts with the basics already in the instructions, read fresh:
+  every uploaded profile with its overview stats, and in Profile Compare the
+  comparison (or the column) in view. `assistant.profiles` and
+  `assistant.insights` are therefore not chat tools. Matches, messages, opening
+  lines, roasts and photos are looked up when a question needs them.
+- All model tools are generated from registered oRPC procedures.
   Every tool checks the current database entitlement and profile ownership.
 - Stats tools read owned profiles, aggregate Tinder/Hinge insights, up to
-  24 months of Tinder activity, and Elite opening-line analysis (also available
-  within the single free preview).
+  24 months of Tinder activity, and opening-line analysis, on every paid plan
+  and within the single free preview.
   Opening-line analysis returns a bounded set of first outgoing message texts
   with aggregate conversation metrics. Later message bodies never enter its
   tool result. It does not inspect photos or modify Love Stories.
@@ -64,7 +74,8 @@ the existing `ANTHROPIC_API_KEY`. The assistant model is configured in
   reply keeps the question and whatever arrived. Unfinished tool calls are
   removed, so they cannot break the next turn.
 - "Try again" sends the last question again with the same ID. The server
-  replaces that question and everything after it. There are no locks: with two
+  replaces that question and everything after it, except when the free reply is
+  used: then the saved answer stays and the upgrade card follows it. There are no locks: with two
   tabs on one conversation, the reply that ends last is the one that is saved.
 - Chat requires a signed-in, non-anonymous account. Username-only accounts work;
   email verification is not required. Anonymous guest sessions cannot access
@@ -98,8 +109,8 @@ the existing `ANTHROPIC_API_KEY`. The assistant model is configured in
   100 input messages and 160,000 serialized characters before a new turn.
 - User/account deletion cascades to assistant history and usage records.
   The UI also supports deleting an individual conversation.
-- Missing months are gaps. Hinge incoming messages and passes are unavailable,
-  and its match-rate definition is different from Tinder's. Both exports retain
+- Missing months are gaps. Older Hinge exports lack incoming messages and
+  passes; CSV exports have both, but no match list. Its match-rate definition is different from Tinder's. Both exports retain
   outgoing message text. Opening-line rankings combine sustained activity,
   message depth, active days and duration, with diminishing returns and five
   profile-baseline observations to temper small samples. Repeated lines,

@@ -7,6 +7,11 @@ import {
   tinderProfileTable,
   tinderUsageTable,
 } from "@/server/db/schema";
+import {
+  summarizeHingeCsvActivity,
+  type HingeCsvActivity,
+  type HingeCsvTable,
+} from "@/lib/hinge/csv-activity";
 import { DomainError } from "../error";
 import { userRouter } from "../user/router";
 import { canAccessFeature } from "@/server/services/gating.service";
@@ -17,6 +22,26 @@ import { assistantAccountProcedure, assistantToolProcedure } from "./procedure";
 
 import { assistantDataProcedures, profileShape } from "./data";
 
+/** A table missing from the upload is unknown, not zero. */
+function hingeCsvMetrics(activity: HingeCsvActivity) {
+  const { counts, tables, activeDays, conversations } =
+    summarizeHingeCsvActivity(activity);
+  const has = (table: HingeCsvTable) => tables.includes(table);
+  const received = counts.MESSAGE_RECEIVED + counts.VOICE_NOTE_RECEIVED;
+  return {
+    activeDays,
+    likesSent: has("match_likes") ? counts.LIKE : null,
+    rosesSent: has("match_roses") ? counts.ROSE : null,
+    skips: has("match_skips") ? counts.SKIP : null,
+    conversations: has("chat_message") ? conversations : null,
+    messagesSent: has("chat_message")
+      ? counts.MESSAGE_SENT + counts.VOICE_NOTE_SENT
+      : null,
+    // Exports from before November 2026 hold only sent messages.
+    messagesReceived: received || null,
+  };
+}
+
 export const assistantRouter = {
   ...assistantDataProcedures,
   openingLines: assistantToolProcedure
@@ -26,18 +51,9 @@ export const assistantRouter = {
         profileId: z.string().min(1).max(100),
       }),
     )
-    .handler(({ context, input }) => {
-      if (
-        !canAccessFeature(context.user, "messageIntelligence") &&
-        !context.assistantFreeReply
-      )
-        throw new DomainError({
-          code: "FORBIDDEN",
-          message:
-            "Opening-line analysis requires an active Elite subscription.",
-        });
-      return getOpeningLineAnalysis(context.db, context.session.user.id, input);
-    }),
+    .handler(({ context, input }) =>
+      getOpeningLineAnalysis(context.db, context.session.user.id, input),
+    ),
   access: assistantAccountProcedure
     .input(z.object({}))
     .handler(async ({ context }) => {
@@ -94,7 +110,7 @@ export const assistantRouter = {
                 eq(hingeProfileTable.hingeId, input.profileId),
                 eq(hingeProfileTable.userId, userId),
               ),
-              columns: { hingeId: true },
+              columns: { hingeId: true, csvActivity: true },
               with: { profileMeta: true },
             });
       if (!profile)
@@ -104,6 +120,12 @@ export const assistantRouter = {
         });
       const meta = profile.profileMeta[0];
       const hinge = input.provider === "HINGE";
+      const csv =
+        "csvActivity" in profile && profile.csvActivity
+          ? hingeCsvMetrics(profile.csvActivity)
+          : null;
+      // Profile meta leaves CSV exports out, so for them it is all zeros.
+      const metaIsEmpty = csv && !meta?.swipeLikesTotal && !meta?.matchesTotal;
       return {
         provider: input.provider,
         available: await profileShape(ctx.db, input.provider, input.profileId),
@@ -113,24 +135,29 @@ export const assistantRouter = {
               from: meta.from.toISOString(),
               to: meta.to.toISOString(),
               days: meta.daysInPeriod,
-              activeDays: meta.daysActive,
+              activeDays: metaIsEmpty ? csv.activeDays : meta.daysActive,
             }
           : null,
-        metrics: meta
-          ? {
-              likes: meta.swipeLikesTotal,
-              passes: hinge ? null : meta.swipePassesTotal,
-              matches: meta.matchesTotal,
-              messagesSent: meta.messagesSentTotal,
-              messagesReceived: hinge ? null : meta.messagesReceivedTotal,
-              matchRate: meta.swipeLikesTotal > 0 ? meta.matchRate : null,
-              conversations: meta.conversationCount,
-              conversationsWithOutgoingMessages: meta.conversationsWithMessages,
-            }
-          : null,
-        coverage: hinge
-          ? "Hinge exports contain outgoing messages and sent likes, not incoming messages, passes or app opens. Match rate is outbound-like-linked matches / sent likes, not total matches / likes. A conversation with no outgoing messages does not establish ghosting."
-          : "Tinder match rate is observed matches / right swipes, not proof that a particular like converted. Historical exports may omit categories. Missing history is not zero activity. A conversation without retained outgoing messages does not establish ghosting.",
+        ...(csv ? { csvMetrics: csv } : {}),
+        metrics:
+          meta && !metaIsEmpty
+            ? {
+                likes: meta.swipeLikesTotal,
+                passes: hinge ? null : meta.swipePassesTotal,
+                matches: meta.matchesTotal,
+                messagesSent: meta.messagesSentTotal,
+                messagesReceived: hinge ? null : meta.messagesReceivedTotal,
+                matchRate: meta.swipeLikesTotal > 0 ? meta.matchRate : null,
+                conversations: meta.conversationCount,
+                conversationsWithOutgoingMessages:
+                  meta.conversationsWithMessages,
+              }
+            : null,
+        coverage: csv
+          ? "csvMetrics come from Hinge's current CSV export. It has likes, skips and conversations with both sides' messages where received messages are present, but no list of matches, so total matches and match rate are unknown: say conversations, not matches. matchRecords counts those conversations. If metrics is also present, it is an older export kept as separate history; never add the two together."
+          : hinge
+            ? "This older Hinge export contains outgoing messages and sent likes, not incoming messages, passes or app opens. Match rate is outbound-like-linked matches / sent likes, not total matches / likes. A conversation with no outgoing messages does not establish ghosting."
+            : "Tinder match rate is observed matches / right swipes, not proof that a particular like converted. Historical exports may omit categories. Missing history is not zero activity. A conversation without retained outgoing messages does not establish ghosting.",
       };
     }),
   activity: assistantToolProcedure

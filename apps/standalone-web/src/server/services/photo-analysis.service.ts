@@ -41,7 +41,7 @@ const photoAnalysisSchema = z.object({
     ),
   // Required here so the model always produces it - but optional on the
   // persisted `PhotoAnalysis` type, since older stored analyses predate it.
-  // Research-only: never shown in the UI (see PHOTO_ANALYSIS_VERSION).
+  // The gallery shows it in words (see photoVerdict).
   score: z
     .number()
     .int()

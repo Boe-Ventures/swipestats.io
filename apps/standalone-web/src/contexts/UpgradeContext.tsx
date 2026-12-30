@@ -7,6 +7,8 @@ import type { SwipestatsTier } from "@/lib/constants/pricing";
 interface UpgradeOptions {
   tier?: SwipestatsTier;
   feature?: string;
+  /** The chat to come back to after paying, instead of the dashboard. */
+  returnTo?: string;
 }
 
 interface UpgradeContextValue {
@@ -21,10 +23,12 @@ const UpgradeContext = createContext<UpgradeContextValue | undefined>(
 
 export function UpgradeProvider({ children }: { children: React.ReactNode }) {
   const [isOpen, setIsOpen] = useState(false);
+  const [returnTo, setReturnTo] = useState<string>();
 
-  const openUpgradeModal = useCallback((_options?: UpgradeOptions) => {
+  const openUpgradeModal = useCallback((options?: UpgradeOptions) => {
     // Note: options.tier and options.feature can be used in the future
     // when we support multiple tiers in the upgrade modal
+    setReturnTo(options?.returnTo);
     setIsOpen(true);
   }, []);
 
@@ -37,7 +41,11 @@ export function UpgradeProvider({ children }: { children: React.ReactNode }) {
       value={{ openUpgradeModal, closeUpgradeModal, isOpen }}
     >
       {children}
-      <SwipestatsPlanUpgradeModal open={isOpen} onOpenChange={setIsOpen} />
+      <SwipestatsPlanUpgradeModal
+        open={isOpen}
+        onOpenChange={setIsOpen}
+        returnTo={returnTo}
+      />
     </UpgradeContext.Provider>
   );
 }

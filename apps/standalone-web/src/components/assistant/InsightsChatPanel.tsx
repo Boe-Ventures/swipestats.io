@@ -17,7 +17,11 @@ import type { Thread } from "@/app/app/chat/types";
 import { ConversionModal } from "@/app/app/dashboard/ConversionModal";
 import { cn } from "@/components/ui/lib/utils";
 import { domain, domainClient } from "@/domain/react";
-import { assistantPageKey, type AssistantPageContext } from "@/lib/assistant";
+import {
+  assistantPageKey,
+  assistantPageParams,
+  type AssistantPageContext,
+} from "@/lib/assistant";
 import { authClient } from "@/server/better-auth/client";
 import type { ChatSeed } from "./InsightsChatShell";
 
@@ -179,11 +183,7 @@ export function InsightsChatPanel({
     // A guest's question waits for the account, then is asked as usual.
     if (pendingSend && isGuest && guestHasData) setAccountTab("create");
   }, [pendingSend, isGuest, guestHasData]);
-  const fullChat = new URLSearchParams(
-    page?.kind === "profile"
-      ? { provider: page.provider, profileId: page.profileId }
-      : {},
-  );
+  const fullChat = new URLSearchParams(assistantPageParams(page));
   if (thread) fullChat.set("chat", thread.id);
   return (
     <>

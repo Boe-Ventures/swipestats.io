@@ -65,7 +65,7 @@ export async function POST(request: NextRequest) {
       .update(datasetExportTable)
       .set({
         downloadCount: sql`${datasetExportTable.downloadCount} + 1`,
-        firstDownloadedAt: sql`coalesce(${datasetExportTable.firstDownloadedAt}, ${now})`,
+        firstDownloadedAt: sql`coalesce(${datasetExportTable.firstDownloadedAt}, ${sql.param(now, datasetExportTable.firstDownloadedAt)})`,
         lastDownloadedAt: now,
       })
       .where(

@@ -1,3 +1,4 @@
+import type { UIMessage } from "ai";
 import { z } from "zod";
 
 export const assistantProfileContextSchema = z
@@ -22,6 +23,37 @@ export const assistantPageContextSchema = z.discriminatedUnion("kind", [
     .strict(),
 ]);
 export type AssistantPageContext = z.infer<typeof assistantPageContextSchema>;
+
+/** The page a full-screen chat link carries along, and how to read it back. */
+export function assistantPageParams(
+  page?: AssistantPageContext | null,
+): Record<string, string> {
+  if (!page) return {};
+  if (page.kind === "profile")
+    return { provider: page.provider, profileId: page.profileId };
+  return {
+    comparisonId: page.comparisonId,
+    ...(page.columnId ? { columnId: page.columnId } : {}),
+  };
+}
+
+export function assistantPageFromParams(params: URLSearchParams) {
+  const get = (key: string) => params.get(key) ?? undefined;
+  const parsed = assistantPageContextSchema.safeParse(
+    params.has("comparisonId")
+      ? {
+          kind: "comparison",
+          comparisonId: get("comparisonId"),
+          columnId: get("columnId"),
+        }
+      : {
+          kind: "profile",
+          provider: get("provider"),
+          profileId: get("profileId"),
+        },
+  );
+  return parsed.success ? parsed.data : undefined;
+}
 
 /** One panel conversation per page: a column switch keeps the same chat. */
 export function assistantPageKey(page: AssistantPageContext | null) {
@@ -85,4 +117,30 @@ export function assistantStarters(page?: AssistantPageContext | null) {
             "Look at my Profile Compare profiles and tell me the one change that would help most.",
         },
   ];
+}
+
+/** The tool the model ends a reply with, shown as buttons under it. */
+export const NEXT_STEPS_TOOL = "suggest_next_steps";
+
+export const nextStepsSchema = z.object({
+  steps: z.array(
+    z.object({
+      label: z.string().describe("The button text, at most 6 words."),
+      prompt: z
+        .string()
+        .describe("The full message sent when the user taps it."),
+    }),
+  ),
+});
+
+export function readNextSteps(message?: UIMessage) {
+  const call = message?.parts
+    .filter((part) => part.type === `tool-${NEXT_STEPS_TOOL}`)
+    .at(-1);
+  const parsed = nextStepsSchema.safeParse(
+    call && "input" in call ? call.input : undefined,
+  );
+  return parsed.success
+    ? parsed.data.steps.filter((s) => s.label && s.prompt).slice(0, 3)
+    : [];
 }

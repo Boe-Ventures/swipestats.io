@@ -27,6 +27,8 @@ const EXCLUDED = [
   /^post\./,
   // The chat's own threads.
   /^assistant\.(access|threads|create|thread|delete)$/,
+  // Already in the instructions (see preloadAssistantData).
+  /^assistant\.(profiles|insights)$/,
   // Uploads arrive as files, never as chat text.
   /^blob\.uploadFromBase64$/,
   /^(profile|hingeProfile|rayaProfile)\.saveProfile$/,
@@ -68,8 +70,6 @@ const NOISE = new Set([
  * tool the system prompt names belongs here: BM25 search can miss it.
  */
 const ALWAYS_LOADED = new Set([
-  "assistant_profiles",
-  "assistant_insights",
   "assistant_activity",
   "assistant_days",
   "assistant_matches",
@@ -77,17 +77,14 @@ const ALWAYS_LOADED = new Set([
   "assistant_openingLines",
   "profileCompare_list",
   "profileCompare_get",
+  "profileCompare_listPhotos",
   "roast_getProfileRoast",
 ]);
 
 /** Short notes for tools whose path alone does not say enough. */
 const NOTES: Record<string, string> = {
-  assistant_profiles:
-    "Lists the user's Tinder and Hinge profiles. Start here, then call assistant_insights.",
-  assistant_insights:
-    "Overview of one profile: totals, date range, and what exists to drill into (daily activity range, match records). Call it before any detail tool.",
   assistant_activity:
-    "Monthly Tinder likes, matches and messages, up to 24 months ending at until (YYYY-MM). Use after assistant_insights for trends.",
+    "Monthly Tinder likes, matches and messages, up to 24 months ending at until (YYYY-MM). Use for trends.",
   assistant_days:
     "Tinder daily activity for one window of at most 92 days (from, to as YYYY-MM-DD). Use only after assistant_activity narrows the period.",
   assistant_matches:
@@ -191,7 +188,7 @@ function shape(value: unknown, depth = 0): unknown {
   );
 }
 
-function compact(result: unknown): unknown {
+export function compact(result: unknown): unknown {
   const json = JSON.stringify(result ?? null, (key, value: unknown) =>
     key !== "" && (value === null || NOISE.has(key)) ? undefined : value,
   );
@@ -202,7 +199,7 @@ function compact(result: unknown): unknown {
     truncated: true,
     chars: json.length,
     shape: shape(JSON.parse(json)),
-    note: "Too large to return. Start from assistant_insights, then page with assistant_activity, assistant_days, assistant_matches or assistant_messages, or pass a narrower filter.",
+    note: "Too large to return. Page with assistant_activity, assistant_days, assistant_matches or assistant_messages, or pass a narrower filter.",
   };
 }
 
