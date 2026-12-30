@@ -116,7 +116,7 @@ export default async function AccountPage() {
             <SettingsSection
               id="connections"
               title="Connections"
-              description="AI assistants and keys that can read your SwipeStats data."
+              description="AI assistants and keys that can use your SwipeStats data."
             >
               <SettingsCard>
                 <ConnectionsCard />
