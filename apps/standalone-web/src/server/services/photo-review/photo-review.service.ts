@@ -3,11 +3,13 @@
  * copies. Upload handlers start it with `after()`, once the profile is saved.
  *
  * The uploader saw each copy before sending it, so it is approved unless Jev
- * is set up and flags it. Claude checks the flagged ones. Until a copy is
- * approved only its owner can see the photo. Nothing retries: a photo that
- * fails here stays private until the next upload.
+ * is set up and flags it. Claude checks the flagged ones. When their browser
+ * could not blur a photo we blur it here, and Claude checks that copy, because
+ * nobody has seen it. Until a copy is approved only its owner can see the
+ * photo. Nothing retries: a photo that fails here stays private until the next
+ * upload.
  */
-import { and, asc, eq, inArray, isNull } from "drizzle-orm";
+import { and, asc, eq, isNull } from "drizzle-orm";
 
 import { env } from "@/env";
 import { db } from "@/server/db";
@@ -17,8 +19,10 @@ import {
   photosOf,
   type PhotoProvider,
 } from "@/server/services/profile/blurred-photo.service";
+import { anonymizeImageBuffer } from "@/server/services/image-anonymization.service";
 import {
   downloadImage,
+  downloadPhoto,
   reviewAndSaveImages,
 } from "@/server/services/swipe-rank/image-anonymization.service";
 import { photoNeedsReview } from "./screen-photo";
@@ -51,6 +55,26 @@ async function reviewCopy(mediaId: string, storedUrl: string) {
     );
 }
 
+async function blurOriginal(mediaId: string) {
+  // Read again: the original was only just stored, and sharing can have ended.
+  const photo = await db.query.mediaTable.findFirst({
+    where: and(
+      eq(mediaTable.id, mediaId),
+      isNull(mediaTable.swipeRankImageReviewStatus),
+      isNull(mediaTable.swipeRankAnonymizedUrl),
+    ),
+    columns: { url: true, privateOriginalUrl: true },
+  });
+  if (!photo?.privateOriginalUrl) return;
+  const { buffer, faces } = await anonymizeImageBuffer(
+    await downloadPhoto(photo),
+  );
+  await reviewAndSaveImages(
+    [{ mediaId, buffer, faceCount: faces.length }],
+    "photos/reviewed",
+  );
+}
+
 export async function processUploadedPhotos(
   provider: PhotoProvider,
   profileId: string,
@@ -58,6 +82,7 @@ export async function processUploadedPhotos(
   const photos = await db
     .select({
       id: mediaTable.id,
+      type: mediaTable.type,
       url: mediaTable.url,
       privateOriginalUrl: mediaTable.privateOriginalUrl,
       copyUrl: mediaTable.swipeRankAnonymizedUrl,
@@ -65,12 +90,7 @@ export async function processUploadedPhotos(
       status: mediaTable.swipeRankImageReviewStatus,
     })
     .from(mediaTable)
-    .where(
-      and(
-        photosOf(provider, profileId),
-        inArray(mediaTable.type, ["image", "photo"]),
-      ),
-    )
+    .where(photosOf(provider, profileId))
     .orderBy(asc(mediaTable.id))
     .limit(MAX_PHOTOS_PER_PROFILE);
   const attempt = async (work: Promise<unknown>) => {
@@ -91,6 +111,12 @@ export async function processUploadedPhotos(
       photo.model === BROWSER_BLUR_MODEL
     ) {
       await attempt(reviewCopy(photo.id, photo.copyUrl));
+    }
+  }
+  // Last, because blurring here is slow.
+  for (const photo of photos) {
+    if (!photo.copyUrl && photo.status === null && photo.type !== "video") {
+      await attempt(blurOriginal(photo.id));
     }
   }
 }
