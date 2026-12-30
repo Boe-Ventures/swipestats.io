@@ -6,6 +6,9 @@
  *   bun src/scripts/backfill-originals.ts --limit 100 --write
  *   bun src/scripts/backfill-originals.ts --from-dir ~/photos --write
  *
+ * Dead links come up again in every run. --after <id> continues behind the last
+ * photo of an earlier run, which is printed at the end.
+ *
  * --from-dir uploads photos saved earlier, listed in that folder's
  * manifest.jsonl, instead of opening links. Dead links are only counted, not
  * marked, because a temporary block gives the same answer as a removed photo.
@@ -14,7 +17,7 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
 
-import { and, asc, inArray, isNull, like, notLike } from "drizzle-orm";
+import { and, asc, gt, inArray, isNull, like, notLike } from "drizzle-orm";
 import { z } from "zod";
 
 import { env } from "@/env";
@@ -37,6 +40,7 @@ const { values } = parseArgs({
   options: {
     write: { type: "boolean", default: false },
     limit: { type: "string", default: "100" },
+    after: { type: "string", default: "" },
     "from-dir": { type: "string" },
   },
 });
@@ -62,6 +66,7 @@ const unsaved = await db
   .from(mediaTable)
   .where(
     and(
+      gt(mediaTable.id, values.after),
       inArray(mediaTable.type, ["photo", "image", "video"]),
       isNull(mediaTable.privateOriginalUrl),
       like(mediaTable.url, "https://%"),
@@ -126,5 +131,7 @@ await Promise.all(
 if (deadInARow >= MAX_DEAD_IN_A_ROW) {
   console.error("Stopped: too many dead links in a row, we may be blocked.");
 }
+const last = photos[next - 1];
+if (last) console.log(`Continue with --after ${last.id}`);
 console.log(values.write ? "Done" : "Check only, nothing written", counts);
 process.exit(0);
