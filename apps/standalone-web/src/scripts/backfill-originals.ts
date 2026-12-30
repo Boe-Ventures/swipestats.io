@@ -62,7 +62,7 @@ if (dir) {
 }
 
 const unsaved = await db
-  .select({ id: mediaTable.id, type: mediaTable.type, url: mediaTable.url })
+  .select({ id: mediaTable.id, url: mediaTable.url })
   .from(mediaTable)
   .where(
     and(

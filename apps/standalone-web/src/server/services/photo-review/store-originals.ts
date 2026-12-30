@@ -16,13 +16,14 @@ import {
 
 const FORMATS = ["jpeg", "png", "webp", "gif", "avif", "heif"];
 
-/** MP4 and QuickTime files both name their type in the first `ftyp` box. */
+/** The `ftyp` box also starts AVIF and HEIF photos, so those names are out. */
 const isVideo = (file: Buffer) =>
-  file.subarray(4, 8).toString("latin1") === "ftyp";
+  /^ftyp(?!avif|avis|hei|hev|mif1|msf1)/.test(
+    file.subarray(4, 12).toString("latin1"),
+  );
 
 interface Original {
   id: string;
-  type: string;
   url: string;
 }
 
@@ -44,9 +45,10 @@ export async function storeOriginal(photo: Original) {
 
 /** Stores the file itself. False when it is no photo or video we can keep. */
 export async function saveOriginal(photo: Original, source: Buffer) {
-  const video = photo.type === "video";
+  // Tinder gives a still image for some of its videos, so look at the file.
+  const video = isVideo(source);
   const format = video ? "mp4" : (await sharp(source).metadata()).format;
-  if (video ? !isVideo(source) : !FORMATS.includes(format)) return false;
+  if (!video && !FORMATS.includes(format)) return false;
   const file = await uploadPrivateBlob(
     `originals/${photo.id}.${format}`,
     source,
