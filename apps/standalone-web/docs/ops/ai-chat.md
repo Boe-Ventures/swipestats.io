@@ -41,7 +41,12 @@ the existing `ANTHROPIC_API_KEY`. The assistant model is configured in
 
 ## Behavior and boundaries
 
-- All model tools are generated from registered oRPC assistant procedures.
+- Each message starts with the basics already in the instructions, read fresh:
+  every uploaded profile with its overview stats, and in Profile Compare the
+  comparison (or the column) in view. `assistant.profiles` and
+  `assistant.insights` are therefore not chat tools. Matches, messages, opening
+  lines, roasts and photos are looked up when a question needs them.
+- All model tools are generated from registered oRPC procedures.
   Every tool checks the current database entitlement and profile ownership.
 - Stats tools read owned profiles, aggregate Tinder/Hinge insights, up to
   24 months of Tinder activity, and opening-line analysis, on every paid plan

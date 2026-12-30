@@ -13,7 +13,10 @@ import { env } from "@/env";
 import { createDomainContext } from "@/server/domains/context";
 import { assistantRouter } from "@/server/domains/assistant/router";
 import { DomainError } from "@/server/domains/error";
-import { createSwipeStatsAssistant } from "@/server/services/assistant-agent";
+import {
+  createSwipeStatsAssistant,
+  preloadAssistantData,
+} from "@/server/services/assistant-agent";
 import { profileCompareRouter } from "@/server/domains/profileCompare/router";
 import {
   saveAssistantReply,
@@ -65,8 +68,9 @@ export async function POST(request: Request) {
         });
       }
     }
+    let comparison;
     if (page?.kind === "comparison") {
-      const comparison = await call(
+      comparison = await call(
         profileCompareRouter.get,
         { id: page.comparisonId },
         { context },
@@ -105,6 +109,11 @@ export async function POST(request: Request) {
       });
     }
     const agentContext = { ...context, assistantFreeReply: kind === "free" };
+    const preloaded = await preloadAssistantData(
+      agentContext,
+      page,
+      comparison,
+    );
     const modelMessages = messages
       .map((message) => ({
         ...message,
@@ -135,7 +144,7 @@ export async function POST(request: Request) {
         execute: async ({ writer }) => {
           writer.merge(
             await createAgentUIStream({
-              agent: createSwipeStatsAssistant(agentContext, page),
+              agent: createSwipeStatsAssistant(agentContext, preloaded, page),
               uiMessages: modelMessages,
               abortSignal: request.signal,
               timeout: 110_000,

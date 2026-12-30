@@ -444,6 +444,45 @@ try {
     messagesReceived: 1,
   });
   assert.equal(csvInsight.available.matchRecords.firstStartedOn, "2026-12-02");
+  // The basics are read up front, for the caller's own profiles only.
+  const { createSwipeStatsAssistant, preloadAssistantData } =
+    await import("@/server/services/assistant-agent");
+  const preloaded = await preloadAssistantData(owner);
+  assert.deepEqual(preloaded.stats.map(({ profileId }) => profileId).sort(), [
+    "csv-profile",
+    "private-profile",
+  ]);
+  assert.ok(JSON.stringify(preloaded).includes('"likesSent":1'));
+  assert.deepEqual(await preloadAssistantData(context("other")), {
+    stats: [],
+  });
+  // Chats saved before preloading hold calls to tools that no longer exist.
+  const { tools } = createSwipeStatsAssistant(owner, preloaded);
+  assert.equal("assistant_insights" in tools, false);
+  const { convertToModelMessages, validateUIMessages } = await import("ai");
+  const oldChat = await validateUIMessages({
+    messages: [
+      {
+        id: "old-reply",
+        role: "assistant",
+        parts: [
+          {
+            type: "tool-assistant_insights",
+            toolCallId: "old-call",
+            state: "output-available",
+            input: {},
+            output: { provider: "HINGE" },
+          },
+          { type: "text", text: "Old fictional answer" },
+        ],
+      },
+    ],
+    tools: tools as never,
+  });
+  assert.deepEqual(
+    (await convertToModelMessages(oldChat, { tools })).map(({ role }) => role),
+    ["assistant", "tool"],
+  );
   const inRange = await call(
     assistantRouter.matches,
     { ...csvProfile, from: "2026-12-02", to: "2026-12-02" },
