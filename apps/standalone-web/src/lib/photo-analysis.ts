@@ -92,9 +92,9 @@ export interface PhotoAnalysis {
   /** Every applicable tag from `PHOTO_TAGS`. */
   tags: PhotoTag[];
   /**
-   * 1-10 strength as a dating-app photo. Research-only - collected for
-   * aggregate analysis (e.g. avg photo score vs match rate), deliberately
-   * never shown in the UI. Optional: analyses from before v2 don't have it.
+   * 1-10 strength as a dating-app photo. The gallery shows it in words (see
+   * photoVerdict), the chat may give the number, and research uses it too.
+   * Optional: analyses from before v2 don't have it.
    */
   score?: number;
   /** `PHOTO_ANALYSIS_VERSION` at analysis time. Absent on v1 rows. */
@@ -103,6 +103,15 @@ export interface PhotoAnalysis {
   analyzedAt: string;
   /** The user's steering note, if this was a corrected re-analysis. */
   steer?: string;
+}
+
+/** The AI's score in words, following the anchors in the analysis prompt. */
+export function photoVerdict(score: number | undefined) {
+  if (score === undefined) return null;
+  if (score >= 8) return "Strong lead photo";
+  if (score >= 6) return "Good supporting photo";
+  if (score >= 4) return "Fine, but replaceable";
+  return "Leave this out";
 }
 
 /** The metadata key the analysis is persisted under. */
