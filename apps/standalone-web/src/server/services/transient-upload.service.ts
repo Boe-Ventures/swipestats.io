@@ -1,4 +1,16 @@
-import { and, eq, gt, inArray, isNull, lte, ne, or, sql } from "drizzle-orm";
+import {
+  and,
+  asc,
+  notExists,
+  eq,
+  gt,
+  inArray,
+  isNull,
+  lte,
+  ne,
+  or,
+  sql,
+} from "drizzle-orm";
 import { del, head, list } from "@vercel/blob";
 
 import { CLIENT_UPLOAD_LIMITS } from "@/lib/blob-client-upload-policy";
@@ -311,6 +323,42 @@ export interface TransientUploadCleanupSummary {
   skippedRace: number;
 }
 
+export function cleanupCandidates(now: Date, uploadId?: string) {
+  return db
+    .select()
+    .from(transientUploadTable)
+    .where(
+      and(
+        // Apply before LIMIT. Otherwise an entire page of accepted archives
+        // can hide expired uploads from every subsequent cron run.
+        notExists(
+          db
+            .select({ id: originalAnonymizedFileTable.id })
+            .from(originalAnonymizedFileTable)
+            .where(
+              eq(
+                originalAnonymizedFileTable.blobUrl,
+                transientUploadTable.blobUrl,
+              ),
+            ),
+        ),
+        ...(uploadId ? [eq(transientUploadTable.id, uploadId)] : []),
+        ne(transientUploadTable.status, "CLEANED"),
+        or(
+          eq(transientUploadTable.status, "COMMITTED"),
+          and(
+            lte(transientUploadTable.expiresAt, now),
+            or(
+              ne(transientUploadTable.status, "ABANDONED"),
+              isNull(transientUploadTable.cleanedAt),
+            ),
+          ),
+        ),
+      ),
+    )
+    .orderBy(asc(transientUploadTable.expiresAt), asc(transientUploadTable.id));
+}
+
 /**
  * Bounded worker used by both cron and the operator CLI. An expired,
  * noncommitted row is first claimed as ABANDONED with an exact-state CAS. A
@@ -326,26 +374,9 @@ export async function cleanupTransientUploadsBatch(
 ): Promise<TransientUploadCleanupSummary> {
   const limit = Math.min(Math.max(options.limit ?? 50, 1), 100);
   const now = options.now ?? new Date();
-  const candidates = await db.query.transientUploadTable.findMany({
-    where: and(
-      ...(options.uploadId
-        ? [eq(transientUploadTable.id, options.uploadId)]
-        : []),
-      ne(transientUploadTable.status, "CLEANED"),
-      or(
-        eq(transientUploadTable.status, "COMMITTED"),
-        and(
-          lte(transientUploadTable.expiresAt, now),
-          or(
-            ne(transientUploadTable.status, "ABANDONED"),
-            isNull(transientUploadTable.cleanedAt),
-          ),
-        ),
-      ),
-    ),
-    orderBy: (table, { asc }) => [asc(table.expiresAt)],
+  const candidates = await cleanupCandidates(now, options.uploadId).limit(
     limit,
-  });
+  );
 
   const summary: TransientUploadCleanupSummary = {
     scanned: candidates.length,
