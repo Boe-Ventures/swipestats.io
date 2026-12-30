@@ -37,6 +37,8 @@ const cursor = z
   .optional()
   .describe("nextCursor from the previous page; omit for the first page.");
 const MAX_DAYS = 92;
+const SIDES =
+  "messages counts both people; sent and received split it. Without them the export did not say who wrote, and messages are almost always the user's own.";
 
 const startOf = (value: string) => new Date(`${value}T00:00:00.000Z`);
 const addDays = (date: Date, days: number) =>
@@ -75,7 +77,7 @@ async function assertOwned(
     });
 }
 
-/** Tinder exports carry no match date, so a conversation starts at its first message. */
+/** Tinder and Hinge CSV exports carry no match date, so a conversation starts at its first message. */
 function matchScope(kind: "TINDER" | "HINGE", id: string) {
   return kind === "TINDER"
     ? {
@@ -84,7 +86,10 @@ function matchScope(kind: "TINDER" | "HINGE", id: string) {
       }
     : {
         owner: eq(matchTable.hingeProfileId, id),
-        started: matchTable.matchedAt,
+        started:
+          sql<Date | null>`coalesce(${matchTable.matchedAt}, ${matchTable.initialMessageAt})`.mapWith(
+            matchTable.matchedAt,
+          ),
       };
 }
 
@@ -102,8 +107,8 @@ export async function profileShape(
         sql<number>`count(*) filter (where ${matchTable.totalMessageCount} > 0)`.mapWith(
           Number,
         ),
-      first: min(started),
-      last: max(started),
+      first: sql<Date | null>`min(${started})`.mapWith(matchTable.matchedAt),
+      last: sql<Date | null>`max(${started})`.mapWith(matchTable.matchedAt),
     })
     .from(matchTable)
     .where(owner);
@@ -228,8 +233,12 @@ export const assistantDataProcedures = {
       const where = and(
         owner,
         input.number ? eq(matchTable.order, input.number - 1) : undefined,
-        input.from ? gte(started, startOf(input.from)) : undefined,
-        input.to ? lt(started, addDays(startOf(input.to), 1)) : undefined,
+        input.from
+          ? sql`${started} >= ${startOf(input.from).toISOString()}`
+          : undefined,
+        input.to
+          ? sql`${started} < ${addDays(startOf(input.to), 1).toISOString()}`
+          : undefined,
       );
       const offset = Number(input.cursor ?? 0);
       const order: SQL[] =
@@ -253,6 +262,9 @@ export const assistantDataProcedures = {
           started,
           lastMessageAt: matchTable.lastMessageAt,
           messages: matchTable.totalMessageCount,
+          sent: matchTable.userMessageCount,
+          received: matchTable.matchMessageCount,
+          lastMessageFrom: matchTable.lastMessageFrom,
           gifs: matchTable.gifCount,
           durationDays: matchTable.conversationDurationDays,
           responseTimeMedianSeconds: matchTable.responseTimeMedianSeconds,
@@ -275,8 +287,8 @@ export const assistantDataProcedures = {
         nextCursor: nextCursor(offset, rows.length, total),
         coverage:
           input.provider === "TINDER"
-            ? "Tinder records only matches with a conversation; startedOn is the first message. Message counts are the user's outgoing messages."
-            : "startedOn is the Hinge match date. Message counts are the user's outgoing messages.",
+            ? `Tinder records only matches with a conversation; startedOn is the first message. ${SIDES}`
+            : `startedOn is the Hinge match date, or the first message when the export has no match dates. ${SIDES}`,
       };
     }),
   messages: assistantToolProcedure

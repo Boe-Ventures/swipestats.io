@@ -59,7 +59,11 @@ export async function startAssistantReply(
     });
   const paid = canAccessFeature(user, "aiRoast");
   if (!paid && user.assistantFreeReplyUsedAt)
-    return { kind: "upgrade" as const, messages };
+    return {
+      kind: "upgrade" as const,
+      // Retrying must not replace the free answer with the upgrade card.
+      messages: asked === -1 ? messages : thread.messages,
+    };
   // Free accounts too: failed replies leave the free one, but they cost money.
   await assertAiBudgetLeft(db, user);
   return { kind: paid ? ("paid" as const) : ("free" as const), messages };

@@ -79,7 +79,6 @@ export function FooterNote({
           ? `${usage.percentLeft}% of this month's AI left. `
           : `${aiLimitMessage(usage)} `)}
       AI can make mistakes.
-      {!freeReply && " Chats are private to your account."}
     </p>
   );
 }
