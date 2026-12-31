@@ -136,6 +136,24 @@ describe("two-sided Tinder conversations", () => {
       matchesInput,
       messagesInput,
     );
+    const repair = reconcileTinderMatches(
+      [
+        {
+          id: savedMatchId,
+          tinderMatchId: "Match 7",
+          order: 0,
+          messages: savedMessages.map((row) => ({
+            ...row,
+            sender: "match" as const,
+            senderSource: "inferred" as const,
+          })),
+        },
+      ],
+      matchesInput,
+      messagesInput,
+    );
+    expect(repair.messagesToInsert).toEqual([]);
+    expect(repair.messageSenderUpdates).toEqual(reupload.messageSenderUpdates);
     expect(reupload.messagesToInsert).toEqual([]);
     expect(reupload.matchesToInsert).toEqual([]);
     expect(reupload.messageSenderUpdates).toEqual([

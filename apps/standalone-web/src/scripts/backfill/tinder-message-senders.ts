@@ -96,7 +96,7 @@ const looseBlobSchema = z.object({
 type BlobKind =
   | "two-sided-from" // raw `from` survives and holds match messages: exact
   | "two-sided-sender" // already has `sender`: saved by the new extractor
-  | "single-sided" // every author is the uploader: nothing to learn
+  | "single-sided" // every recorded author is the uploader
   | "no-from"; // author dropped: inference may be needed
 
 function messageKey(sentDate: string | Date, contentRaw: string): string {
@@ -321,6 +321,7 @@ async function applySenders(
           .set({ sender, senderSource: source })
           .where(
             and(
+              eq(messageTable.tinderProfileId, tinderId),
               inArray(messageTable.id, ids.slice(i, i + 1000)),
               or(
                 eq(messageTable.sender, "unknown"),
@@ -402,6 +403,11 @@ async function processProfile(
   if (rows.length === 0) return report;
 
   // Exact senders from every archived blob that still holds `from`.
+  // Repeated uploads can include verified outgoing history in an older file.
+  // Only revisit one-sided accounts when they also have a post-switch upload.
+  const mayHaveReplies = blobs.some(
+    ({ createdAt }) => createdAt >= TWO_SIDED_EXPORTS_SINCE,
+  );
   const exactByKey = new Map<string, Set<Sender>>();
   const reactionsByKey = new Map<string, TinderMessageReaction[]>();
   // Rows in a post-switch blob that lost `from`: the inference candidates.
@@ -424,7 +430,10 @@ async function processProfile(
       if (!reactionsByKey.has(key)) reactionsByKey.set(key, reactions);
     if (parsed.kind === "no-from" && createdAt >= TWO_SIDED_EXPORTS_SINCE)
       for (const key of parsed.keys) lostSenderKeys.add(key);
-    if (parsed.kind !== "two-sided-from" && parsed.kind !== "two-sided-sender")
+    if (
+      parsed.kind === "no-from" ||
+      (parsed.kind === "single-sided" && !mayHaveReplies)
+    )
       continue;
     for (const [key, senders] of parsed.senders) {
       const set = exactByKey.get(key) ?? new Set<Sender>();

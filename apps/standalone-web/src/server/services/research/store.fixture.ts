@@ -152,19 +152,28 @@ try {
   expect(
     (await store.pendingMembers("2026-06-02")).map((m) => m.provider),
   ).toEqual(["HINGE"]);
-  // An unknown sender in a two-sided export may be the match's own words.
-  await pg.exec(
-    "INSERT INTO original_anonymized_file VALUES ('uploader', 'TINDER', '2026-07-08')",
-  );
+  // An unknown sender uses the same one-way fallback for newer uploads.
+  // Keep outgoing messages in a mixed conversation and skip only replies.
+  await pg.exec(`
+    INSERT INTO original_anonymized_file VALUES ('uploader', 'TINDER', '2026-07-08');
+    INSERT INTO message VALUES
+      ('t-answer','t-match','reply','reply',null,1,'2026-11-18','TEXT','match'),
+      ('t-out','t-match','thanks','thanks',null,2,'2026-11-18','TEXT','user');
+  `);
   expect(
-    (await store.pendingMembers("2026-06-01")).map((m) => m.provider),
-  ).toEqual(["HINGE"]);
-  expect(await store.page(tinder, "")).toEqual([]);
-  expect(await store.profile(tinder)).toEqual([]);
-  expect((await store.preflight([tinder])).messages).toBe(0);
-  await pg.exec(
-    "DELETE FROM original_anonymized_file WHERE created_at='2026-07-08'",
-  );
+    (await store.pendingMembers("2026-07-08")).map((m) => m.provider),
+  ).toEqual(["TINDER"]);
+  const mixed = await store.page(tinder, "");
+  expect(mixed[0]?.source.messages.map((m) => m.id)).toEqual([
+    "t-msg",
+    "t-out",
+  ]);
+  expect(await store.profile(tinder)).toEqual(mixed);
+  expect((await store.preflight([tinder])).messages).toBe(2);
+  await pg.exec(`
+    DELETE FROM message WHERE id IN ('t-answer','t-out');
+    DELETE FROM original_anonymized_file WHERE created_at='2026-07-08';
+  `);
   const initial = (await store.page(tinder, ""))[0]!;
   // A failed whole-profile read must fall back without skipping its first page.
   pageTimeouts = 1;

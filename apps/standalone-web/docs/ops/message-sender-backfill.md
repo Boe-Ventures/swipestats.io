@@ -32,7 +32,7 @@ Each archived blob (`original_anonymized_file.blob_url`) is read and sorted:
 | ------------------ | -------------------------------------------------------------- | --------------------------------------------------------- |
 | `two-sided-from`   | raw `from` survives and some messages are not `"You"`          | exact sender, `sender_source=export`                      |
 | `two-sided-sender` | saved by the new extractor, already has `sender`               | exact sender, `sender_source=export`                      |
-| `single-sided`     | `from` survives and every message is `"You"`                   | nothing: the export never held replies                    |
+| `single-sided`     | `from` survives and every message is `"You"`                   | exact outgoing for profiles with a post-switch upload     |
 | `no-from`          | the author was dropped (strict allowlist, from 13 August 2026) | inference candidate when uploaded on or after 8 July 2026 |
 
 Exact matching keys a stored row on `Date.parse(sent_date_raw)` plus
@@ -74,6 +74,11 @@ that pass (`usageAgreement`). Apply only profiles with high agreement, or
 rerun the batch with a stronger model.
 
 ## Recompute
+
+Persist the direction on each message alongside its source. A verified
+re-upload supersedes an estimate, including when both agree. Rebuilding
+statistics from these rows keeps the correction. A change only to profile
+totals will be lost on the next rebuild.
 
 For each profile it changes, the script recomputes every touched match with
 `computeTinderMatchDerivedMetrics` and then the profile's `profile_meta`, in
