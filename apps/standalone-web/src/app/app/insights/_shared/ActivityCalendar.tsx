@@ -196,7 +196,13 @@ export function ActivityCalendar({
       if (metrics.some((m) => m.key === "messagesSent"))
         stats.push(["Message days", daysWith("messagesSent")]);
     }
-    return { cells, weeks: Math.ceil(cells.length / 7), months, stats };
+    return {
+      cells,
+      weeks: Math.ceil(cells.length / 7),
+      months,
+      stats,
+      noData: !list.length,
+    };
   }, [current, activeYear, today]);
 
   /** A metric's chip carries its total for the year. */
@@ -339,7 +345,7 @@ export function ActivityCalendar({
                     key={i}
                     cell={c}
                     color={current.color}
-                    empty={empty}
+                    empty={view.noData}
                     future={c.date.getTime() > todayUtc}
                   />
                 ) : (
@@ -351,7 +357,7 @@ export function ActivityCalendar({
         </div>
 
         <div className="text-muted-foreground flex flex-wrap items-center justify-between gap-x-6 gap-y-3 border-t pt-4 text-sm">
-          {!empty && (
+          {!view.noData && (
             <div className="flex flex-wrap gap-x-6 gap-y-1">
               {view.stats.map(([label, value]) => (
                 <Stat key={label} label={label} value={value} />
@@ -365,7 +371,7 @@ export function ActivityCalendar({
                 Future
               </span>
             )}
-            {empty ? (
+            {view.noData ? (
               <>
                 <span className="bg-muted size-2.5 rounded-[3px]" />
                 No data
