@@ -13,25 +13,26 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { cn } from "@/components/ui/lib/utils";
-import { useTinderProfile } from "../TinderProfileProvider";
 
-type MetricKey = "swipes" | "matches" | "messagesSent" | "appOpens";
-type Metric = "all" | MetricKey;
-
-const METRICS: { key: MetricKey; label: string }[] = [
-  { key: "swipes", label: "Swipes" },
-  { key: "matches", label: "Matches" },
-  { key: "messagesSent", label: "Messages sent" },
-  { key: "appOpens", label: "App opens" },
-];
-
-type Day = {
-  date: Date;
-  swipes: number;
-  matches: number;
-  messagesSent: number;
-  appOpens: number;
+/** One day in one app. The date is YYYY-MM-DD, days without data can be left out. */
+export type CalendarDay = {
+  date: string;
+  active: boolean;
+  values: Record<string, number>;
 };
+export type CalendarMetric = { key: string; label: string };
+/** One chip above the grid: which days it reads, what it counts, its colour. */
+export type CalendarView = {
+  key: string;
+  label: string;
+  days: CalendarDay[];
+  metrics: CalendarMetric[];
+  color: string;
+  /** Shows the colour on the chip, for views that differ by app. */
+  swatch?: boolean;
+};
+
+type Cell = { date: Date; shade: number; summary: string };
 
 // Days are stored as UTC dates, so they are named in UTC too.
 const monthLabel = new Intl.DateTimeFormat("en-US", {
@@ -59,86 +60,118 @@ function levels(values: number[]) {
     v <= 0 ? 0 : v <= cuts[0]! ? 1 : v <= cuts[1]! ? 2 : v <= cuts[2]! ? 3 : 4;
 }
 
-/** SwipeStats red, from quiet to busy. */
+/** Share of the view's colour, from quiet to busy. */
 const SHADE = ["", "25%", "50%", "75%", "100%"];
 
+/** Days of several apps added together, one row per date. */
+export function mergeDays(lists: CalendarDay[][]): CalendarDay[] {
+  const byDate = new Map<string, CalendarDay>();
+  for (const day of lists.flat()) {
+    const sum = byDate.get(day.date);
+    if (!sum) {
+      byDate.set(day.date, { ...day, values: { ...day.values } });
+      continue;
+    }
+    sum.active ||= day.active;
+    for (const [key, v] of Object.entries(day.values))
+      sum.values[key] = (sum.values[key] ?? 0) + v;
+  }
+  return [...byDate.values()];
+}
+
+/** The "All" chip, then one chip per metric, for a single app. */
+export function metricViews(
+  days: CalendarDay[],
+  metrics: CalendarMetric[],
+  color: string,
+): CalendarView[] {
+  return [
+    { key: "all", label: "All", days, metrics, color },
+    ...metrics.map((m) => ({ ...m, days, metrics: [m], color })),
+  ];
+}
+
 /**
- * A year of Tinder activity, one cell a day, Monday to Sunday: the redder the
- * day, the busier it was. "All" weighs the four metrics equally.
+ * A year of activity, one cell a day, Monday to Sunday: the stronger the
+ * colour, the busier the day. A view with several metrics weighs them equally.
+ * The first view holds every day, so it decides which years are offered.
  */
-export function ActivityCalendar() {
-  const { usage, isOwner, readonly } = useTinderProfile();
+export function ActivityCalendar({
+  views,
+  upload,
+}: {
+  views: CalendarView[];
+  /** Shown for a year without data. Leave out for visitors. */
+  upload?: { href: string; label: string };
+}) {
   const today = new Date().toISOString().slice(0, 10);
   const currentYear = Number(today.slice(0, 4));
   const todayUtc = Date.parse(today);
 
-  const { byYear, years, defaultYear } = useMemo(() => {
-    const byYear = new Map<number, Map<string, Day>>();
-    let latestActivity = 0;
-    for (const u of usage) {
-      const key = u.dateStampRaw.slice(0, 10);
-      if (key > today) continue;
-      const year = Number(key.slice(0, 4));
-      const [y, m, d] = key.split("-").map(Number);
-      if (!byYear.has(year)) byYear.set(year, new Map());
-      const day = {
-        date: utc(y!, m! - 1, d!),
-        swipes: u.swipeLikes + u.swipePasses,
-        matches: u.matches,
-        messagesSent: u.messagesSent,
-        appOpens: u.appOpens,
-      };
-      byYear.get(year)!.set(key, day);
-      if (METRICS.some(({ key }) => day[key] > 0))
-        latestActivity = Math.max(latestActivity, year);
-    }
-    const years = [...byYear.keys()].sort((a, b) => b - a);
-    const defaultYear = latestActivity || years[0] || currentYear;
-    if (!byYear.has(currentYear)) years.unshift(currentYear);
-    return { byYear, years, defaultYear };
-  }, [usage, today, currentYear]);
+  const [viewKey, setViewKey] = useState(views[0]!.key);
   const [year, setYear] = useState<number | null>(null);
-  const [metric, setMetric] = useState<Metric>("all");
+  const current = views.find((v) => v.key === viewKey) ?? views[0]!;
+  const allDays = views[0]!.days;
+
+  const { years, defaultYear, recorded } = useMemo(() => {
+    const recorded = new Set<number>();
+    let latestActivity = 0;
+    for (const day of allDays) {
+      if (day.date > today) continue;
+      const y = Number(day.date.slice(0, 4));
+      recorded.add(y);
+      if (day.active || Object.values(day.values).some((v) => v > 0))
+        latestActivity = Math.max(latestActivity, y);
+    }
+    const years = [...recorded].sort((a, b) => b - a);
+    const defaultYear = latestActivity || years[0] || currentYear;
+    if (!recorded.has(currentYear)) years.unshift(currentYear);
+    return { years, defaultYear, recorded };
+  }, [allDays, today, currentYear]);
   const activeYear = year ?? defaultYear;
-  const empty = !byYear.has(activeYear);
+  const empty = !recorded.has(activeYear);
   const hasFutureDays = utc(activeYear, 11, 31).getTime() > todayUtc;
 
   const view = useMemo(() => {
-    const days = byYear.get(activeYear) ?? new Map<string, Day>();
+    const { metrics } = current;
+    const list = current.days.filter(
+      (d) => d.date.startsWith(`${activeYear}-`) && d.date <= today,
+    );
+    const byDate = new Map(list.map((d) => [d.date, d]));
+    const scales = metrics.map((m) => ({
+      key: m.key,
+      level: levels(list.map((d) => d.values[m.key] ?? 0)),
+    }));
     const start = utc(activeYear, 0, 1);
     const end = utc(activeYear, 11, 31);
     const offset = weekdayIndex(start);
-    const cells: (Day | null)[] = [];
-    for (let i = 0; i < offset; i++) cells.push(null);
+    const single = metrics.length === 1 ? metrics[0]! : null;
+    const cells: (Cell | null)[] = Array.from({ length: offset }, () => null);
+    let streak = 0;
+    let longest = 0;
+    let busiest: { date: Date; value: number } | null = null;
     for (let t = start.getTime(); t <= end.getTime(); t += 86_400_000) {
       const date = new Date(t);
-      const key = date.toISOString().slice(0, 10);
-      cells.push(
-        days.get(key) ?? {
-          date,
-          swipes: 0,
-          matches: 0,
-          messagesSent: 0,
-          appOpens: 0,
-        },
-      );
+      const values = byDate.get(date.toISOString().slice(0, 10))?.values ?? {};
+      cells.push({
+        date,
+        shade: Math.ceil(
+          scales.reduce((s, m) => s + m.level(values[m.key] ?? 0), 0) /
+            scales.length,
+        ),
+        summary: metrics
+          .map((m) => `${n(values[m.key] ?? 0)} ${m.label.toLowerCase()}`)
+          .join(", "),
+      });
+      if (single) {
+        const value = values[single.key] ?? 0;
+        streak = value > 0 ? streak + 1 : 0;
+        longest = Math.max(longest, streak);
+        if (value > (busiest?.value ?? 0)) busiest = { date, value };
+      }
     }
-    const weeks = Math.ceil(cells.length / 7);
-    const list = [...days.values()];
-    const total = (k: MetricKey) => list.reduce((s, d) => s + d[k], 0);
-    const scale = (k: MetricKey) => levels(list.map((d) => d[k]));
-    const totals: Record<MetricKey, number> = {
-      swipes: total("swipes"),
-      matches: total("matches"),
-      messagesSent: total("messagesSent"),
-      appOpens: total("appOpens"),
-    };
-    const level: Record<MetricKey, (v: number) => number> = {
-      swipes: scale("swipes"),
-      matches: scale("matches"),
-      messagesSent: scale("messagesSent"),
-      appOpens: scale("appOpens"),
-    };
+    const daysWith = (key: string) =>
+      n(list.filter((d) => (d.values[key] ?? 0) > 0).length);
 
     // Month labels sit over the week that holds the 1st.
     const months = Array.from({ length: 12 }, (_, m) => ({
@@ -146,29 +179,45 @@ export function ActivityCalendar() {
       week: Math.floor((offset + dayOfYear(utc(activeYear, m, 1))) / 7),
     }));
 
-    const active = list.filter((d) => d.swipes > 0);
-    let streak = 0;
-    let best = 0;
-    for (const c of cells) {
-      streak = c && c.swipes > 0 ? streak + 1 : 0;
-      best = Math.max(best, streak);
+    const stats: [string, string][] = single
+      ? [
+          [`Days with ${single.label.toLowerCase()}`, daysWith(single.key)],
+          ["Longest streak", `${n(longest)} ${longest === 1 ? "day" : "days"}`],
+        ]
+      : [["Active days", n(list.filter((d) => d.active).length)]];
+    if (busiest)
+      stats.push([
+        "Busiest day",
+        `${dayLabel.format(busiest.date)} · ${n(busiest.value)}`,
+      ]);
+    if (!single) {
+      if (metrics.some((m) => m.key === "matches"))
+        stats.push(["Match days", daysWith("matches")]);
+      if (metrics.some((m) => m.key === "messagesSent"))
+        stats.push(["Message days", daysWith("messagesSent")]);
     }
-    const busiest = [...list].sort((a, b) => b.swipes - a.swipes)[0];
     return {
       cells,
-      weeks,
-      totals,
-      level,
+      weeks: Math.ceil(cells.length / 7),
       months,
-      stats: {
-        active: active.length,
-        matchDays: list.filter((d) => d.matches > 0).length,
-        messageDays: list.filter((d) => d.messagesSent > 0).length,
-        streak: best,
-        busiest,
-      },
+      stats,
+      noData: !list.length,
     };
-  }, [byYear, activeYear]);
+  }, [current, activeYear, today]);
+
+  /** A metric's chip carries its total for the year. */
+  const chipTotal = (v: CalendarView) =>
+    v.metrics.length === 1
+      ? n(
+          v.days.reduce(
+            (sum, d) =>
+              d.date.startsWith(`${activeYear}-`) && d.date <= today
+                ? sum + (d.values[v.metrics[0]!.key] ?? 0)
+                : sum,
+            0,
+          ),
+        )
+      : null;
 
   return (
     <Card>
@@ -200,14 +249,14 @@ export function ActivityCalendar() {
             className="flex flex-wrap items-center justify-between gap-3"
             role="status"
           >
-            {isOwner && !readonly ? (
+            {upload ? (
               <>
                 <p className="text-muted-foreground text-sm">
                   Upload newer data to see your {activeYear} activity.
                 </p>
-                <ButtonLink href="/upload/tinder" size="sm">
+                <ButtonLink href={upload.href} size="sm">
                   <Upload className="size-4" />
-                  Upload Tinder data
+                  {upload.label}
                 </ButtonLink>
               </>
             ) : (
@@ -218,13 +267,14 @@ export function ActivityCalendar() {
           </div>
         ) : (
           <div className="flex flex-wrap gap-2">
-            {[{ key: "all" as const, label: "All" }, ...METRICS].map((m) => {
-              const on = metric === m.key;
+            {views.map((v) => {
+              const on = v.key === current.key;
+              const total = chipTotal(v);
               return (
                 <button
-                  key={m.key}
+                  key={v.key}
                   type="button"
-                  onClick={() => setMetric(m.key)}
+                  onClick={() => setViewKey(v.key)}
                   aria-pressed={on}
                   className={cn(
                     "flex h-8 items-center gap-2 rounded-full px-3.5 text-sm font-medium transition-colors",
@@ -233,15 +283,21 @@ export function ActivityCalendar() {
                       : "bg-muted hover:bg-muted/70",
                   )}
                 >
-                  {m.label}
-                  {m.key !== "all" && (
+                  {v.swatch && (
+                    <span
+                      className="border-background size-2.5 rounded-[3px] border"
+                      style={{ background: v.color }}
+                    />
+                  )}
+                  {v.label}
+                  {total !== null && (
                     <span
                       className={cn(
                         "ss-mono text-xs",
                         on ? "opacity-75" : "text-muted-foreground",
                       )}
                     >
-                      {n(view.totals[m.key])}
+                      {total}
                     </span>
                   )}
                 </button>
@@ -287,10 +343,9 @@ export function ActivityCalendar() {
                 c ? (
                   <DayCell
                     key={i}
-                    day={c}
-                    metric={metric}
-                    level={view.level}
-                    empty={empty}
+                    cell={c}
+                    color={current.color}
+                    empty={view.noData}
                     future={c.date.getTime() > todayUtc}
                   />
                 ) : (
@@ -302,32 +357,11 @@ export function ActivityCalendar() {
         </div>
 
         <div className="text-muted-foreground flex flex-wrap items-center justify-between gap-x-6 gap-y-3 border-t pt-4 text-sm">
-          {!empty && (
+          {!view.noData && (
             <div className="flex flex-wrap gap-x-6 gap-y-1">
-              {metric === "all" ? (
-                <>
-                  <Stat label="Active days" value={n(view.stats.active)} />
-                  <Stat label="Match days" value={n(view.stats.matchDays)} />
-                  <Stat
-                    label="Message days"
-                    value={n(view.stats.messageDays)}
-                  />
-                </>
-              ) : (
-                <>
-                  <Stat label="Active days" value={n(view.stats.active)} />
-                  <Stat
-                    label="Longest streak"
-                    value={`${n(view.stats.streak)} days`}
-                  />
-                  {view.stats.busiest && view.stats.busiest.swipes > 0 && (
-                    <Stat
-                      label="Busiest day"
-                      value={`${dayLabel.format(view.stats.busiest.date)} · ${n(view.stats.busiest.swipes)}`}
-                    />
-                  )}
-                </>
-              )}
+              {view.stats.map(([label, value]) => (
+                <Stat key={label} label={label} value={value} />
+              ))}
             </div>
           )}
           <div className="flex items-center gap-1.5 text-xs">
@@ -337,7 +371,7 @@ export function ActivityCalendar() {
                 Future
               </span>
             )}
-            {empty ? (
+            {view.noData ? (
               <>
                 <span className="bg-muted size-2.5 rounded-[3px]" />
                 No data
@@ -349,7 +383,7 @@ export function ActivityCalendar() {
                   <span
                     key={l}
                     className="bg-muted size-2.5 rounded-[3px]"
-                    style={shade(l)}
+                    style={shade(l, current.color)}
                   />
                 ))}
                 More
@@ -368,10 +402,10 @@ function dayOfYear(d: Date) {
   );
 }
 
-function shade(level: number) {
+function shade(level: number, color: string) {
   if (!level) return undefined;
   return {
-    background: `color-mix(in oklch, var(--primary) ${SHADE[level]}, var(--muted))`,
+    background: `color-mix(in oklch, ${color} ${SHADE[level]}, var(--muted))`,
   };
 }
 
@@ -385,40 +419,25 @@ function Stat({ label, value }: { label: string; value: string }) {
 }
 
 function DayCell({
-  day,
-  metric,
-  level,
+  cell,
+  color,
   empty,
   future,
 }: {
-  day: Day;
+  cell: Cell;
+  color: string;
   empty: boolean;
   future: boolean;
-  metric: Metric;
-  level: Record<MetricKey, (v: number) => number>;
 }) {
-  if (future || empty)
-    return (
-      <span
-        title={`${dayLabel.format(day.date)}: ${future ? "Future" : "No data"}`}
-        className={cn(
-          "aspect-square rounded-[3px]",
-          future ? "border-border border" : "bg-muted",
-        )}
-      />
-    );
-  const shown =
-    metric === "all"
-      ? Math.ceil(
-          METRICS.reduce((sum, m) => sum + level[m.key](day[m.key]), 0) /
-            METRICS.length,
-        )
-      : level[metric](day[metric]);
+  const note = future ? "Future" : empty ? "No data" : cell.summary;
   return (
     <span
-      title={`${dayLabel.format(day.date)}: ${n(day.swipes)} swipes, ${n(day.matches)} matches, ${n(day.messagesSent)} messages sent, ${n(day.appOpens)} app opens`}
-      className="bg-muted aspect-square rounded-[3px]"
-      style={shade(shown)}
+      title={`${dayLabel.format(cell.date)}: ${note}`}
+      className={cn(
+        "aspect-square rounded-[3px]",
+        future ? "border-border border" : "bg-muted",
+      )}
+      style={future || empty ? undefined : shade(cell.shade, color)}
     />
   );
 }

@@ -5,7 +5,7 @@ import { InsightsChatTrigger } from "@/components/assistant/InsightsChatShell";
 
 import { useTinderProfile } from "../TinderProfileProvider";
 import { InsightsNextRow } from "@/app/app/insights/_shared/InsightsNextRow";
-import { ActivityCalendar } from "./ActivityCalendar";
+import { TinderActivityCalendar } from "./TinderActivityCalendar";
 import { MasterActivityChart } from "./charts/MasterActivityChart";
 import { MessagesMetaCard } from "./MessagesMetaCard";
 import { ProfileOverview } from "./ProfileOverview";
@@ -75,7 +75,7 @@ export function MainInsightsPageContent() {
       {/* Private, fact-backed cohort benchmarks */}
       {isOwner && <CohortBenchmarksSection />}
 
-      <ActivityCalendar />
+      <TinderActivityCalendar />
 
       {/* Upgrade CTA for anonymous owners */}
       {isAnonymous && isOwner && <UpgradeAccountCTA />}

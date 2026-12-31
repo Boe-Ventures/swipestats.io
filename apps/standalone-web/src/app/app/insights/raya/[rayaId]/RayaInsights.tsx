@@ -1,5 +1,6 @@
 "use client";
 
+import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { format } from "date-fns";
 
@@ -8,6 +9,8 @@ import { formatPercent } from "@/lib/hinge/insights-summary";
 import type { RayaUsage } from "@/server/db/schema";
 
 import { InsightsSection } from "@/app/app/insights/_shared/InsightsSection";
+import { ActivityCalendar, metricViews } from "../../_shared/ActivityCalendar";
+import { LIKE_METRICS, likeDays } from "../../_shared/like-days";
 import {
   ActivityChart,
   type ActivityMetric,
@@ -46,6 +49,11 @@ export function RayaInsights({
       input: undefined,
       refetchOnWindowFocus: false,
     }),
+  );
+
+  const calendarViews = useMemo(
+    () => metricViews(likeDays(usage), LIKE_METRICS, "var(--foreground)"),
+    [usage],
   );
 
   const total = (
@@ -135,6 +143,11 @@ export function RayaInsights({
           times={usage.flatMap((day) => day.likeTimes ?? [])}
         />
       </div>
+
+      <ActivityCalendar
+        views={calendarViews}
+        upload={{ href: "/upload/raya", label: "Upload Raya data" }}
+      />
 
       <InsightsNextRow
         app="raya"
