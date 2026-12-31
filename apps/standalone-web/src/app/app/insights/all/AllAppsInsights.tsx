@@ -14,6 +14,12 @@ import { cn } from "@/components/ui/lib/utils";
 import { useDomain } from "@/domain/react";
 import { summarizeHingeUsage } from "@/lib/hinge/insights-summary";
 
+import {
+  ActivityCalendar,
+  mergeDays,
+  type CalendarView,
+} from "../_shared/ActivityCalendar";
+import { HINGE_COLOR, LIKE_METRICS, likeDays } from "../_shared/like-days";
 import { InsightsPageHeader } from "../_shared/InsightsPageHeader";
 
 const n = (v: number) => v.toLocaleString("en-US");
@@ -22,7 +28,7 @@ const pct = (v: number | null) =>
 
 const APPS = {
   tinder: { label: "Tinder", color: "var(--data-matches)" },
-  hinge: { label: "Hinge", color: "var(--data-opens)" },
+  hinge: { label: "Hinge", color: HINGE_COLOR },
   raya: { label: "Raya", color: "var(--foreground)" },
 } as const;
 type AppKey = keyof typeof APPS;
@@ -241,6 +247,39 @@ export function AllAppsInsights() {
     };
   }, [loading, tinder, hingeRef, raya, hinge.data, tinderUsage.data]);
 
+  const calendarViews = useMemo((): CalendarView[] => {
+    const apps = (
+      [
+        [
+          "tinder",
+          likeDays(
+            tinderUsage.data ?? [],
+            (d) => d.swipeLikes + d.swipePasses > 0,
+          ),
+        ],
+        ["hinge", likeDays(hinge.data?.insights.usage ?? [])],
+        ["raya", likeDays(raya?.usage ?? [])],
+      ] as const
+    ).filter(([, days]) => days.length > 0);
+    return [
+      {
+        key: "all",
+        label: "All",
+        days: mergeDays(apps.map(([, days]) => days)),
+        metrics: LIKE_METRICS,
+        color: "var(--primary)",
+      },
+      ...apps.map(([app, days]) => ({
+        key: app,
+        label: APPS[app].label,
+        days,
+        metrics: LIKE_METRICS,
+        color: APPS[app].color,
+        swatch: true,
+      })),
+    ];
+  }, [tinderUsage.data, hinge.data, raya]);
+
   if (loading || !data) {
     return (
       <div className="flex flex-col gap-6">
@@ -344,6 +383,8 @@ export function AllAppsInsights() {
           ],
         ]}
       />
+
+      <ActivityCalendar views={calendarViews} />
 
       <section className="flex flex-col gap-3">
         <div className="flex items-baseline justify-between">

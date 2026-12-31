@@ -4,6 +4,7 @@ import { InsightsChatTrigger } from "@/components/assistant/InsightsChatShell";
 import { useHingeInsights } from "../HingeInsightsProvider";
 import { HingeInsightsSkeleton } from "./LoadingSkeletons";
 import { HingeInsightsSummary } from "./HingeInsightsSummary";
+import { HingeActivityCalendar } from "./HingeActivityCalendar";
 import { HingeActivityChart } from "./HingeActivityChart";
 import { HingeFunnel } from "./HingeFunnel";
 import { ProfileOverview } from "./ProfileOverview";
@@ -37,6 +38,8 @@ export function MainHingeInsightsContent() {
         verb="like"
         times={profile?.insights.likeTimes}
       />
+
+      <HingeActivityCalendar />
 
       {isOwner && (
         <InsightsNextRow
