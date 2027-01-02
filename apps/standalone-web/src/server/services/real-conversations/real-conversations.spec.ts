@@ -105,6 +105,28 @@ test("full redacted chat, deterministic participation and reuse until the chat c
   const first = await analyzeChat(chat, null, "test", request);
   expect(first.stamp.verdict).toBe("ONE_WAY");
   expect(calls).toBe(0);
+  // A backfill with estimated authors cannot establish that no reply existed.
+  const estimated = await analyzeChat(
+    { ...chat, inferred: true },
+    first.stamp,
+    "test",
+    async (_url, init) => {
+      expect(init.body).toContain('"verdict"');
+      return Response.json({
+        answers: {
+          verdict: { choice: "UNCLEAR" },
+          agreedToMeet: { choice: "NO" },
+          exchangedContact: { choice: "NO" },
+        },
+        usage: { input_tokens: 120 },
+      });
+    },
+  );
+  expect(estimated.stamp).toMatchObject({
+    verdict: "UNCLEAR",
+    bothSides: false,
+    inferredSenders: true,
+  });
   const last = chat.messages.at(-1)!;
   last.sender = "match";
   last.content = "hello ".repeat(60) + "private@example.com Friday";

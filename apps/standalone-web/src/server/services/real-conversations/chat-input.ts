@@ -115,9 +115,11 @@ export function buildChatInput(chat: Chat) {
     (a, b) => a.sentDate.getTime() - b.sentDate.getTime() || a.order - b.order,
   );
   return {
-    repliesFromMatch: chat.fileHasBothSides
-      ? chat.messages.filter((message) => message.sender === "match").length
-      : "not in this file",
+    repliesFromMatch: chat.inferred
+      ? "estimated senders"
+      : chat.fileHasBothSides
+        ? chat.messages.filter((message) => message.sender === "match").length
+        : "not in this file",
     messages: messages.map((message, index) => {
       const previous = messages[index - 1];
       return {

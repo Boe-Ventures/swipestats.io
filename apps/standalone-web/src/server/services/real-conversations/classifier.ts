@@ -19,7 +19,7 @@ function choice(instructions: string, criteria: Record<string, string>) {
 }
 
 const participation = choice(
-  "Some or all replies may be missing. Does the uploader respond to something the other person wrote?",
+  "Some replies may be missing or sender labels may be estimates. Does the text show both people participated?",
   {
     TWO_WAY:
       "Clear evidence of an exchange, like answering a specific question or confirming arrangements.",
@@ -175,7 +175,7 @@ export async function analyzeChat(
       : input.repliesFromMatch === 0
         ? "export"
         : JEV_MODEL,
-    bothSides: chat.fileHasBothSides,
+    bothSides: typeof input.repliesFromMatch === "number",
     inferredSenders: chat.inferred,
     completedAt: new Date().toISOString(),
   };
