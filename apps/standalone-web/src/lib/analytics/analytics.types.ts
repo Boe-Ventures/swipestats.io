@@ -1,3 +1,5 @@
+import type { Acquisition } from "./acquisition";
+import type { AdvertisingAttribution } from "./advertisingAttribution";
 import type {
   BillingProvider,
   BillingSurface,
@@ -901,6 +903,10 @@ export type ClientEventPropertiesMap =
 // =====================================================
 
 export interface AnalyticsMetadata {
+  /** Campaign tags from the ad link. Webhooks pass the checkout's copy. */
+  acquisition?: Acquisition | null;
+  /** Consented ad click IDs. Webhooks pass the checkout's copy. */
+  advertisingAttribution?: AdvertisingAttribution | null;
   timestamp?: Date;
   /** Event-level analytics groups (ready for future org/cohort resources). */
   groups?: Record<string, string>;

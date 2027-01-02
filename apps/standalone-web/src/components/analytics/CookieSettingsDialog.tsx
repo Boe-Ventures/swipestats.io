@@ -33,7 +33,7 @@ const SUMMARY: Record<ConsentCategory, string> = {
   analytics:
     "Shows us which features help. PostHog, Amplitude and Vercel, including session replays with inputs masked.",
   advertising:
-    "Marketing pixels. SwipeStats runs none today; the switch is here so you can see that.",
+    "Tells Meta when someone who came from an ad signs up, uploads or buys. Never your dating data.",
 };
 
 interface CookieSettingsDialogProps {

@@ -24,6 +24,7 @@ await mock.module("@/server/services/analytics.service", () => ({
   trackServerEvent: () => undefined,
   identifyServerUser: () => undefined,
   aliasServerUser: () => undefined,
+  checkoutAttributionMetadata: async () => ({}),
 }));
 const { swipeStatsMcpHandler } = await import("@/server/mcp/server");
 const { ProfileComparisonService } =

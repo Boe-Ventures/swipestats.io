@@ -9,6 +9,7 @@
 import { z } from "zod";
 
 import {
+  CONSENT_COOKIE_NAME,
   CONSENT_VERSION,
   consentPreferencesSchema,
   normalizeConsent,
@@ -47,24 +48,16 @@ export function getStoredConsent(): ConsentRecord | null {
 export function setStoredConsent(
   preferences: Partial<ConsentPreferences>,
 ): ConsentRecord {
-  const record: ConsentRecord = {
+  return setStoredConsentRecord({
     preferences: normalizeConsent(preferences),
     version: CONSENT_VERSION,
     decidedAt: new Date().toISOString(),
-  };
-  if (typeof window !== "undefined") {
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(record));
-    } catch {
-      // localStorage unavailable - non-fatal
-    }
-  }
-  return record;
+  });
 }
 
 /**
- * Persist a server-provided decision as the local device decision. Used only
- * when the browser has no fresh local record of its own.
+ * Persist an existing decision, keeping the time it was made. The cookie lets
+ * the server read this browser's decision, which guests have no account for.
  */
 export function setStoredConsentRecord(record: ConsentRecord): ConsentRecord {
   const storedRecord: ConsentRecord = {
@@ -76,6 +69,8 @@ export function setStoredConsentRecord(record: ConsentRecord): ConsentRecord {
   if (typeof window !== "undefined") {
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(storedRecord));
+      const secure = window.location.protocol === "https:" ? "; Secure" : "";
+      document.cookie = `${CONSENT_COOKIE_NAME}=${encodeURIComponent(JSON.stringify(storedRecord))}; Path=/; Max-Age=${60 * 60 * 24 * 365}; SameSite=Lax${secure}`;
     } catch {
       // localStorage unavailable - non-fatal
     }
@@ -89,6 +84,7 @@ export function clearStoredConsent(): void {
   if (typeof window === "undefined") return;
   try {
     localStorage.removeItem(STORAGE_KEY);
+    document.cookie = `${CONSENT_COOKIE_NAME}=; Path=/; Max-Age=0; SameSite=Lax`;
   } catch {
     // ignore
   }

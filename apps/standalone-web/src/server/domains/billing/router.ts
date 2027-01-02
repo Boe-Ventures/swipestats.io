@@ -18,7 +18,10 @@ import {
   paidTierSchema,
   subscriptionCheckoutSurfaceSchema,
 } from "@/lib/validators";
-import { trackServerEvent } from "@/server/services/analytics.service";
+import {
+  checkoutAttributionMetadata,
+  trackServerEvent,
+} from "@/server/services/analytics.service";
 
 import { DomainError } from "../error";
 import { protectedProcedure } from "../procedure";
@@ -81,6 +84,7 @@ export const billingRouter = {
         input.tier,
         input.billingPeriod,
         input.surface,
+        await checkoutAttributionMetadata(ctx.session.user.id),
         input.returnTo,
       );
 
