@@ -247,16 +247,6 @@ function createAnonymizedTinderData(
     country?: unknown;
   };
   const activeTime = tinderJson.User.active_time;
-  // REVIEW(provider assumption): exports before late 2026 hold only the
-  // uploader's messages, so every `from` is "You" and the export says nothing
-  // about whether matches replied. Senders are recorded only when the export
-  // holds at least one message from a match; otherwise rows stay unknown.
-  const isTwoSidedExport = tinderJson.Messages.some((match) =>
-    match.messages.some(
-      (message) => tinderMessageSenderFromRaw(message.from) === "match",
-    ),
-  );
-
   const candidate = {
     Usage: {
       app_opens: tinderJson.Usage.app_opens,
@@ -323,9 +313,7 @@ function createAnonymizedTinderData(
       // dropped.
       messages: match.messages.map((message) => ({
         to: message.to,
-        ...(isTwoSidedExport
-          ? { sender: tinderMessageSenderFromRaw(message.from) }
-          : undefined),
+        sender: tinderMessageSenderFromRaw(message.from),
         message: message.message,
         sent_date: message.sent_date,
         type: message.type,

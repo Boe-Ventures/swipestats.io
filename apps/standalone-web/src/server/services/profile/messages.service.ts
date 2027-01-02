@@ -79,7 +79,7 @@ export function storedTinderReactions(
   return parsed.success && parsed.data.length > 0 ? parsed.data : null;
 }
 
-/** True when every message says who wrote it, so direction stats are exact. */
+/** True when every stored row has a sender, including historical estimates. */
 export function hasKnownTinderSenders(
   messages: readonly Partial<Pick<MessageInsert, "sender">>[],
 ): boolean {
@@ -143,6 +143,7 @@ function medianSecondsOrNull(values: number[]): number | null {
 /** Compute Tinder match metrics from validated, chronologically sortable rows. */
 export function computeTinderMatchDerivedMetrics(
   input: TinderMetricMessage[],
+  exportHasReplies = false,
 ): TinderMatchDerivedMetrics {
   const messages = sortBySentDate(input);
   const totalMessageCount = messages.length;
@@ -205,7 +206,19 @@ export function computeTinderMatchDerivedMetrics(
     };
   }
 
-  return { ...shared, ...knownSenderMetrics(messages) };
+  const metrics = knownSenderMetrics(messages);
+  // Older Tinder files omit incoming messages. We know who sent each
+  // exported message, but cannot conclude that every opener went unanswered.
+  if (!exportHasReplies && metrics.matchMessageCount === 0) {
+    return {
+      ...shared,
+      ...metrics,
+      matchMessageCount: null,
+      didMatchReply: null,
+      messageImbalanceRatio: null,
+    };
+  }
+  return { ...shared, ...metrics };
 }
 
 export type KnownSenderMetrics = Pick<
@@ -285,6 +298,9 @@ export function createMessagesAndMatches(
   const matchesInput: MatchInsert[] = [];
   const messagesInput: MessageInsert[] = [];
 
+  const exportHasReplies = sortedMatches.some((chat) =>
+    chat.messages.some((message) => message.sender === "match"),
+  );
   sortedMatches.forEach((tjm, matchIndex) => {
     const matchId = nanoid();
     const matchMessages = tjm.messages.map((message, messageIndex) => {
@@ -335,7 +351,10 @@ export function createMessagesAndMatches(
       } satisfies MessageInsert;
     });
 
-    const metrics = computeTinderMatchDerivedMetrics(matchMessages);
+    const metrics = computeTinderMatchDerivedMetrics(
+      matchMessages,
+      exportHasReplies,
+    );
     matchesInput.push({
       id: matchId,
       tinderMatchId: tjm.match_id,

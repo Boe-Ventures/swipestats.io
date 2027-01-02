@@ -644,7 +644,12 @@ export async function additiveUpdateProfile(data: {
     // Fetch the existing outgoing rows needed for multiset reconciliation.
     const existingMatches = await tx.query.matchTable.findMany({
       where: eq(matchTable.tinderProfileId, data.tinderId),
-      columns: { id: true, tinderMatchId: true, order: true },
+      columns: {
+        id: true,
+        tinderMatchId: true,
+        order: true,
+        matchMessageCount: true,
+      },
       with: {
         messages: {
           columns: {
@@ -845,6 +850,7 @@ type TinderReactionUpdate = {
 };
 
 type ExistingTinderMatch = {
+  matchMessageCount?: number | null;
   id: string;
   tinderMatchId: string | null;
   order: number;
@@ -1113,11 +1119,23 @@ export function reconcileTinderMatches(
         : message;
     });
 
+    // Keep a zero observed in a two-sided file, never an inferred zero.
+    // Positive counts come from the merged messages themselves.
+    const exportHasReplies =
+      newMatch.matchMessageCount != null ||
+      (existingMatch.matchMessageCount === 0 &&
+        existingMatch.messages.every((m) => m.senderSource === "export"));
+    const gainedReplyCoverage =
+      existingMatch.matchMessageCount == null &&
+      newMatch.matchMessageCount != null;
     if (additionalMessages.length === 0) {
-      if (correctedSenders.size > 0) {
+      if (correctedSenders.size > 0 || gainedReplyCoverage) {
         matchesToUpdate.push({
           id: existingMatch.id,
-          metrics: computeTinderMatchDerivedMetrics(savedMessages),
+          metrics: computeTinderMatchDerivedMetrics(
+            savedMessages,
+            exportHasReplies,
+          ),
         });
       }
       continue;
@@ -1170,10 +1188,10 @@ export function reconcileTinderMatches(
     }
     matchesToUpdate.push({
       id: existingMatch.id,
-      metrics: computeTinderMatchDerivedMetrics([
-        ...savedMessages,
-        ...additionalMessages,
-      ]),
+      metrics: computeTinderMatchDerivedMetrics(
+        [...savedMessages, ...additionalMessages],
+        exportHasReplies,
+      ),
     });
   }
 

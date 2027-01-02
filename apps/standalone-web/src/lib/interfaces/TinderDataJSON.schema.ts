@@ -115,8 +115,7 @@ export const messageSchema = z
   .passthrough();
 
 // Who wrote a message, derived from the raw `from`. The provider's "Match N"
-// label is not kept. Optional: blobs saved before December 2026 lack it, and
-// single-sided exports (every `from` is "You") omit it on purpose.
+// label is not kept. Older saved blobs can lack this field.
 export const tinderMessageSenderSchema = z.enum(["user", "match"]);
 
 // Emoji reactions on a message, with each reactor mapped like `from`. Raw

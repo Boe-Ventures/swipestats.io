@@ -5,8 +5,7 @@ import { matchTable } from "@/server/db/schema";
 import type { RoastConversationSides } from "../roast.service";
 
 /**
- * Both-sides aggregates for one Tinder profile. Only conversations whose every
- * message has a known sender count (`user_message_count` is set for those).
+ * Include only chats where the export supports counting incoming messages.
  */
 export async function getTinderConversationSides(
   database: typeof Database,
@@ -31,7 +30,7 @@ export async function getTinderConversationSides(
     .where(
       and(
         eq(matchTable.tinderProfileId, tinderId),
-        isNotNull(matchTable.userMessageCount),
+        isNotNull(matchTable.matchMessageCount),
       ),
     );
   if (!row || row.conversations === 0) return null;

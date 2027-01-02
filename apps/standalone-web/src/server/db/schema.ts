@@ -972,8 +972,8 @@ export const matchTable = pgTable(
     // The AI's guess at whether both people took part (server-only; never
     // returned to public viewers). Each run overwrites it.
     aiConversationVerdict: t.jsonb().$type<AiConversationVerdict>(),
-    // Per-side counts and the match's reply time. Null unless every message in
-    // the conversation has a known sender. With known senders,
+    // A one-sided Tinder export can establish the uploader count without
+    // establishing the match count. For two-sided conversations,
     // responseTimeMedianSeconds is the uploader's reply time and
     // messageImbalanceRatio is the uploader's share of messages (0.5 = even).
     userMessageCount: t.integer(),
