@@ -1,6 +1,7 @@
 import { adjacentPairs, getMedian } from "../meta-utils.service";
 import {
   deriveKnownSenderMetrics,
+  tinderUploaderResponseGapsSeconds,
   type KnownSenderMetrics,
 } from "../profile/messages.service";
 import type { MessageInsert } from "@/server/db/schema";
@@ -107,7 +108,7 @@ export function deriveHingeMatchConversationMetrics(
         ? Math.floor(Math.max(...gapSeconds) / 3_600)
         : null,
     ...(deriveKnownSenderMetrics(ordered) ?? {
-      responseTimeMedianSeconds: roundedMedian(gapSeconds),
+      responseTimeMedianSeconds: null,
       messageImbalanceRatio: null,
       didMatchReply: null,
       lastMessageFrom: ordered.length > 0 ? "USER" : null,
@@ -133,11 +134,11 @@ export function deriveHingeProfileConversationMetrics(
   const withMessages = matchMetrics.filter(
     (metrics) => metrics.totalMessageCount > 0,
   );
-  const responseMedians = withMessages.flatMap((metrics) =>
-    metrics.responseTimeMedianSeconds == null
-      ? []
-      : [metrics.responseTimeMedianSeconds],
-  );
+  const responseMedians = allMatches.flatMap(({ messages }) => {
+    const median =
+      deriveKnownSenderMetrics(messages)?.responseTimeMedianSeconds;
+    return median == null ? [] : [median];
+  });
   const durations = withMessages.flatMap((metrics) =>
     metrics.conversationDurationDays === null
       ? []
@@ -146,8 +147,8 @@ export function deriveHingeProfileConversationMetrics(
   const messageCounts = withMessages.map(
     (metrics) => metrics.totalMessageCount,
   );
-  const pooledCadenceGaps = matches.flatMap((match) =>
-    getMessageGapSeconds(match.messages),
+  const pooledReplyGaps = allMatches.flatMap(({ messages }) =>
+    tinderUploaderResponseGapsSeconds(messages),
   );
 
   return {
@@ -156,10 +157,10 @@ export function deriveHingeProfileConversationMetrics(
     ghostedCount: matchMetrics.length - withMessages.length,
     averageResponseTimeSeconds: roundedMedian(responseMedians),
     meanResponseTimeSeconds:
-      pooledCadenceGaps.length > 0
+      pooledReplyGaps.length > 0
         ? Math.round(
-            pooledCadenceGaps.reduce((total, value) => total + value, 0) /
-              pooledCadenceGaps.length,
+            pooledReplyGaps.reduce((total, value) => total + value, 0) /
+              pooledReplyGaps.length,
           )
         : null,
     medianConversationDurationDays: roundedMedian(durations),

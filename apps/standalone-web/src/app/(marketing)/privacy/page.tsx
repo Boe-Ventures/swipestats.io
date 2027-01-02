@@ -569,13 +569,14 @@ export default function PrivacyPage() {
                 details. Typesafe AI also gets blurred photos
               </td>
               <td>
-                Finding personal details in messages and blurred photos.
-                Typesafe AI also estimates which chats got a reply, when you ask
-                for it
+                Finding personal details in messages and blurred photos. When
+                you request conversation analysis, Typesafe AI estimates
+                participation, engagement, flirting, how chats ended, plans and
+                contact exchanges
               </td>
               <td>
                 OpenAI is used only for anonymization. We replace emails, phone
-                numbers, links and social handles before the reply estimate
+                numbers, links and social handles before conversation analysis
               </td>
             </tr>
             <tr>

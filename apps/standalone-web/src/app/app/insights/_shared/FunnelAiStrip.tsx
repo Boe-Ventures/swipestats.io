@@ -1,5 +1,7 @@
 "use client";
 
+import { useQuery } from "@tanstack/react-query";
+import { useDomain } from "@/domain/react";
 import { LoaderCircle, Lock, RotateCw, Sparkles } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -13,7 +15,7 @@ import type { RealConversationsEstimate } from "./useRealConversationsEstimate";
  * it again is left.
  */
 export function FunnelAiStrip({
-  estimate: { running, locked, failed, start },
+  estimate: { provider, profileId, running, locked, failed, start },
   done,
   count,
   className,
@@ -25,9 +27,35 @@ export function FunnelAiStrip({
   count: string;
   className?: string;
 }) {
+  const domain = useDomain();
+  const { data } = useQuery(
+    domain.realConversations.summary.queryOptions({
+      input: { provider, profileId },
+      enabled: done && !running && !failed && !locked,
+    }),
+  );
+  const ai = data?.aiEstimates;
   if (done && !running && !failed) {
     return (
-      <div className={cn("flex justify-end border-t px-4 py-2", className)}>
+      <div
+        className={cn(
+          "flex flex-wrap items-center justify-end gap-3 border-t px-4 py-3",
+          className,
+        )}
+      >
+        {ai && !locked && (
+          <div className="min-w-48 flex-1 text-sm">
+            <p className="font-semibold">
+              AI estimates across {ai.evaluated} two-way chats
+            </p>
+            <p className="text-muted-foreground">
+              {ai.mutual} showed mutual interest in the conversation,{" "}
+              {ai.flirting} had mutual flirting, {ai.agreedToMeet} included
+              plans to meet and {ai.exchangedContact} included a contact
+              exchange.
+            </p>
+          </div>
+        )}
         <Button
           variant="ghost"
           size="sm"
@@ -35,8 +63,8 @@ export function FunnelAiStrip({
           className="text-muted-foreground"
         >
           <RotateCw aria-hidden />
-          Run again
-          <span className="sr-only">: AI estimate of your real chats</span>
+          Refresh analysis
+          <span className="sr-only"> for changed conversations</span>
         </Button>
       </div>
     );
@@ -60,7 +88,9 @@ export function FunnelAiStrip({
       <div className="min-w-0 flex-1">
         <p className="ss-label text-[11px]">SwipeStats AI</p>
         <p className="text-sm font-semibold">
-          {running ? "Reading your chats…" : "Find your real chats"}
+          {running
+            ? "Reading your chats…"
+            : "Explore engagement, flirting and plans"}
         </p>
         <p className="ss-mono text-muted-foreground text-xs">
           {running
@@ -80,7 +110,7 @@ export function FunnelAiStrip({
           ) : (
             <Sparkles aria-hidden className="size-4" />
           )}
-          {locked ? "Unlock with SwipeStats+" : "Go further with AI"}
+          {locked ? "Unlock with SwipeStats+" : "Analyze my conversations"}
         </AiPillButton>
       )}
       <span role="status" className="sr-only">

@@ -312,7 +312,7 @@ export function TinderInsightsFunnelSVG({
     stages.push({
       id: "no-message-record",
       value: noMessageRecordTotal,
-      label: "no messages",
+      label: "you didn’t write",
       labelPosition: "right",
       x: noMessageRecordX,
       y: row3Y,
@@ -350,7 +350,7 @@ export function TinderInsightsFunnelSVG({
       stages.push({
         id: "not-real-conversation",
         value: notRealConversationTotal,
-        label: "no clear reply",
+        label: "one-sided or unclear",
         labelPosition: "right",
         x: 600,
         y: row4Y,
@@ -387,7 +387,7 @@ export function TinderInsightsFunnelSVG({
         ...from,
         id: "faded-out",
         value: realConversations - madePlans,
-        label: "faded out",
+        label: "no clear plans",
         labelPosition: "right",
         x: 640,
         isDropout: true,
@@ -570,7 +570,7 @@ export function TinderInsightsFunnelSVG({
           >
             {[
               { x: 340, label: "real chats", side: -1 },
-              { x: 600, label: "no clear reply", side: 1 },
+              { x: 600, label: "one-sided or unclear", side: 1 },
             ].map(({ x, label, side }) => (
               <g key={label} transform={`translate(${x},${rowY(3) + 194})`}>
                 <path

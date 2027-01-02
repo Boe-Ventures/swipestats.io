@@ -13,6 +13,8 @@ import type { RealConversationsStatus } from "@/lib/real-conversations/contract"
 const POLL_MS = 4000;
 
 export type RealConversationsEstimate = {
+  provider: "TINDER" | "HINGE";
+  profileId: string;
   running: boolean;
   /** Needs SwipeStats+; `start` then opens the upgrade dialog. */
   locked: boolean;
@@ -81,6 +83,7 @@ export function useRealConversationsEstimate({
       ranHere.current = false;
       // The run also finds plans, for the funnel and the chats to mark.
       for (const queryKey of [
+        domain.realConversations.summary.key(),
         domain.customData.get.key(),
         domain.match.listChats.key(),
       ])
@@ -99,6 +102,8 @@ export function useRealConversationsEstimate({
   const running = status === "RUNNING" || finishing || request.isPending;
 
   return {
+    provider,
+    profileId,
     running,
     locked,
     failed: status === "FAILED",

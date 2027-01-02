@@ -21,15 +21,12 @@ export type ChatMessage = {
 export type Chat = {
   matchId: string;
   messages: ChatMessage[];
-  /** Whether the file has any message from a match, in this chat or another. */
+  /** Whether the stored chat supports counting incoming messages. */
   fileHasBothSides: boolean;
   /** The owner says they met, which settles it without the AI. */
   met: boolean;
+  inferred?: boolean;
 };
-
-const MAX_MESSAGE_CHARS = 280;
-/** Plans come later than the first replies, but rarely this late. */
-const MAX_MESSAGES = 100;
 
 /** Case-insensitive phrase, so the capitalized-name group stays case-sensitive. */
 function anyCase(phrases: string[]): string {
@@ -74,8 +71,7 @@ export function redactMessage(content: string): string {
     .replace(GREETING_NAME, "$1$2[NAME]")
     .replace(SELF_NAME, "$1$2[NAME]")
     .replace(/\s+/g, " ")
-    .trim()
-    .slice(0, MAX_MESSAGE_CHARS);
+    .trim();
 }
 
 function messageText(message: ChatMessage): string {
@@ -115,16 +111,15 @@ const SENDER_LABEL = {
 
 /** What the AI sees of one chat. */
 export function buildChatInput(chat: Chat) {
-  const messages = [...chat.messages]
-    .sort(
-      (a, b) =>
-        a.sentDate.getTime() - b.sentDate.getTime() || a.order - b.order,
-    )
-    .slice(0, MAX_MESSAGES);
+  const messages = [...chat.messages].sort(
+    (a, b) => a.sentDate.getTime() - b.sentDate.getTime() || a.order - b.order,
+  );
   return {
-    repliesFromMatch: chat.fileHasBothSides
-      ? chat.messages.filter((message) => message.sender === "match").length
-      : "not in this file",
+    repliesFromMatch: chat.inferred
+      ? "estimated senders"
+      : chat.fileHasBothSides
+        ? chat.messages.filter((message) => message.sender === "match").length
+        : "not in this file",
     messages: messages.map((message, index) => {
       const previous = messages[index - 1];
       return {

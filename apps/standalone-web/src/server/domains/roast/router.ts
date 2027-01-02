@@ -39,7 +39,7 @@ import {
 } from "@/server/services/profile-roast.service";
 import { withAiBudget } from "@/server/services/ai-usage.service";
 import { trackServerEvent } from "@/server/services/analytics.service";
-import { getTinderConversationSides } from "@/server/services/profile/conversation-sides.service";
+import { getChatSummary } from "@/server/services/real-conversations/summary";
 import {
   upsertAiOutput,
   aiOutputSubjectEq,
@@ -304,10 +304,11 @@ export const roastRouter = {
         });
       }
 
-      const conversationSides =
-        kind === "tinder_roast"
-          ? await getTinderConversationSides(ctx.db, subjectId)
-          : null;
+      const conversationSides = await getChatSummary(
+        ctx.db,
+        kind === "tinder_roast" ? "TINDER" : "HINGE",
+        subjectId,
+      );
 
       const output = await withAiBudget(ctx.user, "stats_roast", (onUsage) =>
         generateRoast({

@@ -8,10 +8,10 @@ import type {
   RealConversationsStatus,
 } from "@/lib/real-conversations/contract";
 import { db, withTransaction } from "@/server/db";
-import { matchTable, messageTable, profileMetaTable } from "@/server/db/schema";
+import { matchTable, profileMetaTable } from "@/server/db/schema";
 import { recordAiUsage } from "@/server/services/ai-usage.service";
-import { buildChatInput, type Chat } from "./chat-input";
-import { classifyChat } from "./classifier";
+import type { Chat } from "./chat-input";
+import { analyzeChat } from "./classifier";
 
 export type RealConversationProvider = "TINDER" | "HINGE";
 
@@ -33,44 +33,49 @@ function profileMetaEq(provider: RealConversationProvider, profileId: string) {
 export async function loadChats(
   provider: RealConversationProvider,
   profileId: string,
-): Promise<Chat[]> {
-  const rows = await db
-    .select({
-      matchId: messageTable.matchId,
-      sender: messageTable.sender,
-      content: messageTable.content,
-      messageType: messageTable.messageType,
-      sentDate: messageTable.sentDate,
-      order: messageTable.order,
-      outcome: matchTable.outcome,
-    })
-    .from(messageTable)
-    .innerJoin(matchTable, eq(messageTable.matchId, matchTable.id))
-    .where(
-      eq(
-        provider === "TINDER"
-          ? matchTable.tinderProfileId
-          : matchTable.hingeProfileId,
-        profileId,
-      ),
-    );
-
-  const fileHasBothSides = rows.some((row) => row.sender === "match");
-  const chats = new Map<string, Chat>();
-  for (const { matchId, outcome, ...message } of rows) {
-    const chat = chats.get(matchId) ?? {
-      matchId,
-      messages: [],
-      fileHasBothSides,
-      met: hasMet({ outcome }),
+) {
+  const matches = await db.query.matchTable.findMany({
+    where: eq(
+      provider === "TINDER"
+        ? matchTable.tinderProfileId
+        : matchTable.hingeProfileId,
+      profileId,
+    ),
+    columns: {
+      id: true,
+      outcome: true,
+      matchMessageCount: true,
+      aiConversationVerdict: true,
+    },
+    with: {
+      messages: {
+        columns: {
+          sender: true,
+          senderSource: true,
+          content: true,
+          messageType: true,
+          sentDate: true,
+          order: true,
+        },
+      },
+    },
+  });
+  return matches.flatMap((match) => {
+    const messages = match.messages;
+    if (!messages.some((m) => m.sender !== "match")) return [];
+    const inferred = messages.some((m) => m.senderSource === "inferred");
+    // A reply in another upload says nothing about this chat.
+    const chat: Chat = {
+      matchId: match.id,
+      messages,
+      fileHasBothSides:
+        match.matchMessageCount !== null &&
+        messages.every((m) => m.sender !== "unknown"),
+      met: hasMet({ outcome: match.outcome }),
+      inferred,
     };
-    chat.messages.push(message);
-    chats.set(matchId, chat);
-  }
-  // The funnel's "messaged" stage counts chats the uploader wrote in.
-  return [...chats.values()].filter((chat) =>
-    chat.messages.some((message) => message.sender !== "match"),
-  );
+    return [{ ...chat, prior: match.aiConversationVerdict }];
+  });
 }
 
 type Run = {
@@ -97,22 +102,19 @@ export async function runRealConversations(run: Run) {
   try {
     const chats = await loadChats(run.provider, run.profileId);
     const verdicts: Array<{ matchId: string } & AiConversationVerdict> = [];
+    const changed: typeof verdicts = [];
     for (let start = 0; start < chats.length; start += CHATS_AT_ONCE) {
       await Promise.all(
         chats.slice(start, start + CHATS_AT_ONCE).map(async (chat) => {
-          // The owner already told us they met.
-          const result = chat.met
-            ? { verdict: "TWO_WAY" as const, plans: true, inputTokens: 0 }
-            : await classifyChat(buildChatInput(chat), run.apiKey);
-          inputTokens += result.inputTokens;
-          verdicts.push({
-            matchId: chat.matchId,
-            verdict: result.verdict,
-            plans: result.plans,
-            bothSides: chat.fileHasBothSides,
-            model: chat.met ? "owner" : JEV_MODEL,
-            completedAt: new Date().toISOString(),
-          });
+          const { stamp, inputTokens: used } = await analyzeChat(
+            chat,
+            chat.prior,
+            run.apiKey,
+          );
+          inputTokens += used;
+          const row = { matchId: chat.matchId, ...stamp };
+          verdicts.push(row);
+          if (stamp !== chat.prior) changed.push(row);
         }),
       );
     }
@@ -130,8 +132,8 @@ export async function runRealConversations(run: Run) {
         .where(isThisRun(run))
         .returning({ id: profileMetaTable.id });
       if (saved.length === 0) return;
-      for (let i = 0; i < verdicts.length; i += VERDICT_WRITE_CHUNK) {
-        const rows = verdicts
+      for (let i = 0; i < changed.length; i += VERDICT_WRITE_CHUNK) {
+        const rows = changed
           .slice(i, i + VERDICT_WRITE_CHUNK)
           .map(
             ({ matchId, ...stamp }) =>

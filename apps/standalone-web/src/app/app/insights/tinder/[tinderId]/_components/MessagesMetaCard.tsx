@@ -1,5 +1,7 @@
 "use client";
 
+import { useQuery } from "@tanstack/react-query";
+import { useDomain } from "@/domain/react";
 import { ArrowRight } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -50,6 +52,14 @@ function MetricRow({ icon: Icon, label, value, description }: MetricRowProps) {
 export function MessagesMetaCard() {
   const { meta, tinderId, isOwner } = useTinderProfile();
   const router = useRouter();
+  const domain = useDomain();
+  const { data: summary } = useQuery(
+    domain.realConversations.summary.queryOptions({
+      input: { provider: "TINDER", profileId: tinderId },
+      enabled: isOwner,
+    }),
+  );
+  const measured = isOwner ? summary?.measured : null;
 
   if (!meta) return null;
 
@@ -67,10 +77,6 @@ export function MessagesMetaCard() {
   const medianMessagesPerRecord =
     messageMetrics.medianMessagesPerMessagedRecord;
 
-  const medianSendingGap = formatSendingGap(
-    globalMeta.averageResponseTimeSeconds, // Currently stores median
-  );
-  const meanSendingGap = formatSendingGap(globalMeta.meanResponseTimeSeconds);
   const longestConvo = globalMeta.longestConversationDays;
 
   return (
@@ -95,12 +101,12 @@ export function MessagesMetaCard() {
       </CardHeader>
       <CardContent>
         <div className="space-y-0">
-          {realConversations !== null && (
+          {realConversations !== null && !measured && (
             <MetricRow
               icon={MessagesSquare}
               label="Real chats"
               value={realConversations.toLocaleString()}
-              description="AI estimate of chats where they replied"
+              description="Estimated chats where both people wrote"
             />
           )}
           <MetricRow
@@ -118,15 +124,63 @@ export function MessagesMetaCard() {
                 : `Average. Median ${medianMessagesPerRecord}`
             }
           />
-          {medianSendingGap && (
+          {isOwner && summary && (
             <MetricRow
-              icon={Clock}
-              label="Time between messages"
-              value={medianSendingGap}
-              description={
-                meanSendingGap ? `Median. Average ${meanSendingGap}` : "Median"
-              }
+              icon={MessageCircle}
+              label="No messages recorded"
+              value={summary.empty}
+              description="Empty threads in your export"
             />
+          )}
+          {measured && (
+            <>
+              <MetricRow
+                icon={MessageCircle}
+                label="Only they wrote"
+                value={measured.incomingOnly}
+              />
+              <MetricRow
+                icon={MessageCircle}
+                label="Only you wrote"
+                value={measured.outgoingOnly}
+              />
+              <MetricRow
+                icon={MessagesSquare}
+                label="Both wrote"
+                value={measured.both}
+              />
+              {measured.messaged > 0 && (
+                <MetricRow
+                  icon={MessagesSquare}
+                  label="They replied"
+                  value={`${Math.round((100 * measured.answered) / measured.messaged)}%`}
+                  description={`${measured.answered} of ${measured.messaged} chats you wrote in with reply data`}
+                />
+              )}
+              {(
+                [
+                  ["Your reply time", measured.uploaderReplySeconds],
+                  ["Their reply time", measured.matchReplySeconds],
+                ] as const
+              ).map(
+                ([label, time]) =>
+                  time && (
+                    <MetricRow
+                      key={label}
+                      icon={Clock}
+                      label={label}
+                      value={formatSendingGap(time.median) ?? "N/A"}
+                      description={`Median of ${time.replies} replies. Average ${formatSendingGap(time.mean)}`}
+                    />
+                  ),
+              )}
+            </>
+          )}
+          {isOwner && summary && summary.partial + summary.inferred > 0 && (
+            <p className="text-muted-foreground py-2 text-xs">
+              Reply stats exclude {summary.partial + summary.inferred} chats
+              with missing replies or estimated senders.
+            </p>
           )}
           {longestConvo !== null && longestConvo !== undefined && (
             <MetricRow
