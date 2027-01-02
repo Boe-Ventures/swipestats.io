@@ -73,6 +73,7 @@ const ALWAYS_LOADED = new Set([
   "assistant_activity",
   "assistant_days",
   "assistant_matches",
+  "realConversations_summary",
   "assistant_messages",
   "assistant_openingLines",
   "profileCompare_list",
@@ -88,7 +89,7 @@ const NOTES: Record<string, string> = {
   assistant_days:
     "Tinder daily activity for one window of at most 92 days (from, to as YYYY-MM-DD). Use only after assistant_activity narrows the period.",
   assistant_matches:
-    "One page of a profile's matches with message counts and dates, filtered by from/to and sorted longest, recent or oldest. Returns total and nextCursor; pass the cursor for the next page.",
+    "One page of a profile's matches with message counts, saved analysis and dates. Use progress to compare plans with open questions, filtered by from/to and sorted longest, recent or oldest. Returns total and nextCursor; pass the cursor for the next page.",
   assistant_messages:
     "One page of a match's messages, oldest first, for a matchId from assistant_matches. Returns total and nextCursor.",
   assistant_openingLines:
@@ -102,6 +103,8 @@ const NOTES: Record<string, string> = {
     "Applies a roast's suggestions, in place or as a new version of the column.",
   roast_generate: "Runs a paid AI roast of an upload. Only when asked.",
   roast_roastDatingLife: "Runs a paid AI dating-life roast. Only when asked.",
+  realConversations_summary:
+    "Owner's measured reply counts and times, plus saved AI estimates of engagement, flirting, meeting plans and contact exchanges. No new analysis. Empty means no exported messages. Partial and inferred chats are excluded from measured counts.",
   realConversations_request:
     "Starts the paid AI estimate of real conversations. Only when asked.",
   photoAnalysis_analyze: "Runs a paid AI photo analysis. Only when asked.",

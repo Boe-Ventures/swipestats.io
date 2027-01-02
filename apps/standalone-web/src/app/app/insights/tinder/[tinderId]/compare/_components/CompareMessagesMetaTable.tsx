@@ -17,7 +17,6 @@ import { getGlobalMeta } from "@/lib/types/profile";
 import type { ProfileMeta } from "@/server/db/schema";
 import {
   formatMessageAverage,
-  formatSendingGap,
   getTinderMessageUiMetrics,
 } from "../../_components/tinder-message-ui-metrics";
 import { Spinner } from "@/components/ui/spinner";
@@ -74,22 +73,8 @@ const METRICS: MetricDefinition[] = [
     },
   },
   {
-    label: "Sending cadence",
-    description: "Time between the uploader's outgoing messages",
-    getValue: (meta) => {
-      const median =
-        formatSendingGap(meta.averageResponseTimeSeconds) ?? "Unavailable";
-      const mean = formatSendingGap(meta.meanResponseTimeSeconds);
-
-      if (median !== "Unavailable" && mean !== null) {
-        return `${median} (Typical: ${median}, Avg: ${mean})`;
-      }
-      return median;
-    },
-  },
-  {
-    label: "Median outgoing span",
-    description: "Typical span of exported outgoing messages",
+    label: "Median chat span",
+    description: "Typical span of recorded messages",
     getValue: (meta) => {
       const days = meta.medianConversationDurationDays;
       return days !== null && days !== undefined

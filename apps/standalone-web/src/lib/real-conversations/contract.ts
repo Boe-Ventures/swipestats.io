@@ -1,6 +1,6 @@
 /**
  * "Real conversations" are matches where both people took part in the chat, as
- * judged by AI. This module has no dependencies so the schema, server and
+ * recorded in the export or estimated for one-sided files. This module has no dependencies so the schema, server and
  * client can share it.
  */
 
@@ -22,6 +22,18 @@ export type AiConversationVerdict = {
    * so it only suggests chats and the funnel shows no number.
    */
   bothSides?: boolean;
+  /** Only stored on the server. Includes the analysis version and cleaned chat. */
+  fingerprint?: string;
+  inferredSenders?: boolean;
+  signals?: {
+    engagement: "MUTUAL" | "LIMITED" | "UNCLEAR";
+    effort: "UPLOADER" | "MATCH" | "BALANCED" | "UNCLEAR";
+    flirting: "YES" | "NO" | "UNCLEAR";
+    ending: "DECLINED" | "GOODBYE" | "OPEN" | "UNCLEAR";
+    proposedBy: "UPLOADER" | "MATCH" | "BOTH" | "UNCLEAR";
+    agreedToMeet: boolean;
+    exchangedContact: boolean;
+  };
   model: string;
   completedAt: string;
 };

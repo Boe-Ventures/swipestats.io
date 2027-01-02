@@ -713,7 +713,7 @@ export async function additiveUpdateProfile(data: {
     for (const match of matchesToUpdate) {
       await tx
         .update(matchTable)
-        .set(match.metrics)
+        .set({ ...match.metrics, aiConversationVerdict: null })
         .where(eq(matchTable.id, match.id));
     }
 

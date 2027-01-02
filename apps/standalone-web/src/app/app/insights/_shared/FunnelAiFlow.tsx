@@ -55,7 +55,7 @@ export function FunnelAiFlow({
     x: 640,
     y: 200,
     value: messages - chats,
-    label: "no clear reply",
+    label: "one-sided or unclear",
   };
   const further = {
     x: 340,
@@ -67,7 +67,7 @@ export function FunnelAiFlow({
     x: 800,
     y: 456,
     value: chats - furthered,
-    label: "faded out",
+    label: "no clear plans",
   };
   const dropouts = [unanswered, faded];
   const outcomes = [conversations, unanswered, further, faded];

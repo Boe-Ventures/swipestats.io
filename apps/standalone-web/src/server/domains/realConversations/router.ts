@@ -1,3 +1,4 @@
+import { getChatSummary } from "@/server/services/real-conversations/summary";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
 
@@ -48,6 +49,13 @@ async function assertOwner(
  * profiles nobody asked about.
  */
 export const realConversationsRouter = {
+  summary: protectedProcedure
+    .input(profileInput)
+    .handler(async ({ context: ctx, input }) => {
+      await assertOwner(ctx, input);
+      return getChatSummary(ctx.db, input.provider, input.profileId);
+    }),
+
   status: protectedProcedure
     .input(profileInput)
     .handler(async ({ context: ctx, input }) => {

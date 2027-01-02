@@ -103,7 +103,7 @@ export function tinderUploaderMessages<
  * Seconds a side took to answer the other side: the gap before each message
  * that follows a message from the other person.
  */
-function replyGapsSeconds(
+export function replyGapsSeconds(
   ordered: readonly SenderMetricMessage[],
   responder: "user" | "match",
 ): number[] {
@@ -119,21 +119,13 @@ function replyGapsSeconds(
     );
 }
 
-/**
- * The uploader's response gaps. With known senders these are reply times to
- * the match. Without them they are gaps between the uploader's own messages,
- * the legacy cadence measure, which is not reply latency.
- */
+/** Only a change of sender establishes a reply. */
 export function tinderUploaderResponseGapsSeconds(
-  input: readonly TinderMetricMessage[],
+  input: readonly SenderMetricMessage[],
 ): number[] {
-  const ordered = sortBySentDate(input);
-  if (hasKnownTinderSenders(ordered)) return replyGapsSeconds(ordered, "user");
-  return adjacentPairs(ordered).map(([previous, message]) =>
-    Math.floor(
-      (message.sentDate.getTime() - previous.sentDate.getTime()) / 1000,
-    ),
-  );
+  return hasKnownTinderSenders(input)
+    ? replyGapsSeconds(sortBySentDate(input), "user")
+    : [];
 }
 
 function medianSecondsOrNull(values: number[]): number | null {
@@ -190,16 +182,12 @@ export function computeTinderMatchDerivedMetrics(
   };
 
   if (!hasKnownTinderSenders(messages)) {
-    // REVIEW(provider assumption): rows without a sender come from exports
-    // that held only the uploader's messages, or from blobs that dropped the
-    // author. Treat them as the uploader's: "response time" is then the gap
-    // between the uploader's own messages, and reply behavior is unknown.
     return {
       ...shared,
-      responseTimeMedianSeconds: medianSecondsOrNull(gapsSeconds),
+      responseTimeMedianSeconds: null,
       messageImbalanceRatio: null,
       didMatchReply: null,
-      lastMessageFrom: totalMessageCount > 0 ? "USER" : null,
+      lastMessageFrom: null,
       userMessageCount: null,
       matchMessageCount: null,
       matchResponseTimeMedianSeconds: null,

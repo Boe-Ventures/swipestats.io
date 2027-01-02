@@ -476,18 +476,17 @@ export function computeProfileMeta(
     responseTimesValid.length > 0
       ? Math.round(getMedian(responseTimesValid))
       : null;
-  const pooledCadenceGaps = matchesInRange.flatMap((match) =>
+  const pooledReplyGaps = matchesInRange.flatMap((match) =>
     tinderUploaderResponseGapsSeconds(match.messages),
   );
   // This is the true message-weighted mean across every uploader response
-  // gap (reply times when senders are known, otherwise gaps between outgoing
-  // messages). It deliberately differs from the conversation-weighted
+  // gap. It deliberately differs from the conversation-weighted
   // median-of-medians stored in averageResponseTimeSeconds.
   const meanResponseTimeSeconds =
-    pooledCadenceGaps.length > 0
+    pooledReplyGaps.length > 0
       ? Math.round(
-          pooledCadenceGaps.reduce((sum, gap) => sum + gap, 0) /
-            pooledCadenceGaps.length,
+          pooledReplyGaps.reduce((sum, gap) => sum + gap, 0) /
+            pooledReplyGaps.length,
         )
       : null;
 
