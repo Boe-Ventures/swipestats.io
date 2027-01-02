@@ -32,6 +32,7 @@ export function ComingSoonWrapper({
   const {
     isSubscribedToTopic,
     subscribe,
+    botCheck,
     userState,
     isLoading: isLoadingTopics,
     email: subscribedEmail,
@@ -181,6 +182,7 @@ export function ComingSoonWrapper({
             </div>
           )}
 
+          {botCheck}
           {error && <p className="mt-3 text-sm text-rose-300">{error}</p>}
 
           <p className="dark:text-muted-foreground mt-4 text-sm leading-6 text-gray-400">

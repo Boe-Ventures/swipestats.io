@@ -11,7 +11,7 @@ import {
 import { SWIPE_RANK_LIVE } from "@/lib/swipe-rank/launch";
 
 import { ClientAuthForm } from "../../../components/auth/ClientAuthForm";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   AlertCircle,
@@ -32,6 +32,8 @@ import { DialogRoot, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { cn } from "@/components/ui/lib/utils";
 import { authClient } from "@/server/better-auth/client";
 import { useDomain } from "@/domain/react";
+import { useBotCheck } from "@/hooks/useBotCheck";
+import { toast } from "@/components/ui/toast";
 import { useMutation } from "@tanstack/react-query";
 import {
   generateUniqueAnonymousEmail,
@@ -39,6 +41,9 @@ import {
 } from "@/lib/utils/auth";
 import { useUsernameAvailability } from "@/hooks/useUsernameAvailability";
 import { UsernameField } from "@/components/auth/UsernameField";
+
+/** How long a new account waits for the newsletter bot check. */
+const NEWSLETTER_CHECK_WAIT_MS = 30_000;
 
 interface ConversionModalProps {
   open: boolean;
@@ -102,8 +107,27 @@ export function ConversionModal({
   const signIn = useSignIn();
   // Newsletter subscribe mutation
   const domain = useDomain();
+  // Changes when the dialog closes, so a waiting sign-up knows to stop.
+  const attempt = useRef(0);
+  // Only for the newsletter tick, so nothing loads for a plain sign-up.
+  const botCheck = useBotCheck("newsletter", { preload: false });
+  const newsletterFailed = () =>
+    toast.error(
+      "Your account is ready, but we couldn't add you to the newsletter.",
+      {
+        action: {
+          label: "Try again",
+          onClick: () => router.push("/app/account"),
+        },
+      },
+    );
   const newsletterSubscribeMutation = useMutation(
-    domain.newsletter.subscribe.mutationOptions(),
+    domain.newsletter.subscribe.mutationOptions({
+      onSuccess: (result) => {
+        if (!result.success) newsletterFailed();
+      },
+      onError: newsletterFailed,
+    }),
   );
 
   const handleCreateAccount = async ({
@@ -116,6 +140,20 @@ export function ConversionModal({
     const email = contact || generateUniqueAnonymousEmail();
     setIsLoading(true);
     setError(null);
+
+    const thisAttempt = attempt.current;
+    // Before the sign-up, because the new session can close this dialog. A
+    // failed check never stops the account.
+    const newsletterToken =
+      subscribeNewsletter && !isAnonymousEmail(email)
+        ? await Promise.race([
+            botCheck.getToken().catch(() => null),
+            new Promise<null>((resolve) =>
+              setTimeout(resolve, NEWSLETTER_CHECK_WAIT_MS, null),
+            ),
+          ])
+        : undefined;
+    if (attempt.current !== thisAttempt) return;
 
     try {
       const { data, error: signUpError } = await authClient.signUp.email({
@@ -133,8 +171,10 @@ export function ConversionModal({
 
       if (data) {
         // Subscribe to newsletter if opted in with a real email
-        if (subscribeNewsletter && !isAnonymousEmail(email)) {
+        if (newsletterToken === null) newsletterFailed();
+        else if (newsletterToken) {
           newsletterSubscribeMutation.mutate({
+            turnstileToken: newsletterToken,
             email,
             topic: "newsletter-general",
             source: "account_conversion",
@@ -192,6 +232,8 @@ export function ConversionModal({
   };
 
   const handleClose = () => {
+    attempt.current++;
+    setIsLoading(false);
     setError(null);
     form.reset(accountDefaults(initialEmail));
     signIn.reset();
@@ -385,6 +427,7 @@ export function ConversionModal({
                 </span>
               </label>
 
+              {botCheck.slot}
               <Button
                 type="submit"
                 size="lg"

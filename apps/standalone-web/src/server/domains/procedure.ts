@@ -6,6 +6,10 @@ import { canAccessFeature } from "@/server/services/gating.service";
 import { evaluateAdminAccess } from "@/server/admin-access";
 import type { DomainContext } from "./context";
 import { DomainError } from "./error";
+import { guardPublicForm } from "@/server/services/form-guard.service";
+import type { BotCheckAction } from "@/lib/turnstile";
+
+export const turnstileTokenSchema = z.string().min(1).max(2048);
 export const publicProcedure = os
   .$context<DomainContext>()
   .use(async ({ next }) => {
@@ -20,6 +24,20 @@ export const publicProcedure = os
       throw error;
     }
   });
+/**
+ * Public form procedure
+ *
+ * For every form a visitor can send without an account. Requires a fresh
+ * Turnstile token for this form and counts the visitor's tries.
+ */
+export const publicFormProcedure = (action: BotCheckAction) =>
+  publicProcedure
+    .input(z.object({ turnstileToken: turnstileTokenSchema }))
+    .use(async ({ context, next }, input) => {
+      await guardPublicForm({ context, action, token: input.turnstileToken });
+      return next();
+    });
+
 export const protectedProcedure = publicProcedure.use(
   ({ context: ctx, next }) => {
     if (!ctx.session?.user) {

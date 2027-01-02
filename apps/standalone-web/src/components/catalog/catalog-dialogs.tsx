@@ -32,7 +32,8 @@ import {
   isCatalogLocationFilterKey,
 } from "@/lib/catalog";
 import { oneOf } from "@/lib/utils/guards";
-import { useDomain } from "@/domain/react";
+import { useDomainClient, type RouterInputs } from "@/domain/react";
+import { useBotCheck } from "@/hooks/useBotCheck";
 
 function Field({
   label,
@@ -109,18 +110,23 @@ export function CatalogRequestDialog({
   targetName?: string;
   trigger?: ReactNode;
 }) {
-  const domain = useDomain();
+  const client = useDomainClient();
   const categoryConfig = CATALOG_CATEGORIES[category];
   const [open, setOpen] = useState(false);
   const [submitted, setSubmitted] = useState(false);
 
-  const mutation = useMutation(
-    domain.catalog.requestHelp.mutationOptions({
-      onSuccess: () => setSubmitted(true),
-      onError: (error) =>
-        toast.error(error.message || "Could not send request"),
-    }),
-  );
+  const botCheck = useBotCheck("catalog_request");
+  const mutation = useMutation({
+    mutationFn: async (
+      input: Omit<RouterInputs["catalog"]["requestHelp"], "turnstileToken">,
+    ) =>
+      client.catalog.requestHelp({
+        ...input,
+        turnstileToken: await botCheck.getToken(),
+      }),
+    onSuccess: () => setSubmitted(true),
+    onError: (error) => toast.error(error.message || "Could not send request"),
+  });
 
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -261,6 +267,7 @@ export function CatalogRequestDialog({
               </label>
             </div>
 
+            {botCheck.slot}
             <CatalogPrivacyNotice />
 
             <DialogFooter className="dark:border-border border-t border-gray-100 px-0 pb-0">
@@ -286,7 +293,7 @@ export function CatalogRequestDialog({
 }
 
 export function CatalogSubmissionDialog({ trigger }: { trigger?: ReactNode }) {
-  const domain = useDomain();
+  const client = useDomainClient();
   const [open, setOpen] = useState(false);
   const [submitted, setSubmitted] = useState(false);
   const [selectedCategory, setSelectedCategory] = useState<
@@ -295,13 +302,19 @@ export function CatalogSubmissionDialog({ trigger }: { trigger?: ReactNode }) {
   const selectedCategoryConfig = selectedCategory
     ? CATALOG_CATEGORIES[selectedCategory]
     : undefined;
-  const mutation = useMutation(
-    domain.catalog.submitListing.mutationOptions({
-      onSuccess: () => setSubmitted(true),
-      onError: (error) =>
-        toast.error(error.message || "Could not submit listing"),
-    }),
-  );
+  const botCheck = useBotCheck("catalog_listing");
+  const mutation = useMutation({
+    mutationFn: async (
+      input: Omit<RouterInputs["catalog"]["submitListing"], "turnstileToken">,
+    ) =>
+      client.catalog.submitListing({
+        ...input,
+        turnstileToken: await botCheck.getToken(),
+      }),
+    onSuccess: () => setSubmitted(true),
+    onError: (error) =>
+      toast.error(error.message || "Could not submit listing"),
+  });
 
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -467,6 +480,7 @@ export function CatalogSubmissionDialog({ trigger }: { trigger?: ReactNode }) {
               </div>
             </div>
 
+            {botCheck.slot}
             <CatalogPrivacyNotice />
 
             <DialogFooter className="dark:border-border border-t border-gray-100 px-0 pb-0">
@@ -500,16 +514,21 @@ export function CatalogClaimDialog({
   entryName: string;
   trigger?: ReactNode;
 }) {
-  const domain = useDomain();
+  const client = useDomainClient();
   const [open, setOpen] = useState(false);
   const [submitted, setSubmitted] = useState(false);
-  const mutation = useMutation(
-    domain.catalog.claim.mutationOptions({
-      onSuccess: () => setSubmitted(true),
-      onError: (error) =>
-        toast.error(error.message || "Could not submit claim"),
-    }),
-  );
+  const botCheck = useBotCheck("catalog_claim");
+  const mutation = useMutation({
+    mutationFn: async (
+      input: Omit<RouterInputs["catalog"]["claim"], "turnstileToken">,
+    ) =>
+      client.catalog.claim({
+        ...input,
+        turnstileToken: await botCheck.getToken(),
+      }),
+    onSuccess: () => setSubmitted(true),
+    onError: (error) => toast.error(error.message || "Could not submit claim"),
+  });
 
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -584,6 +603,7 @@ export function CatalogClaimDialog({
                 <Textarea name="note" className="min-h-24" />
               </Field>
             </div>
+            {botCheck.slot}
             <CatalogPrivacyNotice />
             <DialogFooter className="dark:border-border border-t border-gray-100 px-0 pb-0">
               <Button

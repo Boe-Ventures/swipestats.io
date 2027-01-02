@@ -22,7 +22,8 @@ import { useForm, zodResolver } from "@/components/ui/form-new";
 import { z } from "zod";
 import { inquiryFields, type InquiryKind } from "@/lib/inquiries";
 import type { SponsorPlacement } from "@/lib/sponsorship";
-import { useDomain } from "@/domain/react";
+import { useDomainClient, type RouterInputs } from "@/domain/react";
+import { useBotCheck } from "@/hooks/useBotCheck";
 
 const SPONSORSHIP_EMAIL = "paw@swipestats.io";
 const GENERAL_CONTACT_EMAIL = "kris@swipestats.io";
@@ -64,7 +65,7 @@ export function InquiryDialog({
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
 }) {
-  const domain = useDomain();
+  const client = useDomainClient();
   const pathname = usePathname();
   const [internalOpen, setInternalOpen] = useState(false);
   const [submitted, setSubmitted] = useState(false);
@@ -112,13 +113,19 @@ export function InquiryDialog({
     ? SPONSORSHIP_EMAIL
     : GENERAL_CONTACT_EMAIL;
   const emailHref = `mailto:${contactEmail}?subject=${encodeURIComponent(emailSubject)}`;
-  const mutation = useMutation(
-    domain.inquiry.submit.mutationOptions({
-      onSuccess: () => setSubmitted(true),
-      onError: (error) =>
-        toast.error(error.message || "Could not send your inquiry"),
-    }),
-  );
+  const botCheck = useBotCheck("inquiry");
+  const mutation = useMutation({
+    mutationFn: async (
+      input: Omit<RouterInputs["inquiry"]["submit"], "turnstileToken">,
+    ) =>
+      client.inquiry.submit({
+        ...input,
+        turnstileToken: await botCheck.getToken(),
+      }),
+    onSuccess: () => setSubmitted(true),
+    onError: (error) =>
+      toast.error(error.message || "Could not send your inquiry"),
+  });
   const handleOpenChange = (next: boolean) => {
     setDialogOpen(next);
     if (!next) {
@@ -282,6 +289,8 @@ export function InquiryDialog({
               </a>
               .
             </div>
+
+            {botCheck.slot}
 
             <DialogFooter className="mt-2 px-0 pb-0">
               <p className="dark:text-muted-foreground mr-auto self-center text-xs text-gray-500">

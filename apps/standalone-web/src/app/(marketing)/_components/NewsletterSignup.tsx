@@ -58,6 +58,7 @@ export function NewsletterSignup({
 }: NewsletterSignupProps) {
   const {
     subscribe,
+    botCheck,
     accountEmail,
     isSubscribedToTopic,
     email: subscribedEmail,
@@ -157,6 +158,7 @@ export function NewsletterSignup({
           {submitting ? loadingLabel : buttonLabel}
         </button>
       </div>
+      {botCheck}
       {footer}
       {error && <p className={errorClassName}>{error}</p>}
     </form>
