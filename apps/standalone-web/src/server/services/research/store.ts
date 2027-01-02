@@ -83,20 +83,9 @@ export function createTextStore(connectionString: string) {
   });
   const ownerColumn = ({ provider }: TextCohortMember) =>
     SOURCES[provider].column;
-  // REVIEW(privacy): only the uploader's messages enter research text. Rows
-  // written by the match (late-2026 two-sided exports) stay out until the
-  // owner decides the dataset may carry them. Unknown rows predate sender
-  // tracking and keep their existing treatment.
+  // Use saved directions, including estimates. If the source lost the
+  // sender, default to one-way without dropping the rest of the conversation.
   const uploaderMessage = `msg.sender <> 'match'`;
-  // Tinder exports hold both sides since 8 July 2026. For an account that
-  // uploaded since then, a row with an unknown sender may be the match's, so
-  // the whole conversation stays out until the sender backfill settles it.
-  const senderSettled = `NOT (
-    EXISTS (SELECT 1 FROM message held WHERE held.match_id=m.id AND held.sender='unknown')
-    AND EXISTS (SELECT 1 FROM tinder_profile p
-      JOIN original_anonymized_file f ON f.user_id=p.user_id
-      WHERE p.tinder_id=m.tinder_profile_id AND f.data_provider='TINDER'
-        AND f.created_at >= '2026-07-08'))`;
   const messageAggregate = `jsonb_agg(jsonb_build_object(
     'id', msg.id, 'content', msg.content, 'sanitized', msg.content_sanitized,
     'order', msg."order", 'sentDate', msg.sent_date_raw, 'messageType', msg.message_type
@@ -114,7 +103,7 @@ export function createTextStore(connectionString: string) {
           return `SELECT '${provider}' AS provider, owner.${id} AS "sourceId" FROM ${table} owner
           WHERE EXISTS (SELECT 1 FROM original_anonymized_file f
             WHERE f.user_id=owner.user_id AND f.created_at >= $2 AND f.data_provider::text='${provider}')
-          AND EXISTS (SELECT 1 FROM match m WHERE m.${column}=owner.${id} AND ${senderSettled}
+          AND EXISTS (SELECT 1 FROM match m WHERE m.${column}=owner.${id}
             AND (coalesce(m.text_redaction->>'pipeline', '') <> ALL($1::text[])
               OR EXISTS (SELECT 1 FROM message msg WHERE msg.match_id=m.id AND ${uploaderMessage} AND msg.content_sanitized IS NULL)))`;
         }).join(" UNION ALL "),
@@ -151,7 +140,7 @@ export function createTextStore(connectionString: string) {
           `WITH members AS (
         SELECT * FROM jsonb_to_recordset($1::jsonb) AS x("sourceId" text, provider text)
       ), selected AS (
-        ${RESEARCH_PROVIDERS.map((provider) => `SELECT m.id FROM members x JOIN match m ON m.${SOURCES[provider].column}=x."sourceId" WHERE x.provider='${provider}' AND ${senderSettled}`).join(" UNION ALL ")}
+        ${RESEARCH_PROVIDERS.map((provider) => `SELECT m.id FROM members x JOIN match m ON m.${SOURCES[provider].column}=x."sourceId" WHERE x.provider='${provider}'`).join(" UNION ALL ")}
       ) SELECT
         (SELECT count(*)::int FROM members x WHERE ${RESEARCH_PROVIDERS.map((provider) => `(x.provider='${provider}' AND EXISTS(SELECT 1 FROM ${SOURCES[provider].table} p WHERE p.${SOURCES[provider].id}=x."sourceId"))`).join(" OR ")}) AS profiles,
         count(DISTINCT m.id)::int AS conversations, count(msg.id)::int AS messages,
@@ -190,7 +179,7 @@ export function createTextStore(connectionString: string) {
           // Postgres scan every message in the database for just one profile.
           `SELECT m.id, m.text_redaction AS receipt,
             coalesce((SELECT ${messageAggregate} FROM message msg WHERE msg.match_id=m.id AND ${uploaderMessage}), '[]'::jsonb) AS messages
-          FROM match m WHERE ${ownerColumn(member)}=$1 AND m.id>$2 AND ${senderSettled} ORDER BY m.id`,
+          FROM match m WHERE ${ownerColumn(member)}=$1 AND m.id>$2 ORDER BY m.id`,
           [member.sourceId, after],
         );
       } catch (error) {
@@ -230,7 +219,7 @@ export function createTextStore(connectionString: string) {
       for (let attempt = 0; ; attempt++) {
         try {
           const rows = await sql(
-            `WITH batch AS (SELECT * FROM match m WHERE ${ownerColumn(member)}=$1 AND m.id>$2 AND ${senderSettled} ORDER BY m.id LIMIT 32)
+            `WITH batch AS (SELECT * FROM match m WHERE ${ownerColumn(member)}=$1 AND m.id>$2 ORDER BY m.id LIMIT 32)
         SELECT ${selection} FROM batch m LEFT JOIN message msg ON msg.match_id=m.id AND ${uploaderMessage}
         GROUP BY m.id, m.text_redaction ORDER BY m.id`,
             [member.sourceId, after],

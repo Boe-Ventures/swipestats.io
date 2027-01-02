@@ -9,8 +9,13 @@ ignored `temp/`. Only fictional examples belong in Git.
 Uploads invalidate receipts in `src/server/services/research/queue.ts` in
 the same transaction as the source update. An operator runs the worker
 separately. The CLI requires an explicit `TEXT_REDACTION_DATABASE_URL`.
-The web request never invokes a model. A match without a receipt
-(`match.text_redaction` is null) is the only to-do marker.
+The web request never invokes a model. Missing or stale receipts and missing
+sanitized text put conversations back in the queue.
+
+Research text uses saved sender directions, including estimates. Unknown
+senders follow the one-way convention regardless of upload date. A message
+attributed to the match stays out of the outgoing sample. An uncertain sender
+never drops the conversation. Exports still require current redaction receipts.
 
 - `bun run privacy:research-text plan` counts the selection without inference.
 - `bun run privacy:research-text run --write` processes it with Jev and Codex.
