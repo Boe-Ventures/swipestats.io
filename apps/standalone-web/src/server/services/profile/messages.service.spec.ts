@@ -64,7 +64,103 @@ const twoSidedExport = {
   Photos: [],
 };
 
-describe("two-sided Tinder conversations", () => {
+describe("Tinder message direction", () => {
+  test("preserve all-You senders without inferring that nobody replied", async () => {
+    const outgoing = {
+      match_id: "Match 4",
+      messages: twoSidedExport.Messages.flatMap((m) =>
+        m.messages
+          .filter((message) => message.from === "You")
+          .map((message) => ({
+            ...message,
+            to: 4,
+            message: "Another chat",
+            reactions: undefined,
+          })),
+      ),
+    };
+    const { anonymizedTinderJson } = await extractTinderData(
+      JSON.stringify({ ...twoSidedExport, Messages: [outgoing] }),
+    );
+    const { matchesInput, messagesInput } = createMessagesAndMatches(
+      anonymizedTinderJson.Messages,
+      "profile",
+    );
+    expect(messagesInput.map((m) => [m.sender, m.senderSource])).toEqual([
+      ["user", "export"],
+      ["user", "export"],
+    ]);
+    expect(matchesInput[0]).toMatchObject({
+      userMessageCount: 2,
+      matchMessageCount: null,
+      didMatchReply: null,
+      responseTimeMedianSeconds: null,
+      messageImbalanceRatio: null,
+    });
+    const prior = messagesInput.map(
+      (m) =>
+        ({
+          ...m,
+          id: `saved-${m.order}`,
+          matchId: "saved",
+          sender: "match",
+          senderSource: "inferred",
+        }) as Message,
+    );
+    const repair = reconcileTinderMatches(
+      [
+        {
+          id: "saved",
+          tinderMatchId: "Match 4",
+          order: 0,
+          matchMessageCount: 2,
+          messages: prior,
+        },
+      ],
+      matchesInput,
+      messagesInput,
+    );
+    expect(repair.messagesToInsert).toEqual([]);
+    expect(repair.messageSenderUpdates).toEqual([
+      { id: "saved-0", sender: "user" },
+      { id: "saved-1", sender: "user" },
+    ]);
+    expect(repair.matchesToUpdate[0]?.metrics.didMatchReply).toBeNull();
+
+    // With replies elsewhere in the export this is an unanswered opener.
+    const mixed = await extractTinderData(
+      JSON.stringify({
+        ...twoSidedExport,
+        Messages: [...twoSidedExport.Messages, outgoing],
+      }),
+    );
+    const { matchesInput: chats, messagesInput: rows } =
+      createMessagesAndMatches(mixed.anonymizedTinderJson.Messages, "profile");
+    expect(chats.find((m) => m.tinderMatchId === "Match 4")).toMatchObject({
+      userMessageCount: 2,
+      matchMessageCount: 0,
+      didMatchReply: false,
+    });
+    const updated = reconcileTinderMatches(
+      [
+        {
+          id: "saved",
+          tinderMatchId: "Match 4",
+          order: 0,
+          matchMessageCount: null,
+          messages: prior.map((row) => ({
+            ...row,
+            sender: "user",
+            senderSource: "export",
+          })),
+        },
+      ],
+      chats,
+      rows,
+    );
+    expect(updated.matchesToUpdate[0]?.metrics.didMatchReply).toBe(false);
+  });
+
   test("store who sent each message and compute stats from both sides", async () => {
     const { anonymizedTinderJson } = await extractTinderData(
       JSON.stringify(twoSidedExport),
