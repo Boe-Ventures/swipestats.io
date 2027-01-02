@@ -107,25 +107,27 @@ describe("Tinder message direction", () => {
           senderSource: "inferred",
         }) as Message,
     );
-    const repair = reconcileTinderMatches(
-      [
-        {
-          id: "saved",
-          tinderMatchId: "Match 4",
-          order: 0,
-          matchMessageCount: 2,
-          messages: prior,
-        },
-      ],
-      matchesInput,
-      messagesInput,
-    );
-    expect(repair.messagesToInsert).toEqual([]);
-    expect(repair.messageSenderUpdates).toEqual([
-      { id: "saved-0", sender: "user" },
-      { id: "saved-1", sender: "user" },
-    ]);
-    expect(repair.matchesToUpdate[0]?.metrics.didMatchReply).toBeNull();
+    for (const sender of ["match", "user"] as const) {
+      const repair = reconcileTinderMatches(
+        [
+          {
+            id: "saved",
+            tinderMatchId: "Match 4",
+            order: 0,
+            matchMessageCount: sender === "match" ? prior.length : 0,
+            messages: prior.map((row) => ({ ...row, sender })),
+          },
+        ],
+        matchesInput,
+        messagesInput,
+      );
+      expect(repair.messagesToInsert).toEqual([]);
+      expect(repair.messageSenderUpdates).toEqual([
+        { id: "saved-0", sender: "user" },
+        { id: "saved-1", sender: "user" },
+      ]);
+      expect(repair.matchesToUpdate[0]?.metrics.didMatchReply).toBeNull();
+    }
 
     // With replies elsewhere in the export this is an unanswered opener.
     const mixed = await extractTinderData(

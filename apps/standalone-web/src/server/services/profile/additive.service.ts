@@ -1119,11 +1119,12 @@ export function reconcileTinderMatches(
         : message;
     });
 
-    // Keep an observed zero from a two-sided file. Recompute positive
-    // counts from the rows, since an export can correct inferred replies.
+    // Keep a zero observed in a two-sided file, never an inferred zero.
+    // Positive counts come from the merged messages themselves.
     const exportHasReplies =
       newMatch.matchMessageCount != null ||
-      existingMatch.matchMessageCount === 0;
+      (existingMatch.matchMessageCount === 0 &&
+        existingMatch.messages.every((m) => m.senderSource === "export"));
     const gainedReplyCoverage =
       existingMatch.matchMessageCount == null &&
       newMatch.matchMessageCount != null;
